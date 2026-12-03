@@ -1163,3 +1163,68 @@
   color: #ffffff;
 }
 
+/* ═══════════════════════════════════════════════════
+   NEXT-GEN STUDENT COCKPIT ACCELERATION & LUXURY POLISH
+   ═══════════════════════════════════════════════════ */
+@keyframes sdFadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes sdTabEnter {
+  from { opacity: 0; transform: translateY(6px) translateZ(0); }
+  to { opacity: 1; transform: translateY(0) translateZ(0); }
+}
+
+.sd-tab-panel {
+  animation: sdTabEnter 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  contain: layout style;
+}
+
+.sd-hero-hud {
+  contain: layout style;
+  transform: translateZ(0);
+}
+
+.sd-quick-pill {
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  transform: translateZ(0);
+}
+
+@media (hover: hover) {
+  .sd-quick-pill:hover {
+    transform: translateY(-2px) translateZ(0);
+    box-shadow: 0 6px 18px rgba(99, 102, 241, 0.25);
+  }
+}
+
+.sd-quick-pill:active {
+  transform: scale(0.97) translateZ(0);
+}
+
+.sd-shortcut-chip {
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  transform: translateZ(0);
+}
+
+@media (hover: hover) {
+  .sd-shortcut-chip:hover {
+    transform: translateY(-2px);
+    border-color: rgba(99, 102, 241, 0.5) !important;
+    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.14);
+  }
+}
+
+.sd-glass-kpi {
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  transform: translateZ(0);
+}
+
+@media (hover: hover) {
+  .sd-glass-kpi:hover {
+    transform: translateY(-3px) translateZ(0);
+    background: rgba(15, 23, 42, 0.72) !important;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  }
+}
+

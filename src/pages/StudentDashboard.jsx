@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense, lazy, startTransition } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   PlayCircle, Target, AlertCircle, Timer, BookOpen, Check,
@@ -23,7 +23,7 @@ import { useCoaching } from '../context/CoachingContext';
 import { useTrackedBooks } from '../context/TrackedBookContext';
 import { useReading } from '../context/ReadingContext';
 import { useTheme } from '../context/ThemeContext';
-import { isHomeworkForStudent, sortItemsByBookOrder, computeStudentAnalyticsData, isSubmissionMatchingBookTest, isStandardOrMixedBook, isExamBook, createCompositeTestKey, getSubmissionCompositeKey, computeUnifiedSubmissionStats } from '../utils/testResolver';
+import { isHomeworkForStudent, sortItemsByBookOrder, getBookOrderSortMaps, computeStudentAnalyticsData, isSubmissionMatchingBookTest, isStandardOrMixedBook, isExamBook, createCompositeTestKey, getSubmissionCompositeKey, computeUnifiedSubmissionStats } from '../utils/testResolver';
 import { normalizeUnifiedTest } from '../services/unifiedQuizAdapter';
 import { getAllUnifiedStudentSubmissions } from '../services/unifiedResultAdapter';
 import { checkIsAnswerCorrect, normalizeAnswerIndex } from '../utils/answerEvaluation';
@@ -35,7 +35,6 @@ import AddTaskModal from '../components/program/AddTaskModal';
 import ManualTestModal from '../components/ManualTestModal';
 import DashboardTodayTasks from '../features/dashboard/components/DashboardTodayTasks';
 import DashboardHomeworksCard from '../features/dashboard/components/DashboardHomeworksCard';
-import DashboardHeroTaskCard from '../features/dashboard/components/DashboardHeroTaskCard';
 import SmartPullToRefresh from '../components/common/SmartPullToRefresh';
 import { computeStudentGamificationData } from '../services/gamificationService';
 import { isRemedialStageDone, getRemedialLockStatus } from '../services/remedialSpacedRepetitionService';
@@ -294,6 +293,26 @@ export default function StudentDashboard() {
     return () => clearTimeout(timer);
   }, []);
 
+  // Preload lazy tab & modal chunks on browser idle so tab switching is 0ms instantaneous
+  useEffect(() => {
+    const preload = () => {
+      try {
+        import('../features/dashboard/components/DashboardBooksCard');
+        import('../features/dashboard/components/DashboardRemedialCard');
+        import('../features/dashboard/components/DashboardArenaAnalytics');
+        import('../features/dashboard/components/DashboardReadingCard');
+        import('../features/dashboard/components/DashboardRoadmapCard');
+        import('../components/gamification/GamificationModal');
+      } catch {}
+    };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(preload, { timeout: 1500 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(preload, 900);
+    return () => clearTimeout(timer);
+  }, []);
+
   // Listen to remote submission updates with debouncing
   useEffect(() => {
     let timer = null;
@@ -348,6 +367,7 @@ export default function StudentDashboard() {
   }, [todayDayKey]);
 
   const [showAllDayTasks, setShowAllDayTasks] = useState(false);
+  const [showReadingRoadmap, setShowReadingRoadmap] = useState(false);
   const [isGamificationModalOpen, setIsGamificationModalOpen] = useState(false);
   const [focusModeOnly, setFocusModeOnly] = useState(() => {
     try {
@@ -368,7 +388,9 @@ export default function StudentDashboard() {
   });
 
   const handleTabChange = useCallback((tab) => {
-    setActiveDashboardTab(tab);
+    startTransition(() => {
+      setActiveDashboardTab(tab);
+    });
     try {
       localStorage.setItem('etest_student_active_tab_v2', tab);
     } catch {}
@@ -502,13 +524,18 @@ export default function StudentDashboard() {
 
       return { assignment, plan, totalTopics, doneTopics, pct };
     }).filter(Boolean);
-  }, [myStudyAssignments, studyPlans]);
+  }, [myStudyAssignments, studyPlans, activeDashboardTab]);
 
   const studentId = selectedStudent?.id;
 
   const coachingProfile = useMemo(
     () => getCoachingProfileForStudent(studentId),
     [studentId, getCoachingProfileForStudent]
+  );
+
+  const coachingNote = useMemo(
+    () => (studentId && typeof getCoachingNoteForStudent === 'function' ? getCoachingNoteForStudent(studentId) : null),
+    [studentId, getCoachingNoteForStudent]
   );
 
   const personalRoadmap = useMemo(() => {
@@ -557,11 +584,18 @@ export default function StudentDashboard() {
       inProgressTopics,
       pct
     };
-  }, [coachingProfile?.topicPool]);
+  }, [coachingProfile?.topicPool, activeDashboardTab]);
   const studentMeetings = useMemo(
     () => getMeetingsForStudent(studentId),
     [studentId, getMeetingsForStudent]
   );
+
+  // Pre-filter student homeworks once so multiple memos don't re-scan entire homeworks array
+  const studentHomeworks = useMemo(() => {
+    if (!selectedStudent || !homeworks || homeworks.length === 0) return [];
+    const gradesList = curData?.grades || [];
+    return homeworks.filter(hw => hw && isHomeworkForStudent(hw, selectedStudent, gradesList));
+  }, [homeworks, selectedStudent, curData?.grades]);
 
 
   const [showGoalModal, setShowGoalModal] = useState(false);
@@ -963,10 +997,8 @@ export default function StudentDashboard() {
       if (s.supabaseId) subByHwId.set(String(s.supabaseId), s);
     });
 
-    const hwTests = (homeworks || []).filter(hw => {
-      return isHomeworkForStudent(hw, selectedStudent, gradesList);
-    }).flatMap(hw => {
-      const bookObj = books.find(b => String(b.id) === String(hw.bookId));
+    const hwTests = studentHomeworks.flatMap(hw => {
+      const bookObj = booksByIdMap.get(String(hw.bookId || '')) || books.find(b => String(b.id) === String(hw.bookId));
       const isExam = hw.type === 'physicalExam' || hw.contentType === 'physicalExam' || bookObj?.bookType === 'exam' || hw.isPhysical;
 
       if (isExam) {
@@ -1032,7 +1064,7 @@ export default function StudentDashboard() {
     });
 
     return hwTests;
-  }, [homeworks, studentSubmissions, selectedStudent, curData, books, bookTests]);
+  }, [studentHomeworks, homeworks, studentSubmissions, selectedStudent, curData, books, booksByIdMap, bookTests]);
 
 
   /* ─── All Submissions & Mock Exams For Question Analytics (Synced with Coaching & Results) ─── */
@@ -1099,7 +1131,8 @@ export default function StudentDashboard() {
 
   const assignedBooksList = useMemo(() => {
     if (!selectedStudent || !books || books.length === 0) return [];
-    if (activeDashboardTab !== 'books') return [];
+    const isNativeWidget = typeof window !== 'undefined' && window?.Capacitor?.isNativePlatform?.();
+    if (activeDashboardTab !== 'books' && !isNativeWidget) return [];
     
     // Build comprehensive ID set for selected student (aliases, UUIDs, matching email/name)
     const allStudentIds = new Set();
@@ -1413,7 +1446,7 @@ export default function StudentDashboard() {
     });
 
     return list.sort((a, b) => b.totalSolvedTests - a.totalSolvedTests || b.progressPct - a.progressPct);
-  }, [selectedStudent, books, bookTests, studentSubmissions, homeworks, curData]);
+  }, [selectedStudent, books, bookTests, studentSubmissions, homeworks, curData, activeDashboardTab]);
 
   const recentSolvedTests = useMemo(() => {
     if (!selectedStudent?.id) return [];
@@ -1842,12 +1875,7 @@ export default function StudentDashboard() {
         const pSid = String(p.studentId || p.userId || p.id || '');
         return pSid === String(studentId) || (sUuid && (pSid === sUuid || toUUID(pSid) === sUuid));
       })?.weeklyProgram;
-      const gradesList = curData?.grades || [];
-
-      const studentHomeworks = (homeworks || []).filter(hw => {
-        if (!selectedStudent || !hw) return false;
-        return isHomeworkForStudent(hw, selectedStudent, gradesList);
-      });
+      const sortMaps = getBookOrderSortMaps(books, bookTests);
 
       // Pre-index sets & maps for 100x faster lookups across days
       const validHwIdSet = new Set();
@@ -1943,6 +1971,22 @@ export default function StudentDashboard() {
           if (!scheduleSubsByTestId.has(sComp)) scheduleSubsByTestId.set(sComp, []);
           scheduleSubsByTestId.get(sComp).push(s);
         }
+      });
+
+      // Fast O(1) attempted ID set replacing per-item O(N) checkHasItemBeenAttempted scan
+      const attemptedIdSet = new Set();
+      validScheduleSubs.forEach(s => {
+        const ids = [s.id, s.submissionId, s.testId, s.test_id, s.realTestId, s.bookTestId, s.metadata?.realTestId, s.metadata?.bookTestId, s.metadata?.testId, s.hwId, s.homeworkId, s.homework_id];
+        if (Array.isArray(s.bookTestIds)) ids.push(...s.bookTestIds);
+        ids.forEach(id => {
+          if (!id) return;
+          const str = String(id);
+          const clean = str.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
+          attemptedIdSet.add(str);
+          attemptedIdSet.add(clean);
+          const u = toUUID(clean);
+          if (u) attemptedIdSet.add(u);
+        });
       });
 
       DAYS_OF_WEEK.forEach(dayMeta => {
@@ -2243,7 +2287,7 @@ export default function StudentDashboard() {
         });
 
         // ID, testId ve içerik (kitap + ders + test adı) bazında tam tekilleştirme — done:true ve testId içerenleri önceliklendir
-        const rawAllItems = sortItemsByBookOrder([...scheduledBookItems, ...autoHwItems, ...dayManualItems, ...scheduleItems], books, bookTests);
+        const rawAllItems = sortItemsByBookOrder([...scheduledBookItems, ...autoHwItems, ...dayManualItems, ...scheduleItems], books, bookTests, sortMaps);
         const seenIds = new Map();
         const seenContentKeys = new Map();
         rawAllItems.forEach(item => {
@@ -2281,8 +2325,17 @@ export default function StudentDashboard() {
           }
         });
         const dedupedItems = Array.from(new Set(seenIds.values()));
-        const allItems = sortItemsByBookOrder(dedupedItems, books, bookTests).map(item => {
-          const isAttempted = checkHasItemBeenAttempted(item, studentId, studentSubmissions || submissions, homeworks);
+        const allItems = sortItemsByBookOrder(dedupedItems, books, bookTests, sortMaps).map(item => {
+          const itemTargetIds = [item.submissionId, item.realTestId, item.testId, item.bookTestId, item.hwId, item.id].filter(Boolean);
+          let isAttempted = itemTargetIds.some(tid => {
+            const s = String(tid);
+            const c = s.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
+            const u = toUUID(c);
+            return attemptedIdSet.has(s) || attemptedIdSet.has(c) || (u && attemptedIdSet.has(u));
+          });
+          if (!isAttempted && (item.isRemedial || item.isTeacherRemedial || item.type === 'remedialTest')) {
+            isAttempted = checkHasItemBeenAttempted(item, studentId, validScheduleSubs, studentHomeworks);
+          }
 
           const currentTestId = String(item.testId || item.bookTestId || item.realTestId || '').trim();
           const currentTestClean = currentTestId.replace(/^bt_/, '').replace(/^q_/, '');
@@ -2420,7 +2473,7 @@ export default function StudentDashboard() {
       console.error('Error computing fullProcessedWeekMap:', err);
       return {};
     }
-  }, [coachingProfile, coachingProfiles, homeworks, selectedStudent, curData, studentSubmissions, studentSolvedSet, books, bookTests, schedules, studyAssignments, studyPlans, weekInfo, todayDayKey, weekOffset]);
+  }, [coachingProfile, coachingProfiles, homeworks, studentHomeworks, selectedStudent, curData, studentSubmissions, studentSolvedSet, books, bookTests, schedules, studyAssignments, studyPlans, weekInfo, todayDayKey, weekOffset]);
 
   const dayProgramInfo = useMemo(() => {
     return fullProcessedWeekMap[activeDayKey] || {
@@ -2584,11 +2637,7 @@ export default function StudentDashboard() {
     });
 
     // 2. ATANMIŞ KİTAP ÖDEVLERİNDEN (hw.testDueDates) VE ÖDEVLERDEN TARİHİ GEÇMİŞ TÜM ÇÖZÜLMEMİŞ TESTLER
-    const gradesList = curData?.grades || [];
-    (homeworks || []).filter(hw => {
-      if (!selectedStudent || !hw) return false;
-      return isHomeworkForStudent(hw, selectedStudent, gradesList);
-    }).forEach(hw => {
+    studentHomeworks.forEach(hw => {
       const testDates = hw.testDueDates || hw.scheduleDates || hw.test_due_dates || hw.raw_data?.testDueDates || hw.raw_data?.scheduleDates || {};
       const hasTestDueDates = typeof testDates === 'object' && Object.keys(testDates).length > 0;
       const isBookAssignment = Boolean(
@@ -2856,8 +2905,8 @@ export default function StudentDashboard() {
       });
     }
 
-    return sortItemsByBookOrder(list, books, bookTests);
-  }, [selectedStudent, fullProcessedWeekMap, todayDayKey, isTaskDismissed, isItemSolved, books, bookTests, curData, homeworks, studentSubmissions, submissions, studyAssignments, studyPlans, coachingProfile, coachingProfiles]);
+    return sortItemsByBookOrder(list, books, bookTests, getBookOrderSortMaps(books, bookTests));
+  }, [selectedStudent, fullProcessedWeekMap, todayDayKey, isTaskDismissed, isItemSolved, books, bookTests, curData, homeworks, studentHomeworks, studentSubmissions, submissions, studyAssignments, studyPlans, coachingProfile, coachingProfiles]);
 
   // ── 📱 3 AYRI ANDROID ANA EKRAN WIDGET SENKRONİZASYONU ──
   useEffect(() => {
@@ -3600,65 +3649,212 @@ export default function StudentDashboard() {
     };
   }, [selectedStudent?.id, getCoachingProfileForStudent, coachingLinks, goals, solvedQuestionsStats, activeDashboardTab]);
 
+  const greetingText = useMemo(() => {
+    const hr = new Date().getHours();
+    if (hr < 12) return 'Günaydın';
+    if (hr < 18) return 'İyi Günler';
+    if (hr < 22) return 'İyi Akşamlar';
+    return 'İyi Geceler';
+  }, []);
+
+  const activeQuote = DASHBOARD_QUOTES[dashQuoteIdx % DASHBOARD_QUOTES.length];
+  const nextMeetingCount = Array.isArray(studentMeetings) ? studentMeetings.length : 0;
+
   return (
     <SmartPullToRefresh onRefresh={handleDashboardRefresh}>
       <div className="student-dashboard-page" style={{ paddingBottom: 'calc(58px + env(safe-area-inset-bottom, 0px) + 0.85rem)' }}>
-      {/* ── Teacher Selector (if teacher previewing a student) ── */}
+      {/* ── Teacher Preview Selector Bar (if teacher/admin previewing a student) ── */}
       {currentUser?.role !== 'student' && studentMembers.length > 1 && (
-        <div style={{ maxWidth: 1440, margin: '0.65rem auto 0.35rem', padding: isMobile ? '0 0.75rem 0.5rem' : '0 clamp(1rem, 2vw, 2.5rem) 0.5rem', display: 'flex', alignItems: 'center', gap: 8, position: 'relative', zIndex: 10, width: '100%', boxSizing: 'border-box' }}>
-          <span style={{ fontSize: '0.74rem', fontWeight: 800, color: isDark ? '#fde68a' : '#4f46e5', whiteSpace: 'nowrap' }}>👁️ Önizlenen Öğrenci:</span>
-          <select
-            value={selectedStudent?.id || ''}
-            onChange={e => {
-              const s = studentMembers.find(st => String(st.id) === String(e.target.value));
-              if (s) {
-                setSelectedStudent(s);
-                try { localStorage.setItem('etest_selected_student_id', s.id); } catch {}
-              }
-            }}
-            style={{ background: isDark ? 'rgba(15,23,42,0.95)' : '#ffffff', color: isDark ? 'white' : '#0f172a', border: isDark ? '1px solid rgba(255,255,255,0.25)' : '1px solid #cbd5e1', borderRadius: 10, padding: '0.35rem 0.65rem', fontSize: '0.76rem', fontWeight: 700, flex: 1, minWidth: 0 }}
-          >
-            {studentMembers.map(s => <option key={s.id} value={s.id}>{s.name} ({s.className || 'Sınıf'})</option>)}
-          </select>
+        <div style={{ maxWidth: 1440, margin: '0.55rem auto 0.25rem', padding: isMobile ? '0 0.75rem 0.35rem' : '0 clamp(1rem, 2vw, 2.5rem) 0.35rem', position: 'relative', zIndex: 10, width: '100%', boxSizing: 'border-box' }}>
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '0.45rem 0.85rem',
+            borderRadius: 14,
+            background: isDark ? 'rgba(22, 26, 46, 0.88)' : 'rgba(255, 255, 255, 0.92)',
+            border: isDark ? '1px solid rgba(99, 102, 241, 0.25)' : '1px solid #e2e8f0',
+            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.05)'
+          }}>
+            <span style={{ fontSize: '0.74rem', fontWeight: 900, color: isDark ? '#fde68a' : '#4f46e5', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Eye size={14} /> Önizlenen Öğrenci:
+            </span>
+            <select
+              value={selectedStudent?.id || ''}
+              onChange={e => {
+                const s = studentMembers.find(st => String(st.id) === String(e.target.value));
+                if (s) {
+                  setSelectedStudent(s);
+                  try { localStorage.setItem('etest_selected_student_id', s.id); } catch {}
+                }
+              }}
+              style={{
+                background: isDark ? 'rgba(15, 23, 42, 0.95)' : '#f8fafc',
+                color: isDark ? '#ffffff' : '#0f172a',
+                border: isDark ? '1px solid rgba(255,255,255,0.18)' : '1px solid #cbd5e1',
+                borderRadius: 10,
+                padding: '0.35rem 0.7rem',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                flex: 1,
+                minWidth: 0,
+                outline: 'none'
+              }}
+            >
+              {studentMembers.map(s => <option key={s.id} value={s.id}>{s.name} ({s.className || 'Sınıf'})</option>)}
+            </select>
+          </div>
         </div>
       )}
 
       {/* ══════════════════════════════════════════════════════
-          EDUQUEST HERO STATUS HUD & COMMAND DECK (MODERN SAAS)
+          NEXT-GEN EDUQUEST HERO COMMAND DECK & TELEMETRY HUD
       ══════════════════════════════════════════════════════ */}
-      <div style={{
-        background: isDark
-          ? "linear-gradient(180deg, rgba(11, 15, 25, 0.72) 0%, rgba(15, 23, 42, 0.88) 100%), url('/assets/dashboard/hero_banner_student.webp') no-repeat center 28% / cover"
-          : "linear-gradient(180deg, rgba(15, 23, 42, 0.04) 0%, rgba(15, 23, 42, 0.22) 100%), url('/assets/dashboard/hero_banner_student.webp') no-repeat center 28% / cover",
-        position: 'relative',
-        overflow: 'hidden',
-        width: '100%',
-        boxSizing: 'border-box',
-        minHeight: isMobile ? 320 : 'clamp(380px, 30vw, 440px)',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        paddingTop: isMobile ? '1rem' : '1.75rem',
-        paddingBottom: isMobile ? '1rem' : '1.5rem',
-        borderBottom: isDark ? '1px solid rgba(99, 102, 241, 0.25)' : '1px solid rgba(0,0,0,0.06)',
-        boxShadow: '0 8px 30px rgba(99, 102, 241, 0.08)',
-        imageRendering: '-webkit-optimize-contrast'
-      }}>
+      <div
+        className="sd-hero-hud"
+        style={{
+          background: isDark
+            ? "linear-gradient(180deg, rgba(11, 15, 25, 0.76) 0%, rgba(15, 23, 42, 0.92) 100%), url('/assets/dashboard/hero_banner_student.webp') no-repeat center 28% / cover"
+            : "linear-gradient(180deg, rgba(15, 23, 42, 0.14) 0%, rgba(15, 23, 42, 0.44) 100%), url('/assets/dashboard/hero_banner_student.webp') no-repeat center 28% / cover",
+          position: 'relative',
+          overflow: 'hidden',
+          width: '100%',
+          boxSizing: 'border-box',
+          minHeight: isMobile ? 335 : 'clamp(365px, 28vw, 430px)',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          paddingTop: isMobile ? '0.9rem' : '1.45rem',
+          paddingBottom: isMobile ? '0.95rem' : '1.35rem',
+          borderBottom: isDark ? '1px solid rgba(99, 102, 241, 0.28)' : '1px solid rgba(0, 0, 0, 0.08)',
+          boxShadow: '0 10px 35px rgba(15, 23, 42, 0.18)',
+          imageRendering: '-webkit-optimize-contrast'
+        }}
+      >
         {/* Subtle decorative glow effects */}
-        <div style={{ position:'absolute', top: -70, right: isMobile ? -50 : 60, width: isMobile ? 220 : 360, height: isMobile ? 220 : 360, borderRadius:'50%', background:'radial-gradient(circle, rgba(168,85,247,0.12) 0%, transparent 68%)', pointerEvents:'none' }} />
-        <div style={{ position:'absolute', bottom: -50, left: '10%', width: 240, height: 240, borderRadius:'50%', background:'radial-gradient(circle, rgba(6,182,212,0.10) 0%, transparent 65%)', pointerEvents:'none' }} />
-        <div style={{ position:'absolute', top: 0, left: 0, right: 0, height: 3, background: 'linear-gradient(90deg, #6366f1 0%, #a855f7 35%, #06b6d4 70%, #f59e0b 100%)', pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', top: -70, right: isMobile ? -50 : 60, width: isMobile ? 200 : 340, height: isMobile ? 200 : 340, borderRadius: '50%', background: 'radial-gradient(circle, rgba(168,85,247,0.16) 0%, transparent 68%)', pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', bottom: -50, left: '8%', width: 240, height: 240, borderRadius: '50%', background: 'radial-gradient(circle, rgba(6,182,212,0.12) 0%, transparent 65%)', pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3.5, background: 'linear-gradient(90deg, #6366f1 0%, #a855f7 35%, #06b6d4 70%, #f59e0b 100%)', pointerEvents: 'none' }} />
+
+        {/* ── Top Status & Motivation Ribbon ── */}
+        <div style={{
+          maxWidth: 1440,
+          margin: '0 auto',
+          padding: isMobile ? '0 0.75rem 0.55rem' : '0 clamp(1rem, 2vw, 2.5rem) 0.75rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 8,
+          position: 'relative',
+          zIndex: 2,
+          width: '100%',
+          boxSizing: 'border-box'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <span style={{
+              background: 'rgba(15, 23, 42, 0.55)',
+              border: '1px solid rgba(255, 255, 255, 0.2)',
+              borderRadius: 99,
+              padding: '3px 10px',
+              fontSize: isMobile ? '0.64rem' : '0.72rem',
+              fontWeight: 800,
+              color: '#e2e8f0',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              textTransform: 'capitalize'
+            }}>
+              <Calendar size={12} color="#67e8f9" />
+              <span>{todayStr}</span>
+            </span>
+
+            {gradeLabel && (
+              <span style={{
+                background: 'rgba(99, 102, 241, 0.35)',
+                border: '1px solid rgba(129, 140, 248, 0.45)',
+                borderRadius: 99,
+                padding: '3px 10px',
+                fontSize: isMobile ? '0.64rem' : '0.72rem',
+                fontWeight: 900,
+                color: '#ffffff',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4
+              }}>
+                <GraduationCap size={12} />
+                <span>{gradeLabel}</span>
+              </span>
+            )}
+
+            {(coachingNote || nextMeetingCount > 0) && (
+              <button
+                type="button"
+                onClick={() => navigate('/my-coaching')}
+                className="sd-quick-pill"
+                style={{
+                  background: 'rgba(245, 158, 11, 0.28)',
+                  border: '1px solid rgba(251, 191, 36, 0.5)',
+                  borderRadius: 99,
+                  padding: '3px 10px',
+                  fontSize: isMobile ? '0.64rem' : '0.72rem',
+                  fontWeight: 900,
+                  color: '#fde68a',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4
+                }}
+                title="Koçluk Notunu ve Görüşmeleri Aç"
+              >
+                <Sparkles size={12} />
+                <span>{nextMeetingCount > 0 ? `${nextMeetingCount} Koç Görüşmesi` : 'Koç Notu Var'}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Interactive Quote Pill (Desktop & Tablet) */}
+          {!isMobile && (
+            <button
+              type="button"
+              onClick={() => setDashQuoteIdx(prev => (prev + 1) % DASHBOARD_QUOTES.length)}
+              className="sd-quick-pill"
+              style={{
+                background: 'rgba(15, 23, 42, 0.5)',
+                border: '1px solid rgba(255, 255, 255, 0.18)',
+                borderRadius: 99,
+                padding: '4px 12px',
+                fontSize: '0.72rem',
+                fontWeight: 700,
+                color: '#f8fafc',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                maxWidth: 520,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis'
+              }}
+              title="Yeni motivasyon sözü görmek için tıkla"
+            >
+              <span>{activeQuote.emoji}</span>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>"{activeQuote.quote}"</span>
+              <span style={{ color: '#a5b4fc', fontWeight: 900, fontSize: '0.66rem' }}>— {activeQuote.author}</span>
+            </button>
+          )}
+        </div>
 
         {/* ── Player HUD Main Row ── */}
         <div style={{
           maxWidth: 1440,
           margin: '0 auto',
-          padding: isMobile ? '0.85rem 0.75rem 0.75rem' : '1.45rem clamp(1rem, 2vw, 2.5rem) 1.15rem',
+          padding: isMobile ? '0.45rem 0.75rem 0.65rem' : '0.65rem clamp(1rem, 2vw, 2.5rem) 0.95rem',
           display: 'flex',
           flexDirection: isMobile ? 'column' : 'row',
           alignItems: isMobile ? 'stretch' : 'center',
           justifyContent: 'space-between',
-          gap: isMobile ? '0.75rem' : '1.6rem',
+          gap: isMobile ? '0.75rem' : '1.5rem',
           position: 'relative',
           zIndex: 1,
           width: '100%',
@@ -3670,42 +3866,43 @@ export default function StudentDashboard() {
             {/* Interactive Player Avatar Frame */}
             <div
               onClick={() => setIsGamificationModalOpen(true)}
+              className="sd-quick-pill"
               style={{
                 position: 'relative',
                 flexShrink: 0,
-                width: isMobile ? 52 : 64,
-                height: isMobile ? 52 : 64,
+                width: isMobile ? 54 : 68,
+                height: isMobile ? 54 : 68,
                 borderRadius: '50%',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                transition: 'transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
                 background: studentRank.bgGradient || `linear-gradient(145deg, ${avatarColor}cc 0%, ${avatarColor} 100%)`,
-                boxShadow: '0 4px 14px rgba(0,0,0,0.25)',
+                border: '2.5px solid rgba(255, 255, 255, 0.75)',
+                boxShadow: '0 6px 20px rgba(0,0,0,0.35)',
                 userSelect: 'none'
               }}
-              title={`Rütbe: ${studentRank.title} (SV ${studentRank.level}) • XP: ${studentRank.inTierXp || 0}/${studentRank.tierSpan || 150} • Rozetleri Aç`}
+              title={`Rütbe: ${studentRank.title} (SV ${studentRank.level}) • Sonraki: ${studentRank.nextTierTitle || 'Zirve'} • Rozetleri Aç`}
             >
-              <span style={{ fontSize: isMobile ? '1.45rem' : '1.85rem' }}>{studentRank.icon || '🛡️'}</span>
+              <span style={{ fontSize: isMobile ? '1.5rem' : '1.95rem' }}>{studentRank.icon || '🛡️'}</span>
 
               {/* Level Badge at Bottom-Right */}
               <div
                 style={{
                   position: 'absolute',
-                  bottom: -3,
-                  right: -3,
+                  bottom: -4,
+                  right: -4,
                   zIndex: 5,
                   background: 'linear-gradient(135deg, #4f46e5, #7c3aed)',
                   color: '#ffffff',
                   border: '2px solid #ffffff',
                   borderRadius: 99,
-                  padding: isMobile ? '1px 5px' : '2px 8px',
+                  padding: isMobile ? '1px 6px' : '2px 8px',
                   fontSize: isMobile ? '0.58rem' : '0.68rem',
                   fontWeight: 900,
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.35)',
                   whiteSpace: 'nowrap',
-                  lineHeight: 1.1,
+                  lineHeight: 1.15,
                   letterSpacing: '0.04em'
                 }}
               >
@@ -3714,7 +3911,7 @@ export default function StudentDashboard() {
             </div>
 
             {/* Character Info & Sleek XP Bar */}
-            <div style={{ minWidth: 0, flex: 1, maxWidth: 440 }}>
+            <div style={{ minWidth: 0, flex: 1, maxWidth: 480 }}>
               <div style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -3723,34 +3920,37 @@ export default function StudentDashboard() {
                 marginBottom: 4,
                 flexWrap: 'nowrap'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                   <h1 style={{
-                    fontSize: isMobile ? '1.15rem' : '1.5rem',
+                    fontSize: isMobile ? '1.15rem' : '1.55rem',
                     fontWeight: 900,
                     color: '#ffffff',
                     margin: 0,
                     lineHeight: 1.2,
                     letterSpacing: '-0.02em',
-                    textShadow: '0 2px 10px rgba(0,0,0,0.4)',
+                    textShadow: '0 2px 12px rgba(0,0,0,0.45)',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap'
                   }}>
-                    Günaydın, {selectedStudent?.name || 'Öğrenci'} 👋
+                    {greetingText}, {selectedStudent?.name || 'Öğrenci'} 👋
                   </h1>
 
-                  <span style={{
-                    background: 'rgba(15, 23, 42, 0.45)',
-                    backdropFilter: 'blur(8px)',
-                    border: '1px solid rgba(255, 255, 255, 0.25)',
-                    color: '#ffffff',
-                    padding: '2px 7px',
-                    borderRadius: 99,
-                    fontSize: isMobile ? '0.58rem' : '0.68rem',
-                    fontWeight: 900,
-                    whiteSpace: 'nowrap',
-                    display: 'inline-block'
-                  }}>
+                  <span
+                    onClick={() => setIsGamificationModalOpen(true)}
+                    style={{
+                      background: 'rgba(15, 23, 42, 0.55)',
+                      border: '1px solid rgba(255, 255, 255, 0.25)',
+                      color: '#ffffff',
+                      padding: '2px 8px',
+                      borderRadius: 99,
+                      fontSize: isMobile ? '0.6rem' : '0.7rem',
+                      fontWeight: 900,
+                      whiteSpace: 'nowrap',
+                      display: 'inline-block',
+                      cursor: 'pointer'
+                    }}
+                  >
                     🌟 {studentRank.title}
                   </span>
                 </div>
@@ -3758,12 +3958,12 @@ export default function StudentDashboard() {
                 <span
                   onClick={() => setIsGamificationModalOpen(true)}
                   style={{
-                    fontSize: isMobile ? '0.66rem' : '0.74rem',
+                    fontSize: isMobile ? '0.66rem' : '0.76rem',
                     fontWeight: 900,
                     color: '#67e8f9',
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
-                    textShadow: '0 1px 4px rgba(0,0,0,0.3)'
+                    textShadow: '0 1px 4px rgba(0,0,0,0.35)'
                   }}
                   title="Rozet ve Seviye Ayrıntılarını Gör"
                 >
@@ -3774,12 +3974,21 @@ export default function StudentDashboard() {
               {/* Subtitle */}
               <div style={{
                 fontSize: isMobile ? '0.7rem' : '0.8rem',
-                fontWeight: 600,
+                fontWeight: 650,
                 color: 'rgba(255, 255, 255, 0.92)',
-                textShadow: '0 1px 4px rgba(0,0,0,0.3)',
-                marginBottom: 6
+                textShadow: '0 1px 4px rgba(0,0,0,0.35)',
+                marginBottom: 6,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                flexWrap: 'wrap'
               }}>
-                Bugün daha başarılı olmak için harika bir gün!
+                <span>Bugün hedeflerine bir adım daha yaklaş!</span>
+                {studentRank.nextTierTitle && !isMobile && (
+                  <span style={{ fontSize: '0.68rem', color: '#c7d2fe', fontWeight: 800 }}>
+                    • Sonraki Rütbe: {studentRank.nextTierTitle}
+                  </span>
+                )}
               </div>
 
               {/* Sleek XP Progress Bar */}
@@ -3788,144 +3997,223 @@ export default function StudentDashboard() {
                 style={{
                   cursor: 'pointer',
                   width: '100%',
-                  background: 'rgba(15, 23, 42, 0.45)',
+                  background: 'rgba(15, 23, 42, 0.52)',
                   borderRadius: 999,
                   height: isMobile ? 8 : 10,
                   overflow: 'hidden',
-                  border: '1px solid rgba(255, 255, 255, 0.22)',
-                  padding: 1,
+                  border: '1px solid rgba(255, 255, 255, 0.25)',
+                  padding: 1.5,
                   boxSizing: 'border-box'
                 }}
                 title={`Seviye İlerlemesi: %${studentRank.progressPercent || 0} (${studentRank.inTierXp || 0}/${studentRank.tierSpan || 150} XP)`}
               >
-                <div style={{
+                <div className="xp-bar-fill" style={{
                   height: '100%',
                   width: `${studentRank.progressPercent || 0}%`,
                   background: 'linear-gradient(90deg, #6366f1 0%, #a855f7 50%, #06b6d4 100%)',
                   borderRadius: 999,
-                  boxShadow: '0 0 10px rgba(99, 102, 241, 0.6)',
-                  transition: 'width 0.7s cubic-bezier(0.34, 1.56, 0.64, 1)'
+                  boxShadow: '0 0 12px rgba(99, 102, 241, 0.65)'
                 }} />
               </div>
             </div>
           </div>
 
-          {/* SAĞ: Status Pills & Odaklan Action */}
-          <div style={{
-            display: isMobile ? 'grid' : 'flex',
-            gridTemplateColumns: isMobile ? 'repeat(4, minmax(0, 1fr))' : undefined,
-            alignItems: 'center',
-            gap: isMobile ? 5 : 8,
-            width: isMobile ? '100%' : 'auto',
-            justifyContent: isMobile ? 'stretch' : 'flex-end',
-            flexShrink: 0
-          }}>
-            {/* Günlük Seri (Streak) Pill */}
-            <div
-              style={{
-                background: 'rgba(15, 23, 42, 0.45)',
-                backdropFilter: 'blur(8px)',
-                border: '1px solid rgba(255, 255, 255, 0.25)',
-                borderRadius: isMobile ? 12 : 16,
-                padding: isMobile ? '0.4rem 0.25rem' : '0.45rem 0.85rem',
-                fontSize: isMobile ? '0.72rem' : '0.8rem',
-                fontWeight: 900,
-                color: '#fb923c',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 4,
-                boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
-                whiteSpace: 'nowrap'
-              }}
-              title="Kesintisiz Çalışma Serisi!"
-            >
-              <Flame size={isMobile ? 13 : 16} style={{ color: '#f97316' }} />
-              <span>{studentStreak > 0 ? `${studentStreak}g` : '8g'}</span>
+          {/* SAĞ: Status Pills & Quick Actions */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: isMobile ? 'stretch' : 'flex-end', gap: 7, flexShrink: 0 }}>
+            <div style={{
+              display: isMobile ? 'grid' : 'flex',
+              gridTemplateColumns: isMobile ? 'repeat(4, minmax(0, 1fr))' : undefined,
+              alignItems: 'center',
+              gap: isMobile ? 5 : 8,
+              width: isMobile ? '100%' : 'auto',
+              justifyContent: isMobile ? 'stretch' : 'flex-end'
+            }}>
+              {/* Günlük Seri (Streak) Pill */}
+              <div
+                onClick={() => setIsGamificationModalOpen(true)}
+                className="sd-quick-pill"
+                style={{
+                  background: 'rgba(15, 23, 42, 0.55)',
+                  border: '1px solid rgba(251, 146, 60, 0.45)',
+                  borderRadius: isMobile ? 12 : 14,
+                  padding: isMobile ? '0.42rem 0.25rem' : '0.48rem 0.85rem',
+                  fontSize: isMobile ? '0.72rem' : '0.82rem',
+                  fontWeight: 900,
+                  color: '#fb923c',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 4,
+                  boxShadow: '0 2px 10px rgba(0,0,0,0.22)',
+                  whiteSpace: 'nowrap',
+                  cursor: 'pointer'
+                }}
+                title="Kesintisiz Çalışma Serisi!"
+              >
+                <Flame size={isMobile ? 13 : 16} style={{ color: '#f97316' }} />
+                <span>{studentStreak}g</span>
+              </div>
+
+              {/* Altın / XP Puanı Pill */}
+              <div
+                onClick={() => setIsGamificationModalOpen(true)}
+                className="sd-quick-pill"
+                style={{
+                  background: 'rgba(15, 23, 42, 0.55)',
+                  border: '1px solid rgba(251, 191, 36, 0.45)',
+                  borderRadius: isMobile ? 12 : 14,
+                  padding: isMobile ? '0.42rem 0.25rem' : '0.48rem 0.85rem',
+                  fontSize: isMobile ? '0.72rem' : '0.82rem',
+                  fontWeight: 900,
+                  color: '#fbbf24',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 4,
+                  boxShadow: '0 2px 10px rgba(0,0,0,0.22)',
+                  whiteSpace: 'nowrap',
+                  cursor: 'pointer'
+                }}
+                title="Kazanılan Toplam Puan & XP"
+              >
+                <span>🪙</span>
+                <span>{(studentRank.totalXp || 0).toLocaleString('tr-TR')}</span>
+              </div>
+
+              {/* Başarı Oranı Pill */}
+              <button
+                type="button"
+                onClick={() => navigate('/student/results')}
+                className="sd-quick-pill"
+                style={{
+                  background: 'rgba(15, 23, 42, 0.55)',
+                  border: '1px solid rgba(165, 180, 252, 0.45)',
+                  borderRadius: isMobile ? 12 : 14,
+                  padding: isMobile ? '0.42rem 0.25rem' : '0.48rem 0.85rem',
+                  fontSize: isMobile ? '0.72rem' : '0.82rem',
+                  fontWeight: 900,
+                  color: '#a5b4fc',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 4,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  boxShadow: '0 2px 10px rgba(0,0,0,0.22)'
+                }}
+                title="Sınav ve Ödev Başarı Raporunu Aç"
+              >
+                <span>⭐</span>
+                <span>%{overallSuccessRate}</span>
+              </button>
+
+              {/* Pomodoro Odaklanma / Çalışma Odası Button */}
+              <button
+                type="button"
+                onClick={() => navigate('/study-room')}
+                className="sd-quick-pill"
+                style={{
+                  background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+                  border: 'none',
+                  borderRadius: isMobile ? 12 : 14,
+                  padding: isMobile ? '0.44rem 0.25rem' : '0.5rem 1.05rem',
+                  fontSize: isMobile ? '0.72rem' : '0.82rem',
+                  fontWeight: 900,
+                  color: '#ffffff',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 5,
+                  cursor: 'pointer',
+                  boxShadow: '0 4px 16px rgba(99, 102, 241, 0.45)',
+                  whiteSpace: 'nowrap'
+                }}
+                title="Çalışma Odasını Başlat"
+              >
+                <Headphones size={isMobile ? 13 : 15} />
+                <span>Odaklan</span>
+              </button>
             </div>
 
-            {/* Altın / XP Puanı Pill */}
-            <div
-              onClick={() => setIsGamificationModalOpen(true)}
-              style={{
-                background: 'rgba(15, 23, 42, 0.45)',
-                backdropFilter: 'blur(8px)',
-                border: '1px solid rgba(255, 255, 255, 0.25)',
-                borderRadius: isMobile ? 12 : 16,
-                padding: isMobile ? '0.4rem 0.25rem' : '0.45rem 0.85rem',
-                fontSize: isMobile ? '0.72rem' : '0.8rem',
-                fontWeight: 900,
-                color: '#fbbf24',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 4,
-                boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
-                whiteSpace: 'nowrap',
-                cursor: 'pointer'
-              }}
-              title="Kazanılan Toplam Puan & XP"
-            >
-              <span>🪙</span>
-              <span>{(studentRank.totalXp || 0).toLocaleString('tr-TR')}</span>
+            {/* Secondary Quick Command Strip: Sade Odak Modu + Hızlı Görev + Manuel Test */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: isMobile ? 'center' : 'flex-end',
+              gap: 6,
+              flexWrap: 'wrap'
+            }}>
+              <button
+                type="button"
+                onClick={handleOpenAddTask}
+                className="sd-quick-pill"
+                style={{
+                  background: 'rgba(16, 185, 129, 0.25)',
+                  border: '1px solid rgba(52, 211, 153, 0.5)',
+                  borderRadius: 99,
+                  padding: '3px 10px',
+                  fontSize: isMobile ? '0.64rem' : '0.7rem',
+                  fontWeight: 800,
+                  color: '#a7f3d0',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4
+                }}
+              >
+                <Plus size={12} strokeWidth={3} />
+                <span>Görev Ekle</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenManualModal}
+                className="sd-quick-pill"
+                style={{
+                  background: 'rgba(15, 23, 42, 0.52)',
+                  border: '1px solid rgba(255, 255, 255, 0.22)',
+                  borderRadius: 99,
+                  padding: '3px 10px',
+                  fontSize: isMobile ? '0.64rem' : '0.7rem',
+                  fontWeight: 800,
+                  color: '#e2e8f0',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4
+                }}
+              >
+                <ClipboardCheck size={12} color="#38bdf8" />
+                <span>Manuel Test Ekle</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleFocusMode}
+                className="sd-quick-pill"
+                style={{
+                  background: focusModeOnly ? 'rgba(99, 102, 241, 0.45)' : 'rgba(15, 23, 42, 0.52)',
+                  border: focusModeOnly ? '1px solid #818cf8' : '1px solid rgba(255, 255, 255, 0.22)',
+                  borderRadius: 99,
+                  padding: '3px 10px',
+                  fontSize: isMobile ? '0.64rem' : '0.7rem',
+                  fontWeight: 800,
+                  color: focusModeOnly ? '#ffffff' : '#cbd5e1',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4
+                }}
+                title="Sadece günlük görevlere odaklanmak için diğer bölümleri gizle/göster"
+              >
+                <Target size={12} color={focusModeOnly ? '#ffffff' : '#fbbf24'} />
+                <span>{focusModeOnly ? 'Sade Odak: Açık' : 'Sade Odak Modu'}</span>
+              </button>
             </div>
-
-            {/* Başarı Oranı Pill */}
-            <button
-              type="button"
-              onClick={() => navigate('/student/results')}
-              style={{
-                background: 'rgba(15, 23, 42, 0.45)',
-                backdropFilter: 'blur(8px)',
-                border: '1px solid rgba(255, 255, 255, 0.25)',
-                borderRadius: isMobile ? 12 : 16,
-                padding: isMobile ? '0.4rem 0.25rem' : '0.45rem 0.85rem',
-                fontSize: isMobile ? '0.72rem' : '0.8rem',
-                fontWeight: 900,
-                color: '#a5b4fc',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 4,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
-              }}
-              title="Sınav ve Ödev Başarı Raporunu Aç"
-            >
-              <span>⭐</span>
-              <span>%{overallSuccessRate}</span>
-            </button>
-
-            {/* Pomodoro Odaklanma / Çalışma Odası Button */}
-            <button
-              type="button"
-              onClick={() => navigate('/study-room')}
-              style={{
-                background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-                border: 'none',
-                borderRadius: isMobile ? 12 : 16,
-                padding: isMobile ? '0.4rem 0.25rem' : '0.5rem 1rem',
-                fontSize: isMobile ? '0.72rem' : '0.8rem',
-                fontWeight: 900,
-                color: '#ffffff',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 5,
-                cursor: 'pointer',
-                boxShadow: '0 4px 16px rgba(99, 102, 241, 0.4)',
-                whiteSpace: 'nowrap'
-              }}
-              title="Çalışma Odasını Başlat"
-            >
-              <Headphones size={isMobile ? 13 : 15} />
-              <span>Odaklan</span>
-            </button>
           </div>
         </div>
 
-        {/* ── Glass KPI Resources Dock (Görsel Üzerine Şeffaf & Kompakt Yerleşim) ── */}
+        {/* ── Glass KPI Telemetry Dock (Görsel Üzerine Şeffaf & Kompakt Yerleşim) ── */}
         <div style={{
           maxWidth: 1440,
           margin: '0 auto',
@@ -3934,12 +4222,12 @@ export default function StudentDashboard() {
           boxSizing: 'border-box',
           position: 'relative',
           zIndex: 2,
-          marginTop: isMobile ? '1rem' : '1.5rem'
+          marginTop: isMobile ? '0.5rem' : '0.9rem'
         }}>
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
-            gap: isMobile ? '0.3rem' : '0.65rem',
+            gap: isMobile ? '0.35rem' : '0.7rem',
             width: '100%',
             boxSizing: 'border-box'
           }}>
@@ -3949,10 +4237,10 @@ export default function StudentDashboard() {
                 label: 'TOPLAM',
                 shortLabel: 'TOPLAM',
                 value: taskStats.totalCount,
-                badge: 'Tümü',
+                badge: 'Plan',
                 Icon: ClipboardList,
                 accent: '#818cf8',
-                accentBg: 'rgba(99, 102, 241, 0.25)',
+                accentBg: 'rgba(99, 102, 241, 0.28)',
                 action: () => handleTabChange('tasks')
               },
               {
@@ -3963,7 +4251,7 @@ export default function StudentDashboard() {
                 badge: taskStats.pendingCount === 0 ? 'Sıfır ✨' : 'Aktif',
                 Icon: Clock,
                 accent: '#fbbf24',
-                accentBg: 'rgba(245, 158, 11, 0.25)',
+                accentBg: 'rgba(245, 158, 11, 0.28)',
                 action: () => handleTabChange('tasks')
               },
               {
@@ -3974,7 +4262,7 @@ export default function StudentDashboard() {
                 badge: Math.max(taskStats.overdueCount, catchUpTasks.length) === 0 ? 'Yok 🎉' : 'Telafi',
                 Icon: Flame,
                 accent: '#f87171',
-                accentBg: 'rgba(239, 68, 68, 0.25)',
+                accentBg: 'rgba(239, 68, 68, 0.28)',
                 action: () => handleTabChange('remedial')
               },
               {
@@ -3985,7 +4273,7 @@ export default function StudentDashboard() {
                 badge: `%${taskStats.totalCount > 0 ? Math.round((taskStats.completedCount / taskStats.totalCount) * 100) : 0}`,
                 Icon: CheckCircle2,
                 accent: '#34d399',
-                accentBg: 'rgba(16, 185, 129, 0.25)',
+                accentBg: 'rgba(16, 185, 129, 0.28)',
                 action: () => navigate('/student/results')
               },
               {
@@ -3993,10 +4281,10 @@ export default function StudentDashboard() {
                 label: 'BAŞARI',
                 shortLabel: 'BAŞARI',
                 value: `%${overallSuccessRate}`,
-                badge: overallSuccessRate >= 80 ? 'Harika' : (overallSuccessRate >= 60 ? 'İyi' : 'Normal'),
+                badge: overallSuccessRate >= 80 ? 'Harika' : (overallSuccessRate >= 60 ? 'İyi' : 'Gelişim'),
                 Icon: Award,
                 accent: '#c084fc',
-                accentBg: 'rgba(168, 85, 247, 0.25)',
+                accentBg: 'rgba(168, 85, 247, 0.28)',
                 action: () => navigate('/student/results')
               }
             ].map((kpi) => {
@@ -4005,88 +4293,98 @@ export default function StudentDashboard() {
                 <div
                   key={kpi.label}
                   onClick={kpi.action}
+                  className="sd-glass-kpi"
                   style={{
-                    background: 'rgba(15, 23, 42, 0.52)',
-                    backdropFilter: 'blur(16px)',
-                    WebkitBackdropFilter: 'blur(16px)',
+                    background: 'rgba(15, 23, 42, 0.56)',
+                    backdropFilter: isMobile ? 'blur(10px)' : 'blur(14px)',
+                    WebkitBackdropFilter: isMobile ? 'blur(10px)' : 'blur(14px)',
                     border: '1px solid rgba(255, 255, 255, 0.22)',
                     borderTop: `2.5px solid ${kpi.accent}`,
                     borderRadius: isMobile ? 12 : 16,
-                    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.25)',
-                    padding: isMobile ? '0.45rem 0.2rem' : '0.65rem 0.85rem',
-                    minHeight: isMobile ? 54 : 64,
+                    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.22)',
+                    padding: isMobile ? '0.45rem 0.2rem' : '0.68rem 0.9rem',
+                    minHeight: isMobile ? 54 : 66,
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: isMobile ? 'column' : 'row',
                     alignItems: 'center',
-                    justifyContent: isMobile ? 'center' : 'flex-start',
+                    justifyContent: isMobile ? 'center' : 'space-between',
                     gap: isMobile ? 2 : 10,
-                    transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
                     userSelect: 'none'
                   }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                    e.currentTarget.style.background = 'rgba(15, 23, 42, 0.68)';
-                    e.currentTarget.style.borderColor = `${kpi.accent}aa`;
-                    e.currentTarget.style.boxShadow = '0 12px 28px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.4)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = 'translateY(0)';
-                    e.currentTarget.style.background = 'rgba(15, 23, 42, 0.52)';
-                    e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.22)';
-                    e.currentTarget.style.boxShadow = '0 8px 24px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.25)';
-                  }}
                 >
-                  {/* Icon Frame */}
                   <div style={{
-                    width: isMobile ? 22 : 30,
-                    height: isMobile ? 22 : 30,
-                    borderRadius: isMobile ? 7 : 9,
-                    background: kpi.accentBg,
-                    border: `1px solid ${kpi.accent}45`,
                     display: 'flex',
+                    flexDirection: isMobile ? 'column' : 'row',
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    color: kpi.accent,
-                    flexShrink: 0
+                    gap: isMobile ? 2 : 10,
+                    minWidth: 0
                   }}>
-                    <KpiIcon size={isMobile ? 12 : 15} strokeWidth={2.4} />
+                    {/* Icon Frame */}
+                    <div style={{
+                      width: isMobile ? 22 : 32,
+                      height: isMobile ? 22 : 32,
+                      borderRadius: isMobile ? 7 : 10,
+                      background: kpi.accentBg,
+                      border: `1px solid ${kpi.accent}45`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: kpi.accent,
+                      flexShrink: 0
+                    }}>
+                      <KpiIcon size={isMobile ? 12 : 16} strokeWidth={2.4} />
+                    </div>
+
+                    {/* Text Container: Value & Label */}
+                    <div style={{
+                      minWidth: 0,
+                      textAlign: isMobile ? 'center' : 'left'
+                    }}>
+                      <div style={{
+                        fontSize: isMobile ? '0.98rem' : '1.28rem',
+                        fontWeight: 900,
+                        color: '#ffffff',
+                        lineHeight: 1.1,
+                        letterSpacing: '-0.02em',
+                        textShadow: '0 1px 4px rgba(0,0,0,0.4)',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        fontFamily: "'Outfit', sans-serif"
+                      }}>
+                        {kpi.value}
+                      </div>
+                      <div style={{
+                        fontSize: isMobile ? '0.52rem' : '0.64rem',
+                        fontWeight: 800,
+                        color: 'rgba(255, 255, 255, 0.85)',
+                        letterSpacing: '0.04em',
+                        textTransform: 'uppercase',
+                        marginTop: 1,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        textShadow: '0 1px 2px rgba(0,0,0,0.4)'
+                      }}>
+                        {isMobile ? kpi.shortLabel : kpi.label}
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Text Container: Value & Label */}
-                  <div style={{
-                    minWidth: 0,
-                    flex: 1,
-                    textAlign: isMobile ? 'center' : 'left'
-                  }}>
-                    <div style={{
-                      fontSize: isMobile ? '0.98rem' : '1.25rem',
+                  {!isMobile && (
+                    <span style={{
+                      fontSize: '0.62rem',
                       fontWeight: 900,
-                      color: '#ffffff',
-                      lineHeight: 1.1,
-                      letterSpacing: '-0.02em',
-                      textShadow: '0 1px 4px rgba(0,0,0,0.4)',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis'
+                      color: kpi.accent,
+                      background: kpi.accentBg,
+                      padding: '2px 7px',
+                      borderRadius: 99,
+                      whiteSpace: 'nowrap'
                     }}>
-                      {kpi.value}
-                    </div>
-                    <div style={{
-                      fontSize: isMobile ? '0.52rem' : '0.62rem',
-                      fontWeight: 800,
-                      color: 'rgba(255, 255, 255, 0.85)',
-                      letterSpacing: '0.04em',
-                      textTransform: 'uppercase',
-                      marginTop: 1,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      textShadow: '0 1px 2px rgba(0,0,0,0.4)'
-                    }}>
-                      {isMobile ? kpi.shortLabel : kpi.label}
-                    </div>
-                  </div>
+                      {kpi.badge}
+                    </span>
+                  )}
                 </div>
               );
             })}
@@ -4095,16 +4393,65 @@ export default function StudentDashboard() {
       </div>
 
       {/* ════════════════════════════════════════════
-          ANA İÇERİK — OYUN MODU & GÖREV MERKEZİ
+          ANA İÇERİK — KOKPİT KISAYOLLARI & SEKMELER
       ════════════════════════════════════════════ */}
-      <div style={{ maxWidth: 1440, margin: '0 auto', padding: isMobile ? '0.85rem 0.65rem 2rem' : '1.5rem clamp(1rem, 2.5vw, 2.5rem) 4rem', width: '100%', boxSizing: 'border-box' }}>
+      <div style={{ maxWidth: 1440, margin: '0 auto', padding: isMobile ? '0.75rem 0.65rem 2rem' : '1.25rem clamp(1rem, 2.5vw, 2.5rem) 4rem', width: '100%', boxSizing: 'border-box' }}>
 
-        {/* 🎛️ MODERN SEGMENTED TABS DOCK */}
+        {/* 🚀 HIZLI ERİŞİM KISAYOL ŞERİDİ */}
+        <div
+          className="sd-hide-scrollbar"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: isMobile ? 6 : 8,
+            overflowX: 'auto',
+            paddingBottom: isMobile ? '0.65rem' : '0.9rem',
+            width: '100%'
+          }}
+        >
+          {[
+            { label: 'Ödevlerim', icon: '📜', to: '/student/homeworks', color: '#ef4444' },
+            { label: 'Kitaplarım', icon: '📚', to: '/student/books', color: '#0284c7' },
+            { label: 'Kitap Okuma', icon: '📖', to: '/student/reading', color: '#ec4899' },
+            { label: 'Haftalık Program', icon: '📅', to: '/my-program', color: '#6366f1' },
+            { label: 'Hedeflerim', icon: '🎯', to: '/goals', color: '#f59e0b' },
+            { label: 'Sonuçlarım', icon: '📊', to: '/student/results', color: '#10b981' },
+            { label: 'Yanlış Defterim', icon: '⚠️', to: '/student/wrong-answers', color: '#f97316' }
+          ].map((sc) => (
+            <button
+              key={sc.to}
+              type="button"
+              onClick={() => navigate(sc.to)}
+              className="sd-shortcut-chip"
+              style={{
+                background: isDark ? 'rgba(22, 26, 46, 0.85)' : '#ffffff',
+                border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid #e2e8f0',
+                borderRadius: 12,
+                padding: isMobile ? '0.42rem 0.72rem' : '0.48rem 0.9rem',
+                fontSize: isMobile ? '0.72rem' : '0.78rem',
+                fontWeight: 800,
+                color: isDark ? '#e2e8f0' : '#334155',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                whiteSpace: 'nowrap',
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)'
+              }}
+            >
+              <span>{sc.icon}</span>
+              <span>{sc.label}</span>
+              <ArrowUpRight size={12} color={sc.color} style={{ opacity: 0.75 }} />
+            </button>
+          ))}
+        </div>
+
+        {/* 🎛️ ULTRA-PREMIUM SEGMENTED TABS DOCK */}
         <div style={{
           display: 'flex',
           flexDirection: 'column',
           gap: 0,
-          marginBottom: 0,
+          marginBottom: '1rem',
           width: '100%'
         }}>
           <div
@@ -4112,14 +4459,15 @@ export default function StudentDashboard() {
               width: '100%',
               display: 'grid',
               gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-              gap: isMobile ? 3 : 8,
+              gap: isMobile ? 4 : 10,
               boxSizing: 'border-box',
-              padding: isMobile ? '5px 4px' : '8px 10px',
-              borderRadius: isMobile ? '16px 16px 0 0' : '20px 20px 0 0',
-              background: isDark ? '#1a1e36' : '#ffffff',
-              border: isDark ? '1.5px solid rgba(255, 255, 255, 0.08)' : '1.5px solid #eef2f6',
-              borderBottom: 'none',
-              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)'
+              padding: isMobile ? '5px' : '8px',
+              borderRadius: isMobile ? 16 : 20,
+              background: isDark ? 'rgba(22, 26, 46, 0.9)' : '#ffffff',
+              border: isDark ? '1.5px solid rgba(255, 255, 255, 0.09)' : '1.5px solid #e2e8f0',
+              boxShadow: isDark
+                ? '0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06)'
+                : '0 6px 22px rgba(0, 0, 0, 0.04)'
             }}
           >
             {[
@@ -4127,79 +4475,75 @@ export default function StudentDashboard() {
                 id: 'tasks',
                 label: isMobile ? 'Görevler' : '📋 Görevler',
                 count: pendingCount,
-                countColor: '#ef4444'
+                countColor: '#ef4444',
+                activeGrad: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                activeGlow: 'rgba(99, 102, 241, 0.38)'
               },
               {
                 id: 'books',
                 label: isMobile ? 'Kütüphane' : '📚 Kütüphane',
                 count: assignedBooksCount || assignedBooksList.length,
-                countColor: '#0284c7'
+                countColor: '#0284c7',
+                activeGrad: 'linear-gradient(135deg, #0ea5e9 0%, #4f46e5 100%)',
+                activeGlow: 'rgba(14, 165, 233, 0.38)'
               },
               {
                 id: 'remedial',
                 label: isMobile ? 'Telafi' : '🔥 Telafi Havuzu',
                 count: catchUpTasks.length,
-                countColor: '#ef4444'
+                countColor: '#ef4444',
+                activeGrad: 'linear-gradient(135deg, #f97316 0%, #ef4444 100%)',
+                activeGlow: 'rgba(249, 115, 22, 0.38)'
               },
               {
                 id: 'analytics',
                 label: isMobile ? 'Arena' : '🏆 Arena & Analiz',
                 count: 0,
-                countColor: ''
+                countColor: '',
+                activeGrad: 'linear-gradient(135deg, #a855f7 0%, #6366f1 100%)',
+                activeGlow: 'rgba(168, 85, 247, 0.38)'
               }
-            ].map((tab, idx) => {
+            ].map((tab) => {
               const isActive = activeDashboardTab === tab.id;
               return (
-                <div
+                <button
                   key={tab.id}
+                  type="button"
+                  onClick={() => handleTabChange(tab.id)}
                   style={{
-                    position: 'relative',
+                    width: '100%',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    width: '100%',
-                    height: '100%'
+                    gap: isMobile ? 3 : 8,
+                    padding: isMobile ? '0.65rem 0.25rem' : '0.88rem 1.15rem',
+                    fontSize: isMobile ? '0.78rem' : '0.96rem',
+                    fontWeight: 900,
+                    fontFamily: "'Outfit', sans-serif",
+                    borderRadius: isMobile ? 12 : 14,
+                    background: isActive ? tab.activeGrad : 'transparent',
+                    color: isActive ? '#ffffff' : (isDark ? '#94a3b8' : '#64748b'),
+                    boxShadow: isActive ? `0 6px 18px ${tab.activeGlow}` : 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    transition: 'all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                    whiteSpace: 'nowrap'
                   }}
                 >
-                  <button
-                    type="button"
-                    onClick={() => handleTabChange(tab.id)}
-                    style={{
-                      width: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: isMobile ? 3 : 8,
-                      padding: isMobile ? '0.62rem 0.2rem' : '0.85rem 1.1rem',
-                      fontSize: isMobile ? '0.78rem' : '0.94rem',
-                      fontWeight: 800,
-                      borderRadius: isMobile ? 12 : 14,
-                      background: isActive
-                        ? 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)'
-                        : 'transparent',
-                      color: isActive ? '#ffffff' : (isDark ? '#94a3b8' : '#64748b'),
-                      boxShadow: isActive ? '0 4px 14px rgba(99, 102, 241, 0.35)' : 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      transition: 'all 0.18s ease',
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
-                    <span>{tab.label}</span>
-                    {tab.count > 0 && (
-                      <span style={{
-                        background: isActive ? 'rgba(255,255,255,0.25)' : (tab.id === 'books' ? 'rgba(2, 132, 199, 0.12)' : 'rgba(239, 68, 68, 0.12)'),
-                        color: isActive ? '#ffffff' : tab.countColor,
-                        fontSize: isMobile ? '0.62rem' : '0.7rem',
-                        fontWeight: 900,
-                        padding: isMobile ? '0.08rem 0.35rem' : '0.12rem 0.5rem',
-                        borderRadius: 99
-                      }}>
-                        {tab.count}
-                      </span>
-                    )}
-                  </button>
-                </div>
+                  <span>{tab.label}</span>
+                  {tab.count > 0 && (
+                    <span style={{
+                      background: isActive ? 'rgba(255,255,255,0.25)' : (tab.id === 'books' ? 'rgba(2, 132, 199, 0.14)' : 'rgba(239, 68, 68, 0.14)'),
+                      color: isActive ? '#ffffff' : tab.countColor,
+                      fontSize: isMobile ? '0.62rem' : '0.72rem',
+                      fontWeight: 900,
+                      padding: isMobile ? '0.08rem 0.38rem' : '0.12rem 0.55rem',
+                      borderRadius: 99
+                    }}>
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
               );
             })}
           </div>
@@ -4211,7 +4555,7 @@ export default function StudentDashboard() {
 
         {/* ── 1. MOD: GÖREVLER (⚔️ QUESTS) ── */}
         {activeDashboardTab === 'tasks' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 0, width: '100%' }}>
+          <div className="sd-tab-panel" style={{ display: 'flex', flexDirection: 'column', gap: 0, width: '100%' }}>
             {/* 🎯 BİRLEŞTİRİLMİŞ MODERN HAFTALIK TAKVİM & GÜNLÜK GÖREV MERKEZİ */}
             <DashboardTodayTasks
               isMobile={isMobile}
@@ -4255,20 +4599,21 @@ export default function StudentDashboard() {
 
             {focusModeOnly && (
               <div style={{
+                marginTop: '0.9rem',
                 textAlign: 'center',
                 padding: '1.25rem 1rem',
-                borderRadius: 16,
-                background: 'var(--color-surface)',
-                border: '1.5px dashed var(--color-border)',
+                borderRadius: 18,
+                background: isDark ? 'rgba(22, 26, 46, 0.8)' : '#ffffff',
+                border: '1.5px dashed rgba(99, 102, 241, 0.4)',
                 color: 'var(--color-text-muted)',
-                fontSize: '0.82rem',
+                fontSize: '0.84rem',
                 fontWeight: 700,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 gap: 6
               }}>
-                <span>🎯 <strong>Sade Odak Modu Etkin:</strong> Günlük görevlerinize odaklanmanız için diğer tüm bölümler gizlendi.</span>
+                <span>🎯 <strong>Sade Odak Modu Etkin:</strong> Günlük görevlerinize odaklanmanız için öğretmen ödev panosu gizlendi.</span>
                 <button
                   type="button"
                   onClick={handleToggleFocusMode}
@@ -4276,13 +4621,13 @@ export default function StudentDashboard() {
                     background: 'none',
                     border: 'none',
                     color: '#6366f1',
-                    fontWeight: 800,
+                    fontWeight: 900,
                     cursor: 'pointer',
-                    fontSize: '0.78rem',
+                    fontSize: '0.8rem',
                     textDecoration: 'underline'
                   }}
                 >
-                  Tüm istatistik ve kütüphane panellerini göster
+                  Tüm ödev panellerini tekrar göster
                 </button>
               </div>
             )}
@@ -4292,7 +4637,7 @@ export default function StudentDashboard() {
         {/* ── 2. MOD: KÜTÜPHANE & ENVANTER (🎒 INVENTORY) ── */}
         {activeDashboardTab === 'books' && (
           <Suspense fallback={<TabLoadingSkeleton text="🎒 Kütüphane yükleniyor..." />}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%' }}>
+            <div className="sd-tab-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%' }}>
               {/* Soru Bankası Kitaplarım */}
               <DashboardBooksCard
                 isMobile={isMobile}
@@ -4309,40 +4654,91 @@ export default function StudentDashboard() {
                 onStartStudyRoom={() => navigate('/study-room')}
               />
 
-              {/* Kitap Okuma & Yol Haritası (Ek Araçlar / Katlanabilir Bölüm) */}
-              <details style={{
-                background: isDark ? 'rgba(30, 41, 69, 0.5)' : '#ffffff',
-                borderRadius: 16,
-                border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid #e2e8f0',
-                padding: '0.85rem 1.15rem'
+              {/* Kitap Okuma & Yol Haritası (Lüks Katlanabilir Cam Panel) */}
+              <div style={{
+                background: isDark ? 'rgba(22, 26, 46, 0.88)' : '#ffffff',
+                borderRadius: 20,
+                border: isDark ? '1.5px solid rgba(255, 255, 255, 0.09)' : '1.5px solid #e2e8f0',
+                overflow: 'hidden',
+                boxShadow: isDark ? '0 14px 35px rgba(0,0,0,0.45)' : '0 6px 20px rgba(0,0,0,0.03)'
               }}>
-                <summary style={{
-                  fontSize: '0.86rem',
-                  fontWeight: 800,
-                  color: isDark ? '#cbd5e1' : '#475569',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  userSelect: 'none'
-                }}>
-                  <span>📖 Kitap Okuma Takibi & 🗺️ Yol Haritası Panellerini Göster</span>
-                </summary>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginTop: '1rem' }}>
-                  <DashboardReadingCard
-                    isMobile={isMobile}
-                    isDark={isDark}
-                    onNavigateReading={handleNavigateReading}
-                  />
-                  <DashboardRoadmapCard
-                    isMobile={isMobile}
-                    isDark={isDark}
-                    personalRoadmap={personalRoadmap}
-                    myRoadmaps={myRoadmaps}
-                    onNavigateRoadmap={handleNavigateRoadmap}
-                  />
-                </div>
-              </details>
+                <button
+                  type="button"
+                  onClick={() => setShowReadingRoadmap(prev => !prev)}
+                  style={{
+                    width: '100%',
+                    padding: isMobile ? '0.9rem 1rem' : '1.05rem 1.4rem',
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    color: isDark ? '#ffffff' : '#0f172a'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 11,
+                      background: 'linear-gradient(135deg, #ec4899, #8b5cf6)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#fff',
+                      fontSize: '1rem'
+                    }}>
+                      🗺️
+                    </span>
+                    <div style={{ textAlign: 'left' }}>
+                      <div style={{ fontSize: isMobile ? '0.88rem' : '0.98rem', fontWeight: 900, fontFamily: "'Outfit', sans-serif" }}>
+                        Kitap Okuma Takibi &amp; Yol Haritası Panelleri
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: isDark ? '#94a3b8' : '#64748b', fontWeight: 650 }}>
+                        Günlük okuma serisi ve müfredat konu sefer ilerlemesini görüntüle
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 9,
+                    background: isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: isDark ? '#cbd5e1' : '#475569'
+                  }}>
+                    {showReadingRoadmap ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </div>
+                </button>
+
+                {showReadingRoadmap && (
+                  <div style={{
+                    padding: isMobile ? '0 0.85rem 1rem' : '0 1.4rem 1.4rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '1.25rem',
+                    borderTop: isDark ? '1px solid rgba(255,255,255,0.07)' : '1px solid #f1f5f9',
+                    paddingTop: '1.15rem'
+                  }}>
+                    <DashboardReadingCard
+                      isMobile={isMobile}
+                      isDark={isDark}
+                      onNavigateReading={handleNavigateReading}
+                    />
+                    <DashboardRoadmapCard
+                      isMobile={isMobile}
+                      isDark={isDark}
+                      personalRoadmap={personalRoadmap}
+                      myRoadmaps={myRoadmaps}
+                      onNavigateRoadmap={handleNavigateRoadmap}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
           </Suspense>
         )}
@@ -4350,88 +4746,103 @@ export default function StudentDashboard() {
         {/* ── 3. MOD: AKILLI TELAFİ HAVUZU (🔥 REMEDIAL & CATCH-UP) ── */}
         {activeDashboardTab === 'remedial' && (
           <Suspense fallback={<TabLoadingSkeleton text="🔥 Akıllı Telafi Havuzu yükleniyor..." />}>
-            <DashboardRemedialCard
-              isMobile={isMobile}
-              isDark={isDark}
-              catchUpTasks={catchUpTasks}
-              onToggleTask={handleToggleTask}
-              onTaskClick={handleTaskAction}
-              onDeleteTask={handleDeleteTask}
-              getRowTheme={getRowTheme}
-              onNavigateTasks={handleViewAllTasks}
-              onNavigateBooks={handleExploreBooks}
-              onStartStudyRoom={() => navigate('/study-room')}
-            />
+            <div className="sd-tab-panel">
+              <DashboardRemedialCard
+                isMobile={isMobile}
+                isDark={isDark}
+                catchUpTasks={catchUpTasks}
+                onToggleTask={handleToggleTask}
+                onTaskClick={handleTaskAction}
+                onDeleteTask={handleDeleteTask}
+                getRowTheme={getRowTheme}
+                onNavigateTasks={handleViewAllTasks}
+                onNavigateBooks={handleExploreBooks}
+                onStartStudyRoom={() => navigate('/study-room')}
+              />
+            </div>
           </Suspense>
         )}
 
         {/* ── 4. MOD: ARENA & BAŞARI (🏆 ACHIEVEMENTS & ANALYTICS) ── */}
         {activeDashboardTab === 'analytics' && (
           <Suspense fallback={<TabLoadingSkeleton text="🏆 Arena & İstatistikler yükleniyor..." />}>
-            <DashboardArenaAnalytics
-              selectedStudent={selectedStudent}
-              studentSubmissions={studentSubmissions}
-              homeworks={homeworks}
-              books={books}
-              bookTests={bookTests}
-              studentMockExams={studentMockExams}
-              studentGamification={studentGamification}
-              studentRank={studentRank}
-              studentStreak={studentStreak}
-              overallSuccessRate={overallSuccessRate}
-              solvedQuestionsStats={solvedQuestionsStats}
-              goalTrackingData={goalTrackingData}
-              recentSolvedTests={recentSolvedTests}
-              otherHomeworkSubmissions={otherHomeworkSubmissions}
-              generalTrialExams={generalTrialExams}
-              fullProcessedWeekMap={fullProcessedWeekMap}
-              coachingProfile={coachingProfile}
-              isMobile={isMobile}
-              onOpenGamificationModal={() => setIsGamificationModalOpen(true)}
-              onNavigate={navigate}
-              onOpenManualModal={handleOpenManualModal}
-              onReviewRecentTest={handleReviewRecentTest}
-              onNavigateResults={handleNavigateResults}
-              onNavigateGoals={handleNavigateGoals}
-              onUpdateGoalProgress={updateGoalProgress}
-              onStartStudyRoom={() => navigate('/study-room')}
-            />
+            <div className="sd-tab-panel">
+              <DashboardArenaAnalytics
+                selectedStudent={selectedStudent}
+                studentSubmissions={studentSubmissions}
+                homeworks={homeworks}
+                books={books}
+                bookTests={bookTests}
+                studentMockExams={studentMockExams}
+                studentGamification={studentGamification}
+                studentRank={studentRank}
+                studentStreak={studentStreak}
+                overallSuccessRate={overallSuccessRate}
+                solvedQuestionsStats={solvedQuestionsStats}
+                goalTrackingData={goalTrackingData}
+                recentSolvedTests={recentSolvedTests}
+                otherHomeworkSubmissions={otherHomeworkSubmissions}
+                generalTrialExams={generalTrialExams}
+                fullProcessedWeekMap={fullProcessedWeekMap}
+                coachingProfile={coachingProfile}
+                isMobile={isMobile}
+                onOpenGamificationModal={() => setIsGamificationModalOpen(true)}
+                onNavigate={navigate}
+                onOpenManualModal={handleOpenManualModal}
+                onReviewRecentTest={handleReviewRecentTest}
+                onNavigateResults={handleNavigateResults}
+                onNavigateGoals={handleNavigateGoals}
+                onUpdateGoalProgress={updateGoalProgress}
+                onStartStudyRoom={() => navigate('/study-room')}
+              />
+            </div>
           </Suspense>
         )}
-
-
 
       </div>
 
       {/* GOAL MODAL */}
       {showGoalModal && (
-        <div style={{ position:'fixed', inset:0, background:'var(--color-modal-overlay)', backdropFilter:'blur(10px)', display:'flex', alignItems: isMobile ? 'flex-end' : 'center', justifyContent:'center', zIndex:1000, padding: isMobile ? 0 : '1rem' }}>
-          <div style={{ background:'var(--color-surface)', border:'1.5px solid var(--color-border)', borderRadius: isMobile ? '24px 24px 0 0' : '24px', padding:'1.6rem', width:'100%', maxWidth: isMobile ? '100%' : 440, boxShadow:'0 32px 80px rgba(0,0,0,0.35)', animation:'sdFadeUp 0.3s ease', color: 'var(--color-text)' }}>
-            {isMobile && <div style={{ width:40, height:4, background:'var(--color-border-input)', borderRadius:99, margin:'0 auto 1.25rem' }} />}
-            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'1.25rem' }}>
-              <h2 style={{ fontWeight:900, fontSize:'1.05rem', color:'var(--color-text)', margin:0 }}>🎯 Yeni Hedef Ekle</h2>
-              <button onClick={() => setShowGoalModal(false)} style={{ background:'var(--color-surface-hover)', border:'1px solid var(--color-border-input)', borderRadius:10, padding:'0.45rem', cursor:'pointer', display:'flex', color:'var(--color-text-muted)' }}><X size={16} /></button>
-            </div>
-            <form onSubmit={handleSaveGoal} style={{ display:'flex', flexDirection:'column', gap:'0.85rem' }}>
-              <input placeholder="Hedef başlığı (örn: Günde 50 Matematik Sorusu)..." value={newGoal.title} onChange={e => setNewGoal(p => ({ ...p, title: e.target.value }))}
-                style={{ padding:'0.8rem 1rem', borderRadius:14, border:'1.5px solid var(--color-border-input)', fontSize:'0.9rem', fontFamily:'inherit', outline:'none', background:'var(--color-surface-hover)', color:'var(--color-text)', width:'100%' }} required />
-              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'0.75rem' }}>
-                <select value={newGoal.type} onChange={e => setNewGoal(p => ({ ...p, type: e.target.value }))}
-                  style={{ padding:'0.75rem 0.9rem', borderRadius:14, border:'1.5px solid var(--color-border-input)', fontSize:'0.85rem', fontFamily:'inherit', outline:'none', background:'var(--color-surface-hover)', color:'var(--color-text)' }}>
-                  {['Soru','Sayfa','Dakika'].map(v => <option key={v} value={v} style={{ background:'var(--color-surface)', color:'var(--color-text)' }}>{v}</option>)}
-                </select>
-                <select value={newGoal.period} onChange={e => setNewGoal(p => ({ ...p, period: e.target.value }))}
-                  style={{ padding:'0.75rem 0.9rem', borderRadius:14, border:'1.5px solid var(--color-border-input)', fontSize:'0.85rem', fontFamily:'inherit', outline:'none', background:'var(--color-surface-hover)', color:'var(--color-text)' }}>
-                  {['Günlük','Haftalık','Aylık'].map(v => <option key={v} value={v} style={{ background:'var(--color-surface)', color:'var(--color-text)' }}>{v}</option>)}
-                </select>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(3, 7, 18, 0.82)', backdropFilter: 'blur(10px)', display: 'flex', alignItems: isMobile ? 'flex-end' : 'center', justifyContent: 'center', zIndex: 1000, padding: isMobile ? 0 : '1rem' }}>
+          <div style={{
+            background: isDark ? 'linear-gradient(180deg, #131728 0%, #0d101d 100%)' : '#ffffff',
+            border: isDark ? '1.5px solid rgba(249, 115, 22, 0.35)' : '1.5px solid #e2e8f0',
+            borderRadius: isMobile ? '24px 24px 0 0' : '24px',
+            overflow: 'hidden',
+            width: '100%',
+            maxWidth: isMobile ? '100%' : 450,
+            boxShadow: '0 32px 80px rgba(0,0,0,0.55)',
+            animation: 'sdFadeUp 0.22s ease',
+            color: isDark ? '#f8fafc' : '#0f172a'
+          }}>
+            <div style={{ width: '100%', height: 3.5, background: 'linear-gradient(90deg, #f97316, #f59e0b, #6366f1)' }} />
+            <div style={{ padding: '1.4rem 1.6rem 1.6rem' }}>
+              {isMobile && <div style={{ width: 40, height: 4, background: isDark ? 'rgba(255,255,255,0.2)' : '#cbd5e1', borderRadius: 99, margin: '0 auto 1rem' }} />}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+                <h2 style={{ fontWeight: 900, fontSize: '1.1rem', color: isDark ? '#ffffff' : '#0f172a', margin: 0, fontFamily: "'Outfit', sans-serif" }}>🎯 Yeni Hedef Ekle</h2>
+                <button onClick={() => setShowGoalModal(false)} style={{ background: isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9', border: 'none', borderRadius: 99, width: 34, height: 34, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isDark ? '#cbd5e1' : '#64748b' }}><X size={16} /></button>
               </div>
-              <input type="number" min="1" placeholder="Hedef miktar" value={newGoal.target} onChange={e => setNewGoal(p => ({ ...p, target: e.target.value }))}
-                style={{ padding:'0.8rem 1rem', borderRadius:14, border:'1.5px solid var(--color-border-input)', fontSize:'0.9rem', fontFamily:'inherit', outline:'none', background:'var(--color-surface-hover)', color:'var(--color-text)', width:'100%' }} required />
-              <button type="submit" className="sd-btn"
-                style={{ padding:'0.9rem', borderRadius:14, background:'linear-gradient(135deg,#ea580c,#f97316)', color:'white', fontWeight:900, fontSize:'0.9rem', border:'none', cursor:'pointer', boxShadow:'0 6px 20px rgba(234,88,12,0.4)', marginTop:4 }}>
-                Hedefi Kaydet ✓
-              </button>
-            </form>
+              <form onSubmit={handleSaveGoal} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                <input placeholder="Hedef başlığı (örn: Günde 50 Matematik Sorusu)..." value={newGoal.title} onChange={e => setNewGoal(p => ({ ...p, title: e.target.value }))}
+                  style={{ padding: '0.8rem 1rem', borderRadius: 12, border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1', fontSize: '0.9rem', fontFamily: 'inherit', outline: 'none', background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff', color: isDark ? '#ffffff' : '#0f172a', width: '100%', boxSizing: 'border-box' }} required />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                  <select value={newGoal.type} onChange={e => setNewGoal(p => ({ ...p, type: e.target.value }))}
+                    style={{ padding: '0.75rem 0.9rem', borderRadius: 12, border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1', fontSize: '0.86rem', fontFamily: 'inherit', outline: 'none', background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff', color: isDark ? '#ffffff' : '#0f172a' }}>
+                    {['Soru', 'Sayfa', 'Dakika'].map(v => <option key={v} value={v} style={{ background: '#0f172a', color: '#ffffff' }}>{v}</option>)}
+                  </select>
+                  <select value={newGoal.period} onChange={e => setNewGoal(p => ({ ...p, period: e.target.value }))}
+                    style={{ padding: '0.75rem 0.9rem', borderRadius: 12, border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1', fontSize: '0.86rem', fontFamily: 'inherit', outline: 'none', background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff', color: isDark ? '#ffffff' : '#0f172a' }}>
+                    {['Günlük', 'Haftalık', 'Aylık'].map(v => <option key={v} value={v} style={{ background: '#0f172a', color: '#ffffff' }}>{v}</option>)}
+                  </select>
+                </div>
+                <input type="number" min="1" placeholder="Hedef miktar" value={newGoal.target} onChange={e => setNewGoal(p => ({ ...p, target: e.target.value }))}
+                  style={{ padding: '0.8rem 1rem', borderRadius: 12, border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1', fontSize: '0.9rem', fontFamily: 'inherit', outline: 'none', background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff', color: isDark ? '#ffffff' : '#0f172a', width: '100%', boxSizing: 'border-box' }} required />
+                <button type="submit" className="sd-btn"
+                  style={{ padding: '0.9rem', borderRadius: 13, background: 'linear-gradient(135deg,#ea580c,#f97316)', color: 'white', fontWeight: 900, fontSize: '0.92rem', border: 'none', cursor: 'pointer', boxShadow: '0 6px 20px rgba(234,88,12,0.4)', marginTop: 4 }}>
+                  Hedefi Kaydet ✓
+                </button>
+              </form>
+            </div>
           </div>
         </div>
       )}
@@ -4443,7 +4854,7 @@ export default function StudentDashboard() {
         onClose={() => setIsManualTestModalOpen(false)}
       />
 
-      {/* Gelişmiş Görev Ekleme Modalı (Mobil Uyumlu & Akıllı) */}
+      {/* Gelişmiş Görev Ekleme Modalı (Mobil Uyumlu & Akıllı Sihirbaz) */}
       {isAddTaskModalOpen && (
         <AddTaskModal
           dayKey={activeDayKey}
