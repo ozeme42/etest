@@ -904,6 +904,19 @@ export default function StudentDashboard() {
     return false;
   }, [studentSolvedSet, studentSubmissions, selectedStudent?.id]);
 
+  // Pre-index books Map for O(1) book lookup across entire dashboard
+  const booksByIdMap = useMemo(() => {
+    const map = new Map();
+    (books || []).forEach(b => {
+      if (!b?.id) return;
+      const bId = String(b.id);
+      map.set(bId, b);
+      const bUuid = toUUID(bId);
+      if (bUuid) map.set(bUuid, b);
+    });
+    return map;
+  }, [books]);
+
   /* ─── Computed Tests Data ─── */
   const tests = useMemo(() => {
     if (!selectedStudent) return [];
@@ -1564,19 +1577,6 @@ export default function StudentDashboard() {
 
     return { mondayDate, sundayDate, weekRangeLabel, dayDateMap };
   }, [weekOffset]);
-
-  // Pre-index books Map for O(1) book lookup across entire dashboard
-  const booksByIdMap = useMemo(() => {
-    const map = new Map();
-    (books || []).forEach(b => {
-      if (!b?.id) return;
-      const bId = String(b.id);
-      map.set(bId, b);
-      const bUuid = toUUID(bId);
-      if (bUuid) map.set(bUuid, b);
-    });
-    return map;
-  }, [books]);
 
   // ── Pre-indexed Map for fast O(1) book test lookups ──
   // Replaces repeated O(n³) loops in resolveBookTestInfo
