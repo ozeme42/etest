@@ -242,6 +242,7 @@ export default function HomeworkManager() {
   const [assignmentMode, setAssignmentMode] = useState('separate');
   const [selectedHwListIds, setSelectedHwListIds] = useState([]);
   const [previewQuestion, setPreviewQuestion] = useState(null);
+  const [showHwStats, setShowHwStats] = useState(false);
 
   const handlePreviewQuestion = async (q) => {
     let richPayload = q.contentPayload;
@@ -1305,7 +1306,46 @@ export default function HomeworkManager() {
         {/* ══════════ SUBVIEW 1: HOMEWORKS LIST ══════════ */}
         {subViewMode === 'homeworks' && (
           <>
-            {/* 4 LIVE KPI HERO METRIC CARDS (RESPONSIVE 2-COL MOBILE / 4-COL DESKTOP) */}
+            {/* SADE ÖZET ŞERİDİ + AÇILIR KPI KARTLARI */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.65rem',
+              padding: '0.65rem 1rem',
+              borderRadius: '1rem',
+              background: 'var(--color-surface)',
+              border: '1.5px solid var(--color-border)',
+              marginBottom: '0.85rem'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', fontSize: '0.8rem', fontWeight: 800, color: 'var(--color-text)' }}>
+                <span style={{ color: '#10b981' }}>⏳ {globalAnalytics.active} Aktif Ödev</span>
+                <span style={{ color: '#0284c7' }}>🎯 %{globalAnalytics.avgRate} Katılım</span>
+                <span style={{ color: '#ef4444' }}>⌛ {globalAnalytics.expired} Süresi Dolmuş</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowHwStats(v => !v)}
+                style={{
+                  padding: '0.35rem 0.75rem',
+                  borderRadius: 9,
+                  border: '1px solid var(--color-border)',
+                  background: 'var(--color-surface-hover)',
+                  color: 'var(--color-text-muted)',
+                  fontWeight: 800,
+                  fontSize: '0.74rem',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5
+                }}
+              >
+                <BarChart2 size={13} /> {showHwStats ? 'Kartları Gizle ▴' : 'Detaylı İstatistik ▾'}
+              </button>
+            </div>
+
+            {showHwStats && (
             <div className="hw-kpi-grid">
               <div
                 className="hw-kpi-card"
@@ -1355,6 +1395,7 @@ export default function HomeworkManager() {
                 </div>
               </div>
             </div>
+            )}
 
             {/* HOMEWORK LIST CONTAINER */}
             <div className="hw-glass-card">

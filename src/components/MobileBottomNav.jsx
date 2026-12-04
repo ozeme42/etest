@@ -1,63 +1,55 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Home, BookOpen, Layers, Award, ClipboardList, BarChart3, Calendar, Target } from 'lucide-react';
+import { Home, BookOpen, BookMarked, Headphones, ShieldCheck, ClipboardList, Layers } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useCoaching } from '../context/CoachingContext';
 import { triggerHapticFeedback } from '../services/nativeMobileService';
-
-// Parmak değer değmez chunk yuklemeye basla - tiklayinca hazir olur
-const PAGE_PRELOADS = {
-  '/student': () => import('../pages/StudentDashboard'),
-  '/goals': () => import('../pages/GoalsAndSchedulePage'),
-  '/student/books': () => import('../pages/StudentBooksPage'),
-  '/student/program': () => import('../pages/StudentProgramPage'),
-  '/my-program': () => import('../pages/StudentProgramPage'),
-  '/student-results': () => import('../pages/StudentResultsPage'),
-  '/teacher': () => import('../pages/TeacherDashboard'),
-  '/admin': () => import('../pages/AdminDashboard'),
-  '/homeworks': () => import('../pages/HomeworkManager'),
-  '/questions': () => import('../pages/QuestionBank'),
-  '/books': () => import('../pages/BookManager'),
-  '/physical-exam': () => import('../pages/PhysicalExamRunner'),
-};
 
 export default function MobileBottomNav() {
   const location = useLocation();
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const { isDark } = useTheme();
-
+  const { getCoachingProfileForStudent } = useCoaching();
 
   if (!currentUser) return null;
 
   const role = currentUser.role || 'student';
+  const prof = role === 'student' && getCoachingProfileForStudent ? getCoachingProfileForStudent(currentUser.id) : null;
+  const isSimpleKidsMode = prof ? prof.simpleKidsMode !== false : true;
 
-  const studentTabs = [
-    { label: 'Ana Sayfa', path: '/student', icon: Home },
-    { label: 'Hedefler', path: '/goals', icon: Target },
+  const studentSimpleTabs = [
+    { label: 'Bugünüm', path: '/student', icon: Home },
     { label: 'Kitaplarım', path: '/student/books', icon: BookOpen },
-    { label: 'Programım', path: '/student/program', icon: Calendar },
-    { label: 'Sonuçlar', path: '/student-results', icon: BarChart3 },
+    { label: 'Okuma', path: '/student/reading', icon: BookMarked },
+    { label: 'Odak', path: '/study-room', icon: Headphones },
+  ];
+
+  const studentFullTabs = [
+    { label: 'Ana Sayfa', path: '/student', icon: Home },
+    { label: 'Ödevler', path: '/student/homeworks', icon: ClipboardList },
+    { label: 'Kitaplarım', path: '/student/books', icon: BookOpen },
+    { label: 'Okuma', path: '/student/reading', icon: BookMarked },
+    { label: 'Odak', path: '/study-room', icon: Headphones },
   ];
 
   const teacherTabs = [
-    { label: 'Ana Sayfa', path: role === 'admin' ? '/admin' : '/teacher', icon: Home },
+    { label: 'Koçluk', path: role === 'admin' ? '/admin' : '/teacher', icon: Home },
+    { label: 'Onaylar', path: '/approvals', icon: ShieldCheck },
     { label: 'Ödevler', path: '/homeworks', icon: ClipboardList },
-    { label: 'Sorular', path: '/questions', icon: Layers },
-    { label: 'Kitaplar', path: '/books', icon: BookOpen },
-    { label: 'Denemeler', path: '/physical-exam', icon: Award },
+    { label: 'Kitaplar', path: '/books', icon: Layers },
   ];
 
-  const tabs = role === 'student' ? studentTabs : teacherTabs;
+  const tabs = role === 'student'
+    ? (isSimpleKidsMode ? studentSimpleTabs : studentFullTabs)
+    : teacherTabs;
 
   const isTabActive = (tabPath) => {
     const current = location.pathname;
     if (tabPath === '/student') return current === '/student' || current === '/';
     if (tabPath === '/admin') return current === '/admin';
     if (tabPath === '/teacher') return current === '/teacher';
-    if (tabPath === '/student/program' || tabPath === '/my-program') return current === '/student/program' || current === '/my-program';
-    if (tabPath === '/student-results' || tabPath === '/results') return current === '/student-results' || current === '/results' || current === '/student/results';
-    if (tabPath === '/goals' || tabPath === '/student/goals') return current === '/goals' || current === '/student/goals';
     return current.startsWith(tabPath);
   };
 

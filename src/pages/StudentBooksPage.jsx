@@ -7,6 +7,8 @@ import { useTrackedBooks } from '../context/TrackedBookContext';
 import { useEvaluation } from '../context/EvaluationContext';
 import { useCurriculum } from '../context/CurriculumContext';
 import { useTheme } from '../context/ThemeContext';
+import { useCoaching } from '../context/CoachingContext';
+import SimpleStudentBooksView from '../components/student/SimpleStudentBooksView';
 import {
   isHomeworkForStudent,
   isSubmissionMatchingBookTest,
@@ -165,6 +167,8 @@ export default function StudentBooksPage() {
   const { books = [], bookTests = [], isLoading: booksLoading, addTrackedBook, addTrackedBookTest } = useTrackedBooks();
   const { submissions = [] } = useEvaluation();
   const { data: curData } = useCurriculum();
+  const { getCoachingProfileForStudent } = useCoaching();
+  const [showDetailedBooks, setShowDetailedBooks] = useState(false);
 
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 768);
 
@@ -1153,6 +1157,24 @@ export default function StudentBooksPage() {
 
   if (!currentUser) return null;
 
+  const isSimpleBooksMode = (() => {
+    const prof = getCoachingProfileForStudent ? getCoachingProfileForStudent(studentId) : null;
+    const allowedByProfile = prof ? prof.simpleKidsMode !== false : true;
+    return allowedByProfile && !showDetailedBooks;
+  })();
+
+  if (isSimpleBooksMode) {
+    return (
+      <SimpleStudentBooksView
+        assignedBooks={assignedBooks}
+        studentId={studentId}
+        isDark={isDark}
+        isMobile={isMobile}
+        onSwitchToDetailed={() => setShowDetailedBooks(true)}
+      />
+    );
+  }
+
   return (
     <div
       className="student-dashboard-page"
@@ -1335,6 +1357,26 @@ export default function StudentBooksPage() {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowDetailedBooks(false)}
+                  className="game-btn-3d"
+                  style={{
+                    background: 'linear-gradient(135deg, #4f46e5, #6366f1)',
+                    border: 'none',
+                    borderRadius: 10,
+                    padding: '0.45rem 0.85rem',
+                    fontSize: '0.78rem',
+                    fontWeight: 800,
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5
+                  }}
+                >
+                  <Sparkles size={14} /> Sade Görünüm
+                </button>
                 <button
                   type="button"
                   onClick={() => navigate('/student')}

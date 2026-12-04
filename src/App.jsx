@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import ToastContainer from './components/ui/Toast';
 import CommandPalette from './components/CommandPalette';
+import GlobalTopNavBar from './components/common/GlobalTopNavBar';
 import { useTheme } from './context/ThemeContext';
 import { useMediaQuery } from './hooks/useMediaQuery';
 
@@ -950,6 +951,7 @@ function AppContent() {
       )}
 
       <main className="main-content">
+        {!shouldHideSidebar && <GlobalTopNavBar />}
         <ErrorBoundary>
           <Suspense fallback={<PageLoader />}>
             <Routes>

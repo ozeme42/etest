@@ -11,6 +11,9 @@ import confetti from 'canvas-confetti';
 import { useReading, READING_CATEGORIES, BOOK_COLORS } from '../context/ReadingContext';
 import { useTheme } from '../context/ThemeContext';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { useAuth } from '../context/AuthContext';
+import { useCoaching } from '../context/CoachingContext';
+import SimpleReadingView from '../components/student/SimpleReadingView';
 import BulkAddBooksModal from '../components/reading/BulkAddBooksModal';
 import CreateReadingScheduleModal from '../components/reading/CreateReadingScheduleModal';
 
@@ -84,6 +87,9 @@ export default function ReadingTrackerPage() {
   const navigate = useNavigate();
   const { isDark } = useTheme();
   const isMobile = useMediaQuery('(max-width: 768px)');
+  const { currentUser } = useAuth();
+  const { getCoachingProfileForStudent } = useCoaching();
+  const [showDetailedReading, setShowDetailedReading] = useState(false);
   const {
     books,
     stats,
@@ -401,6 +407,31 @@ export default function ReadingTrackerPage() {
     return Math.max(max, 30);
   }, [stats.last7Days]);
 
+  const isSimpleReadingMode = (() => {
+    if (currentUser?.role !== 'student') return false;
+    const prof = getCoachingProfileForStudent ? getCoachingProfileForStudent(currentUser.id) : null;
+    const allowed = prof ? prof.simpleKidsMode !== false : true;
+    return allowed && !showDetailedReading;
+  })();
+
+  if (isSimpleReadingMode) {
+    return (
+      <SimpleReadingView
+        readingBooks={readingBooks}
+        toReadBooks={toReadBooks}
+        completedBooks={completedBooks}
+        stats={stats}
+        onAddBook={addBook}
+        onStartReading={startReadingBook}
+        onUpdateProgress={updateReadingProgress}
+        onCompleteBook={completeBook}
+        onSwitchToDetailed={() => setShowDetailedReading(true)}
+        isDark={isDark}
+        isMobile={isMobile}
+      />
+    );
+  }
+
   return (
     <div style={{
       minHeight: '100vh',
@@ -423,6 +454,26 @@ export default function ReadingTrackerPage() {
           flexWrap: 'wrap',
           marginBottom: '1rem'
         }}>
+          <button
+            type="button"
+            onClick={() => setShowDetailedReading(false)}
+            style={{
+              background: 'linear-gradient(135deg, #ec4899, #8b5cf6)',
+              border: 'none',
+              borderRadius: '0.75rem',
+              padding: '0.5rem 0.95rem',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              fontWeight: 800,
+              fontSize: '0.82rem',
+              color: '#ffffff'
+            }}
+          >
+            <Sparkles size={15} /> Sade Görünüm
+          </button>
+
           <button
             onClick={() => navigate('/student')}
             style={{

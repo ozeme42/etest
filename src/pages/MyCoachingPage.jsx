@@ -255,6 +255,7 @@ export default function MyCoachingPage() {
   const [saved, setSaved] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const [activeTab, setActiveTab] = useState('ozet');
+  const [showAllMyTabs, setShowAllMyTabs] = useState(false);
   const [expandedExams, setExpandedExams] = useState({});
   const [chartMetric, setChartMetric] = useState('Toplam Net');
 
@@ -1231,19 +1232,24 @@ export default function MyCoachingPage() {
     ? (schoolGrades.reduce((sum, g) => sum + (parseFloat(g.score) || 0), 0) / schoolGrades.length).toFixed(1)
     : null;
 
-  const TABS = [
+  const PRIMARY_TABS = [
     { id: 'ozet', label: '🏠 Özetim' },
-    { id: 'soruanaliz', label: '📈 Soru Analizi' },
-    { id: 'kisiselbilgiler', label: '👤 Kişisel Bilgiler' },
-    { id: 'hedefler', label: '🎯 Hedeflerim & Takip Panosu' },
-    { id: 'aliskanlik', label: '🔥 Alışkanlıklarım' },
-    { id: 'konumerkezi', label: '🧠 Konu & Program Merkezi' },
-    { id: 'calisma', label: '⏱️ Çalışmalarım' },
-    { id: 'motivasyon', label: '⭐ Motivasyon' },
-    { id: 'yazilinotlari', label: '✍️ Yazılı Notlarım' },
-    { id: 'denemeler', label: '📊 Deneme Sonuçlarım' },
-    { id: 'testlerim', label: '📝 Testlerim' },
+    { id: 'konumerkezi', label: '🧠 Programım & Konular' },
   ];
+
+  const DETAIL_TABS = [
+    { id: 'aliskanlik', label: '🔥 Alışkanlıklarım' },
+    { id: 'hedefler', label: '🎯 Hedeflerim' },
+    { id: 'soruanaliz', label: '📈 Soru Analizi' },
+    { id: 'calisma', label: '⏱️ Çalışmalarım' },
+    { id: 'yazilinotlari', label: '✍️ Yazılı Notlarım' },
+    { id: 'denemeler', label: '📊 Denemelerim' },
+    { id: 'testlerim', label: '📝 Testlerim' },
+    { id: 'motivasyon', label: '⭐ Motivasyon' },
+    { id: 'kisiselbilgiler', label: '👤 Profilim' },
+  ];
+
+  const isDetailActive = DETAIL_TABS.some(dt => dt.id === activeTab);
 
   // Konu havuzundan ders ve konu listeleri
   const poolSubjectNames = topicPool.map(s => s.name);
@@ -1538,23 +1544,52 @@ export default function MyCoachingPage() {
         </div>
       </div>
 
-      {/* ── TAB BAR (Segmented Swipe Pill on Mobile) ── */}
+      {/* ── SADE GRUPLANMIŞ SEKME ÇUBUĞU ── */}
       <div style={{
         background: 'var(--color-surface)',
         borderRadius: isMobile ? '1rem' : '1rem 1rem 0 0',
         border: '1.5px solid var(--color-border)',
         borderBottom: isMobile ? '1.5px solid var(--color-border)' : 'none',
+        padding: '0.5rem 0.6rem',
         display: 'flex',
-        overflowX: 'auto',
-        WebkitOverflowScrolling: 'touch',
-        scrollbarWidth: 'none',
-        msOverflowStyle: 'none',
-        padding: isMobile ? '0.45rem 0.4rem' : '0.4rem 0.4rem 0',
-        gap: isMobile ? 5 : 3,
+        flexDirection: 'column',
+        gap: 6,
         marginBottom: isMobile ? '0.75rem' : 0,
         boxShadow: '0 2px 10px rgba(0,0,0,0.03)'
       }}>
-        {TABS.map(t => <TabBtn key={t.id} id={t.id} active={activeTab === t.id} label={t.label} onClick={setActiveTab} isMobile={isMobile} />)}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            {PRIMARY_TABS.map(t => (
+              <TabBtn key={t.id} id={t.id} active={activeTab === t.id} label={t.label} onClick={setActiveTab} isMobile={isMobile} />
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAllMyTabs(v => !v)}
+            style={{
+              padding: '0.42rem 0.8rem',
+              borderRadius: '0.7rem',
+              border: isDetailActive ? '1.5px solid #7c3aed' : '1.5px dashed var(--color-border)',
+              background: isDetailActive ? 'rgba(124,58,237,0.1)' : 'transparent',
+              color: isDetailActive ? '#7c3aed' : 'var(--color-text-muted)',
+              fontWeight: 800,
+              fontSize: '0.74rem',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4
+            }}
+          >
+            <span>📂 Diğer Bölümler ({DETAIL_TABS.length})</span>
+            <ChevronDown size={13} style={{ transform: (showAllMyTabs || isDetailActive) ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
+          </button>
+        </div>
+
+        {(showAllMyTabs || isDetailActive) && (
+          <div style={{ display: 'flex', overflowX: 'auto', gap: 4, paddingTop: 4, borderTop: '1px dashed var(--color-border)' }}>
+            {DETAIL_TABS.map(t => <TabBtn key={t.id} id={t.id} active={activeTab === t.id} label={t.label} onClick={setActiveTab} isMobile={isMobile} />)}
+          </div>
+        )}
       </div>
 
       {/* ── CONTENT AREA ── */}
