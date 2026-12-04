@@ -16,6 +16,8 @@ import { useCurriculum } from '../context/CurriculumContext';
 import { useGoal } from '../context/GoalContext';
 import { useUser } from '../context/UserContext';
 import { useTrackedBooks } from '../context/TrackedBookContext';
+import { useTheme } from '../context/ThemeContext';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { toUUID } from '../services/supabaseService';
 import ProgramCenter from '../components/ProgramCenter';
 import CoachingReportModal from '../components/CoachingReportModal';
@@ -24,6 +26,7 @@ import { getTurkeyToday, getTurkeyYMD } from '../utils/dateHelpers';
 import PeriodicQuestionAnalytics from '../components/PeriodicQuestionAnalytics';
 import VisualGoalSection from '../components/coaching/VisualGoalSection';
 import CoachingQuoteCard, { MOTIVATION_QUOTES } from '../components/coaching/CoachingQuoteCard';
+import CoachSessionDesk from '../components/coaching/CoachSessionDesk';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
@@ -173,9 +176,12 @@ function Progress({ value, max, color = '#7c3aed', label }) {
 export default function StudentCoachingPage() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
+  const { isDark } = useTheme();
+  const isMobile = useMediaQuery('(max-width: 960px)');
   const {
     getCoachingProfileForStudent, saveCoachingProfile, coachingProfiles,
-    isStudentCoached, getMockExamsForStudent, addMockExam, deleteMockExam
+    isStudentCoached, getMockExamsForStudent, addMockExam, deleteMockExam,
+    getCoachingNoteForStudent, saveCoachingNote, getMeetingsForStudent, addCoachingMeeting
   } = useCoaching();
   const { submissions, deleteSubmission } = useEvaluation();
   const { homeworks = [] } = useHomework() || {};
@@ -199,7 +205,8 @@ export default function StudentCoachingPage() {
 
   const [saved, setSaved] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
-  const [activeTab, setActiveTab] = useState('ozet');
+  const isCoachViewer = currentUser?.role === 'teacher' || currentUser?.role === 'admin';
+  const [activeTab, setActiveTab] = useState(isCoachViewer ? 'seans' : 'ozet');
 
   /* ── Hedeflerim ── */
   const [goals, setGoals] = useState({
@@ -892,26 +899,33 @@ export default function StudentCoachingPage() {
   }, [studentMockExams]);
 
   /* ─── Kaydet ─── */
-  const handleSave = useCallback(async () => {
+  const handleSave = useCallback(async (overrides) => {
+    const safeOverrides = (overrides && typeof overrides === 'object' && !overrides.nativeEvent && !overrides.preventDefault) ? overrides : {};
+    const nextGoals = safeOverrides.goals || goals;
+    const nextPersonalInfo = safeOverrides.personalInfo || personalInfo;
+    const nextWeeklyProgram = safeOverrides.weeklyProgram || weeklyProgram;
     await saveCoachingProfile({
       ...existingProfile,
       studentId,
       weeklyProgramWeekKey: getCurrentWeekKey(),
       // /goals & koçluk sayfasıyla senkron
-      examGoalType: goals.examGoalType,
-      customExamName: goals.customExamName,
-      targetSchool: goals.targetSchool,
-      targetScore:  goals.targetScore,
-      targetNet:    Number(goals.targetNet) || 0,
-      monthlyGoals: goals.monthlyGoals,
-      weeklyGoals:  goals.weeklyGoals,
-      dailyGoals:   goals.dailyGoals,
-      personalInfo,
-      goals, weeklyProgram, dailyLogs, topicList, questionTrack, errors, motivation, habits, topicPool, schoolGrades, customSubjects
+      examGoalType: nextGoals.examGoalType,
+      customExamName: nextGoals.customExamName,
+      targetSchool: nextGoals.targetSchool,
+      targetScore:  nextGoals.targetScore,
+      targetNet:    Number(nextGoals.targetNet) || 0,
+      monthlyGoals: nextGoals.monthlyGoals,
+      weeklyGoals:  nextGoals.weeklyGoals,
+      dailyGoals:   nextGoals.dailyGoals,
+      personalInfo: nextPersonalInfo,
+      goals: nextGoals,
+      weeklyProgram: nextWeeklyProgram,
+      dailyLogs, topicList, questionTrack, errors, motivation, habits, topicPool, schoolGrades, customSubjects,
+      ...safeOverrides
     });
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
-  }, [goals, weeklyProgram, dailyLogs, topicList, questionTrack, errors, motivation, habits, topicPool, schoolGrades, customSubjects, personalInfo]);
+  }, [existingProfile, studentId, saveCoachingProfile, goals, weeklyProgram, dailyLogs, topicList, questionTrack, errors, motivation, habits, topicPool, schoolGrades, customSubjects, personalInfo]);
 
   /* ─── Multi-Item Weekly Program Handlers ─── */
   const addWeeklyItem = (dayName) => {
@@ -1146,6 +1160,7 @@ export default function StudentCoachingPage() {
     : null;
 
   const TABS = [
+    { id: 'seans', label: '⚡ 15 Dk Seans Masası' },
     { id: 'ozet', label: '🏠 Özetim' },
     { id: 'soruanaliz', label: '📈 Soru Analizi' },
     { id: 'kisiselbilgiler', label: '👤 Kişisel Bilgiler' },
@@ -1205,12 +1220,41 @@ export default function StudentCoachingPage() {
       {/* ── HEADER ── */}
       <div style={{ background: 'linear-gradient(135deg,#7c3aed,#6d28d9,#5b21b6)', borderRadius: '1.25rem', padding: '1.25rem 1.5rem', marginBottom: '1.25rem', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', boxShadow: '0 8px 32px rgba(124,58,237,0.3)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          {isCoachViewer && (
+            <button
+              type="button"
+              onClick={() => navigate('/teacher')}
+              style={{
+                background: 'rgba(255,255,255,0.18)',
+                border: '1.5px solid rgba(255,255,255,0.28)',
+                borderRadius: '0.75rem',
+                padding: '0.45rem 0.75rem',
+                color: 'white',
+                fontWeight: 800,
+                fontSize: '0.76rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5,
+                backdropFilter: 'blur(8px)',
+              }}
+              title="Öğretmen / Koç Paneline Dön"
+            >
+              <ArrowLeft size={15} /> Koç Paneli
+            </button>
+          )}
           <div style={{ width: 50, height: 50, borderRadius: '50%', background: 'rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem', fontWeight: 900, backdropFilter: 'blur(8px)', border: '2px solid rgba(255,255,255,0.3)' }}>
-            {currentUser.name?.charAt(0)?.toUpperCase() || '👤'}
+            {(targetStudent?.name || personalInfo?.fullName || currentUser.name)?.charAt(0)?.toUpperCase() || '👤'}
           </div>
           <div>
-            <div style={{ fontWeight: 900, fontSize: '1.1rem', letterSpacing: '-0.01em' }}>Merhaba, {currentUser.name?.split(' ')[0]} 👋</div>
-            <div style={{ fontSize: '0.77rem', opacity: 0.8, fontWeight: 700 }}>📂 Kişisel Koçluk & Gelişim Takip Dosyam</div>
+            <div style={{ fontWeight: 900, fontSize: '1.1rem', letterSpacing: '-0.01em' }}>
+              {isCoachViewer
+                ? `${targetStudent?.name || personalInfo?.fullName || 'Öğrenci'} — Koçluk Dosyası`
+                : `Merhaba, ${currentUser.name?.split(' ')[0]} 👋`}
+            </div>
+            <div style={{ fontSize: '0.77rem', opacity: 0.85, fontWeight: 700 }}>
+              📂 {isCoachViewer ? `${displayExamName} • 15 Dk Seans & Detaylı Gelişim Takibi` : 'Kişisel Koçluk & Gelişim Takip Dosyam'}
+            </div>
           </div>
         </div>
 
@@ -1265,6 +1309,44 @@ export default function StudentCoachingPage() {
 
       {/* ── CONTENT AREA ── */}
       <div style={{ background: 'var(--color-surface)', color: 'var(--color-text)', borderRadius: '0 0 1.25rem 1.25rem', border: '2px solid var(--color-border)', borderTop: 'none', padding: '1.5rem', minHeight: 480, boxShadow: '0 8px 32px rgba(0,0,0,0.06)' }}>
+
+        {/* ═══ 15 DAKİKALIK KOÇ SEANS MASASI ═══ */}
+        {activeTab === 'seans' && (
+          <div style={{ animation: 'fadeIn 0.2s ease' }}>
+            <CoachSessionDesk
+              studentId={studentId}
+              targetStudent={targetStudent}
+              currentUser={currentUser}
+              isDark={isDark}
+              isMobile={isMobile}
+              personalInfo={personalInfo}
+              setPersonalInfo={setPersonalInfo}
+              goals={goals}
+              setGoals={setGoals}
+              habits={habits}
+              setHabits={setHabits}
+              topicPool={topicPool}
+              weeklyProgram={weeklyProgram}
+              setWeeklyProgram={setWeeklyProgram}
+              errors={errors}
+              dailyLogs={dailyLogs}
+              otherHomeworkSubmissions={otherHomeworkSubmissions}
+              generalTrialExams={generalTrialExams}
+              totalDailyQuestions={totalDailyQuestions}
+              completedTopics={completedTopics}
+              totalWeeklyItems={totalWeeklyItems}
+              completedWeeklyItems={completedWeeklyItems}
+              existingCoachingNote={getCoachingNoteForStudent ? getCoachingNoteForStudent(studentId) : null}
+              meetings={getMeetingsForStudent ? getMeetingsForStudent(studentId) : []}
+              onSaveCoachingNote={saveCoachingNote}
+              onAddMeeting={addCoachingMeeting}
+              onSaveProfile={handleSave}
+              saved={saved}
+              onOpenReportModal={() => setShowReportModal(true)}
+              onNavigateTab={setActiveTab}
+            />
+          </div>
+        )}
 
         {/* ═══ PERİYODİK SORU & BAŞARI ANALİZİ ═══ */}
         {activeTab === 'soruanaliz' && (
