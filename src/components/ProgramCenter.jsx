@@ -14,6 +14,8 @@ import { isHomeworkForStudent, sortItemsByBookOrder, isSubmissionMatchingBookTes
 import { toUUID } from '../services/supabaseService';
 import { isRemedialStageDone, getRemedialLockStatus } from '../services/remedialSpacedRepetitionService';
 import AddTaskModal from './program/AddTaskModal';
+import ProgramTemplatesModal from './program/ProgramTemplatesModal';
+import BookDistributorWizardModal from './program/BookDistributorWizardModal';
 import CurriculumRoadmapView from './roadmap/CurriculumRoadmapView';
 import { useReading } from '../context/ReadingContext';
 
@@ -4009,6 +4011,8 @@ export default function ProgramCenter({
   }, [location.search]);
 
   const [addingToDay, setAddingToDay] = useState(null);
+  const [showTemplatesModal, setShowTemplatesModal] = useState(false);
+  const [showBookDistributorModal, setShowBookDistributorModal] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
   const [weeklyPrintOrientation, setWeeklyPrintOrientation] = useState('portrait');
   const [printMode, setPrintMode] = useState('standard'); // 'standard' | 'overdue'
@@ -5658,6 +5662,48 @@ export default function ProgramCenter({
 
               <button
                 type="button"
+                onClick={() => setShowTemplatesModal(true)}
+                style={{
+                  padding: isMobile ? '0.32rem 0.5rem' : '0.36rem 0.72rem',
+                  borderRadius: 8,
+                  background: isDark ? 'rgba(139, 92, 246, 0.16)' : '#f5f3ff',
+                  border: isDark ? '1px solid rgba(167, 139, 250, 0.35)' : '1px solid #ddd6fe',
+                  color: isDark ? '#c4b5fd' : '#7c3aed',
+                  fontWeight: 800,
+                  fontSize: '0.72rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4
+                }}
+                title="Haftalık Program Şablonu Uygula, Kaydet veya Başka Öğrenciden Kopyala"
+              >
+                <span>📋</span> {!isMobile && 'Şablonlar'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowBookDistributorModal(true)}
+                style={{
+                  padding: isMobile ? '0.32rem 0.5rem' : '0.36rem 0.72rem',
+                  borderRadius: 8,
+                  background: isDark ? 'rgba(6, 182, 212, 0.16)' : '#ecfeff',
+                  border: isDark ? '1px solid rgba(34, 211, 238, 0.35)' : '1px solid #a5f3fc',
+                  color: isDark ? '#67e8f9' : '#0891b2',
+                  fontWeight: 800,
+                  fontSize: '0.72rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4
+                }}
+                title="Kitaptan kalan testleri seçilen günlere otomatik dağıt"
+              >
+                <span>📚</span> {!isMobile && 'Kitap Dağıt'}
+              </button>
+
+              <button
+                type="button"
                 onClick={handleCleanDuplicateTasks}
                 style={{
                   padding: isMobile ? '0.3rem 0.5rem' : '0.35rem 0.65rem',
@@ -7256,6 +7302,29 @@ export default function ProgramCenter({
           isDark={isDark}
         />
       )}
+
+      {/* Program Şablonları & Klonlama Modalı */}
+      <ProgramTemplatesModal
+        isOpen={showTemplatesModal}
+        onClose={() => setShowTemplatesModal(false)}
+        currentWeeklyProgram={weeklyProgram}
+        studentId={effectiveStudentId}
+        studentName={targetStudent?.name || 'Öğrenci'}
+        onApplyProgram={(nextWeekly) => setWeeklyProgram(nextWeekly)}
+        isDark={isDark}
+      />
+
+      {/* Otomatik Kitap Yayılım Sihirbazı */}
+      <BookDistributorWizardModal
+        isOpen={showBookDistributorModal}
+        onClose={() => setShowBookDistributorModal(false)}
+        studentId={effectiveStudentId}
+        studentName={targetStudent?.name || 'Öğrenci'}
+        currentWeeklyProgram={weeklyProgram}
+        weekOffset={weekOffset}
+        onApplyProgram={(nextWeekly) => setWeeklyProgram(nextWeekly)}
+        isDark={isDark}
+      />
     </div>
   );
 }

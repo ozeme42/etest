@@ -30,6 +30,8 @@ import { useStudentWeeklySchedule } from '../features/dashboard/hooks/useStudent
 import DashboardWeeklyCalendar from '../features/dashboard/components/DashboardWeeklyCalendar';
 import DashboardTodayTasks from '../features/dashboard/components/DashboardTodayTasks';
 import AddTaskModal from '../components/program/AddTaskModal';
+import ProgramTemplatesModal from '../components/program/ProgramTemplatesModal';
+import BookDistributorWizardModal from '../components/program/BookDistributorWizardModal';
 import CurriculumRoadmapView from '../components/roadmap/CurriculumRoadmapView';
 import PrintableWeeklyDocument from '../components/program/PrintableWeeklyDocument';
 import { MonthlyListPanel, normalizeWeeklyProgram } from '../components/ProgramCenter';
@@ -118,6 +120,8 @@ export default function StudentProgramPage() {
   // Tab State
   const [activeTab, setActiveTab] = useState('haftalik'); // 'haftalik' | 'aylik' | 'konular'
   const [isAddTaskModalOpen, setIsAddTaskModalOpen] = useState(false);
+  const [showTemplatesModal, setShowTemplatesModal] = useState(false);
+  const [showBookDistributorModal, setShowBookDistributorModal] = useState(false);
   const [showAllDayTasks, setShowAllDayTasks] = useState(false);
   const [printMode, setPrintMode] = useState('standard'); // 'standard' | 'overdue'
 
@@ -184,6 +188,16 @@ export default function StudentProgramPage() {
     });
     refreshCoaching?.(true);
   }, [coachingProfile, studentId, rawWeeklyProgram, topicPool, saveCoachingProfile, refreshCoaching]);
+
+  const handleSaveFullWeeklyProgram = useCallback(async (nextWeekly) => {
+    await saveCoachingProfile({
+      ...coachingProfile,
+      studentId,
+      weeklyProgram: nextWeekly,
+      topicPool
+    });
+    refreshCoaching?.(true);
+  }, [coachingProfile, studentId, topicPool, saveCoachingProfile, refreshCoaching]);
 
   const studentDisplayName = effectiveStudent?.name || effectiveStudent?.username || currentUser?.name || 'Öğrenci';
 
@@ -431,6 +445,48 @@ export default function StudentProgramPage() {
               >
                 <Printer size={16} />
                 <span>{isMobile ? 'Yazdır' : 'Haftalık Yazdır'}</span>
+              </button>
+
+              <button
+                onClick={() => setShowTemplatesModal(true)}
+                className="game-btn-3d"
+                style={{
+                  background: isDark ? 'rgba(139, 92, 246, 0.2)' : '#f5f3ff',
+                  border: isDark ? '1px solid rgba(167, 139, 250, 0.4)' : '1.5px solid #ddd6fe',
+                  borderRadius: 14,
+                  padding: isMobile ? '0.48rem 0.85rem' : '0.55rem 1.05rem',
+                  fontSize: isMobile ? '0.76rem' : '0.82rem',
+                  fontWeight: 900,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  color: isDark ? '#c4b5fd' : '#7c3aed'
+                }}
+                title="Hazır Haftalık Şablon Uygula veya Başka Öğrenciden Kopyala"
+              >
+                <Layers size={15} />
+                <span>{isMobile ? 'Şablonlar' : 'Program Şablonları'}</span>
+              </button>
+
+              <button
+                onClick={() => setShowBookDistributorModal(true)}
+                className="game-btn-3d"
+                style={{
+                  background: isDark ? 'rgba(6, 182, 212, 0.2)' : '#ecfeff',
+                  border: isDark ? '1px solid rgba(34, 211, 238, 0.4)' : '1.5px solid #a5f3fc',
+                  borderRadius: 14,
+                  padding: isMobile ? '0.48rem 0.85rem' : '0.55rem 1.05rem',
+                  fontSize: isMobile ? '0.76rem' : '0.82rem',
+                  fontWeight: 900,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  color: isDark ? '#67e8f9' : '#0891b2'
+                }}
+                title="Kitap Testlerini Günlere Otomatik Dağıt"
+              >
+                <BookOpen size={15} />
+                <span>{isMobile ? 'Kitap Dağıt' : 'Otomatik Kitap Dağıt'}</span>
               </button>
 
               <button
@@ -729,6 +785,29 @@ export default function StudentProgramPage() {
           isDark={isDark}
         />
       )}
+
+      {/* ── Program Şablonları & Klonlama Modalı ── */}
+      <ProgramTemplatesModal
+        isOpen={showTemplatesModal}
+        onClose={() => setShowTemplatesModal(false)}
+        currentWeeklyProgram={rawWeeklyProgram}
+        studentId={studentId}
+        studentName={studentDisplayName}
+        onApplyProgram={handleSaveFullWeeklyProgram}
+        isDark={isDark}
+      />
+
+      {/* ── Otomatik Kitap Yayılım Sihirbazı ── */}
+      <BookDistributorWizardModal
+        isOpen={showBookDistributorModal}
+        onClose={() => setShowBookDistributorModal(false)}
+        studentId={studentId}
+        studentName={studentDisplayName}
+        currentWeeklyProgram={rawWeeklyProgram}
+        weekOffset={weekOffset}
+        onApplyProgram={handleSaveFullWeeklyProgram}
+        isDark={isDark}
+      />
 
       {/* ── Yazdırılabilir A4 Haftalık Program Belgesi (Sadece Yazdırmada Görünür) ── */}
       <PrintableWeeklyDocument

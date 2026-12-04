@@ -23,6 +23,8 @@ import TeacherClassAnalytics from '../components/teacher/TeacherClassAnalytics';
 import SmartPullToRefresh from '../components/common/SmartPullToRefresh';
 import AiQuestionGeneratorModal from '../components/question-bank/AiQuestionGeneratorModal';
 import TeacherStudentQuickReportModal from '../components/teacher/TeacherStudentQuickReportModal';
+import ProgramTemplatesModal from '../components/program/ProgramTemplatesModal';
+import BookDistributorWizardModal from '../components/program/BookDistributorWizardModal';
 import { DAYS, normalizeWeeklyProgram, TASK_TYPES, checkHasItemBeenAttempted } from '../components/ProgramCenter';
 import { isHomeworkForStudent, isSubmissionMatchingBookTest } from '../utils/testResolver';
 import { getSubmissionScorePct } from '../utils/scoreHelpers';
@@ -90,6 +92,8 @@ export default function TeacherDashboard() {
   // Öğrenci Programları State
   const [selectedProgramStudentId, setSelectedProgramStudentId] = useState(null);
   const [programDayFilter, setProgramDayFilter] = useState('all');
+  const [showProgramTemplatesModal, setShowProgramTemplatesModal] = useState(false);
+  const [showBookDistributorModal, setShowBookDistributorModal] = useState(false);
 
   // Modals
   const [showAddStudentModal, setShowAddStudentModal] = useState(false);
@@ -2167,6 +2171,48 @@ export default function TeacherDashboard() {
 
                       <button
                         type="button"
+                        onClick={() => setShowProgramTemplatesModal(true)}
+                        style={{
+                          padding: '0.5rem 0.85rem',
+                          borderRadius: '0.65rem',
+                          border: '1px solid rgba(139, 92, 246, 0.35)',
+                          background: isDark ? 'rgba(139, 92, 246, 0.16)' : '#f5f3ff',
+                          color: isDark ? '#c4b5fd' : '#7c3aed',
+                          fontSize: '0.76rem',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5
+                        }}
+                        title="Hazır şablon uygula, kaydet veya başka öğrenciden kopyala"
+                      >
+                        <Layers size={14} /> 📋 Şablonlar
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setShowBookDistributorModal(true)}
+                        style={{
+                          padding: '0.5rem 0.85rem',
+                          borderRadius: '0.65rem',
+                          border: '1px solid rgba(6, 182, 212, 0.35)',
+                          background: isDark ? 'rgba(6, 182, 212, 0.16)' : '#ecfeff',
+                          color: isDark ? '#67e8f9' : '#0891b2',
+                          fontSize: '0.76rem',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5
+                        }}
+                        title="Kitaptan kalan testleri bu hafta günlerine otomatik dağıt"
+                      >
+                        <BookOpen size={14} /> 📚 Kitap Dağıt
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => navigate(`/my-program?studentId=${activeProgramStudent?.id}`)}
                         className="btn-primary-action"
                         style={{ padding: '0.55rem 1.05rem', fontSize: '0.78rem' }}
@@ -3052,6 +3098,45 @@ export default function TeacherDashboard() {
               </form>
             </div>
           </div>
+        )}
+
+        {/* Haftalık Program Şablonları & Klonlama Modalı */}
+        {activeProgramStudent && (
+          <ProgramTemplatesModal
+            isOpen={showProgramTemplatesModal}
+            onClose={() => setShowProgramTemplatesModal(false)}
+            currentWeeklyProgram={activeWeeklyProgram}
+            studentId={activeProgramStudent.id}
+            studentName={activeProgramStudent.name}
+            onApplyProgram={async (nextWeekly) => {
+              await saveCoachingProfile({
+                ...activeStudentProfile,
+                studentId: activeProgramStudent.id,
+                weeklyProgram: nextWeekly
+              });
+            }}
+            isDark={isDark}
+          />
+        )}
+
+        {/* Otomatik Kitap Yayılım Sihirbazı */}
+        {activeProgramStudent && (
+          <BookDistributorWizardModal
+            isOpen={showBookDistributorModal}
+            onClose={() => setShowBookDistributorModal(false)}
+            studentId={activeProgramStudent.id}
+            studentName={activeProgramStudent.name}
+            currentWeeklyProgram={activeWeeklyProgram}
+            weekOffset={0}
+            onApplyProgram={async (nextWeekly) => {
+              await saveCoachingProfile({
+                ...activeStudentProfile,
+                studentId: activeProgramStudent.id,
+                weeklyProgram: nextWeekly
+              });
+            }}
+            isDark={isDark}
+          />
         )}
 
       </div>
