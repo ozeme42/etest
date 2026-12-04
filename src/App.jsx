@@ -145,8 +145,13 @@ function RequireRole({ roles, children }) {
 
 const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [showAllStudentMenus, setShowAllStudentMenus] = useState(false);
   const { currentUser, logout } = useAuth();
-  const { isStudentCoached, mockExams = [] } = useCoaching();
+  const { isStudentCoached, getCoachingProfileForStudent, mockExams = [] } = useCoaching();
+  const studentSimpleMode = React.useMemo(() => {
+    if (currentUser?.role !== 'student' || typeof getCoachingProfileForStudent !== 'function') return false;
+    return Boolean(getCoachingProfileForStudent(currentUser.id)?.simpleKidsMode);
+  }, [currentUser, getCoachingProfileForStudent]);
   const { submissions = [] } = useEvaluation();
   const { theme, isDark, toggleTheme } = useTheme();
   const location = useLocation();
@@ -379,27 +384,29 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
         <div className="tready-nav-container custom-scrollbar">
           {currentUser?.role === 'student' && (
             <>
-              <div className="tready-section-title">MENÜ</div>
+              <div className="tready-section-title">{studentSimpleMode && !showAllStudentMenus ? 'KOLAY MENÜ' : 'MENÜ'}</div>
               <NavLink 
                 to="/student" 
                 end 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Ana Sayfa"
+                data-tooltip="Bugünüm"
               >
                 <div className="tready-nav-icon"><LayoutGrid size={19} /></div>
-                <span className="tready-nav-label">Ana Sayfa</span>
+                <span className="tready-nav-label">{studentSimpleMode ? 'Bugünüm' : 'Ana Sayfa'}</span>
               </NavLink>
 
-              <NavLink 
-                to="/my-program" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Çalışma Planım"
-              >
-                <div className="tready-nav-icon"><Calendar size={19} /></div>
-                <span className="tready-nav-label">Çalışma Planım</span>
-              </NavLink>
+              {(!studentSimpleMode || showAllStudentMenus) && (
+                <NavLink 
+                  to="/my-program" 
+                  className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                  onClick={closeSidebar}
+                  data-tooltip="Çalışma Planım"
+                >
+                  <div className="tready-nav-icon"><Calendar size={19} /></div>
+                  <span className="tready-nav-label">Çalışma Planım</span>
+                </NavLink>
+              )}
 
               <NavLink 
                 to="/student/books" 
@@ -412,64 +419,6 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
               </NavLink>
 
               <NavLink 
-                to="/student/homeworks" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Ödevlerim"
-              >
-                <div className="tready-nav-icon"><BookMarked size={19} /></div>
-                <span className="tready-nav-label">Ödevlerim</span>
-                {studentOverdueBadgeCount > 0 && (
-                  <span className="tready-nav-badge">🔥 {studentOverdueBadgeCount}</span>
-                )}
-              </NavLink>
-
-              <NavLink 
-                to="/student-results" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Sonuçlarım"
-              >
-                <div className="tready-nav-icon"><BarChart2 size={19} /></div>
-                <span className="tready-nav-label">Sonuçlarım</span>
-              </NavLink>
-
-              <NavLink 
-                to="/study-room" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Çalışma Odası"
-              >
-                <div className="tready-nav-icon"><Headphones size={19} /></div>
-                <span className="tready-nav-label">Çalışma Odası</span>
-                <span className="tready-nav-badge" style={{ background: 'rgba(99, 102, 241, 0.25)', color: '#6366f1' }}>CANLI</span>
-              </NavLink>
-
-              <div className="tready-section-title">DİĞER MODÜLLER</div>
-
-              <NavLink 
-                to="/student/roadmap" 
-                className={({ isActive }) => `tready-nav-link ${(isActive || location.pathname.startsWith('/student/study-plan')) ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Yol Haritası"
-              >
-                <div className="tready-nav-icon"><Compass size={19} /></div>
-                <span className="tready-nav-label">Yol Haritası</span>
-              </NavLink>
-
-              {isStudentCoached(currentUser?.id) && (
-                <NavLink 
-                  to="/my-coaching" 
-                  className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                  onClick={closeSidebar}
-                  data-tooltip="Koçluk Dosyam"
-                >
-                  <div className="tready-nav-icon"><Target size={19} /></div>
-                  <span className="tready-nav-label">Koçluk Dosyam</span>
-                </NavLink>
-              )}
-
-              <NavLink 
                 to="/student/reading" 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
@@ -480,34 +429,118 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
               </NavLink>
 
               <NavLink 
-                to="/student/summaries" 
+                to="/study-room" 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Ders Özetleri"
+                data-tooltip="Çalışma Odası"
               >
-                <div className="tready-nav-icon"><FileText size={19} /></div>
-                <span className="tready-nav-label">Ders Özetleri</span>
+                <div className="tready-nav-icon"><Headphones size={19} /></div>
+                <span className="tready-nav-label">{studentSimpleMode ? 'Odak Odası' : 'Çalışma Odası'}</span>
+                <span className="tready-nav-badge" style={{ background: 'rgba(99, 102, 241, 0.25)', color: '#6366f1' }}>CANLI</span>
               </NavLink>
 
-              <NavLink 
-                to="/student/exams" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Denemelerim"
-              >
-                <div className="tready-nav-icon"><Award size={19} /></div>
-                <span className="tready-nav-label">Denemelerim</span>
-              </NavLink>
+              {(!studentSimpleMode || showAllStudentMenus) && (
+                <>
+                  <NavLink 
+                    to="/student/homeworks" 
+                    className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                    onClick={closeSidebar}
+                    data-tooltip="Ödevlerim"
+                  >
+                    <div className="tready-nav-icon"><BookMarked size={19} /></div>
+                    <span className="tready-nav-label">Ödevlerim</span>
+                    {studentOverdueBadgeCount > 0 && (
+                      <span className="tready-nav-badge">🔥 {studentOverdueBadgeCount}</span>
+                    )}
+                  </NavLink>
 
-              <NavLink 
-                to="/wrong-answers" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Hatalarım &amp; Boşlarım"
-              >
-                <div className="tready-nav-icon"><AlertTriangle size={19} /></div>
-                <span className="tready-nav-label">Hatalarım &amp; Boşlarım</span>
-              </NavLink>
+                  <NavLink 
+                    to="/student-results" 
+                    className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                    onClick={closeSidebar}
+                    data-tooltip="Sonuçlarım"
+                  >
+                    <div className="tready-nav-icon"><BarChart2 size={19} /></div>
+                    <span className="tready-nav-label">Sonuçlarım</span>
+                  </NavLink>
+
+                  <div className="tready-section-title">DİĞER MODÜLLER</div>
+
+                  <NavLink 
+                    to="/student/roadmap" 
+                    className={({ isActive }) => `tready-nav-link ${(isActive || location.pathname.startsWith('/student/study-plan')) ? 'active' : ''}`}
+                    onClick={closeSidebar}
+                    data-tooltip="Yol Haritası"
+                  >
+                    <div className="tready-nav-icon"><Compass size={19} /></div>
+                    <span className="tready-nav-label">Yol Haritası</span>
+                  </NavLink>
+
+                  {isStudentCoached(currentUser?.id) && (
+                    <NavLink 
+                      to="/my-coaching" 
+                      className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                      onClick={closeSidebar}
+                      data-tooltip="Koçluk Dosyam"
+                    >
+                      <div className="tready-nav-icon"><Target size={19} /></div>
+                      <span className="tready-nav-label">Koçluk Dosyam</span>
+                    </NavLink>
+                  )}
+
+                  <NavLink 
+                    to="/student/summaries" 
+                    className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                    onClick={closeSidebar}
+                    data-tooltip="Ders Özetleri"
+                  >
+                    <div className="tready-nav-icon"><FileText size={19} /></div>
+                    <span className="tready-nav-label">Ders Özetleri</span>
+                  </NavLink>
+
+                  <NavLink 
+                    to="/student/exams" 
+                    className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                    onClick={closeSidebar}
+                    data-tooltip="Denemelerim"
+                  >
+                    <div className="tready-nav-icon"><Award size={19} /></div>
+                    <span className="tready-nav-label">Denemelerim</span>
+                  </NavLink>
+
+                  <NavLink 
+                    to="/wrong-answers" 
+                    className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                    onClick={closeSidebar}
+                    data-tooltip="Hatalarım &amp; Boşlarım"
+                  >
+                    <div className="tready-nav-icon"><AlertTriangle size={19} /></div>
+                    <span className="tready-nav-label">Hatalarım &amp; Boşlarım</span>
+                  </NavLink>
+                </>
+              )}
+
+              {studentSimpleMode && !isCollapsed && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllStudentMenus(s => !s)}
+                  style={{
+                    margin: '10px 12px 4px',
+                    padding: '6px 10px',
+                    borderRadius: 10,
+                    border: '1px dashed rgba(148,163,184,0.35)',
+                    background: 'transparent',
+                    color: 'var(--color-text-muted, #94a3b8)',
+                    fontSize: '0.7rem',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    textAlign: 'center',
+                    width: 'calc(100% - 24px)'
+                  }}
+                >
+                  {showAllStudentMenus ? 'Sade Menüye Dön' : 'Diğer Menüler ▾'}
+                </button>
+              )}
             </>
           )}
 

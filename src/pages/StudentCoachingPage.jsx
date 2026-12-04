@@ -904,6 +904,7 @@ export default function StudentCoachingPage() {
     const nextGoals = safeOverrides.goals || goals;
     const nextPersonalInfo = safeOverrides.personalInfo || personalInfo;
     const nextWeeklyProgram = safeOverrides.weeklyProgram || weeklyProgram;
+    const nextHabits = safeOverrides.habits || habits;
     await saveCoachingProfile({
       ...existingProfile,
       studentId,
@@ -920,7 +921,7 @@ export default function StudentCoachingPage() {
       personalInfo: nextPersonalInfo,
       goals: nextGoals,
       weeklyProgram: nextWeeklyProgram,
-      dailyLogs, topicList, questionTrack, errors, motivation, habits, topicPool, schoolGrades, customSubjects,
+      dailyLogs, topicList, questionTrack, errors, motivation, habits: nextHabits, topicPool, schoolGrades, customSubjects,
       ...safeOverrides
     });
     setSaved(true);
@@ -1337,6 +1338,7 @@ export default function StudentCoachingPage() {
               totalWeeklyItems={totalWeeklyItems}
               completedWeeklyItems={completedWeeklyItems}
               existingCoachingNote={getCoachingNoteForStudent ? getCoachingNoteForStudent(studentId) : null}
+              existingProfile={existingProfile}
               meetings={getMeetingsForStudent ? getMeetingsForStudent(studentId) : []}
               onSaveCoachingNote={saveCoachingNote}
               onAddMeeting={addCoachingMeeting}

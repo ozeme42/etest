@@ -36,6 +36,7 @@ import ManualTestModal from '../components/ManualTestModal';
 import DashboardTodayTasks from '../features/dashboard/components/DashboardTodayTasks';
 import DashboardHomeworksCard from '../features/dashboard/components/DashboardHomeworksCard';
 import SmartPullToRefresh from '../components/common/SmartPullToRefresh';
+import KidsHabitAndRewardBar from '../components/student/KidsHabitAndRewardBar';
 import { computeStudentGamificationData } from '../services/gamificationService';
 import { isRemedialStageDone, getRemedialLockStatus } from '../services/remedialSpacedRepetitionService';
 
@@ -532,6 +533,7 @@ export default function StudentDashboard() {
     () => getCoachingProfileForStudent(studentId),
     [studentId, getCoachingProfileForStudent]
   );
+  const isSimpleKidsMode = Boolean(coachingProfile?.simpleKidsMode);
 
   const coachingNote = useMemo(
     () => (studentId && typeof getCoachingNoteForStudent === 'function' ? getCoachingNoteForStudent(studentId) : null),
@@ -4397,7 +4399,18 @@ export default function StudentDashboard() {
       ════════════════════════════════════════════ */}
       <div style={{ maxWidth: 1440, margin: '0 auto', padding: isMobile ? '0.75rem 0.65rem 2rem' : '1.25rem clamp(1rem, 2.5vw, 2.5rem) 4rem', width: '100%', boxSizing: 'border-box' }}>
 
-        {/* 🚀 HIZLI ERİŞİM KISAYOL ŞERİDİ */}
+        {/* 🌟 5. SINIF GÜNLÜK RUTİNLER, 10 DK MİKRO-ODAK & ÖDÜL DÜKKANI */}
+        <KidsHabitAndRewardBar
+          studentId={selectedStudent?.id || studentId}
+          coachingProfile={coachingProfile}
+          gamificationXp={studentGamification?.stats?.totalXp || 0}
+          onSaveCoachingProfile={saveCoachingProfile}
+          isDark={isDark}
+          isMobile={isMobile}
+        />
+
+        {/* 🚀 HIZLI ERİŞİM KISAYOL ŞERİDİ (Sade Modda gizlenir) */}
+        {!isSimpleKidsMode && (
         <div
           className="sd-hide-scrollbar"
           style={{
@@ -4445,6 +4458,7 @@ export default function StudentDashboard() {
             </button>
           ))}
         </div>
+        )}
 
         {/* 🎛️ ULTRA-PREMIUM SEGMENTED TABS DOCK */}
         <div style={{
@@ -4458,7 +4472,7 @@ export default function StudentDashboard() {
             style={{
               width: '100%',
               display: 'grid',
-              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+              gridTemplateColumns: isSimpleKidsMode ? 'repeat(3, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))',
               gap: isMobile ? 4 : 10,
               boxSizing: 'border-box',
               padding: isMobile ? '5px' : '8px',
@@ -4473,7 +4487,7 @@ export default function StudentDashboard() {
             {[
               {
                 id: 'tasks',
-                label: isMobile ? 'Görevler' : '📋 Görevler',
+                label: isMobile ? 'Görevler' : (isSimpleKidsMode ? '📋 Bugünüm' : '📋 Görevler'),
                 count: pendingCount,
                 countColor: '#ef4444',
                 activeGrad: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
@@ -4497,13 +4511,13 @@ export default function StudentDashboard() {
               },
               {
                 id: 'analytics',
-                label: isMobile ? 'Arena' : '🏆 Arena & Analiz',
+                label: isMobile ? 'Arena' : (isSimpleKidsMode ? '🏆 Başarılarım' : '🏆 Arena & Analiz'),
                 count: 0,
                 countColor: '',
                 activeGrad: 'linear-gradient(135deg, #a855f7 0%, #6366f1 100%)',
                 activeGlow: 'rgba(168, 85, 247, 0.38)'
               }
-            ].map((tab) => {
+            ].filter(t => !(isSimpleKidsMode && t.id === 'remedial')).map((tab) => {
               const isActive = activeDashboardTab === tab.id;
               return (
                 <button
