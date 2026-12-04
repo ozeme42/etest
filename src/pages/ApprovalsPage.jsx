@@ -4,7 +4,7 @@ import {
   Check, X, Clock3, Edit3, Trash2, Plus, BookOpen, Award,
   AlertCircle, CheckCircle2, Search, Sparkles, User,
   Calendar, Layers, ShieldCheck, CheckCheck, RefreshCw,
-  FileText, BarChart3, TrendingUp, ChevronRight, Gift
+  FileText, BarChart3, TrendingUp, ChevronRight
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useEvaluation } from '../context/EvaluationContext';
@@ -40,9 +40,7 @@ export default function ApprovalsPage() {
     approveMockExam,
     rejectMockExam,
     deleteMockExam,
-    updateMockExam,
-    coachingProfiles = [],
-    saveCoachingProfile
+    updateMockExam
   } = useCoaching();
   const { homeworks = [] } = useHomework();
   const navigate = useNavigate();
@@ -67,46 +65,6 @@ export default function ApprovalsPage() {
   const studentUsers = useMemo(() => {
     return (users || []).filter(u => u.role === 'student' || !u.role);
   }, [users]);
-
-  const pendingRewardItems = useMemo(() => {
-    const items = [];
-    (coachingProfiles || []).forEach(prof => {
-      const reqs = Array.isArray(prof?.rewardRequests)
-        ? prof.rewardRequests.filter(r => r.status === 'pending')
-        : [];
-      if (reqs.length === 0) return;
-      const st = studentUsers.find(u => String(u.id) === String(prof.studentId));
-      reqs.forEach(req => {
-        items.push({
-          profile: prof,
-          studentId: prof.studentId,
-          studentName: st?.name || prof?.personalInfo?.fullName || 'Öğrenci',
-          req
-        });
-      });
-    });
-    return items;
-  }, [coachingProfiles, studentUsers]);
-
-  const handleResolveReward = async (profile, reqId, approve) => {
-    if (!saveCoachingProfile || !profile) return;
-    let refund = 0;
-    const nextReqs = (profile.rewardRequests || []).map(r => {
-      if (r.id !== reqId) return r;
-      if (!approve && r.status === 'pending') refund = Number(r.cost || 0);
-      return { ...r, status: approve ? 'approved' : 'rejected', resolvedAt: new Date().toISOString() };
-    });
-    const prevKg = profile.kidsGamification || {};
-    const nextKg = refund > 0
-      ? { ...prevKg, spentXp: Math.max(0, Number(prevKg.spentXp || 0) - refund) }
-      : prevKg;
-    await saveCoachingProfile({
-      ...profile,
-      studentId: profile.studentId,
-      rewardRequests: nextReqs,
-      kidsGamification: nextKg
-    });
-  };
 
   // 1. MANUEL TESTLER (Sadece Elle Girilen Kitap / Konu / Ödev Testleri)
   const enrichedManualTests = useMemo(() => {
@@ -515,66 +473,6 @@ export default function ApprovalsPage() {
           </button>
         </div>
       </header>
-
-      {/* ═══ BEKLEYEN ÖDÜL TALEPLERİ (5. SINIF MOTİVASYON) ═══ */}
-      {pendingRewardItems.length > 0 && (
-        <div style={{
-          background: isDark ? 'rgba(245,158,11,0.12)' : '#fffbeb',
-          border: '1.5px solid #f59e0b',
-          borderRadius: '1.25rem',
-          padding: '1rem 1.25rem',
-          marginBottom: '1rem',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.65rem'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 900, fontSize: '0.95rem', color: isDark ? '#fde68a' : '#b45309' }}>
-              <Gift size={18} color="#f59e0b" />
-              <span>Onay Bekleyen Ödül İstekleri ({pendingRewardItems.length})</span>
-            </div>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '0.6rem' }}>
-            {pendingRewardItems.map(item => (
-              <div key={item.req.id} style={{
-                background: 'var(--color-surface)',
-                border: '1px solid var(--color-border)',
-                borderRadius: '0.85rem',
-                padding: '0.7rem 0.9rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8
-              }}>
-                <div>
-                  <div style={{ fontWeight: 900, fontSize: '0.84rem', color: 'var(--color-text)' }}>
-                    {item.req.emoji} {item.req.title}
-                  </div>
-                  <div style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--color-text-muted)' }}>
-                    {item.studentName} • {item.req.cost} 🌟
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 5 }}>
-                  <button
-                    type="button"
-                    onClick={() => handleResolveReward(item.profile, item.req.id, true)}
-                    style={{ padding: '0.38rem 0.7rem', borderRadius: 8, border: 'none', background: '#10b981', color: 'white', fontWeight: 800, fontSize: '0.74rem', cursor: 'pointer' }}
-                  >
-                    ✓ Verdim
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleResolveReward(item.profile, item.req.id, false)}
-                    style={{ padding: '0.38rem 0.65rem', borderRadius: 8, border: '1px solid var(--color-border)', background: 'var(--color-surface-hover)', color: 'var(--color-text-muted)', fontWeight: 800, fontSize: '0.74rem', cursor: 'pointer' }}
-                  >
-                    İade
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* ═══ SADECE MANUEL TEST VE MANUEL DENEME SEKMELERİ ═══ */}
       <div style={{

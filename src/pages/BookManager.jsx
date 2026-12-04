@@ -20,7 +20,6 @@ export default function BookManager() {
   const { submissions } = useEvaluation();
   
   const [isLoading, setIsLoading] = useState(false);
-  const [showBookStats, setShowBookStats] = useState(false);
   
   // Book Form States
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -663,43 +662,7 @@ export default function BookManager() {
         </button>
       </div>
 
-      {/* ── SADE ÖZET ŞERİDİ + AÇILIR KPI KARTLARI ── */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '0.65rem',
-        padding: '0.68rem 1rem',
-        borderRadius: '1rem',
-        background: 'var(--color-surface)',
-        border: '1.5px solid var(--color-border)',
-        marginBottom: showBookStats ? '0.85rem' : '1.1rem'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', fontSize: '0.82rem', fontWeight: 800, color: 'var(--color-text)' }}>
-          <span>📚 {enrichedBooks.length} Kitap</span>
-          <span style={{ color: '#0284c7' }}>📝 {enrichedBooks.reduce((sum, b) => sum + (b.testCount || 0), 0)} Test</span>
-          <span style={{ color: '#10b981' }}>✅ {enrichedBooks.reduce((sum, b) => sum + (b.solvedTestCount || 0), 0)} Çözüldü</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowBookStats(v => !v)}
-          style={{
-            padding: '0.35rem 0.75rem',
-            borderRadius: 9,
-            border: '1px solid var(--color-border)',
-            background: 'var(--color-surface-hover)',
-            color: 'var(--color-text-muted)',
-            fontWeight: 800,
-            fontSize: '0.74rem',
-            cursor: 'pointer'
-          }}
-        >
-          {showBookStats ? 'Özeti Gizle ▴' : 'Detaylı Özet ▾'}
-        </button>
-      </div>
-
-      {showBookStats && (
+      {/* ── 4 LIVE KPI CARDS (2x2 ON MOBILE) ── */}
       <div className="books-kpi-grid">
         <div className="books-kpi-card">
           <div style={{ width: 48, height: 48, borderRadius: '1rem', background: 'rgba(99, 102, 241, 0.15)', color: '#6366f1', border: '1px solid rgba(99, 102, 241, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -752,7 +715,6 @@ export default function BookManager() {
           </div>
         </div>
       </div>
-      )}
 
       {/* ── MAIN BOOK LIST CONTENT ── */}
       {isLoading ? (

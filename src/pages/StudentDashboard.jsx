@@ -36,8 +36,6 @@ import ManualTestModal from '../components/ManualTestModal';
 import DashboardTodayTasks from '../features/dashboard/components/DashboardTodayTasks';
 import DashboardHomeworksCard from '../features/dashboard/components/DashboardHomeworksCard';
 import SmartPullToRefresh from '../components/common/SmartPullToRefresh';
-import KidsHabitAndRewardBar from '../components/student/KidsHabitAndRewardBar';
-import StudentFocusedHome from '../components/student/StudentFocusedHome';
 import { computeStudentGamificationData } from '../services/gamificationService';
 import { isRemedialStageDone, getRemedialLockStatus } from '../services/remedialSpacedRepetitionService';
 
@@ -534,10 +532,6 @@ export default function StudentDashboard() {
     () => getCoachingProfileForStudent(studentId),
     [studentId, getCoachingProfileForStudent]
   );
-  const [studentClassicOverride, setStudentClassicOverride] = useState(false);
-  const isSimpleKidsMode = coachingProfile
-    ? (coachingProfile.simpleKidsMode !== false && !studentClassicOverride)
-    : !studentClassicOverride;
 
   const coachingNote = useMemo(
     () => (studentId && typeof getCoachingNoteForStudent === 'function' ? getCoachingNoteForStudent(studentId) : null),
@@ -3714,159 +3708,8 @@ export default function StudentDashboard() {
       )}
 
       {/* ══════════════════════════════════════════════════════
-          YENİ 5. SINIF SADE ÖĞRENCİ ÇALIŞMA ALANI vs KLASİK KOKPİT
+          NEXT-GEN EDUQUEST HERO COMMAND DECK & TELEMETRY HUD
       ══════════════════════════════════════════════════════ */}
-      {isSimpleKidsMode && activeDashboardTab === 'tasks' ? (
-        <StudentFocusedHome
-          studentId={selectedStudent?.id || studentId}
-          selectedStudent={selectedStudent}
-          gradeLabel={gradeLabel}
-          todayStr={todayStr}
-          greetingText={greetingText}
-          coachingProfile={coachingProfile}
-          onSaveCoachingProfile={saveCoachingProfile}
-          gamificationXp={studentGamification?.stats?.totalXp || 0}
-          studentStreak={studentStreak}
-          daysOfWeek={DAYS_OF_WEEK}
-          activeDayKey={activeDayKey}
-          todayDayKey={todayDayKey}
-          onSelectDay={setActiveDayKey}
-          dayProgramTasks={dayProgramInfo?.tasks || []}
-          pendingHomeworks={pendingTasks || []}
-          assignedBooks={assignedBooksList || []}
-          onToggleTask={handleToggleTask}
-          onTaskClick={handleTaskAction}
-          onHwClick={handleHwClick}
-          onOpenAddTask={handleOpenAddTask}
-          onOpenBooksTab={() => handleTabChange('books')}
-          onOpenAnalyticsTab={() => handleTabChange('analytics')}
-          onSwitchToClassic={() => setStudentClassicOverride(true)}
-          isDark={isDark}
-          isMobile={isMobile}
-        />
-      ) : isSimpleKidsMode ? (
-        <>
-          <div style={{ maxWidth: 1440, margin: '0 auto', padding: isMobile ? '0.85rem 0.75rem 0' : '1.15rem clamp(1rem, 2.5vw, 2.5rem) 0', width: '100%', boxSizing: 'border-box' }}>
-            <div style={{
-              background: isDark ? '#141927' : '#ffffff',
-              border: `1.5px solid ${isDark ? 'rgba(148,163,184,0.16)' : '#e2e8f0'}`,
-              borderRadius: 16,
-              padding: '0.75rem 1.1rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              flexWrap: 'wrap'
-            }}>
-              <button
-                type="button"
-                onClick={() => handleTabChange('tasks')}
-                style={{
-                  padding: '0.45rem 0.9rem',
-                  borderRadius: 10,
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #4f46e5, #6366f1)',
-                  color: 'white',
-                  fontWeight: 900,
-                  fontSize: '0.8rem',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6
-                }}
-              >
-                ← Bugünüm&apos;e Dön
-              </button>
-
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button
-                  type="button"
-                  onClick={() => handleTabChange('books')}
-                  style={{
-                    padding: '0.42rem 0.8rem',
-                    borderRadius: 10,
-                    border: '1px solid rgba(14,165,233,0.35)',
-                    background: activeDashboardTab === 'books' ? '#0ea5e9' : 'transparent',
-                    color: activeDashboardTab === 'books' ? 'white' : '#0284c7',
-                    fontWeight: 800,
-                    fontSize: '0.78rem',
-                    cursor: 'pointer'
-                  }}
-                >
-                  📚 Kütüphane
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleTabChange('analytics')}
-                  style={{
-                    padding: '0.42rem 0.8rem',
-                    borderRadius: 10,
-                    border: '1px solid rgba(168,85,247,0.35)',
-                    background: activeDashboardTab === 'analytics' ? '#8b5cf6' : 'transparent',
-                    color: activeDashboardTab === 'analytics' ? 'white' : '#7c3aed',
-                    fontWeight: 800,
-                    fontSize: '0.78rem',
-                    cursor: 'pointer'
-                  }}
-                >
-                  🏆 Başarılarım
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div style={{ maxWidth: 1440, margin: '0 auto', padding: isMobile ? '0.75rem 0.65rem 2rem' : '1.1rem clamp(1rem, 2.5vw, 2.5rem) 4rem', width: '100%', boxSizing: 'border-box' }}>
-            {activeDashboardTab === 'books' && (
-              <Suspense fallback={<TabLoadingSkeleton text="🎒 Kütüphane yükleniyor..." />}>
-                <div className="sd-tab-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%' }}>
-                  <DashboardBooksCard
-                    assignedBooks={assignedBooksList}
-                    isMobile={isMobile}
-                    onBookClick={handleNavigateBookDetail}
-                    onTestClick={handleOpenBookTest}
-                    onExploreBooks={handleNavigateBooks}
-                  />
-                </div>
-              </Suspense>
-            )}
-            {activeDashboardTab === 'analytics' && (
-              <Suspense fallback={<TabLoadingSkeleton text="🏆 Başarılar yükleniyor..." />}>
-                <div className="sd-tab-panel">
-                  <DashboardArenaAnalytics
-                    selectedStudent={selectedStudent}
-                    studentSubmissions={studentSubmissions}
-                    homeworks={homeworks}
-                    books={books}
-                    bookTests={bookTests}
-                    studentMockExams={studentMockExams}
-                    studentGamification={studentGamification}
-                    studentRank={studentRank}
-                    studentStreak={studentStreak}
-                    overallSuccessRate={overallSuccessRate}
-                    solvedQuestionsStats={solvedQuestionsStats}
-                    goalTrackingData={goalTrackingData}
-                    recentSolvedTests={recentSolvedTests}
-                    otherHomeworkSubmissions={otherHomeworkSubmissions}
-                    generalTrialExams={generalTrialExams}
-                    fullProcessedWeekMap={fullProcessedWeekMap}
-                    coachingProfile={coachingProfile}
-                    isMobile={isMobile}
-                    onOpenGamificationModal={() => setIsGamificationModalOpen(true)}
-                    onNavigate={navigate}
-                    onOpenManualModal={handleOpenManualModal}
-                    onReviewRecentTest={handleReviewRecentTest}
-                    onNavigateResults={handleNavigateResults}
-                    onNavigateGoals={handleNavigateGoals}
-                    onUpdateGoalProgress={updateGoalProgress}
-                    onStartStudyRoom={() => navigate('/study-room')}
-                  />
-                </div>
-              </Suspense>
-            )}
-          </div>
-        </>
-      ) : (
-      <>
       <div
         className="sd-hero-hud"
         style={{
@@ -4366,30 +4209,6 @@ export default function StudentDashboard() {
                 <Target size={12} color={focusModeOnly ? '#ffffff' : '#fbbf24'} />
                 <span>{focusModeOnly ? 'Sade Odak: Açık' : 'Sade Odak Modu'}</span>
               </button>
-
-              {coachingProfile?.simpleKidsMode !== false && (
-                <button
-                  type="button"
-                  onClick={() => { setStudentClassicOverride(false); handleTabChange('tasks'); }}
-                  className="sd-quick-pill"
-                  style={{
-                    background: 'linear-gradient(135deg, rgba(236,72,153,0.85), rgba(99,102,241,0.85))',
-                    border: '1px solid rgba(255,255,255,0.45)',
-                    borderRadius: 99,
-                    padding: '3px 10px',
-                    fontSize: isMobile ? '0.64rem' : '0.7rem',
-                    fontWeight: 900,
-                    color: '#ffffff',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4
-                  }}
-                >
-                  <Sparkles size={12} />
-                  <span>Yeni Sade Ekrana Geç</span>
-                </button>
-              )}
             </div>
           </div>
         </div>
@@ -4578,18 +4397,7 @@ export default function StudentDashboard() {
       ════════════════════════════════════════════ */}
       <div style={{ maxWidth: 1440, margin: '0 auto', padding: isMobile ? '0.75rem 0.65rem 2rem' : '1.25rem clamp(1rem, 2.5vw, 2.5rem) 4rem', width: '100%', boxSizing: 'border-box' }}>
 
-        {/* 🌟 5. SINIF GÜNLÜK RUTİNLER, 10 DK MİKRO-ODAK & ÖDÜL DÜKKANI */}
-        <KidsHabitAndRewardBar
-          studentId={selectedStudent?.id || studentId}
-          coachingProfile={coachingProfile}
-          gamificationXp={studentGamification?.stats?.totalXp || 0}
-          onSaveCoachingProfile={saveCoachingProfile}
-          isDark={isDark}
-          isMobile={isMobile}
-        />
-
-        {/* 🚀 HIZLI ERİŞİM KISAYOL ŞERİDİ (Sade Modda gizlenir) */}
-        {!isSimpleKidsMode && (
+        {/* 🚀 HIZLI ERİŞİM KISAYOL ŞERİDİ */}
         <div
           className="sd-hide-scrollbar"
           style={{
@@ -4637,7 +4445,6 @@ export default function StudentDashboard() {
             </button>
           ))}
         </div>
-        )}
 
         {/* 🎛️ ULTRA-PREMIUM SEGMENTED TABS DOCK */}
         <div style={{
@@ -4651,7 +4458,7 @@ export default function StudentDashboard() {
             style={{
               width: '100%',
               display: 'grid',
-              gridTemplateColumns: isSimpleKidsMode ? 'repeat(3, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))',
+              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
               gap: isMobile ? 4 : 10,
               boxSizing: 'border-box',
               padding: isMobile ? '5px' : '8px',
@@ -4666,7 +4473,7 @@ export default function StudentDashboard() {
             {[
               {
                 id: 'tasks',
-                label: isMobile ? 'Görevler' : (isSimpleKidsMode ? '📋 Bugünüm' : '📋 Görevler'),
+                label: isMobile ? 'Görevler' : '📋 Görevler',
                 count: pendingCount,
                 countColor: '#ef4444',
                 activeGrad: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
@@ -4690,13 +4497,13 @@ export default function StudentDashboard() {
               },
               {
                 id: 'analytics',
-                label: isMobile ? 'Arena' : (isSimpleKidsMode ? '🏆 Başarılarım' : '🏆 Arena & Analiz'),
+                label: isMobile ? 'Arena' : '🏆 Arena & Analiz',
                 count: 0,
                 countColor: '',
                 activeGrad: 'linear-gradient(135deg, #a855f7 0%, #6366f1 100%)',
                 activeGlow: 'rgba(168, 85, 247, 0.38)'
               }
-            ].filter(t => !(isSimpleKidsMode && t.id === 'remedial')).map((tab) => {
+            ].map((tab) => {
               const isActive = activeDashboardTab === tab.id;
               return (
                 <button
@@ -4993,8 +4800,6 @@ export default function StudentDashboard() {
         )}
 
       </div>
-      </>
-      )}
 
       {/* GOAL MODAL */}
       {showGoalModal && (

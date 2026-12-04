@@ -8,7 +8,6 @@ import {
 import AddTaskModal, { getTodayKey } from '../program/AddTaskModal';
 import ProgramTemplatesModal from '../program/ProgramTemplatesModal';
 import BookDistributorWizardModal from '../program/BookDistributorWizardModal';
-import CoachKidsRoutinePanel from './CoachKidsRoutinePanel';
 
 const DAYS = [
   { key: 'Pzt', short: 'Pzt', long: 'Pazartesi' },
@@ -68,7 +67,6 @@ export default function CoachSessionDesk({
   totalWeeklyItems = 0,
   completedWeeklyItems = 0,
   existingCoachingNote = null,
-  existingProfile = {},
   meetings = [],
   onSaveCoachingNote,
   onAddMeeting,
@@ -76,23 +74,13 @@ export default function CoachSessionDesk({
   saved = false,
   onOpenReportModal,
   onNavigateTab,
-  controlledSubView = null,
 }) {
   const isTeacher = currentUser?.role === 'teacher' || currentUser?.role === 'admin';
   const todayKey = useMemo(() => getTodayKey(), []);
 
-  // 15-minute session timer & subview state
-  const [localSubView, setLocalSubView] = useState(controlledSubView || 'session'); // 'session' | 'kids'
-  const deskSubView = controlledSubView || localSubView;
-  const setDeskSubView = setLocalSubView;
+  // 15-minute session timer state
   const [secondsLeft, setSecondsLeft] = useState(SESSION_DURATION_SEC);
   const [timerRunning, setTimerRunning] = useState(false);
-
-  const pendingRewardReqCount = useMemo(() => (
-    Array.isArray(existingProfile?.rewardRequests)
-      ? existingProfile.rewardRequests.filter((r) => r.status === 'pending').length
-      : 0
-  ), [existingProfile?.rewardRequests]);
 
   useEffect(() => {
     if (!timerRunning) return undefined;
@@ -555,79 +543,7 @@ export default function CoachSessionDesk({
         </div>
       </div>
 
-      {/* ── SUBVIEW SWITCHER (Only shown when not controlled by parent tabs) ── */}
-      {!controlledSubView && (
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <button
-          type="button"
-          onClick={() => setDeskSubView('session')}
-          style={{
-            padding: '0.48rem 0.95rem',
-            borderRadius: 11,
-            border: deskSubView === 'session' ? 'none' : `1.5px solid ${borderCol}`,
-            background: deskSubView === 'session'
-              ? 'linear-gradient(135deg, #4f46e5, #7c3aed)'
-              : surfaceBg,
-            color: deskSubView === 'session' ? '#ffffff' : textMain,
-            fontWeight: 900,
-            fontSize: '0.8rem',
-            cursor: 'pointer',
-          }}
-        >
-          ⚡ 15 Dk Seans Masası
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setDeskSubView('kids')}
-          style={{
-            padding: '0.48rem 0.95rem',
-            borderRadius: 11,
-            border: deskSubView === 'kids' ? 'none' : `1.5px solid ${pendingRewardReqCount > 0 ? '#f59e0b' : borderCol}`,
-            background: deskSubView === 'kids'
-              ? 'linear-gradient(135deg, #ec4899, #f59e0b)'
-              : surfaceBg,
-            color: deskSubView === 'kids' ? '#ffffff' : textMain,
-            fontWeight: 900,
-            fontSize: '0.8rem',
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-          }}
-        >
-          <span>🌟 Rutin, Sade Mod &amp; Ödül Dükkanı</span>
-          {pendingRewardReqCount > 0 && (
-            <span
-              style={{
-                background: '#f59e0b',
-                color: '#0f172a',
-                fontSize: '0.68rem',
-                fontWeight: 900,
-                padding: '1px 7px',
-                borderRadius: 99,
-              }}
-            >
-              {pendingRewardReqCount} Talep!
-            </span>
-          )}
-        </button>
-      </div>
-      )}
-
-      {deskSubView === 'kids' ? (
-        <CoachKidsRoutinePanel
-          studentId={studentId}
-          studentName={studentDisplayName}
-          isDark={isDark}
-          isMobile={isMobile}
-          existingProfile={existingProfile}
-          habits={habits}
-          setHabits={setHabits}
-          onSaveProfile={onSaveProfile}
-        />
-      ) : (
-      /* ── 3-COLUMN COCKPIT GRID ── */
+      {/* ── 3-COLUMN COCKPIT GRID ── */}
       <div
         style={{
           display: 'grid',
@@ -1525,7 +1441,6 @@ export default function CoachSessionDesk({
           </div>
         </div>
       </div>
-      )}
 
       {/* ── MODALS ── */}
       {showAddTaskModal && (
