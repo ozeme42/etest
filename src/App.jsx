@@ -164,7 +164,8 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
   const { isStudentCoached, getCoachingProfileForStudent, coachingProfiles = [], mockExams = [] } = useCoaching();
   const studentSimpleMode = React.useMemo(() => {
     if (currentUser?.role !== 'student' || typeof getCoachingProfileForStudent !== 'function') return false;
-    return Boolean(getCoachingProfileForStudent(currentUser.id)?.simpleKidsMode);
+    const prof = getCoachingProfileForStudent(currentUser.id);
+    return prof ? prof.simpleKidsMode !== false : true;
   }, [currentUser, getCoachingProfileForStudent]);
   const { submissions = [] } = useEvaluation();
   const { theme, isDark, toggleTheme } = useTheme();

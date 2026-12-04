@@ -37,6 +37,7 @@ import DashboardTodayTasks from '../features/dashboard/components/DashboardToday
 import DashboardHomeworksCard from '../features/dashboard/components/DashboardHomeworksCard';
 import SmartPullToRefresh from '../components/common/SmartPullToRefresh';
 import KidsHabitAndRewardBar from '../components/student/KidsHabitAndRewardBar';
+import StudentFocusedHome from '../components/student/StudentFocusedHome';
 import { computeStudentGamificationData } from '../services/gamificationService';
 import { isRemedialStageDone, getRemedialLockStatus } from '../services/remedialSpacedRepetitionService';
 
@@ -533,7 +534,10 @@ export default function StudentDashboard() {
     () => getCoachingProfileForStudent(studentId),
     [studentId, getCoachingProfileForStudent]
   );
-  const isSimpleKidsMode = Boolean(coachingProfile?.simpleKidsMode);
+  const [studentClassicOverride, setStudentClassicOverride] = useState(false);
+  const isSimpleKidsMode = coachingProfile
+    ? (coachingProfile.simpleKidsMode !== false && !studentClassicOverride)
+    : !studentClassicOverride;
 
   const coachingNote = useMemo(
     () => (studentId && typeof getCoachingNoteForStudent === 'function' ? getCoachingNoteForStudent(studentId) : null),
@@ -3710,126 +3714,159 @@ export default function StudentDashboard() {
       )}
 
       {/* ══════════════════════════════════════════════════════
-          5. SINIF SADE BAŞLIK VEYA STANDART HERO KOKPİT
+          YENİ 5. SINIF SADE ÖĞRENCİ ÇALIŞMA ALANI vs KLASİK KOKPİT
       ══════════════════════════════════════════════════════ */}
-      {isSimpleKidsMode ? (
-        <div
-          style={{
-            maxWidth: 1440,
-            margin: '0 auto',
-            padding: isMobile ? '0.85rem 0.75rem 0.25rem' : '1.15rem clamp(1rem, 2.5vw, 2.5rem) 0.25rem',
-            width: '100%',
-            boxSizing: 'border-box',
-          }}
-        >
-          <div
-            style={{
-              background: isDark
-                ? 'linear-gradient(135deg, rgba(49,46,129,0.72), rgba(88,28,135,0.65))'
-                : 'linear-gradient(135deg, #4f46e5, #7c3aed, #ec4899)',
-              borderRadius: isMobile ? 18 : 22,
-              padding: isMobile ? '0.95rem 1rem' : '1.15rem 1.45rem',
-              color: 'white',
+      {isSimpleKidsMode && activeDashboardTab === 'tasks' ? (
+        <StudentFocusedHome
+          studentId={selectedStudent?.id || studentId}
+          selectedStudent={selectedStudent}
+          gradeLabel={gradeLabel}
+          todayStr={todayStr}
+          greetingText={greetingText}
+          coachingProfile={coachingProfile}
+          onSaveCoachingProfile={saveCoachingProfile}
+          gamificationXp={studentGamification?.stats?.totalXp || 0}
+          studentStreak={studentStreak}
+          daysOfWeek={DAYS_OF_WEEK}
+          activeDayKey={activeDayKey}
+          todayDayKey={todayDayKey}
+          onSelectDay={setActiveDayKey}
+          dayProgramTasks={dayProgramInfo?.tasks || []}
+          pendingHomeworks={pendingTasks || []}
+          assignedBooks={assignedBooksList || []}
+          onToggleTask={handleToggleTask}
+          onTaskClick={handleTaskAction}
+          onHwClick={handleHwClick}
+          onOpenAddTask={handleOpenAddTask}
+          onOpenBooksTab={() => handleTabChange('books')}
+          onOpenAnalyticsTab={() => handleTabChange('analytics')}
+          onSwitchToClassic={() => setStudentClassicOverride(true)}
+          isDark={isDark}
+          isMobile={isMobile}
+        />
+      ) : isSimpleKidsMode ? (
+        <>
+          <div style={{ maxWidth: 1440, margin: '0 auto', padding: isMobile ? '0.85rem 0.75rem 0' : '1.15rem clamp(1rem, 2.5vw, 2.5rem) 0', width: '100%', boxSizing: 'border-box' }}>
+            <div style={{
+              background: isDark ? '#141927' : '#ffffff',
+              border: `1.5px solid ${isDark ? 'rgba(148,163,184,0.16)' : '#e2e8f0'}`,
+              borderRadius: 16,
+              padding: '0.75rem 1.1rem',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '0.85rem',
-              boxShadow: '0 10px 30px rgba(79,70,229,0.22)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div
-                style={{
-                  width: isMobile ? 46 : 54,
-                  height: isMobile ? 46 : 54,
-                  borderRadius: '50%',
-                  background: 'rgba(255,255,255,0.22)',
-                  border: '2px solid rgba(255,255,255,0.45)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: isMobile ? '1.35rem' : '1.6rem',
-                  fontWeight: 900,
-                }}
-              >
-                {studentRank.icon || '🌟'}
-              </div>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <h1 style={{ margin: 0, fontSize: isMobile ? '1.1rem' : '1.4rem', fontWeight: 900, fontFamily: "'Outfit', sans-serif" }}>
-                    {greetingText}, {selectedStudent?.name?.split(' ')[0] || 'Öğrenci'} 👋
-                  </h1>
-                  {gradeLabel && (
-                    <span style={{ fontSize: '0.7rem', fontWeight: 900, padding: '2px 9px', borderRadius: 99, background: 'rgba(255,255,255,0.2)' }}>
-                      {gradeLabel}
-                    </span>
-                  )}
-                </div>
-                <div style={{ fontSize: '0.76rem', opacity: 0.9, fontWeight: 700, marginTop: 2, textTransform: 'capitalize' }}>
-                  📅 {todayStr}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <div
-                style={{
-                  padding: '0.45rem 0.85rem',
-                  borderRadius: 12,
-                  background: 'rgba(255,255,255,0.18)',
-                  fontWeight: 900,
-                  fontSize: '0.8rem',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5,
-                }}
-              >
-                <CheckCircle2 size={15} />
-                <span>Bugün: {taskStats.completedCount}/{taskStats.totalCount}</span>
-              </div>
-
-              <div
-                style={{
-                  padding: '0.45rem 0.85rem',
-                  borderRadius: 12,
-                  background: 'rgba(255,255,255,0.18)',
-                  fontWeight: 900,
-                  fontSize: '0.8rem',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5,
-                }}
-              >
-                <Flame size={15} color="#fde047" />
-                <span>{studentStreak} Gün Seri</span>
-              </div>
-
+              gap: 10,
+              flexWrap: 'wrap'
+            }}>
               <button
                 type="button"
-                onClick={() => navigate('/study-room')}
+                onClick={() => handleTabChange('tasks')}
                 style={{
-                  padding: '0.48rem 0.95rem',
-                  borderRadius: 12,
+                  padding: '0.45rem 0.9rem',
+                  borderRadius: 10,
                   border: 'none',
-                  background: '#ffffff',
-                  color: '#4f46e5',
+                  background: 'linear-gradient(135deg, #4f46e5, #6366f1)',
+                  color: 'white',
                   fontWeight: 900,
                   fontSize: '0.8rem',
                   cursor: 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: 6,
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                  gap: 6
                 }}
               >
-                <Headphones size={15} />
-                <span>Odak Odası</span>
+                ← Bugünüm&apos;e Dön
               </button>
+
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  type="button"
+                  onClick={() => handleTabChange('books')}
+                  style={{
+                    padding: '0.42rem 0.8rem',
+                    borderRadius: 10,
+                    border: '1px solid rgba(14,165,233,0.35)',
+                    background: activeDashboardTab === 'books' ? '#0ea5e9' : 'transparent',
+                    color: activeDashboardTab === 'books' ? 'white' : '#0284c7',
+                    fontWeight: 800,
+                    fontSize: '0.78rem',
+                    cursor: 'pointer'
+                  }}
+                >
+                  📚 Kütüphane
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTabChange('analytics')}
+                  style={{
+                    padding: '0.42rem 0.8rem',
+                    borderRadius: 10,
+                    border: '1px solid rgba(168,85,247,0.35)',
+                    background: activeDashboardTab === 'analytics' ? '#8b5cf6' : 'transparent',
+                    color: activeDashboardTab === 'analytics' ? 'white' : '#7c3aed',
+                    fontWeight: 800,
+                    fontSize: '0.78rem',
+                    cursor: 'pointer'
+                  }}
+                >
+                  🏆 Başarılarım
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+
+          <div style={{ maxWidth: 1440, margin: '0 auto', padding: isMobile ? '0.75rem 0.65rem 2rem' : '1.1rem clamp(1rem, 2.5vw, 2.5rem) 4rem', width: '100%', boxSizing: 'border-box' }}>
+            {activeDashboardTab === 'books' && (
+              <Suspense fallback={<TabLoadingSkeleton text="🎒 Kütüphane yükleniyor..." />}>
+                <div className="sd-tab-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%' }}>
+                  <DashboardBooksCard
+                    assignedBooks={assignedBooksList}
+                    isMobile={isMobile}
+                    onBookClick={handleNavigateBookDetail}
+                    onTestClick={handleOpenBookTest}
+                    onExploreBooks={handleNavigateBooks}
+                  />
+                </div>
+              </Suspense>
+            )}
+            {activeDashboardTab === 'analytics' && (
+              <Suspense fallback={<TabLoadingSkeleton text="🏆 Başarılar yükleniyor..." />}>
+                <div className="sd-tab-panel">
+                  <DashboardArenaAnalytics
+                    selectedStudent={selectedStudent}
+                    studentSubmissions={studentSubmissions}
+                    homeworks={homeworks}
+                    books={books}
+                    bookTests={bookTests}
+                    studentMockExams={studentMockExams}
+                    studentGamification={studentGamification}
+                    studentRank={studentRank}
+                    studentStreak={studentStreak}
+                    overallSuccessRate={overallSuccessRate}
+                    solvedQuestionsStats={solvedQuestionsStats}
+                    goalTrackingData={goalTrackingData}
+                    recentSolvedTests={recentSolvedTests}
+                    otherHomeworkSubmissions={otherHomeworkSubmissions}
+                    generalTrialExams={generalTrialExams}
+                    fullProcessedWeekMap={fullProcessedWeekMap}
+                    coachingProfile={coachingProfile}
+                    isMobile={isMobile}
+                    onOpenGamificationModal={() => setIsGamificationModalOpen(true)}
+                    onNavigate={navigate}
+                    onOpenManualModal={handleOpenManualModal}
+                    onReviewRecentTest={handleReviewRecentTest}
+                    onNavigateResults={handleNavigateResults}
+                    onNavigateGoals={handleNavigateGoals}
+                    onUpdateGoalProgress={updateGoalProgress}
+                    onStartStudyRoom={() => navigate('/study-room')}
+                  />
+                </div>
+              </Suspense>
+            )}
+          </div>
+        </>
       ) : (
+      <>
       <div
         className="sd-hero-hud"
         style={{
@@ -4329,6 +4366,30 @@ export default function StudentDashboard() {
                 <Target size={12} color={focusModeOnly ? '#ffffff' : '#fbbf24'} />
                 <span>{focusModeOnly ? 'Sade Odak: Açık' : 'Sade Odak Modu'}</span>
               </button>
+
+              {coachingProfile?.simpleKidsMode !== false && (
+                <button
+                  type="button"
+                  onClick={() => { setStudentClassicOverride(false); handleTabChange('tasks'); }}
+                  className="sd-quick-pill"
+                  style={{
+                    background: 'linear-gradient(135deg, rgba(236,72,153,0.85), rgba(99,102,241,0.85))',
+                    border: '1px solid rgba(255,255,255,0.45)',
+                    borderRadius: 99,
+                    padding: '3px 10px',
+                    fontSize: isMobile ? '0.64rem' : '0.7rem',
+                    fontWeight: 900,
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4
+                  }}
+                >
+                  <Sparkles size={12} />
+                  <span>Yeni Sade Ekrana Geç</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -4511,7 +4572,6 @@ export default function StudentDashboard() {
           </div>
         </div>
       </div>
-      )}
 
       {/* ════════════════════════════════════════════
           ANA İÇERİK — KOKPİT KISAYOLLARI & SEKMELER
@@ -4933,6 +4993,8 @@ export default function StudentDashboard() {
         )}
 
       </div>
+      </>
+      )}
 
       {/* GOAL MODAL */}
       {showGoalModal && (

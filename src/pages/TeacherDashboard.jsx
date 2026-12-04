@@ -23,6 +23,7 @@ import { getHabitDoneOnDate, getTodayDayShortKey, calcKidsStarBalance } from '..
 import { toUUID } from '../services/supabaseService';
 import TeacherClassAnalytics from '../components/teacher/TeacherClassAnalytics';
 import SmartPullToRefresh from '../components/common/SmartPullToRefresh';
+import CoachWorkspaceView from '../components/teacher/CoachWorkspaceView';
 import AiQuestionGeneratorModal from '../components/question-bank/AiQuestionGeneratorModal';
 import TeacherStudentQuickReportModal from '../components/teacher/TeacherStudentQuickReportModal';
 import ProgramTemplatesModal from '../components/program/ProgramTemplatesModal';
@@ -69,6 +70,18 @@ export default function TeacherDashboard() {
   const navigate = useNavigate();
 
   /* ── State ── */
+  const [teacherWorkspaceMode, setTeacherWorkspaceMode] = useState(() => {
+    try {
+      const val = localStorage.getItem('teacher_workspace_mode');
+      return val === null ? 'workspace' : val;
+    } catch {
+      return 'workspace';
+    }
+  });
+  const switchWorkspaceMode = (mode) => {
+    setTeacherWorkspaceMode(mode);
+    try { localStorage.setItem('teacher_workspace_mode', mode); } catch {}
+  };
   const [isTeacherSimpleMode, setIsTeacherSimpleMode] = useState(() => {
     try {
       const val = localStorage.getItem('teacher_simple_mode');
@@ -1095,6 +1108,23 @@ export default function TeacherDashboard() {
   return (
     <SmartPullToRefresh>
       <div className="teacher-container">
+        {teacherWorkspaceMode === 'workspace' ? (
+          <CoachWorkspaceView
+            students={students}
+            data={data}
+            teacherHomeworks={teacherHomeworks}
+            teacherSubmissions={teacherSubmissions}
+            isDark={isDark}
+            currentUser={currentUser}
+            getCoachingProfileForStudent={getCoachingProfileForStudent}
+            saveCoachingProfile={saveCoachingProfile}
+            pendingApprovalsTotal={totalPendingActionCount}
+            onOpenAddStudent={() => setShowAddStudentModal(true)}
+            onEditStudent={openEditStudent}
+            onOpenReport={(std) => setSelectedReportStudent(std)}
+            onSwitchToClassic={() => switchWorkspaceMode('classic')}
+          />
+        ) : (
         <div className="teacher-wrapper">
 
           {/* ═══════════════════════════════════════════════════
@@ -1114,6 +1144,17 @@ export default function TeacherDashboard() {
             </div>
 
             <div className="teacher-header-actions">
+              <button
+                type="button"
+                onClick={() => switchWorkspaceMode('workspace')}
+                className="btn-primary-action"
+                style={{ background: 'linear-gradient(135deg, #4f46e5, #7c3aed)' }}
+                title="Yeni 2 Sütunlu Koçluk Çalışma Alanına Dön"
+              >
+                <Sparkles size={15} />
+                <span>Yeni Koç Alanına Geç</span>
+              </button>
+
               <button
                 type="button"
                 onClick={toggleTeacherSimpleMode}
@@ -3073,6 +3114,7 @@ export default function TeacherDashboard() {
           )}
 
         </div>
+        )}
 
         {/* ══════════ MODAL: YENİ ÖĞRENCİ EKLE ══════════ */}
         {showAddStudentModal && (
