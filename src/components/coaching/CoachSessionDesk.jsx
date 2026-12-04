@@ -76,12 +76,15 @@ export default function CoachSessionDesk({
   saved = false,
   onOpenReportModal,
   onNavigateTab,
+  controlledSubView = null,
 }) {
   const isTeacher = currentUser?.role === 'teacher' || currentUser?.role === 'admin';
   const todayKey = useMemo(() => getTodayKey(), []);
 
   // 15-minute session timer & subview state
-  const [deskSubView, setDeskSubView] = useState('session'); // 'session' | 'kids'
+  const [localSubView, setLocalSubView] = useState(controlledSubView || 'session'); // 'session' | 'kids'
+  const deskSubView = controlledSubView || localSubView;
+  const setDeskSubView = setLocalSubView;
   const [secondsLeft, setSecondsLeft] = useState(SESSION_DURATION_SEC);
   const [timerRunning, setTimerRunning] = useState(false);
 
@@ -552,7 +555,8 @@ export default function CoachSessionDesk({
         </div>
       </div>
 
-      {/* ── SUBVIEW SWITCHER: 15 DK SEANS MASASI vs 5. SINIF RUTİN & ÖDÜL PANELİ ── */}
+      {/* ── SUBVIEW SWITCHER (Only shown when not controlled by parent tabs) ── */}
+      {!controlledSubView && (
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <button
           type="button"
@@ -609,6 +613,7 @@ export default function CoachSessionDesk({
           )}
         </button>
       </div>
+      )}
 
       {deskSubView === 'kids' ? (
         <CoachKidsRoutinePanel

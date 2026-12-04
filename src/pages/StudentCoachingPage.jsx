@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import {
   Target, Save, Plus, Trash2, Check, ChevronDown, ChevronRight,
   Star, BookOpen, Calendar, Flame, Moon, Dumbbell,
@@ -203,10 +203,14 @@ export default function StudentCoachingPage() {
     return users.find(u => String(u.id) === String(studentId)) || (studentId === currentUser?.id ? currentUser : null);
   }, [users, studentId, currentUser]);
 
+  const location = useLocation();
+  const initialKidsView = new URLSearchParams(location.search).get('view') === 'kids';
   const [saved, setSaved] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const isCoachViewer = currentUser?.role === 'teacher' || currentUser?.role === 'admin';
   const [activeTab, setActiveTab] = useState(isCoachViewer ? 'seans' : 'ozet');
+  const [seansSubView, setSeansSubView] = useState(initialKidsView ? 'kids' : 'session');
+  const [showAllDetailTabs, setShowAllDetailTabs] = useState(false);
 
   /* ── Hedeflerim ── */
   const [goals, setGoals] = useState({
@@ -1160,20 +1164,23 @@ export default function StudentCoachingPage() {
     ? (schoolGrades.reduce((sum, g) => sum + (parseFloat(g.score) || 0), 0) / schoolGrades.length).toFixed(1)
     : null;
 
-  const TABS = [
-    { id: 'seans', label: '⚡ 15 Dk Seans Masası' },
+  const DETAIL_TABS = [
     { id: 'ozet', label: '🏠 Özetim' },
     { id: 'soruanaliz', label: '📈 Soru Analizi' },
     { id: 'kisiselbilgiler', label: '👤 Kişisel Bilgiler' },
-    { id: 'hedefler', label: '🎯 Hedeflerim & Takip Panosu' },
-    { id: 'aliskanlik', label: '🔥 Alışkanlıklarım' },
-    { id: 'konumerkezi', label: '🧠 Konu & Program Merkezi' },
+    { id: 'hedefler', label: '🎯 Hedeflerim & Takip' },
+    { id: 'aliskanlik', label: '🔥 Alışkanlık Takvimi' },
     { id: 'calisma', label: '⏱️ Çalışmalarım' },
     { id: 'motivasyon', label: '⭐ Motivasyon' },
     { id: 'yazilinotlari', label: '✍️ Yazılı Notlarım' },
-    { id: 'denemeler', label: '📊 Deneme Sonuçlarım' },
+    { id: 'denemeler', label: '📊 Denemeler' },
     { id: 'testlerim', label: '📝 Testlerim' },
   ];
+
+  const isDetailTabActive = DETAIL_TABS.some(dt => dt.id === activeTab);
+  const pendingRewardReqs = Array.isArray(existingProfile?.rewardRequests)
+    ? existingProfile.rewardRequests.filter(r => r.status === 'pending').length
+    : 0;
 
   // Konu havuzundan ders ve konu listeleri
   const poolSubjectNames = topicPool.map(s => s.name);
@@ -1303,9 +1310,103 @@ export default function StudentCoachingPage() {
         </div>
       </div>
 
-      {/* ── TAB BAR ── */}
-      <div style={{ background: 'var(--color-surface)', borderRadius: '1rem 1rem 0 0', border: '2px solid var(--color-border)', borderBottom: 'none', display: 'flex', overflowX: 'auto', padding: '0.4rem 0.4rem 0', gap: 3, boxShadow: '0 -2px 8px rgba(0,0,0,0.04)' }}>
-        {TABS.map(t => <TabBtn key={t.id} id={t.id} active={activeTab === t.id} label={t.label} onClick={setActiveTab} />)}
+      {/* ── CLEAN GROUPED TAB BAR ── */}
+      <div style={{ background: 'var(--color-surface)', borderRadius: '1rem 1rem 0 0', border: '2px solid var(--color-border)', borderBottom: 'none', padding: '0.55rem 0.65rem 0.45rem', display: 'flex', flexDirection: 'column', gap: 6, boxShadow: '0 -2px 8px rgba(0,0,0,0.04)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+            <button
+              type="button"
+              onClick={() => { setActiveTab('seans'); setSeansSubView('session'); }}
+              style={{
+                padding: '0.52rem 0.95rem',
+                borderRadius: '0.75rem',
+                border: activeTab === 'seans' && seansSubView === 'session' ? 'none' : '1.5px solid var(--color-border)',
+                background: activeTab === 'seans' && seansSubView === 'session'
+                  ? 'linear-gradient(135deg, #4f46e5, #7c3aed)'
+                  : 'var(--color-bg)',
+                color: activeTab === 'seans' && seansSubView === 'session' ? 'white' : 'var(--color-text)',
+                fontWeight: 900,
+                fontSize: '0.8rem',
+                cursor: 'pointer',
+              }}
+            >
+              ⚡ 15 Dk Seans Masası
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setActiveTab('seans'); setSeansSubView('kids'); }}
+              style={{
+                padding: '0.52rem 0.95rem',
+                borderRadius: '0.75rem',
+                border: activeTab === 'seans' && seansSubView === 'kids' ? 'none' : `1.5px solid ${pendingRewardReqs > 0 ? '#f59e0b' : 'var(--color-border)'}`,
+                background: activeTab === 'seans' && seansSubView === 'kids'
+                  ? 'linear-gradient(135deg, #ec4899, #f59e0b)'
+                  : 'var(--color-bg)',
+                color: activeTab === 'seans' && seansSubView === 'kids' ? 'white' : 'var(--color-text)',
+                fontWeight: 900,
+                fontSize: '0.8rem',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <span>🌟 Rutin, Sade Mod &amp; Ödül</span>
+              {pendingRewardReqs > 0 && (
+                <span style={{ background: '#f59e0b', color: '#0f172a', fontSize: '0.68rem', fontWeight: 900, padding: '1px 7px', borderRadius: 99 }}>
+                  {pendingRewardReqs}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('konumerkezi')}
+              style={{
+                padding: '0.52rem 0.95rem',
+                borderRadius: '0.75rem',
+                border: activeTab === 'konumerkezi' ? 'none' : '1.5px solid var(--color-border)',
+                background: activeTab === 'konumerkezi'
+                  ? 'linear-gradient(135deg, #0ea5e9, #4f46e5)'
+                  : 'var(--color-bg)',
+                color: activeTab === 'konumerkezi' ? 'white' : 'var(--color-text)',
+                fontWeight: 900,
+                fontSize: '0.8rem',
+                cursor: 'pointer',
+              }}
+            >
+              🧠 Program &amp; Konu Merkezi
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowAllDetailTabs(v => !v)}
+            style={{
+              padding: '0.48rem 0.85rem',
+              borderRadius: '0.75rem',
+              border: isDetailTabActive ? '1.5px solid #6366f1' : '1.5px dashed var(--color-border)',
+              background: isDetailTabActive ? 'rgba(99,102,241,0.12)' : 'transparent',
+              color: isDetailTabActive ? '#6366f1' : 'var(--color-text-muted)',
+              fontWeight: 800,
+              fontSize: '0.76rem',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+            }}
+          >
+            <span>📂 Tüm Detay Sekmeleri ({DETAIL_TABS.length})</span>
+            <ChevronDown size={14} style={{ transform: (showAllDetailTabs || isDetailTabActive) ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
+          </button>
+        </div>
+
+        {(showAllDetailTabs || isDetailTabActive) && (
+          <div style={{ display: 'flex', overflowX: 'auto', gap: 4, paddingTop: 4, borderTop: '1px dashed var(--color-border)' }}>
+            {DETAIL_TABS.map(t => <TabBtn key={t.id} id={t.id} active={activeTab === t.id} label={t.label} onClick={setActiveTab} />)}
+          </div>
+        )}
       </div>
 
       {/* ── CONTENT AREA ── */}
@@ -1346,6 +1447,7 @@ export default function StudentCoachingPage() {
               saved={saved}
               onOpenReportModal={() => setShowReportModal(true)}
               onNavigateTab={setActiveTab}
+              controlledSubView={seansSubView}
             />
           </div>
         )}

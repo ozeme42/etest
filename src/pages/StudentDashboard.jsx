@@ -3710,8 +3710,126 @@ export default function StudentDashboard() {
       )}
 
       {/* ══════════════════════════════════════════════════════
-          NEXT-GEN EDUQUEST HERO COMMAND DECK & TELEMETRY HUD
+          5. SINIF SADE BAŞLIK VEYA STANDART HERO KOKPİT
       ══════════════════════════════════════════════════════ */}
+      {isSimpleKidsMode ? (
+        <div
+          style={{
+            maxWidth: 1440,
+            margin: '0 auto',
+            padding: isMobile ? '0.85rem 0.75rem 0.25rem' : '1.15rem clamp(1rem, 2.5vw, 2.5rem) 0.25rem',
+            width: '100%',
+            boxSizing: 'border-box',
+          }}
+        >
+          <div
+            style={{
+              background: isDark
+                ? 'linear-gradient(135deg, rgba(49,46,129,0.72), rgba(88,28,135,0.65))'
+                : 'linear-gradient(135deg, #4f46e5, #7c3aed, #ec4899)',
+              borderRadius: isMobile ? 18 : 22,
+              padding: isMobile ? '0.95rem 1rem' : '1.15rem 1.45rem',
+              color: 'white',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.85rem',
+              boxShadow: '0 10px 30px rgba(79,70,229,0.22)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div
+                style={{
+                  width: isMobile ? 46 : 54,
+                  height: isMobile ? 46 : 54,
+                  borderRadius: '50%',
+                  background: 'rgba(255,255,255,0.22)',
+                  border: '2px solid rgba(255,255,255,0.45)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: isMobile ? '1.35rem' : '1.6rem',
+                  fontWeight: 900,
+                }}
+              >
+                {studentRank.icon || '🌟'}
+              </div>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <h1 style={{ margin: 0, fontSize: isMobile ? '1.1rem' : '1.4rem', fontWeight: 900, fontFamily: "'Outfit', sans-serif" }}>
+                    {greetingText}, {selectedStudent?.name?.split(' ')[0] || 'Öğrenci'} 👋
+                  </h1>
+                  {gradeLabel && (
+                    <span style={{ fontSize: '0.7rem', fontWeight: 900, padding: '2px 9px', borderRadius: 99, background: 'rgba(255,255,255,0.2)' }}>
+                      {gradeLabel}
+                    </span>
+                  )}
+                </div>
+                <div style={{ fontSize: '0.76rem', opacity: 0.9, fontWeight: 700, marginTop: 2, textTransform: 'capitalize' }}>
+                  📅 {todayStr}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div
+                style={{
+                  padding: '0.45rem 0.85rem',
+                  borderRadius: 12,
+                  background: 'rgba(255,255,255,0.18)',
+                  fontWeight: 900,
+                  fontSize: '0.8rem',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <CheckCircle2 size={15} />
+                <span>Bugün: {taskStats.completedCount}/{taskStats.totalCount}</span>
+              </div>
+
+              <div
+                style={{
+                  padding: '0.45rem 0.85rem',
+                  borderRadius: 12,
+                  background: 'rgba(255,255,255,0.18)',
+                  fontWeight: 900,
+                  fontSize: '0.8rem',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <Flame size={15} color="#fde047" />
+                <span>{studentStreak} Gün Seri</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => navigate('/study-room')}
+                style={{
+                  padding: '0.48rem 0.95rem',
+                  borderRadius: 12,
+                  border: 'none',
+                  background: '#ffffff',
+                  color: '#4f46e5',
+                  fontWeight: 900,
+                  fontSize: '0.8rem',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                }}
+              >
+                <Headphones size={15} />
+                <span>Odak Odası</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
       <div
         className="sd-hero-hud"
         style={{
@@ -4393,6 +4511,7 @@ export default function StudentDashboard() {
           </div>
         </div>
       </div>
+      )}
 
       {/* ════════════════════════════════════════════
           ANA İÇERİK — KOKPİT KISAYOLLARI & SEKMELER

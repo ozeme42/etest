@@ -5,7 +5,8 @@ import {
   Search, BarChart3, TrendingUp, UserPlus, CheckCircle2,
   AlertCircle, Scissors, Sparkles, Map, Bell, ArrowRight,
   Calendar, RotateCcw, CheckSquare, Layers, Eye, Filter,
-  SlidersHorizontal, ChevronLeft, ChevronRight, Check, Clock
+  SlidersHorizontal, ChevronLeft, ChevronRight, Check, Clock,
+  Gift, LayoutGrid, List, ChevronDown, ShieldCheck
 } from 'lucide-react';
 import { useCurriculum } from '../context/CurriculumContext';
 import { useQuestionBank } from '../context/QuestionBankContext';
@@ -17,7 +18,8 @@ import { useCoaching } from '../context/CoachingContext';
 import { useTheme } from '../context/ThemeContext';
 import { useTrackedBooks } from '../context/TrackedBookContext';
 import { getAvatarBg } from '../config/subjectThemes';
-import { timeAgo } from '../utils/dateHelpers';
+import { timeAgo, getTurkeyToday } from '../utils/dateHelpers';
+import { getHabitDoneOnDate, getTodayDayShortKey, calcKidsStarBalance } from '../utils/kidsHabitDefaults';
 import { toUUID } from '../services/supabaseService';
 import TeacherClassAnalytics from '../components/teacher/TeacherClassAnalytics';
 import SmartPullToRefresh from '../components/common/SmartPullToRefresh';
@@ -61,11 +63,30 @@ export default function TeacherDashboard() {
     getCoachedStudentIds,
     getCoachingProfileForStudent,
     saveCoachingProfile,
+    coachingProfiles = [],
     mockExams = []
   } = useCoaching();
   const navigate = useNavigate();
 
   /* ── State ── */
+  const [isTeacherSimpleMode, setIsTeacherSimpleMode] = useState(() => {
+    try {
+      const val = localStorage.getItem('teacher_simple_mode');
+      return val === null ? true : val === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [showQuickTools, setShowQuickTools] = useState(false);
+  const [studentViewMode, setStudentViewMode] = useState('cards'); // 'cards' | 'table'
+  const toggleTeacherSimpleMode = () => {
+    setIsTeacherSimpleMode(prev => {
+      const next = !prev;
+      try { localStorage.setItem('teacher_simple_mode', String(next)); } catch {}
+      return next;
+    });
+  };
+
   const [activeTab, setActiveTab] = useState('students'); // 'students' | 'submissions' | 'homeworks' | 'analytics'
   const [studentSearch, setStudentSearch] = useState('');
   const [selectedGradeFilter, setSelectedGradeFilter] = useState('');
@@ -1094,11 +1115,26 @@ export default function TeacherDashboard() {
 
             <div className="teacher-header-actions">
               <button
+                type="button"
+                onClick={toggleTeacherSimpleMode}
+                className="btn-secondary-action"
+                style={{
+                  borderColor: isTeacherSimpleMode ? '#6366f1' : undefined,
+                  background: isTeacherSimpleMode ? 'rgba(99, 102, 241, 0.12)' : undefined,
+                  color: isTeacherSimpleMode ? '#6366f1' : undefined
+                }}
+                title="Sade Koç Görünümü ile Detaylı Görünüm arasında geçiş yap"
+              >
+                <Sparkles size={15} />
+                <span>{isTeacherSimpleMode ? 'Sade Mod: Açık' : 'Detaylı Mod'}</span>
+              </button>
+
+              <button
                 onClick={() => setShowAddStudentModal(true)}
                 className="btn-primary-action"
               >
                 <UserPlus size={15} />
-                <span>+ Yeni Öğrenci Ekle</span>
+                <span>+ Yeni Öğrenci</span>
               </button>
 
               <button
@@ -1106,10 +1142,65 @@ export default function TeacherDashboard() {
                 className="btn-secondary-action"
               >
                 <BookOpen size={15} />
-                <span>+ Yeni Ödev Ver</span>
+                <span>+ Ödev Ver</span>
               </button>
             </div>
           </header>
+
+          {/* ═══════════════════════════════════════════════════
+              1.5. BEKLEYEN ÖDÜL İSTEKLERİ BİLDİRİMİ (5. SINIF MOTİVASYON)
+              ═══════════════════════════════════════════════════ */}
+          {(() => {
+            const rewardAlerts = [];
+            students.forEach(st => {
+              const prof = getCoachingProfileForStudent(st.id);
+              const reqs = Array.isArray(prof?.rewardRequests)
+                ? prof.rewardRequests.filter(r => r.status === 'pending')
+                : [];
+              reqs.forEach(req => rewardAlerts.push({ student: st, req }));
+            });
+            if (rewardAlerts.length === 0) return null;
+            return (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '0.75rem',
+                  padding: '0.85rem 1.15rem',
+                  borderRadius: '1rem',
+                  marginBottom: '0.9rem',
+                  background: isDark
+                    ? 'linear-gradient(135deg, rgba(245,158,11,0.18), rgba(236,72,153,0.16))'
+                    : 'linear-gradient(135deg, #fffbeb, #fdf2f8)',
+                  border: '1.5px solid #f59e0b',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+                  <div style={{ width: 34, height: 34, borderRadius: 10, background: 'linear-gradient(135deg, #f59e0b, #ec4899)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Gift size={18} />
+                  </div>
+                  <div>
+                    <strong style={{ fontSize: '0.86rem', color: isDark ? '#fde68a' : '#b45309' }}>
+                      {rewardAlerts.length} adet onay bekleyen Ödül İsteği var!
+                    </strong>
+                    <div style={{ fontSize: '0.76rem', color: 'var(--color-text-muted)', fontWeight: 700 }}>
+                      {rewardAlerts.slice(0, 2).map(a => `${a.student.name}: ${a.req.emoji} ${a.req.title}`).join(' · ')}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/coaching/${rewardAlerts[0].student.id}?view=kids`)}
+                  className="btn-primary-action"
+                  style={{ background: 'linear-gradient(135deg, #f59e0b, #ec4899)' }}
+                >
+                  🎁 Talebi Gör &amp; Onayla <ArrowRight size={13} />
+                </button>
+              </div>
+            );
+          })()}
 
           {/* ═══════════════════════════════════════════════════
               2. BEKLEYEN İŞLEMLER BİLDİRİMİ (VARSA)
@@ -1142,61 +1233,94 @@ export default function TeacherDashboard() {
           )}
 
           {/* ═══════════════════════════════════════════════════
-              3. DÖRT TEMEL DURUM KARTI (NET & SADE)
+              3 & 4. ÖZET DURUM + ARAÇLAR (SADE MODDA TEK SATIR + AÇILIR ÇEKMECE)
               ═══════════════════════════════════════════════════ */}
-          <div className="teacher-kpi-grid">
-            {/* Toplam Öğrenci */}
-            <div className="teacher-kpi-card" onClick={() => setActiveTab('students')} style={{ cursor: 'pointer' }}>
-              <div className="teacher-kpi-icon" style={{ background: 'rgba(14, 165, 233, 0.12)', color: '#0ea5e9' }}>
-                <Users size={22} />
+          {isTeacherSimpleMode ? (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.75rem',
+                padding: '0.75rem 1rem',
+                borderRadius: '1rem',
+                marginBottom: '0.9rem',
+                background: 'var(--color-surface)',
+                border: '1.5px solid var(--color-border)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', fontSize: '0.8rem', fontWeight: 800, color: 'var(--color-text)' }}>
+                <span>👥 {students.length} Öğrenci</span>
+                <span>📚 {teacherHomeworks.length} Ödev</span>
+                <span>✅ {teacherSubmissions.length} Çözüm</span>
+                <span style={{ color: '#6366f1' }}>🎯 %{executiveMetrics.avgSuccess} Başarı</span>
               </div>
-              <div className="teacher-kpi-info">
-                <span className="teacher-kpi-label">Kayıtlı Öğrenciler</span>
-                <span className="teacher-kpi-value">{students.length}</span>
-                <span className="teacher-kpi-sub">{coachedIds.length} öğrenci koçlukta</span>
+
+              <button
+                type="button"
+                onClick={() => setShowQuickTools(v => !v)}
+                className="btn-secondary-action"
+                style={{ fontSize: '0.77rem', padding: '0.42rem 0.85rem' }}
+              >
+                <Layers size={14} />
+                <span>Hızlı Araçlar (6)</span>
+                <ChevronDown size={14} style={{ transform: showQuickTools ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
+              </button>
+            </div>
+          ) : (
+            <div className="teacher-kpi-grid">
+              {/* Toplam Öğrenci */}
+              <div className="teacher-kpi-card" onClick={() => setActiveTab('students')} style={{ cursor: 'pointer' }}>
+                <div className="teacher-kpi-icon" style={{ background: 'rgba(14, 165, 233, 0.12)', color: '#0ea5e9' }}>
+                  <Users size={22} />
+                </div>
+                <div className="teacher-kpi-info">
+                  <span className="teacher-kpi-label">Kayıtlı Öğrenciler</span>
+                  <span className="teacher-kpi-value">{students.length}</span>
+                  <span className="teacher-kpi-sub">{coachedIds.length} öğrenci koçlukta</span>
+                </div>
+              </div>
+
+              {/* Aktif Ödevler */}
+              <div className="teacher-kpi-card" onClick={() => setActiveTab('homeworks')} style={{ cursor: 'pointer' }}>
+                <div className="teacher-kpi-icon" style={{ background: 'rgba(245, 158, 11, 0.12)', color: '#f59e0b' }}>
+                  <BookOpen size={22} />
+                </div>
+                <div className="teacher-kpi-info">
+                  <span className="teacher-kpi-label">Verilen Ödevler</span>
+                  <span className="teacher-kpi-value">{teacherHomeworks.length}</span>
+                  <span className="teacher-kpi-sub">Sınıfa atanan görevler</span>
+                </div>
+              </div>
+
+              {/* Çözülen Sınavlar */}
+              <div className="teacher-kpi-card" onClick={() => setActiveTab('submissions')} style={{ cursor: 'pointer' }}>
+                <div className="teacher-kpi-icon" style={{ background: 'rgba(16, 185, 129, 0.12)', color: '#10b981' }}>
+                  <ClipboardCheck size={22} />
+                </div>
+                <div className="teacher-kpi-info">
+                  <span className="teacher-kpi-label">Çözülen Sınavlar</span>
+                  <span className="teacher-kpi-value">{teacherSubmissions.length}</span>
+                  <span className="teacher-kpi-sub">{executiveMetrics.totalQuestions} soru tamamlandı</span>
+                </div>
+              </div>
+
+              {/* Sınıf Başarısı */}
+              <div className="teacher-kpi-card" onClick={() => setActiveTab('analytics')} style={{ cursor: 'pointer' }}>
+                <div className="teacher-kpi-icon" style={{ background: 'rgba(99, 102, 241, 0.12)', color: '#6366f1' }}>
+                  <TrendingUp size={22} />
+                </div>
+                <div className="teacher-kpi-info">
+                  <span className="teacher-kpi-label">Sınıf Başarısı</span>
+                  <span className="teacher-kpi-value">%{executiveMetrics.avgSuccess}</span>
+                  <span className="teacher-kpi-sub">Genel net ortalaması</span>
+                </div>
               </div>
             </div>
+          )}
 
-            {/* Aktif Ödevler */}
-            <div className="teacher-kpi-card" onClick={() => setActiveTab('homeworks')} style={{ cursor: 'pointer' }}>
-              <div className="teacher-kpi-icon" style={{ background: 'rgba(245, 158, 11, 0.12)', color: '#f59e0b' }}>
-                <BookOpen size={22} />
-              </div>
-              <div className="teacher-kpi-info">
-                <span className="teacher-kpi-label">Verilen Ödevler</span>
-                <span className="teacher-kpi-value">{teacherHomeworks.length}</span>
-                <span className="teacher-kpi-sub">Sınıfa atanan görevler</span>
-              </div>
-            </div>
-
-            {/* Çözülen Sınavlar */}
-            <div className="teacher-kpi-card" onClick={() => setActiveTab('submissions')} style={{ cursor: 'pointer' }}>
-              <div className="teacher-kpi-icon" style={{ background: 'rgba(16, 185, 129, 0.12)', color: '#10b981' }}>
-                <ClipboardCheck size={22} />
-              </div>
-              <div className="teacher-kpi-info">
-                <span className="teacher-kpi-label">Çözülen Sınavlar</span>
-                <span className="teacher-kpi-value">{teacherSubmissions.length}</span>
-                <span className="teacher-kpi-sub">{executiveMetrics.totalQuestions} soru tamamlandı</span>
-              </div>
-            </div>
-
-            {/* Sınıf Başarısı */}
-            <div className="teacher-kpi-card" onClick={() => setActiveTab('analytics')} style={{ cursor: 'pointer' }}>
-              <div className="teacher-kpi-icon" style={{ background: 'rgba(99, 102, 241, 0.12)', color: '#6366f1' }}>
-                <TrendingUp size={22} />
-              </div>
-              <div className="teacher-kpi-info">
-                <span className="teacher-kpi-label">Sınıf Başarısı</span>
-                <span className="teacher-kpi-value">%{executiveMetrics.avgSuccess}</span>
-                <span className="teacher-kpi-sub">Genel net ortalaması</span>
-              </div>
-            </div>
-          </div>
-
-          {/* ═══════════════════════════════════════════════════
-              4. ALTI HIZLI VE NET EYLEM BUTONU
-              ═══════════════════════════════════════════════════ */}
+          {(!isTeacherSimpleMode || showQuickTools) && (
           <div className="teacher-quick-actions-grid">
             <button onClick={() => navigate('/homeworks')} className="teacher-action-card">
               <div className="teacher-action-icon" style={{ background: 'rgba(245, 158, 11, 0.12)', color: '#f59e0b' }}>
@@ -1258,6 +1382,7 @@ export default function TeacherDashboard() {
               </div>
             </button>
           </div>
+          )}
 
           {/* ═══════════════════════════════════════════════════
               5. SADE VE ANLAŞILIR SEKME ÇUBUĞU
@@ -1330,17 +1455,244 @@ export default function TeacherDashboard() {
                   </select>
                 </div>
 
-                <button
-                  onClick={() => setShowAddStudentModal(true)}
-                  className="btn-primary-action"
-                >
-                  <UserPlus size={14} /> Yeni Öğrenci
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <div style={{ display: 'inline-flex', padding: 3, borderRadius: 10, border: '1px solid var(--color-border)', background: 'var(--color-bg)' }}>
+                    <button
+                      type="button"
+                      onClick={() => setStudentViewMode('cards')}
+                      style={{
+                        padding: '0.32rem 0.55rem',
+                        borderRadius: 7,
+                        border: 'none',
+                        background: studentViewMode === 'cards' ? '#6366f1' : 'transparent',
+                        color: studentViewMode === 'cards' ? 'white' : 'var(--color-text-muted)',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        fontSize: '0.73rem',
+                        fontWeight: 800
+                      }}
+                      title="Koçluk Kartları Görünümü"
+                    >
+                      <LayoutGrid size={13} /> Kartlar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStudentViewMode('table')}
+                      style={{
+                        padding: '0.32rem 0.55rem',
+                        borderRadius: 7,
+                        border: 'none',
+                        background: studentViewMode === 'table' ? '#6366f1' : 'transparent',
+                        color: studentViewMode === 'table' ? 'white' : 'var(--color-text-muted)',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        fontSize: '0.73rem',
+                        fontWeight: 800
+                      }}
+                      title="Klasik Liste Görünümü"
+                    >
+                      <List size={13} /> Liste
+                    </button>
+                  </div>
+
+                  <button
+                    onClick={() => setShowAddStudentModal(true)}
+                    className="btn-primary-action"
+                  >
+                    <UserPlus size={14} /> Yeni Öğrenci
+                  </button>
+                </div>
               </div>
 
               {filteredStudents.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--color-text-muted)' }}>
                   Arama kriterine uygun öğrenci bulunamadı.
+                </div>
+              ) : studentViewMode === 'cards' ? (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(305px, 1fr))',
+                    gap: '0.9rem'
+                  }}
+                >
+                  {filteredStudents.map((std, idx) => {
+                    const isCoached = coachedIds.includes(std.id);
+                    const prof = getCoachingProfileForStudent(std.id) || {};
+                    const todayKey = getTodayDayShortKey();
+                    const todayYMD = getTurkeyToday();
+                    const habitsList = Array.isArray(prof.habits) ? prof.habits : [];
+                    const habitsDone = habitsList.filter(h => getHabitDoneOnDate(h, todayKey, todayYMD)).length;
+                    const habitPct = habitsList.length > 0 ? Math.round((habitsDone / habitsList.length) * 100) : 0;
+                    const pendingRews = Array.isArray(prof.rewardRequests)
+                      ? prof.rewardRequests.filter(r => r.status === 'pending').length
+                      : 0;
+                    const starBal = calcKidsStarBalance({ gamificationXp: 0, profile: prof });
+                    const isSimpleChild = Boolean(prof.simpleKidsMode);
+
+                    const stdSubs = teacherSubmissions.filter(s => s.studentId === std.id);
+                    let totQ = 0, totC = 0;
+                    stdSubs.forEach(s => {
+                      const c = Number(s.correctCount ?? s.correct ?? 0);
+                      const w = Number(s.wrongCount ?? s.wrong ?? 0);
+                      const b = Number(s.emptyCount ?? s.blankCount ?? 0);
+                      totQ += Number(s.totalQuestions || (c + w + b) || 10);
+                      totC += c;
+                    });
+                    const avg = totQ > 0 ? Math.round((totC / totQ) * 100) : 0;
+                    const gradeObj = data?.grades?.find(g => String(g.id) === String(std.grade || std.gradeId));
+
+                    return (
+                      <div
+                        key={std.id}
+                        style={{
+                          background: isDark ? 'rgba(15, 23, 42, 0.55)' : '#f8fafc',
+                          border: pendingRews > 0 ? '1.5px solid #f59e0b' : '1.5px solid var(--color-border)',
+                          borderRadius: '1rem',
+                          padding: '1rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.75rem'
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
+                            <StudentAvatar name={std.name} index={idx} size={42} />
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontWeight: 900, fontSize: '0.95rem', color: 'var(--color-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {std.name}
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginTop: 2 }}>
+                                <span className="teacher-badge-pill" style={{ fontSize: '0.68rem', padding: '1px 7px' }}>
+                                  {gradeObj?.name || 'Öğrenci'}
+                                </span>
+                                {isSimpleChild && (
+                                  <span style={{ fontSize: '0.66rem', fontWeight: 800, padding: '1px 7px', borderRadius: 99, background: 'rgba(16,185,129,0.16)', color: '#10b981' }}>
+                                    Sade Mod
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <button
+                              type="button"
+                              onClick={() => saveCoachingProfile && saveCoachingProfile({ ...prof, studentId: std.id, simpleKidsMode: !isSimpleChild })}
+                              style={{
+                                padding: '0.28rem 0.55rem',
+                                borderRadius: 8,
+                                border: `1px solid ${isSimpleChild ? '#10b981' : 'var(--color-border)'}`,
+                                background: isSimpleChild ? 'rgba(16,185,129,0.14)' : 'var(--color-surface)',
+                                color: isSimpleChild ? '#10b981' : 'var(--color-text-muted)',
+                                fontSize: '0.68rem',
+                                fontWeight: 800,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 3
+                              }}
+                              title="Bu öğrenci için Sade Çocuk Görünümünü Aç/Kapat"
+                            >
+                              <ShieldCheck size={12} /> {isSimpleChild ? 'Sade: Açık' : 'Sade Yap'}
+                            </button>
+
+                            <button
+                              onClick={() => openEditStudent(std)}
+                              style={{
+                                padding: '0.32rem 0.48rem',
+                                borderRadius: 8,
+                                border: '1px solid var(--color-border)',
+                                background: 'var(--color-surface)',
+                                color: 'var(--color-text-muted)',
+                                cursor: 'pointer'
+                              }}
+                              title="Öğrenci bilgilerini / şifresini düzenle"
+                            >
+                              <Edit2 size={13} />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Daily Habits + Stats Strip */}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                          <div style={{ background: 'var(--color-surface)', borderRadius: 10, padding: '0.55rem 0.65rem', border: '1px solid var(--color-border)' }}>
+                            <div style={{ fontSize: '0.66rem', fontWeight: 800, color: 'var(--color-text-muted)' }}>BUGÜNKÜ RUTİN</div>
+                            <div style={{ fontWeight: 900, fontSize: '0.9rem', color: habitsDone > 0 ? '#10b981' : 'var(--color-text)', marginTop: 2 }}>
+                              {habitsDone}/{habitsList.length || 0} <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-text-muted)' }}> (%{habitPct})</span>
+                            </div>
+                          </div>
+
+                          <div style={{ background: 'var(--color-surface)', borderRadius: 10, padding: '0.55rem 0.65rem', border: '1px solid var(--color-border)' }}>
+                            <div style={{ fontSize: '0.66rem', fontWeight: 800, color: 'var(--color-text-muted)' }}>TEST &amp; KUMBARA</div>
+                            <div style={{ fontWeight: 900, fontSize: '0.9rem', color: 'var(--color-text)', marginTop: 2 }}>
+                              {stdSubs.length} test • <span style={{ color: '#f59e0b' }}>🌟 {starBal.available}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {pendingRews > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/coaching/${std.id}?view=kids`)}
+                            style={{
+                              padding: '0.42rem 0.65rem',
+                              borderRadius: 9,
+                              border: '1px solid #f59e0b',
+                              background: 'rgba(245,158,11,0.15)',
+                              color: isDark ? '#fde68a' : '#b45309',
+                              fontWeight: 800,
+                              fontSize: '0.74rem',
+                              cursor: 'pointer',
+                              textAlign: 'left',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between'
+                            }}
+                          >
+                            <span>🎁 {pendingRews} ödül isteği onay bekliyor!</span>
+                            <span>İncele →</span>
+                          </button>
+                        )}
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1.35fr 1fr', gap: 6 }}>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/coaching/${std.id}`)}
+                            style={{
+                              padding: '0.52rem 0.7rem',
+                              borderRadius: 10,
+                              border: 'none',
+                              background: isCoached ? 'linear-gradient(135deg, #6366f1, #7c3aed)' : 'linear-gradient(135deg, #4f46e5, #6366f1)',
+                              color: 'white',
+                              fontWeight: 800,
+                              fontSize: '0.77rem',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 5
+                            }}
+                          >
+                            <Sparkles size={14} /> Seans &amp; Rutin
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setSelectedReportStudent(std)}
+                            className="btn-secondary-action"
+                            style={{ padding: '0.5rem 0.65rem', fontSize: '0.76rem', justifyContent: 'center' }}
+                          >
+                            <BarChart3 size={14} /> Karne (%{avg})
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 <div style={{ overflowX: 'auto' }}>
