@@ -27,6 +27,8 @@ import PeriodicQuestionAnalytics from '../components/PeriodicQuestionAnalytics';
 import VisualGoalSection from '../components/coaching/VisualGoalSection';
 import CoachingQuoteCard, { MOTIVATION_QUOTES } from '../components/coaching/CoachingQuoteCard';
 import CoachSessionDesk from '../components/coaching/CoachSessionDesk';
+import { PageHeader, PageShell, StatCard } from '../components/v2';
+import { QuizNotFoundState } from '../features/quiz-session/components/QuizStateScreens';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
@@ -1184,29 +1186,25 @@ export default function StudentCoachingPage() {
   /* ─── KOÇ ÖĞRETMENİ OLMAYAN ÖĞRENCİ KONTROLÜ ─── */
   if (currentUser?.role === 'student' && !isCoached) {
     return (
-      <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem', fontFamily: 'system-ui,-apple-system,sans-serif' }}>
-        <div style={{ padding: '2.5rem 2rem', textAlign: 'center', maxWidth: 480, width: '100%', background: 'white', borderRadius: '1.5rem', border: '2px solid #e2e8f0', boxShadow: '0 12px 40px rgba(0,0,0,0.06)' }}>
-          <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#fef3c7', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem', border: '2px solid #fde68a' }}>
-            <AlertTriangle size={32} />
-          </div>
-          <h2 style={{ fontWeight: 900, fontSize: '1.25rem', color: '#0f172a', marginBottom: '0.65rem' }}>Koç Öğretmeni Tanımlanmadı</h2>
-          <p style={{ color: '#64748b', fontSize: '0.86rem', lineHeight: 1.6, marginBottom: '1.75rem', fontWeight: 600 }}>
-            Henüz bir koç öğretmeniniz tanımlanmamıştır. Kişisel çalışma programı ve koçluk takibi için lütfen rehber öğretmeninizle / koçunuzla iletişime geçin.
-          </p>
-          <button onClick={() => navigate('/student')} style={{ padding: '0.75rem 1.6rem', background: 'linear-gradient(135deg,#7c3aed,#6d28d9)', color: 'white', border: 'none', borderRadius: '0.85rem', fontWeight: 900, fontSize: '0.88rem', cursor: 'pointer', boxShadow: '0 4px 16px rgba(124,58,237,0.3)' }}>
-            Öğrenci Paneline Dön
-          </button>
-        </div>
-      </div>
+      <QuizNotFoundState
+        icon="⚠️"
+        title="Koç Öğretmeni Tanımlanmadı"
+        description="Henüz bir koç öğretmeniniz tanımlanmamıştır. Kişisel çalışma programı ve koçluk takibi için lütfen rehber öğretmeninizle / koçunuzla iletişime geçin."
+        primaryLabel="Öğrenci Paneline Dön"
+        onPrimary={() => navigate('/student-v2')}
+      />
     );
   }
 
   if (!currentUser) {
     return (
-      <div style={{ padding: '3rem', textAlign: 'center' }}>
-        <p style={{ color: '#64748b', fontWeight: 700 }}>Giriş yapmanız gerekiyor.</p>
-        <button onClick={() => navigate('/login')} style={{ marginTop: 12, padding: '0.6rem 1.4rem', background: '#7c3aed', color: 'white', border: 'none', borderRadius: '0.75rem', fontWeight: 800, cursor: 'pointer' }}>Giriş Yap</button>
-      </div>
+      <QuizNotFoundState
+        icon="🔐"
+        title="Oturum Gerekli"
+        description="Koçluk dosyasını görüntülemek için giriş yapmanız gerekiyor."
+        primaryLabel="Giriş Yap"
+        onPrimary={() => navigate('/login')}
+      />
     );
   }
 
@@ -1215,91 +1213,65 @@ export default function StudentCoachingPage() {
   const displayExamName = isStandardExam ? goals.examGoalType : (goals.customExamName || goals.examGoalType || 'Özel Sınav');
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--color-bg)', color: 'var(--color-text)', padding: 'clamp(0.75rem,3vw,1.75rem)', fontFamily: 'system-ui,-apple-system,sans-serif' }}>
-
-      {/* ── HEADER ── */}
-      <div style={{ background: 'linear-gradient(135deg,#7c3aed,#6d28d9,#5b21b6)', borderRadius: '1.25rem', padding: '1.25rem 1.5rem', marginBottom: '1.25rem', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', boxShadow: '0 8px 32px rgba(124,58,237,0.3)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          {isCoachViewer && (
+    <PageShell maxWidth="max-w-7xl">
+      <PageHeader
+        title={isCoachViewer
+          ? `${targetStudent?.name || personalInfo?.fullName || 'Öğrenci'} — Koçluk Dosyası`
+          : `Merhaba, ${currentUser.name?.split(' ')[0]} 👋`}
+        subtitle={isCoachViewer
+          ? `${displayExamName} • 15 Dk Seans & Detaylı Gelişim Takibi`
+          : 'Kişisel Koçluk & Gelişim Takip Dosyam'}
+        icon={GraduationCap}
+        iconGradient="from-violet-600 to-purple-700"
+        backTo={isCoachViewer ? '/teacher' : '/student-v2'}
+        backLabel={isCoachViewer ? 'Koç Paneli' : 'Ana Sayfa'}
+        actions={(
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              type="button"
-              onClick={() => navigate('/teacher')}
-              style={{
-                background: 'rgba(255,255,255,0.18)',
-                border: '1.5px solid rgba(255,255,255,0.28)',
-                borderRadius: '0.75rem',
-                padding: '0.45rem 0.75rem',
-                color: 'white',
-                fontWeight: 800,
-                fontSize: '0.76rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-                backdropFilter: 'blur(8px)',
-              }}
-              title="Öğretmen / Koç Paneline Dön"
+              onClick={() => setShowReportModal(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs sm:text-sm font-black text-white shadow-md shadow-indigo-500/20 transition hover:brightness-105"
             >
-              <ArrowLeft size={15} /> Koç Paneli
+              <FileText size={15} /> Veli Karnesi (PDF)
             </button>
-          )}
-          <div style={{ width: 50, height: 50, borderRadius: '50%', background: 'rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem', fontWeight: 900, backdropFilter: 'blur(8px)', border: '2px solid rgba(255,255,255,0.3)' }}>
-            {(targetStudent?.name || personalInfo?.fullName || currentUser.name)?.charAt(0)?.toUpperCase() || '👤'}
+            <button
+              onClick={handleSave}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-black transition ${
+                saved
+                  ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/20'
+                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              {saved ? <><CheckCircle2 size={15} /> Kaydedildi!</> : <><Save size={15} /> Kaydet</>}
+            </button>
           </div>
-          <div>
-            <div style={{ fontWeight: 900, fontSize: '1.1rem', letterSpacing: '-0.01em' }}>
-              {isCoachViewer
-                ? `${targetStudent?.name || personalInfo?.fullName || 'Öğrenci'} — Koçluk Dosyası`
-                : `Merhaba, ${currentUser.name?.split(' ')[0]} 👋`}
-            </div>
-            <div style={{ fontSize: '0.77rem', opacity: 0.85, fontWeight: 700 }}>
-              📂 {isCoachViewer ? `${displayExamName} • 15 Dk Seans & Detaylı Gelişim Takibi` : 'Kişisel Koçluk & Gelişim Takip Dosyam'}
-            </div>
-          </div>
-        </div>
+        )}
+      />
 
-        {/* Mini istatistikler */}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {[
-            { label: 'Çözülen Soru', value: Math.round(totalDailyQuestions), icon: '📝' },
-            { label: 'Çalışma (s)', value: totalDailyHours.toFixed(1), icon: '⏱️' },
-            { label: 'Konu Bitti', value: completedTopics, icon: '✅' },
-            { label: 'Deneme', value: mySubmissions.length, icon: '📊' },
-          ].map(s => (
-            <div key={s.label} style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', borderRadius: '0.75rem', padding: '0.5rem 0.85rem', textAlign: 'center', border: '1px solid rgba(255,255,255,0.2)', minWidth: 70 }}>
-              <div style={{ fontSize: '1rem', marginBottom: 1 }}>{s.icon}</div>
-              <div style={{ fontWeight: 900, fontSize: '0.95rem', lineHeight: 1 }}>{s.value}</div>
-              <div style={{ fontSize: '0.62rem', opacity: 0.8, fontWeight: 700, marginTop: 1 }}>{s.label}</div>
-            </div>
-          ))}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <button 
-            onClick={() => setShowReportModal(true)} 
-            style={{ 
-              background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.95), rgba(79, 70, 229, 0.95))', 
-              border: '1.5px solid rgba(255,255,255,0.3)', 
-              borderRadius: '0.85rem', 
-              padding: '0.55rem 1.1rem', 
-              color: 'white', 
-              fontWeight: 900, 
-              fontSize: '0.83rem', 
-              cursor: 'pointer', 
-              display: 'flex', 
-              alignItems: 'center', 
-              gap: 6, 
-              backdropFilter: 'blur(8px)', 
-              boxShadow: '0 4px 14px rgba(79,70,229,0.35)', 
-              transition: 'all 0.2s' 
-            }}
-          >
-            <FileText size={16} /> Veli Karnesi (PDF)
-          </button>
-          <button onClick={handleSave} style={{ background: saved ? 'rgba(16,185,129,0.9)' : 'rgba(255,255,255,0.2)', border: '1.5px solid rgba(255,255,255,0.3)', borderRadius: '0.85rem', padding: '0.55rem 1.1rem', color: 'white', fontWeight: 900, fontSize: '0.83rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, backdropFilter: 'blur(8px)', transition: 'all 0.2s' }}>
-            {saved ? <><CheckCircle2 size={16} /> Kaydedildi!</> : <><Save size={16} /> Kaydet</>}
-          </button>
-        </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard
+          label="Çözülen Soru"
+          value={Math.round(totalDailyQuestions)}
+          icon={FileText}
+          tone="indigo"
+        />
+        <StatCard
+          label="Çalışma (s)"
+          value={totalDailyHours.toFixed(1)}
+          icon={Clock}
+          tone="sky"
+        />
+        <StatCard
+          label="Konu Bitti"
+          value={completedTopics}
+          icon={CheckCircle2}
+          tone="emerald"
+        />
+        <StatCard
+          label="Deneme"
+          value={mySubmissions.length}
+          icon={BarChart3}
+          tone="amber"
+        />
       </div>
 
       {/* ── TAB BAR ── */}
@@ -4815,7 +4787,6 @@ export default function StudentCoachingPage() {
         submissions={submissions || []}
         homeworkSubmissions={otherHomeworkSubmissions || []}
       />
-
-    </div>
+    </PageShell>
   );
 }

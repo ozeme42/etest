@@ -20,6 +20,7 @@ const SummaryManagerPage = lazy(() => import('./SummaryManagerPage'));
 const StudentResultsPage = lazy(() => import('./StudentResultsPage'));
 import AdminAiSettingsTab from '../components/admin/AdminAiSettingsTab';
 import SmartPullToRefresh from '../components/common/SmartPullToRefresh';
+import { PageHeader, PageShell, StatCard } from '../components/v2';
 import { Award } from 'lucide-react';
 import './AdminDashboard.css';
 
@@ -141,318 +142,145 @@ export default function AdminDashboard() {
 
   return (
     <SmartPullToRefresh>
-      <div style={{
-        minHeight: '100vh',
-        background: 'radial-gradient(ellipse at 15% 15%, rgba(99, 102, 241, 0.08) 0%, transparent 45%), radial-gradient(ellipse at 85% 25%, rgba(244, 63, 94, 0.05) 0%, transparent 45%), var(--color-bg)',
-        fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
-        color: 'var(--color-text)',
-        padding: '1.5rem 1rem 5rem 1rem',
-        boxSizing: 'border-box',
-        width: '100%',
-        maxWidth: '100%',
-        overflowX: 'hidden'
-      }}>
-      <div style={{ width: '100%', maxWidth: '1440px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.25rem', minWidth: 0, boxSizing: 'border-box' }}>
-        
-        {/* TOP CONTROL CENTER HEADER */}
-        <div style={{
-          background: 'var(--color-surface)',
-          border: '1.5px solid var(--color-border)',
-          borderRadius: '1.5rem',
-          padding: '1.25rem 1.75rem',
-          boxShadow: '0 4px 20px -2px rgba(0, 0, 0, 0.04)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '1rem'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <div style={{
-              width: 50,
-              height: 50,
-              borderRadius: '1rem',
-              background: 'linear-gradient(135deg, #6366f1, #a855f7)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 4px 14px rgba(99, 102, 241, 0.35)',
-              border: '2px solid var(--color-surface)',
-              flexShrink: 0
-            }}>
-              <ShieldCheck size={26} color="white" />
-            </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <h1 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 900, color: 'var(--color-text)', letterSpacing: '-0.02em' }}>
-                  Admin Kontrol Merkezi
-                </h1>
-                <span style={{ fontSize: '0.68rem', fontWeight: 900, background: 'rgba(59, 130, 246, 0.15)', color: '#3b82f6', border: '1px solid rgba(59, 130, 246, 0.3)', padding: '0.2rem 0.6rem', borderRadius: 99 }}>
-                  PRO CONTROL
+      <PageShell maxWidth="max-w-7xl">
+        <PageHeader
+          title="Admin Kontrol Merkezi"
+          subtitle="Müfredat Hiyerarşisi, Kullanıcı Yetkilendirmeleri, Öğretmen-Öğrenci Eşleşmeleri ve Sistem Yönetimi"
+          icon={ShieldCheck}
+          iconGradient="from-indigo-500 to-purple-600"
+          backTo={null}
+          actions={(
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
+              <div className="admin-desktop-flex" style={{ alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                <button
+                  onClick={handleDownloadBackup}
+                  disabled={isBackingUp}
+                  title="Tüm verilerin (66 sınav, sorular, kullanıcılar, ödevler) eksiksiz .json yedeğini bilgisayara indirir"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 px-3.5 py-2 text-xs font-black text-white shadow-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                >
+                  <Download size={14} /> {isBackingUp ? 'İndiriliyor...' : 'Tam Yedek (.JSON)'}
+                </button>
+
+                <label
+                  title="Daha önce indirilen .json yedeğini sisteme eksiksiz geri yükler"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-500 px-3.5 py-2 text-xs font-black text-white shadow-sm transition hover:brightness-105"
+                >
+                  <Upload size={14} /> Dosya Yükle (.JSON)
+                  <input
+                    type="file"
+                    accept=".json"
+                    onChange={handleRestoreFile}
+                    style={{ display: 'none' }}
+                  />
+                </label>
+
+                <button
+                  onClick={() => { setShowPasteModal(true); setRestoreError(null); }}
+                  title="Kopyalanan JSON çıktısını direkt yapıştırarak geri yükler"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-sky-600 px-3.5 py-2 text-xs font-black text-white shadow-sm transition hover:brightness-105"
+                >
+                  <ClipboardCheck size={14} /> JSON Yapıştır
+                </button>
+
+                <button
+                  onClick={handleStartMigration}
+                  disabled={isMigrating}
+                  title="Tüm yerel verileri yeni Supabase veritabanına otomatik aktarır"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs font-black text-white shadow-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                >
+                  <UploadCloud size={15} /> {isMigrating ? 'Aktarılıyor...' : 'Supabase’e Aktar'}
+                </button>
+
+                {pendingTeachers.length > 0 && (
+                  <button
+                    onClick={() => setActiveTab('users')}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/15 px-3 py-1.5 text-xs font-extrabold text-amber-500"
+                  >
+                    <Clock size={14} /> {pendingTeachers.length} Onay Bekleyen
+                  </button>
+                )}
+
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-3 py-1.5 text-xs font-extrabold text-emerald-500">
+                  <CheckCircle2 size={14} /> Sistem Aktif
                 </span>
               </div>
-              <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: 'var(--color-text-muted)', fontWeight: 500 }}>
-                Müfredat Hiyerarşisi, Kullanıcı Yetkilendirmeleri, Öğretmen-Öğrenci Eşleşmeleri ve Sistem Yönetimi
-              </p>
-            </div>
-          </div>
 
-          {/* DESKTOP ACTIONS */}
-          <div className="admin-desktop-flex" style={{ alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <button
-              onClick={handleDownloadBackup}
-              disabled={isBackingUp}
-              title="Tüm verilerin (66 sınav, sorular, kullanıcılar, ödevler) eksiksiz .json yedeğini bilgisayara indirir"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '0.55rem 1rem',
-                borderRadius: '0.85rem',
-                background: 'linear-gradient(135deg, #059669, #10b981)',
-                color: '#fff',
-                border: 'none',
-                fontSize: '0.82rem',
-                fontWeight: 900,
-                cursor: isBackingUp ? 'not-allowed' : 'pointer',
-                boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
-                transition: 'all 0.2s'
-              }}
-            >
-              <Download size={15} /> {isBackingUp ? 'İndiriliyor...' : '📥 Tam Yedeği İndir (.JSON)'}
-            </button>
+              <div className="admin-mobile-grid" style={{ width: '100%', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.5rem' }}>
+                <button
+                  onClick={handleDownloadBackup}
+                  disabled={isBackingUp}
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 px-2 py-2.5 text-xs font-black text-white shadow-sm"
+                >
+                  <Download size={14} /> {isBackingUp ? 'İndiriliyor...' : 'Yedek İndir'}
+                </button>
 
-            <label
-              title="Daha önce indirilen .json yedeğini sisteme eksiksiz geri yükler"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '0.55rem 1rem',
-                borderRadius: '0.85rem',
-                background: 'linear-gradient(135deg, #0284c7, #38bdf8)',
-                color: '#fff',
-                fontSize: '0.82rem',
-                fontWeight: 900,
-                cursor: 'pointer',
-                boxShadow: '0 4px 14px rgba(2, 132, 199, 0.35)',
-                transition: 'all 0.2s'
-              }}
-            >
-              <Upload size={15} /> 📤 Dosya Yükle (.JSON)
-              <input
-                type="file"
-                accept=".json"
-                onChange={handleRestoreFile}
-                style={{ display: 'none' }}
-              />
-            </label>
+                <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-500 px-2 py-2.5 text-xs font-black text-white shadow-sm">
+                  <Upload size={14} /> Dosya Yükle
+                  <input
+                    type="file"
+                    accept=".json"
+                    onChange={handleRestoreFile}
+                    style={{ display: 'none' }}
+                  />
+                </label>
 
-            <button
-              onClick={() => { setShowPasteModal(true); setRestoreError(null); }}
-              title="Kopyalanan JSON çıktısını direkt yapıştırarak geri yükler"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '0.55rem 1rem',
-                borderRadius: '0.85rem',
-                background: 'linear-gradient(135deg, #0ea5e9, #0284c7)',
-                color: '#fff',
-                border: 'none',
-                fontSize: '0.82rem',
-                fontWeight: 900,
-                cursor: 'pointer',
-                boxShadow: '0 4px 14px rgba(14, 165, 233, 0.35)',
-                transition: 'all 0.2s'
-              }}
-            >
-              <ClipboardCheck size={15} /> 📋 JSON Yapıştır & Yükle
-            </button>
+                <button
+                  onClick={() => { setShowPasteModal(true); setRestoreError(null); }}
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-sky-600 px-2 py-2.5 text-xs font-black text-white shadow-sm"
+                >
+                  <ClipboardCheck size={14} /> JSON Yapıştır
+                </button>
 
-            <button
-              onClick={handleStartMigration}
-              disabled={isMigrating}
-              title="Tüm yerel verileri yeni Supabase veritabanına otomatik aktarır"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 7,
-                padding: '0.55rem 1.15rem',
-                borderRadius: '0.85rem',
-                background: 'linear-gradient(135deg, #4f46e5, #7c3aed)',
-                color: '#fff',
-                border: 'none',
-                fontSize: '0.82rem',
-                fontWeight: 900,
-                cursor: isMigrating ? 'not-allowed' : 'pointer',
-                boxShadow: '0 4px 14px rgba(99, 102, 241, 0.35)',
-                transition: 'all 0.2s'
-              }}
-            >
-              <UploadCloud size={16} /> {isMigrating ? 'Aktarılıyor...' : '🚀 Yeni Supabase’e Aktar'}
-            </button>
-            {pendingTeachers.length > 0 && (
-              <button
-                onClick={() => setActiveTab('users')}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '0.5rem 0.9rem',
-                  borderRadius: '0.85rem',
-                  background: 'rgba(245, 158, 11, 0.15)',
-                  border: '1.5px solid rgba(245, 158, 11, 0.35)',
-                  color: '#f59e0b',
-                  fontSize: '0.78rem',
-                  fontWeight: 800,
-                  cursor: 'pointer'
-                }}
-              >
-                <Clock size={15} /> {pendingTeachers.length} Onay Bekleyen Öğretmen
-              </button>
-            )}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '0.45rem 0.85rem',
-              borderRadius: '0.85rem',
-              background: 'rgba(16, 185, 129, 0.15)',
-              border: '1px solid rgba(16, 185, 129, 0.35)',
-              color: '#10b981',
-              fontSize: '0.78rem',
-              fontWeight: 800
-            }}>
-              <CheckCircle2 size={15} /> Sistem Aktif & Senkronize
-            </div>
-          </div>
-
-          {/* MOBILE 2x2 ACTION CARDS */}
-          <div className="admin-mobile-grid" style={{ width: '100%', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.5rem', marginTop: '0.5rem' }}>
-            <button
-              onClick={handleDownloadBackup}
-              disabled={isBackingUp}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                padding: '0.65rem 0.5rem',
-                borderRadius: '0.85rem',
-                background: 'linear-gradient(135deg, #059669, #10b981)',
-                color: '#fff',
-                border: 'none',
-                fontSize: '0.76rem',
-                fontWeight: 900,
-                boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)'
-              }}
-            >
-              <Download size={15} /> {isBackingUp ? 'İndiriliyor...' : '📥 Yedek İndir'}
-            </button>
-
-            <label
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                padding: '0.65rem 0.5rem',
-                borderRadius: '0.85rem',
-                background: 'linear-gradient(135deg, #0284c7, #38bdf8)',
-                color: '#fff',
-                fontSize: '0.76rem',
-                fontWeight: 900,
-                cursor: 'pointer',
-                boxShadow: '0 2px 8px rgba(2, 132, 199, 0.3)'
-              }}
-            >
-              <Upload size={15} /> 📤 Dosya Yükle
-              <input
-                type="file"
-                accept=".json"
-                onChange={handleRestoreFile}
-                style={{ display: 'none' }}
-              />
-            </label>
-
-            <button
-              onClick={() => { setShowPasteModal(true); setRestoreError(null); }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                padding: '0.65rem 0.5rem',
-                borderRadius: '0.85rem',
-                background: 'linear-gradient(135deg, #0ea5e9, #0284c7)',
-                color: '#fff',
-                border: 'none',
-                fontSize: '0.76rem',
-                fontWeight: 900,
-                boxShadow: '0 2px 8px rgba(14, 165, 233, 0.3)'
-              }}
-            >
-              <ClipboardCheck size={15} /> 📋 JSON Yapıştır
-            </button>
-
-            <button
-              onClick={handleStartMigration}
-              disabled={isMigrating}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                padding: '0.65rem 0.5rem',
-                borderRadius: '0.85rem',
-                background: 'linear-gradient(135deg, #4f46e5, #7c3aed)',
-                color: '#fff',
-                border: 'none',
-                fontSize: '0.76rem',
-                fontWeight: 900,
-                boxShadow: '0 2px 8px rgba(99, 102, 241, 0.3)'
-              }}
-            >
-              <UploadCloud size={15} /> {isMigrating ? 'İşleniyor...' : '🚀 Bulut Aktar'}
-            </button>
-          </div>
-        </div>
-
-        {/* 5 GLOWING KPI METRIC CARDS */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '0.75rem' }}>
-          {[
-            { label: 'Kayıtlı Kullanıcı', value: `${users.length} Kişi`, sub: `${students.length} Öğrenci · ${teachers.length} Öğr.`, icon: Users, color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.15)', border: 'rgba(59, 130, 246, 0.3)' },
-            { label: 'Öğrenci Sayısı', value: `${students.length} Öğrenci`, sub: unassignedStudents.length > 0 ? `⚠️ ${unassignedStudents.length} Atanmamış` : '✅ Tümü Atanmış', icon: GraduationCap, color: '#8b5cf6', bg: 'rgba(139, 92, 246, 0.15)', border: 'rgba(139, 92, 246, 0.3)' },
-            { label: 'Aktif Öğretmen', value: `${teachers.length} Öğretmen`, sub: pendingTeachers.length > 0 ? `⏳ ${pendingTeachers.length} Onay Bekliyor` : 'Tüm Kayıtlar Aktif', icon: UserCheck, color: '#10b981', bg: 'rgba(16, 185, 129, 0.15)', border: 'rgba(16, 185, 129, 0.3)' },
-            { label: 'Müfredat Kapsamı', value: `${totalGrades} Sınıf · ${totalSubjects} Ders`, sub: `${totalUnits} Ünite · ${totalTopics} Konu`, icon: Layers, color: '#f43f5e', bg: 'rgba(244, 63, 94, 0.15)', border: 'rgba(244, 63, 94, 0.3)' },
-            { label: 'Çözülen Sınavlar', value: `${submissions.length} Sınav`, sub: 'Öğrenci Değerlendirmeleri', icon: BarChart3, color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.15)', border: 'rgba(245, 158, 11, 0.3)', onClick: () => setActiveTab('results') },
-          ].map(kpi => {
-            const Icon = kpi.icon;
-            return (
-              <div key={kpi.label} onClick={kpi.onClick} style={{
-                background: 'var(--color-surface)',
-                border: '1.5px solid var(--color-border)',
-                borderRadius: '1.15rem',
-                padding: '0.85rem 1rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.75rem',
-                boxShadow: '0 4px 16px -2px rgba(0, 0, 0, 0.03)',
-                cursor: kpi.onClick ? 'pointer' : 'default',
-                transition: 'transform 0.15s ease'
-              }}>
-                <div style={{ width: 38, height: 38, borderRadius: '0.75rem', background: kpi.bg, color: kpi.color, border: `1px solid ${kpi.border}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <Icon size={19} />
-                </div>
-                <div style={{ minWidth: 0 }}>
-                  <span style={{ fontSize: '0.62rem', fontWeight: 800, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{kpi.label}</span>
-                  <span style={{ fontSize: '1rem', fontWeight: 900, color: 'var(--color-text)', display: 'block', lineHeight: 1.2 }}>{kpi.value}</span>
-                  <span style={{ fontSize: '0.68rem', color: kpi.sub.includes('⚠️') || kpi.sub.includes('⏳') ? '#f59e0b' : 'var(--color-text-muted)', fontWeight: 600, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{kpi.sub}</span>
-                </div>
+                <button
+                  onClick={handleStartMigration}
+                  disabled={isMigrating}
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-2 py-2.5 text-xs font-black text-white shadow-sm"
+                >
+                  <UploadCloud size={14} /> {isMigrating ? 'İşleniyor...' : 'Bulut Aktar'}
+                </button>
               </div>
-            );
-          })}
+            </div>
+          )}
+        />
+
+        {/* 5 KPI METRIC CARDS */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <StatCard
+            label="Kayıtlı Kullanıcı"
+            value={`${users.length} Kişi`}
+            subtext={`${students.length} Öğrenci · ${teachers.length} Öğr.`}
+            icon={Users}
+            tone="sky"
+          />
+          <StatCard
+            label="Öğrenci Sayısı"
+            value={`${students.length} Öğrenci`}
+            subtext={unassignedStudents.length > 0 ? `⚠️ ${unassignedStudents.length} Atanmamış` : '✅ Tümü Atanmış'}
+            icon={GraduationCap}
+            tone="violet"
+          />
+          <StatCard
+            label="Aktif Öğretmen"
+            value={`${teachers.length} Öğretmen`}
+            subtext={pendingTeachers.length > 0 ? `⏳ ${pendingTeachers.length} Onay Bekliyor` : 'Tüm Kayıtlar Aktif'}
+            icon={UserCheck}
+            tone="emerald"
+          />
+          <StatCard
+            label="Müfredat Kapsamı"
+            value={`${totalGrades} Sınıf · ${totalSubjects} Ders`}
+            subtext={`${totalUnits} Ünite · ${totalTopics} Konu`}
+            icon={Layers}
+            tone="rose"
+          />
+          <StatCard
+            label="Çözülen Sınavlar"
+            value={`${submissions.length} Sınav`}
+            subtext="Öğrenci Değerlendirmeleri"
+            icon={BarChart3}
+            tone="amber"
+            onClick={() => setActiveTab('results')}
+          />
         </div>
 
         {/* ⚡ HIZLI YÖNETİM MODÜLLERİ & KISAYOLLAR */}
@@ -996,8 +824,7 @@ export default function AdminDashboard() {
           </div>
         )}
 
-      </div>
-      </div>
+      </PageShell>
     </SmartPullToRefresh>
   );
 }

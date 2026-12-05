@@ -19,6 +19,8 @@ import { safeSetItem } from '../utils/storageUtils';
 
 import { parseAnswerKeyString, sortTestsNaturally, toUUID } from '../features/book-management/constants/bookHelpers';
 import { isSubmissionMatchingBookTest } from '../utils/testResolver';
+import { PageHeader, PageShell } from '../components/v2';
+import { QuizLoadingState } from '../features/quiz-session/components/QuizStateScreens';
 
 export function formatSafeInputYMD(val) {
   if (!val) return '';
@@ -2749,96 +2751,73 @@ export default function BookContentManager() {
     }
   };
 
-  if (!book) return <div className="books-page-container" style={{ padding: '4rem', textAlign: 'center', color: 'var(--color-text)', fontWeight: 800, fontSize: '1.2rem' }}>Yükleniyor...</div>;
+  if (!book) return <QuizLoadingState message="Kitap İçeriği Yükleniyor..." />;
+
+  const bookTypeLabel = book.bookType === 'open_ended'
+    ? '✍️ Açık Uçlu Kitap'
+    : book.bookType === 'mixed'
+      ? '🔀 Karma Kitap'
+      : '🔘 Standart Soru Bankası';
+  const optBadge = book.bookType !== 'open_ended'
+    ? (book.optionCount === 4 ? ' • 🎯 4 Şık Optik (Ortaokul / LGS)' : ' • 🎯 5 Şık Optik (Lise / YKS)')
+    : '';
 
   return (
-    <div className="books-page-container" style={{ paddingBottom: selectedTests.length > 0 ? '7rem' : '4rem' }}>
-      
-      {/* ── TOP HERO HEADER BAR ── */}
-      <div className="books-glass-card" style={{ marginBottom: '1.75rem', padding: '1.5rem 1.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.15rem' }}>
-          <button 
-            className="btn btn-outline" 
-            onClick={() => navigate('/books')} 
-            style={{ padding: '0.6rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface)', borderRadius: '0.75rem', color: 'var(--color-text)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            title="Kitap Listesine Dön"
-          >
-            <ArrowLeft size={20} />
-          </button>
-          
-          <div style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', color: 'white', padding: '0.85rem', borderRadius: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 14px rgba(99,102,241,0.25)' }}>
-            <BookMarked size={28} />
+    <PageShell maxWidth="max-w-7xl" className={selectedTests.length > 0 ? '!pb-28' : ''}>
+      <PageHeader
+        title={book.title}
+        subtitle={`İçerik & Ödev Takip Yönetimi • ${book.publisher} • ${bookTypeLabel}${optBadge}`}
+        icon={BookMarked}
+        iconGradient="from-indigo-500 to-violet-600"
+        backTo="/books"
+        backLabel="Kitaplar"
+        actions={(
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={handleCleanDuplicatesFromDb}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs sm:text-sm font-extrabold text-rose-500 transition hover:bg-rose-500/20"
+              title="Mükerrer ve boş kopya testleri veritabanından temizle"
+            >
+              <RotateCcw size={15} /> Mükerrerleri Temizle
+            </button>
+            <button
+              onClick={() => {
+                setBookSettingsForm({
+                  title: book.title,
+                  publisher: book.publisher,
+                  bookType: book.bookType || 'standard',
+                  optionCount: book.optionCount || 5,
+                  pdfUrl: book.pdfUrl || '',
+                  maxPage: book.maxPage !== undefined && book.maxPage !== null ? book.maxPage : (book.raw_data?.maxPage || ''),
+                  hideAnswerKey: book.hideAnswerKey !== undefined ? book.hideAnswerKey : (book.raw_data?.hideAnswerKey !== false)
+                });
+                setIsBookSettingsDialogOpen(true);
+              }}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-extrabold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <Settings size={15} /> Kitap Ayarları
+            </button>
+            <button
+              onClick={handleAssignEntireBook}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-3.5 py-2 text-xs sm:text-sm font-black text-white shadow-md shadow-amber-500/20 transition hover:brightness-105"
+            >
+              <BookOpen size={15} /> Tüm Kitabı Ata
+            </button>
+            <button
+              onClick={() => setIsBulkWizardOpen(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-600 px-3.5 py-2 text-xs sm:text-sm font-black text-white shadow-md shadow-indigo-500/20 transition hover:brightness-105"
+            >
+              <Zap size={15} /> Toplu Ekle
+            </button>
+            <button
+              onClick={() => { setCurrentSubject(null); setNewSubjectName(""); setIsSubjectDialogOpen(true); }}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 px-3.5 py-2 text-xs sm:text-sm font-black text-white shadow-md shadow-emerald-500/20 transition hover:brightness-105"
+            >
+              <Plus size={15} /> Ders Ekle
+            </button>
           </div>
-
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <h1 style={{ fontSize: '1.65rem', fontWeight: 900, margin: 0, color: 'var(--color-text)', letterSpacing: '-0.02em' }}>{book.title}</h1>
-              <span style={{ fontSize: '0.75rem', fontWeight: 900, background: book.bookType === 'mixed' ? 'rgba(8,145,178,0.15)' : book.bookType === 'open_ended' ? 'rgba(139,92,246,0.15)' : 'rgba(99,102,241,0.12)', color: book.bookType === 'mixed' ? '#0891b2' : book.bookType === 'open_ended' ? '#8b5cf6' : '#6366f1', padding: '0.2rem 0.65rem', borderRadius: '999px', border: `1.5px solid ${book.bookType === 'mixed' ? '#0891b2' : book.bookType === 'open_ended' ? '#8b5cf6' : '#6366f1'}` }}>
-                {book.bookType === 'open_ended' ? '✍️ Açık Uçlu Kitap' : book.bookType === 'mixed' ? '🔀 Karma Kitap' : '🔘 Standart Soru Bankası'}
-              </span>
-              {book.bookType !== 'open_ended' && (
-                <span style={{ fontSize: '0.75rem', fontWeight: 900, background: 'rgba(37,99,235,0.12)', color: '#60a5fa', padding: '0.2rem 0.65rem', borderRadius: '999px', border: '1px solid #3b82f6' }}>
-                  {book.optionCount === 4 ? '🎯 4 Şık Optik (Ortaokul / LGS)' : '🎯 5 Şık Optik (Lise / YKS)'}
-                </span>
-              )}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: '0.25rem' }}>
-              <span style={{ fontSize: '0.88rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>
-                İçerik &amp; Ödev Takip Yönetimi • <strong style={{ color: 'var(--color-text)' }}>{book.publisher}</strong>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Header Action Buttons */}
-        <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <button 
-            onClick={handleCleanDuplicatesFromDb}
-            style={{ padding: '0.65rem 1rem', borderRadius: '0.75rem', background: 'rgba(239, 68, 68, 0.12)', border: '1.5px solid rgba(239, 68, 68, 0.35)', color: '#ef4444', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
-            title="Mükerrer ve boş kopya testleri veritabanından temizle"
-          >
-            <RotateCcw size={16} /> Mükerrerleri Temizle
-          </button>
-          <button 
-            onClick={() => {
-              setBookSettingsForm({
-                title: book.title,
-                publisher: book.publisher,
-                bookType: book.bookType || 'standard',
-                optionCount: book.optionCount || 5,
-                pdfUrl: book.pdfUrl || '',
-                maxPage: book.maxPage !== undefined && book.maxPage !== null ? book.maxPage : (book.raw_data?.maxPage || ''),
-                hideAnswerKey: book.hideAnswerKey !== undefined ? book.hideAnswerKey : (book.raw_data?.hideAnswerKey !== false)
-              });
-              setIsBookSettingsDialogOpen(true);
-            }} 
-            style={{ padding: '0.65rem 1rem', borderRadius: '0.75rem', background: 'var(--color-surface-hover)', border: '1.5px solid var(--color-border-input)', color: 'var(--color-text)', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
-          >
-            <Settings size={17} /> Kitap Ayarları
-          </button>
-          <button 
-            onClick={handleAssignEntireBook} 
-            style={{ padding: '0.65rem 1.15rem', borderRadius: '0.75rem', background: 'linear-gradient(135deg, #f59e0b, #d97706)', color: 'white', border: 'none', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem', boxShadow: '0 4px 14px rgba(245,158,11,0.25)' }}
-            className="hover:scale-105 active:scale-95"
-          >
-            <BookOpen size={17} /> Tüm Kitabı Ata
-          </button>
-          <button 
-            onClick={() => setIsBulkWizardOpen(true)} 
-            style={{ padding: '0.65rem 1.15rem', borderRadius: '0.75rem', background: 'linear-gradient(135deg, #6366f1, #4f46e5)', color: 'white', border: 'none', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem', boxShadow: '0 4px 14px rgba(99,102,241,0.25)' }}
-            className="hover:scale-105 active:scale-95"
-          >
-            <Zap size={17} /> Toplu Ekle &amp; Yapılandır
-          </button>
-          <button 
-            onClick={() => { setCurrentSubject(null); setNewSubjectName(""); setIsSubjectDialogOpen(true); }} 
-            style={{ padding: '0.65rem 1.15rem', borderRadius: '0.75rem', background: 'linear-gradient(135deg, #10b981, #059669)', color: 'white', border: 'none', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem', boxShadow: '0 4px 14px rgba(16,185,129,0.25)' }}
-            className="hover:scale-105 active:scale-95"
-          >
-            <Plus size={17} /> Ders Ekle
-          </button>
-        </div>
-      </div>
+        )}
+      />
 
       {/* ── MODERN GLASS TABS SWITCHER ── */}
       <div style={{ display: 'flex', gap: '0.65rem', marginBottom: '1.75rem', background: 'var(--color-surface)', padding: '0.35rem', borderRadius: '1rem', border: '1.5px solid var(--color-border)', width: 'fit-content', flexWrap: 'wrap', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
@@ -5816,6 +5795,6 @@ export default function BookContentManager() {
         initialData={manualModalData.data}
         onClose={() => setManualModalData({ isOpen: false, data: null })}
       />
-    </div>
+    </PageShell>
   );
 }
