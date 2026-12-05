@@ -1,0 +1,1078 @@
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
+import confetti from 'canvas-confetti';
+import { useAuth } from '../../../context/AuthContext';
+import { useTrackedBooks } from '../../../context/TrackedBookContext';
+import { useStudyPlan } from '../../../context/StudyPlanContext';
+import { useHomework } from '../../../context/HomeworkContext';
+import { useEvaluation } from '../../../context/EvaluationContext';
+import { useCoaching } from '../../../context/CoachingContext';
+import { useTheme } from '../../../context/ThemeContext';
+import { toUUID } from '../../../services/supabaseService';
+import { buildSolvedIndex } from '../../../components/ProgramCenter';
+import { createCompositeTestKey } from '../../../utils/testResolver';
+import { AmbientEngine } from '../services/ambientAudioEngine';
+import {
+  TREE_SPECIES,
+  getThemeList,
+  STUDY_SUBJECTS,
+  STUDY_ENVIRONMENTS,
+  matchSubjectFromTask,
+  extractQuestionCountFromTask,
+} from '../constants/studyRoomConstants';
+import {
+  buildWeekDayDateMap,
+  buildAssignedStudyTasks,
+  buildWeeklyProgramGrouped,
+  findMatchedBookTest,
+  resolveTestAnswerKey,
+  detectIsOpenEndedTest,
+  buildTrackedSubjectsList,
+  isReadingStudyTask,
+} from '../domain/studyRoomSelectors';
+
+export const ambientAudio = new AmbientEngine();
+
+export function useStudyRoom() {
+  const location = useLocation();
+  const { currentUser } = useAuth();
+  const { isDark } = useTheme();
+  const { books = [], bookTests = [] } = useTrackedBooks() || {};
+  const { studyAssignments = [] } = useStudyPlan() || {};
+  const { homeworks = [], submitHomework } = useHomework() || {};
+  const { submissions = [], addSubmission } = useEvaluation() || {};
+  const { coachingProfiles = {}, getCoachingProfileForStudent, saveCoachingProfile } =
+    useCoaching() || {};
+
+  const coachingProfile = useMemo(() => {
+    if (!currentUser?.id) return {};
+    if (getCoachingProfileForStudent) {
+      const prof = getCoachingProfileForStudent(currentUser.id);
+      if (prof && (prof.weeklyProgram || prof.schedule)) return prof;
+    }
+    const direct = coachingProfiles[currentUser.id] || coachingProfiles[toUUID(currentUser.id)];
+    return direct || {};
+  }, [currentUser?.id, getCoachingProfileForStudent, coachingProfiles]);
+
+  const themes = useMemo(() => getThemeList(isDark), [isDark]);
+  const [activeTheme, setActiveTheme] = useState(() => localStorage.getItem('study_theme') || 'system');
+  const themeObj = useMemo(
+    () =>
+      (Array.isArray(themes) && themes.find((t) => t.id === activeTheme)) ||
+      themes?.[0] || {
+        id: 'cyberpunk',
+        name: 'E-Test Dark',
+        bg: '#090d16',
+        cardBg: '#0f172a',
+        innerBg: '#1e293b',
+        border: 'rgba(255, 255, 255, 0.08)',
+        text: '#f8fafc',
+        subText: '#94a3b8',
+        accent: '#6366f1',
+        accentGradient: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)',
+        buttonBg: '#1e293b',
+        isDark: true,
+      },
+    [themes, activeTheme]
+  );
+
+  const [activeStudyMode, setActiveStudyMode] = useState(
+    () => localStorage.getItem('study_master_mode') || 'question'
+  );
+  const [selectedTask, setSelectedTask] = useState(null);
+  const [showHomeworkPickerModal, setShowHomeworkPickerModal] = useState(false);
+  const [hwSearchQuery, setHwSearchQuery] = useState('');
+  const [hwFilterSubject, setHwFilterSubject] = useState('all');
+  const [hwSourceTab, setHwSourceTab] = useState('program');
+  const [hideCompletedTasks, setHideCompletedTasks] = useState(false);
+
+  const todayDayMap = ['Paz', 'Pzt', 'Sal', 'Çrş', 'Prş', 'Cum', 'Cts'];
+  const currentTodayKey = todayDayMap[new Date().getDay()] || 'Pzt';
+  const [selectedProgramDay, setSelectedProgramDay] = useState(currentTodayKey);
+
+  const studentIdStr = String(currentUser?.id || '');
+  const studentUuidStr = String(toUUID(currentUser?.id) || '');
+  const weekDayDateMap = useMemo(() => buildWeekDayDateMap(), []);
+
+  const precomputedSolvedIndex = useMemo(() => {
+    if (!currentUser) return null;
+    return buildSolvedIndex(currentUser.id, submissions, homeworks);
+  }, [currentUser, submissions, homeworks]);
+
+  const allAssignedTasks = useMemo(() => {
+    if (!currentUser || !showHomeworkPickerModal) return [];
+    return buildAssignedStudyTasks({
+      currentUser,
+      studentIdStr,
+      studentUuidStr,
+      homeworks,
+      books,
+      bookTests,
+      submissions,
+      studyAssignments,
+      coachingProfile,
+      precomputedSolvedIndex,
+      weekDayDateMap,
+    });
+  }, [
+    showHomeworkPickerModal,
+    currentUser,
+    studentIdStr,
+    studentUuidStr,
+    homeworks,
+    books,
+    bookTests,
+    submissions,
+    studyAssignments,
+    coachingProfile,
+    precomputedSolvedIndex,
+    weekDayDateMap,
+  ]);
+
+  const weeklyProgramGrouped = useMemo(() => {
+    if (!showHomeworkPickerModal) return [];
+    return buildWeeklyProgramGrouped({
+      currentUser,
+      studentIdStr,
+      studentUuidStr,
+      coachingProfile,
+      homeworks,
+      books,
+      bookTests,
+      submissions,
+      studyAssignments,
+      precomputedSolvedIndex,
+      weekDayDateMap,
+    });
+  }, [
+    showHomeworkPickerModal,
+    currentUser,
+    studentIdStr,
+    studentUuidStr,
+    coachingProfile,
+    homeworks,
+    books,
+    bookTests,
+    submissions,
+    studyAssignments,
+    precomputedSolvedIndex,
+    weekDayDateMap,
+  ]);
+
+  const [selectedSubject, setSelectedSubject] = useState(
+    () => localStorage.getItem('study_selected_subject') || 'Matematik'
+  );
+  const [subjectStats, setSubjectStats] = useState(() => {
+    try {
+      const saved = localStorage.getItem('study_subject_stats');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [minutesPerQuestion, setMinutesPerQuestion] = useState(() => {
+    const saved = localStorage.getItem('study_min_per_q');
+    return saved ? Number(saved) : 2.0;
+  });
+  const [targetGoalCount, setTargetGoalCount] = useState(() => {
+    const saved = localStorage.getItem('study_target_goal');
+    return saved ? Number(saved) : 12;
+  });
+  const [currentProgressCount, setCurrentProgressCount] = useState(() => {
+    const todayKey = new Date().toISOString().split('T')[0];
+    const saved = localStorage.getItem(`study_progress_${todayKey}`);
+    return saved ? Number(saved) : 0;
+  });
+
+  const [opticalAnswers, setOpticalAnswers] = useState(() => {
+    try {
+      const saved = localStorage.getItem('study_optical_answers');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [completedQuizResult, setCompletedQuizResult] = useState(null);
+  const [isSubmittingOptical, setIsSubmittingOptical] = useState(false);
+
+  const matchedTestObj = useMemo(
+    () => findMatchedBookTest(selectedTask, bookTests),
+    [selectedTask, bookTests]
+  );
+
+  const rawAnswerKey = useMemo(() => {
+    const src = matchedTestObj || selectedTask;
+    if (!src) return null;
+    return (
+      src.answer_key ||
+      src.answerKey ||
+      src.correctAnswers ||
+      src.raw_data?.answer_key ||
+      src.raw_data?.answerKey ||
+      selectedTask?.answer_key ||
+      selectedTask?.answerKey ||
+      selectedTask?.raw_data?.answer_key ||
+      null
+    );
+  }, [matchedTestObj, selectedTask]);
+
+  const resolvedAnswerKey = useMemo(
+    () => resolveTestAnswerKey(rawAnswerKey, targetGoalCount),
+    [rawAnswerKey, targetGoalCount]
+  );
+
+  const isSelectedTaskOpenEnded = useMemo(
+    () => detectIsOpenEndedTest(selectedTask, matchedTestObj, rawAnswerKey),
+    [selectedTask, matchedTestObj, rawAnswerKey]
+  );
+
+  const [durations] = useState({ pomodoro: 25, shortBreak: 5, longBreak: 15 });
+  const [pomodoroMode] = useState('focus');
+  const [completedCycles, setCompletedCycles] = useState(0);
+
+  const calculatedBudgetMinutes = useMemo(() => {
+    if (activeStudyMode === 'pomodoro') {
+      return pomodoroMode === 'focus'
+        ? durations.pomodoro
+        : pomodoroMode === 'shortBreak'
+        ? durations.shortBreak
+        : durations.longBreak;
+    }
+    return Math.max(1, Math.round((targetGoalCount || 10) * (minutesPerQuestion || 1.5)));
+  }, [activeStudyMode, pomodoroMode, durations, targetGoalCount, minutesPerQuestion]);
+
+  const [timeLeft, setTimeLeft] = useState(() => calculatedBudgetMinutes * 60);
+  const [isRunning, setIsRunning] = useState(false);
+  const [stopwatchSeconds, setStopwatchSeconds] = useState(0);
+  const [sessionElapsedSeconds, setSessionElapsedSeconds] = useState(0);
+  const timerRef = useRef(null);
+  const stopwatchRef = useRef(null);
+
+  const [soundVolumes, setSoundVolumes] = useState({
+    rain: 0,
+    fire: 0,
+    whitenoise: 0,
+    waves: 0,
+    forest: 0,
+    cafe: 0,
+  });
+  const [showSettingsDrawer, setShowSettingsDrawer] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [wakeLockActive, setWakeLockActive] = useState(false);
+  const [questionChimeEnabled, setQuestionChimeEnabled] = useState(
+    () => localStorage.getItem('study_question_chime_enabled') === 'true'
+  );
+  const [pauseLimitMode, setPauseLimitMode] = useState(
+    () => localStorage.getItem('study_pause_limit_mode') || 'none'
+  );
+
+  const [plantedForest, setPlantedForest] = useState(() => {
+    const todayKey = new Date().toISOString().split('T')[0];
+    try {
+      const saved = localStorage.getItem(`study_forest_${todayKey}`);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [dailyStats, setDailyStats] = useState(() => {
+    const todayKey = new Date().toISOString().split('T')[0];
+    try {
+      const saved = localStorage.getItem(`study_daily_${todayKey}`);
+      return saved ? JSON.parse(saved) : { totalMinutes: 0, questionsDone: 0, sessionsCount: 0 };
+    } catch {
+      return { totalMinutes: 0, questionsDone: 0, sessionsCount: 0 };
+    }
+  });
+
+  const [todoList, setTodoList] = useState(() => {
+    try {
+      const saved = localStorage.getItem('study_todo_list');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [newTodoText, setNewTodoText] = useState('');
+  const [scratchNotes, setScratchNotes] = useState(
+    () => localStorage.getItem('study_scratch_notes') || ''
+  );
+
+  const [activeEnvId, setActiveEnvId] = useState(
+    () => localStorage.getItem('study_env_id') || 'lofi_bedroom'
+  );
+  const activeEnv = useMemo(
+    () => STUDY_ENVIRONMENTS.find((e) => e.id === activeEnvId) || STUDY_ENVIRONMENTS[0],
+    [activeEnvId]
+  );
+
+  const [activeSoundId, setActiveSoundId] = useState(
+    () => localStorage.getItem('study_sound_id') || 'brownnoise'
+  );
+  const [soundVolume, setSoundVolume] = useState(() => {
+    const v = localStorage.getItem('study_sound_volume');
+    return v !== null ? Number(v) : 50;
+  });
+  const [isSoundMuted, setIsSoundMuted] = useState(false);
+  const [isSoundPlaying, setIsSoundPlaying] = useState(false);
+  const [showSoundPicker, setShowSoundPicker] = useState(false);
+  const [activeDrawerView, setActiveDrawerView] = useState(null);
+  const [focusSegment, setFocusSegment] = useState('focus');
+
+  const currentTree = TREE_SPECIES[completedCycles % TREE_SPECIES.length];
+
+  const recordSubjectStudy = useCallback((subject, questionsCount, elapsedSec) => {
+    if (!subject || questionsCount <= 0 || elapsedSec < 10) return;
+    setSubjectStats((prev) => {
+      const existing = prev[subject] || { totalQuestions: 0, totalSeconds: 0, sessionCount: 0 };
+      const updated = {
+        ...prev,
+        [subject]: {
+          totalQuestions: (existing.totalQuestions || 0) + questionsCount,
+          totalSeconds: (existing.totalSeconds || 0) + elapsedSec,
+          sessionCount: (existing.sessionCount || 0) + 1,
+          lastSessionSecPerQ: Math.round(elapsedSec / questionsCount),
+          lastUpdated: new Date().toISOString(),
+        },
+      };
+      localStorage.setItem('study_subject_stats', JSON.stringify(updated));
+      return updated;
+    });
+  }, []);
+
+  const handleCompleteSession = useCallback(() => {
+    ambientAudio.playChime();
+    try {
+      confetti({ particleCount: 60, spread: 70, origin: { y: 0.6 } });
+    } catch {
+      // Ignore
+    }
+    const elapsedSec =
+      sessionElapsedSeconds > 0 ? sessionElapsedSeconds : calculatedBudgetMinutes * 60 - timeLeft;
+    if (activeStudyMode === 'question' && currentProgressCount > 0) {
+      recordSubjectStudy(selectedSubject, currentProgressCount, elapsedSec);
+    }
+
+    const newTree = {
+      id: String(Date.now()),
+      icon: currentTree?.icon || '🌲',
+      name: currentTree?.name || 'Ağaç',
+      task: selectedTask?.title || `${selectedSubject || 'Ders'} Çalışması`,
+      time: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+      duration: Math.max(1, Math.round(elapsedSec / 60)),
+    };
+    setPlantedForest((prev) => {
+      const updatedForest = [...prev, newTree];
+      const todayKey = new Date().toISOString().split('T')[0];
+      localStorage.setItem(`study_forest_${todayKey}`, JSON.stringify(updatedForest));
+      return updatedForest;
+    });
+    setCompletedCycles((c) => c + 1);
+    setIsRunning(false);
+  }, [
+    sessionElapsedSeconds,
+    calculatedBudgetMinutes,
+    timeLeft,
+    activeStudyMode,
+    currentProgressCount,
+    selectedSubject,
+    recordSubjectStudy,
+    currentTree,
+    selectedTask,
+  ]);
+
+  const handleIncrementProgress = useCallback(() => {
+    setCurrentProgressCount((prev) => {
+      const next = prev + 1;
+      const todayKey = new Date().toISOString().split('T')[0];
+      localStorage.setItem(`study_progress_${todayKey}`, String(next));
+      return next;
+    });
+    setDailyStats((d) => {
+      const updated = { ...d, questionsDone: (d.questionsDone || 0) + 1 };
+      const todayKey = new Date().toISOString().split('T')[0];
+      try {
+        localStorage.setItem(`study_daily_${todayKey}`, JSON.stringify(updated));
+      } catch {
+        // Ignore
+      }
+      return updated;
+    });
+  }, []);
+
+  const handleSelectTask = useCallback(
+    (task) => {
+      if (!task) return;
+      setSelectedTask(task);
+      setShowHomeworkPickerModal(false);
+
+      if (isReadingStudyTask(task)) {
+        if (activeStudyMode === 'question') {
+          setActiveStudyMode('pomodoro');
+          localStorage.setItem('study_master_mode', 'pomodoro');
+        }
+        setTargetGoalCount(0);
+        localStorage.setItem('study_target_goal', '0');
+        setSelectedSubject('Türkçe');
+        setOpticalAnswers({});
+        return;
+      }
+
+      setActiveDrawerView('optical');
+      const matchedSubj = matchSubjectFromTask(task);
+      if (matchedSubj) {
+        setSelectedSubject(matchedSubj);
+        localStorage.setItem('study_selected_subject', matchedSubj);
+      }
+
+      const qCount = extractQuestionCountFromTask(task);
+      setTargetGoalCount(qCount);
+      localStorage.setItem('study_target_goal', String(qCount));
+
+      const taskId = task.id || task.testId || task.bookTestId || task.hwId;
+      try {
+        const saved = taskId ? localStorage.getItem(`study_optical_answers_${taskId}`) : null;
+        if (saved) setOpticalAnswers(JSON.parse(saved));
+        else setOpticalAnswers({});
+      } catch {
+        setOpticalAnswers({});
+      }
+    },
+    [activeStudyMode]
+  );
+
+  useEffect(() => {
+    if (!isRunning && sessionElapsedSeconds === 0 && activeStudyMode !== 'stopwatch') {
+      setTimeLeft(calculatedBudgetMinutes * 60);
+    }
+  }, [calculatedBudgetMinutes, isRunning, sessionElapsedSeconds, activeStudyMode]);
+
+  useEffect(() => {
+    const incomingTask =
+      location.state?.autoStartTask ||
+      (() => {
+        try {
+          const raw = localStorage.getItem('study_active_selected_task');
+          if (raw) {
+            localStorage.removeItem('study_active_selected_task');
+            return JSON.parse(raw);
+          }
+        } catch {
+          // Ignore
+        }
+        return null;
+      })();
+
+    if (incomingTask) {
+      handleSelectTask(incomingTask);
+      setActiveDrawerView('optical');
+    }
+  }, [location.state, handleSelectTask]);
+
+  useEffect(() => {
+    let wakeLock = null;
+    const requestWakeLock = async () => {
+      if ('wakeLock' in navigator && isRunning) {
+        try {
+          wakeLock = await navigator.wakeLock.request('screen');
+          setWakeLockActive(true);
+        } catch {
+          setWakeLockActive(false);
+        }
+      }
+    };
+    if (isRunning) requestWakeLock();
+    else setWakeLockActive(false);
+    return () => {
+      if (wakeLock) wakeLock.release().catch(() => {});
+    };
+  }, [isRunning]);
+
+  useEffect(() => {
+    if (activeStudyMode === 'stopwatch') {
+      if (isRunning) {
+        stopwatchRef.current = setInterval(() => {
+          setStopwatchSeconds((prev) => prev + 1);
+          setSessionElapsedSeconds((e) => {
+            const nextElapsed = e + 1;
+            if (nextElapsed % 60 === 0) {
+              setDailyStats((d) => {
+                const updated = { ...d, totalMinutes: (d.totalMinutes || 0) + 1 };
+                const todayKey = new Date().toISOString().split('T')[0];
+                try {
+                  localStorage.setItem(`study_daily_${todayKey}`, JSON.stringify(updated));
+                } catch {
+                  // Ignore
+                }
+                return updated;
+              });
+            }
+            return nextElapsed;
+          });
+        }, 1000);
+      } else {
+        clearInterval(stopwatchRef.current);
+      }
+      return () => clearInterval(stopwatchRef.current);
+    }
+
+    if (isRunning) {
+      timerRef.current = setInterval(() => {
+        setSessionElapsedSeconds((e) => {
+          const nextElapsed = e + 1;
+          if (activeStudyMode === 'question' && questionChimeEnabled && minutesPerQuestion > 0) {
+            const intervalSec = Math.round(minutesPerQuestion * 60);
+            if (intervalSec > 0 && nextElapsed % intervalSec === 0) {
+              ambientAudio.playSoftDing();
+            }
+          }
+          if (nextElapsed % 60 === 0) {
+            setDailyStats((d) => {
+              const updated = { ...d, totalMinutes: (d.totalMinutes || 0) + 1 };
+              const todayKey = new Date().toISOString().split('T')[0];
+              try {
+                localStorage.setItem(`study_daily_${todayKey}`, JSON.stringify(updated));
+              } catch {
+                // Ignore
+              }
+              return updated;
+            });
+          }
+          return nextElapsed;
+        });
+
+        setTimeLeft((prev) => {
+          if (prev <= 1) {
+            clearInterval(timerRef.current);
+            setIsRunning(false);
+            handleCompleteSession();
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    } else {
+      clearInterval(timerRef.current);
+    }
+    return () => clearInterval(timerRef.current);
+  }, [isRunning, activeStudyMode, questionChimeEnabled, minutesPerQuestion, handleCompleteSession]);
+
+  useEffect(() => {
+    if (!isSoundPlaying || isSoundMuted || soundVolume <= 0) {
+      ambientAudio.stopAll();
+    } else {
+      Object.keys(ambientAudio.nodes || {}).forEach((k) => {
+        if (k !== activeSoundId) ambientAudio.stopSound(k);
+      });
+      ambientAudio.setSoundVolume(activeSoundId, soundVolume / 100);
+    }
+  }, [activeSoundId, isSoundPlaying, isSoundMuted, soundVolume]);
+
+  useEffect(() => () => ambientAudio.stopAll(), []);
+
+  useEffect(() => {
+    const answeredCount = Object.keys(opticalAnswers).length;
+    setCurrentProgressCount(answeredCount);
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem('study_optical_answers', JSON.stringify(opticalAnswers));
+        const taskId =
+          selectedTask?.id || selectedTask?.testId || selectedTask?.bookTestId || selectedTask?.hwId;
+        if (taskId) {
+          localStorage.setItem(`study_optical_answers_${taskId}`, JSON.stringify(opticalAnswers));
+        }
+      } catch {
+        // Ignore
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [opticalAnswers, selectedTask]);
+
+  const handleSelectSubject = useCallback(
+    (subjId) => {
+      setSelectedSubject(subjId);
+      localStorage.setItem('study_selected_subject', subjId);
+      const subjObj = STUDY_SUBJECTS.find((s) => s.id === subjId);
+      const stat = subjectStats[subjId];
+      let recommendedMin = subjObj ? subjObj.defaultMinPerQ : 1.5;
+      if (stat && stat.totalQuestions >= 3 && stat.totalSeconds > 0) {
+        recommendedMin = +(stat.totalSeconds / stat.totalQuestions / 60).toFixed(1);
+      }
+      setMinutesPerQuestion(recommendedMin);
+    },
+    [subjectStats]
+  );
+
+  const handleClearTask = useCallback(() => {
+    setSelectedTask(null);
+    setOpticalAnswers({});
+    localStorage.removeItem('study_optical_answers');
+  }, []);
+
+  const handleSelectOpticalOption = useCallback(
+    (qNo, optLetter) => {
+      setOpticalAnswers((prev) => {
+        const next = { ...prev };
+        if (next[qNo] === optLetter) delete next[qNo];
+        else next[qNo] = optLetter;
+        return next;
+      });
+      if (!isRunning && sessionElapsedSeconds === 0) setIsRunning(true);
+    },
+    [isRunning, sessionElapsedSeconds]
+  );
+
+  const handleSetOpticalTextAnswer = useCallback(
+    (qNo, textVal) => {
+      setOpticalAnswers((prev) => {
+        const next = { ...prev };
+        if (!textVal) delete next[qNo];
+        else next[qNo] = textVal;
+        return next;
+      });
+      if (!isRunning && sessionElapsedSeconds === 0) setIsRunning(true);
+    },
+    [isRunning, sessionElapsedSeconds]
+  );
+
+  const handleClearOpticalAnswers = useCallback(() => {
+    setOpticalAnswers({});
+    localStorage.removeItem('study_optical_answers');
+    const taskId =
+      selectedTask?.id || selectedTask?.testId || selectedTask?.bookTestId || selectedTask?.hwId;
+    if (taskId) localStorage.removeItem(`study_optical_answers_${taskId}`);
+    setCurrentProgressCount(0);
+  }, [selectedTask]);
+
+  const handleFinishOpticalQuiz = useCallback(async () => {
+    if (isSubmittingOptical) return;
+    setIsSubmittingOptical(true);
+
+    const totalQ = Math.max(1, targetGoalCount || 10);
+    const answersList = [];
+    let correctCount = 0;
+    let wrongCount = 0;
+    let blankCount = 0;
+
+    for (let i = 1; i <= totalQ; i++) {
+      const userRaw = opticalAnswers[i] ?? opticalAnswers[String(i)] ?? null;
+      const userAns = userRaw ? String(userRaw).trim() : '';
+      const correctRaw = resolvedAnswerKey ? resolvedAnswerKey[i - 1] || null : null;
+      const correctAns = correctRaw ? String(correctRaw).trim() : '';
+      let isCorrect = null;
+
+      if (!userAns) {
+        blankCount++;
+      } else if (correctAns) {
+        const cleanCompare = (s) =>
+          String(s || '').trim().toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ');
+        isCorrect = cleanCompare(userAns) === cleanCompare(correctAns);
+        if (isCorrect) correctCount++;
+        else wrongCount++;
+      } else {
+        isCorrect = true;
+        correctCount++;
+      }
+
+      answersList.push({
+        questionNo: i,
+        userAnswerLetter: userAns || null,
+        correctAnswerLetter: correctAns || null,
+        isCorrect,
+      });
+    }
+
+    const netScore = Math.max(0, correctCount - wrongCount * 0.25);
+    const scorePct = Math.round((correctCount / totalQ) * 100);
+    const submissionId = `sub_study_${Date.now()}`;
+    const targetTestId = String(
+      matchedTestObj?.id ||
+        selectedTask?.realTestId ||
+        selectedTask?.bookTestId ||
+        selectedTask?.testId ||
+        selectedTask?.id ||
+        submissionId
+    );
+    const targetHwId =
+      selectedTask?.hwId ||
+      selectedTask?.homeworkId ||
+      homeworks?.find((h) => String(h.id) === String(selectedTask?.id))?.id ||
+      null;
+    const targetBookId = selectedTask?.bookId || matchedTestObj?.book_id || matchedTestObj?.bookId || null;
+    const targetBook = (books || []).find((b) => String(b.id) === String(targetBookId));
+    const targetBookTitle = targetBook?.title || selectedTask?.bookTitle || matchedTestObj?.bookTitle || 'Kitap';
+    const targetUnit =
+      selectedTask?.unit ||
+      selectedTask?.topic ||
+      matchedTestObj?.unit ||
+      matchedTestObj?.unitName ||
+      matchedTestObj?.topic ||
+      '';
+    const targetTitle =
+      selectedTask?.testName ||
+      selectedTask?.title ||
+      matchedTestObj?.name ||
+      matchedTestObj?.title ||
+      `${selectedSubject} Testi`;
+    const finalCompKey = createCompositeTestKey(targetBookTitle, selectedSubject, targetUnit, targetTitle);
+
+    const subPayload = {
+      id: submissionId,
+      studentId: currentUser?.id || 'guest',
+      student_id: currentUser?.id || 'guest',
+      userId: currentUser?.id || 'guest',
+      user_id: currentUser?.id || 'guest',
+      studentName: currentUser?.name || 'Öğrenci',
+      testId: targetTestId,
+      test_id: targetTestId,
+      realTestId: targetTestId,
+      bookTestId: matchedTestObj?.id || selectedTask?.bookTestId || targetTestId,
+      bookId: targetBookId,
+      book_id: targetBookId,
+      bookTitle: targetBookTitle,
+      title: targetTitle,
+      testTitle: targetTitle,
+      testName: targetTitle,
+      subject: selectedSubject,
+      subjectName: selectedSubject,
+      unitTopic: targetUnit,
+      unit: targetUnit,
+      topic: targetUnit,
+      compositeKey: finalCompKey,
+      hwId: targetHwId,
+      homeworkId: targetHwId,
+      answers: answersList,
+      correctCount,
+      wrongCount,
+      blankCount,
+      emptyCount: blankCount,
+      totalQuestions: totalQ,
+      netScore: Number.isInteger(netScore) ? netScore : Number(netScore.toFixed(2)),
+      totalNet: Number.isInteger(netScore) ? netScore : Number(netScore.toFixed(2)),
+      score: scorePct,
+      scorePercentage: scorePct,
+      durationSeconds: sessionElapsedSeconds,
+      status: 'completed',
+      approvalStatus: 'approved',
+      isApproved: true,
+      isAutoEvaluated: true,
+      sourceType: 'study_room',
+      submittedAt: new Date().toISOString(),
+      completedAt: new Date().toISOString(),
+      metadata: {
+        realTestId: targetTestId,
+        bookTestId: matchedTestObj?.id || selectedTask?.bookTestId || targetTestId,
+        hwId: targetHwId,
+        bookTitle: targetBookTitle,
+        unitTopic: targetUnit,
+        compositeKey: finalCompKey,
+      },
+    };
+
+    if (typeof addSubmission === 'function') {
+      try {
+        await addSubmission(subPayload);
+      } catch (e) {
+        console.warn('Submission save error:', e);
+      }
+    }
+
+    if (targetHwId && typeof submitHomework === 'function') {
+      try {
+        await submitHomework(targetHwId, currentUser?.id, scorePct, totalQ, {
+          testId: targetTestId,
+          correctCount,
+          wrongCount,
+          emptyCount: blankCount,
+          netScore,
+          score: scorePct,
+        });
+      } catch (hwErr) {
+        console.warn('Homework submit sync error:', hwErr);
+      }
+    }
+
+    if (
+      selectedTask?.programItem &&
+      coachingProfile?.weeklyProgram &&
+      typeof saveCoachingProfile === 'function'
+    ) {
+      try {
+        const pItem = selectedTask.programItem;
+        const updatedWeekly = coachingProfile.weeklyProgram.map((d) => ({
+          ...d,
+          items: (d.items || []).map((it) =>
+            it.id === pItem.id || (it.text && it.text === pItem.text && it.day === pItem.day)
+              ? { ...it, done: true }
+              : it
+          ),
+        }));
+        await saveCoachingProfile({ ...coachingProfile, weeklyProgram: updatedWeekly });
+      } catch (cpErr) {
+        console.warn('Coaching profile program update error:', cpErr);
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('submissions-updated', {
+          detail: { testId: targetTestId, studentId: currentUser?.id },
+        })
+      );
+      window.dispatchEvent(
+        new CustomEvent('etest-submissions-updated', { detail: { newSubId: submissionId } })
+      );
+    }
+
+    recordSubjectStudy(selectedSubject, Object.keys(opticalAnswers).length, sessionElapsedSeconds);
+    handleClearOpticalAnswers();
+    setIsRunning(false);
+    try {
+      confetti({ particleCount: 70, spread: 80, origin: { y: 0.5 } });
+    } catch {
+      // Ignore
+    }
+
+    setCompletedQuizResult({ ...subPayload, hasAnswerKey: Boolean(resolvedAnswerKey) });
+    setIsSubmittingOptical(false);
+  }, [
+    isSubmittingOptical,
+    targetGoalCount,
+    opticalAnswers,
+    resolvedAnswerKey,
+    matchedTestObj,
+    selectedTask,
+    homeworks,
+    books,
+    selectedSubject,
+    currentUser,
+    sessionElapsedSeconds,
+    addSubmission,
+    submitHomework,
+    coachingProfile,
+    saveCoachingProfile,
+    recordSubjectStudy,
+    handleClearOpticalAnswers,
+  ]);
+
+  const trackedSubjectsList = useMemo(
+    () => buildTrackedSubjectsList(subjectStats),
+    [subjectStats]
+  );
+  const activeTrackedCount = trackedSubjectsList.filter((s) => s.hasData).length;
+  const overallAvgSecPerQ = useMemo(() => {
+    let totQ = 0;
+    let totSec = 0;
+    Object.values(subjectStats).forEach((s) => {
+      totQ += s.totalQuestions || 0;
+      totSec += s.totalSeconds || 0;
+    });
+    return totQ > 0 ? Math.round(totSec / totQ) : 0;
+  }, [subjectStats]);
+
+  const fastestSubject = useMemo(() => {
+    const valid = trackedSubjectsList.filter((s) => s.hasData && s.totalQuestions >= 2);
+    return valid.length ? [...valid].sort((a, b) => a.avgSec - b.avgSec)[0] : null;
+  }, [trackedSubjectsList]);
+
+  const slowestSubject = useMemo(() => {
+    const valid = trackedSubjectsList.filter((s) => s.hasData && s.totalQuestions >= 2);
+    return valid.length ? [...valid].sort((a, b) => b.avgSec - a.avgSec)[0] : null;
+  }, [trackedSubjectsList]);
+
+  const displayTimerText = useMemo(() => {
+    const secs = activeStudyMode === 'stopwatch' ? stopwatchSeconds : timeLeft;
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }, [activeStudyMode, stopwatchSeconds, timeLeft]);
+
+  const progressPercentage = useMemo(() => {
+    if (activeStudyMode === 'stopwatch') return 100;
+    const total = calculatedBudgetMinutes * 60;
+    if (!total || total <= 0) return 0;
+    return Math.round(((total - timeLeft) / total) * 100);
+  }, [activeStudyMode, calculatedBudgetMinutes, timeLeft]);
+
+  const selectedTaskIsReading = useMemo(
+    () => isReadingStudyTask(selectedTask),
+    [selectedTask]
+  );
+
+  const handleSelectEnv = useCallback(
+    (env) => {
+      setActiveEnvId(env.id);
+      localStorage.setItem('study_env_id', env.id);
+      if (env.defaultSound && env.defaultSound !== activeSoundId) {
+        setActiveSoundId(env.defaultSound);
+        localStorage.setItem('study_sound_id', env.defaultSound);
+      }
+    },
+    [activeSoundId]
+  );
+
+  const toggleSoundPower = useCallback(() => {
+    setIsSoundPlaying((p) => {
+      const next = !p;
+      if (next && soundVolume <= 0) {
+        setSoundVolume(50);
+        localStorage.setItem('study_sound_volume', '50');
+      }
+      return next;
+    });
+  }, [soundVolume]);
+
+  const handleVolumeChange = useCallback(
+    (e) => {
+      const v = Number(e.target.value);
+      setSoundVolume(v);
+      localStorage.setItem('study_sound_volume', String(v));
+      if (v > 0 && !isSoundPlaying) setIsSoundPlaying(true);
+      if (v === 0) setIsSoundPlaying(false);
+    },
+    [isSoundPlaying]
+  );
+
+  const handleSelectFocusSegment = useCallback(
+    (seg) => {
+      setFocusSegment(seg);
+      setIsRunning(false);
+      setSessionElapsedSeconds(0);
+      setTimeLeft(seg === 'break' ? 5 * 60 : calculatedBudgetMinutes * 60);
+    },
+    [calculatedBudgetMinutes]
+  );
+
+  const toggleFullscreen = useCallback(() => {
+    if (!document.fullscreenElement) {
+      document.documentElement
+        .requestFullscreen?.()
+        .then(() => setIsFullscreen(true))
+        .catch(() => {});
+    } else {
+      document
+        .exitFullscreen?.()
+        .then(() => setIsFullscreen(false))
+        .catch(() => {});
+    }
+  }, []);
+
+  const currentXP =
+    Number(currentUser?.xp) || completedCycles * 40 + currentProgressCount * 10 || 50;
+  const currentLevel = Math.max(1, Math.floor(currentXP / 100) + 1);
+  const levelProgressPct = Math.min(100, Math.max(10, currentXP % 100));
+
+  return {
+    currentUser,
+    books,
+    bookTests,
+    submissions,
+    homeworks,
+    studyAssignments,
+    themes,
+    activeTheme,
+    setActiveTheme,
+    themeObj,
+    activeStudyMode,
+    setActiveStudyMode,
+    selectedTask,
+    selectedTaskIsReading,
+    showHomeworkPickerModal,
+    setShowHomeworkPickerModal,
+    hwSearchQuery,
+    setHwSearchQuery,
+    hwFilterSubject,
+    setHwFilterSubject,
+    hwSourceTab,
+    setHwSourceTab,
+    hideCompletedTasks,
+    setHideCompletedTasks,
+    selectedProgramDay,
+    setSelectedProgramDay,
+    weeklyProgramGrouped,
+    allAssignedTasks,
+    selectedSubject,
+    handleSelectSubject,
+    setSubjectStats,
+    targetGoalCount,
+    currentProgressCount,
+    opticalAnswers,
+    answeredOpticalCount: Object.keys(opticalAnswers || {}).length,
+    completedQuizResult,
+    setCompletedQuizResult,
+    isSubmittingOptical,
+    rawAnswerKey,
+    resolvedAnswerKey,
+    isSelectedTaskOpenEnded,
+    calculatedBudgetMinutes,
+    isRunning,
+    setIsRunning,
+    sessionElapsedSeconds,
+    displayTimerText,
+    progressPercentage,
+    setTimeLeft,
+    setStopwatchSeconds,
+    setSessionElapsedSeconds,
+    soundVolumes,
+    setSoundVolumes,
+    showSettingsDrawer,
+    setShowSettingsDrawer,
+    isFullscreen,
+    toggleFullscreen,
+    wakeLockActive,
+    questionChimeEnabled,
+    setQuestionChimeEnabled,
+    pauseLimitMode,
+    setPauseLimitMode,
+    plantedForest,
+    dailyStats,
+    todoList,
+    setTodoList,
+    newTodoText,
+    setNewTodoText,
+    scratchNotes,
+    setScratchNotes,
+    activeEnvId,
+    activeEnv,
+    activeSoundId,
+    setActiveSoundId,
+    soundVolume,
+    isSoundMuted,
+    setIsSoundMuted,
+    isSoundPlaying,
+    setIsSoundPlaying,
+    showSoundPicker,
+    setShowSoundPicker,
+    activeDrawerView,
+    setActiveDrawerView,
+    focusSegment,
+    trackedSubjectsList,
+    activeTrackedCount,
+    overallAvgSecPerQ,
+    fastestSubject,
+    slowestSubject,
+    currentXP,
+    currentLevel,
+    levelProgressPct,
+    handleSelectTask,
+    handleClearTask,
+    handleSelectOpticalOption,
+    handleSetOpticalTextAnswer,
+    handleClearOpticalAnswers,
+    handleFinishOpticalQuiz,
+    handleIncrementProgress,
+    handleCompleteSession,
+    handleSelectEnv,
+    toggleSoundPower,
+    handleVolumeChange,
+    handleSelectFocusSegment,
+    handleToggleTimer: () => setIsRunning((r) => !r),
+    handleResetTimer: () => {
+      setIsRunning(false);
+      setSessionElapsedSeconds(0);
+      setStopwatchSeconds(0);
+      setTimeLeft(calculatedBudgetMinutes * 60);
+    },
+  };
+}

@@ -16,10 +16,12 @@ import DrawingCanvas from '../components/quiz/common/DrawingCanvas';
 import ScreenSnipperAndSolverModal from '../components/quiz/ai/ScreenSnipperAndSolverModal';
 import { compareOpenEndedAnswers } from '../utils/answerEvaluation';
 import { createCompositeTestKey } from '../utils/testResolver';
+import { QuizLoadingState, QuizNotFoundState } from '../features/quiz-session/components/QuizStateScreens';
+import QuizFinishModal from '../features/quiz-session/components/QuizFinishModal';
 import { 
   ArrowLeft, CheckCircle2, Clock, FileSpreadsheet, X as XIcon, 
   PanelLeft, PanelTop, Maximize2, Eye, EyeOff, Pencil, ChevronRight, ChevronLeft, ChevronUp, ChevronDown,
-  BookOpen, AlertCircle, Trophy, Sparkles, HelpCircle, Check, PlayCircle, Lock,
+  BookOpen, Trophy, Sparkles, HelpCircle, Check, PlayCircle,
   Flag, RotateCcw, Cloud, Save, Sun, Moon, CornerDownRight, Keyboard,
   FileText, CheckSquare, Target, Filter
 } from 'lucide-react';
@@ -1738,70 +1740,42 @@ export default function TrackedBookQuizRunner() {
     } else if (resolvedBook?.id) {
       navigate(`/student/books/${resolvedBook.id}`);
     } else {
-      navigate('/student');
+      navigate('/student-v2');
     }
   }, [returnUrl, resolvedBook, navigate]);
 
   // Loading Screen
   if (booksLoading || hwLoading) {
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', background: '#0f172a', color: 'white', fontWeight: 800 }}>
-        Kitap Testi Yükleniyor...
-      </div>
-    );
+    return <QuizLoadingState message="Kitap Testi Yükleniyor..." />;
   }
 
   // Unauthorized Screen
   if (!isTestAuthorized) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0f172a', color: '#f8fafc', padding: '2rem', textAlign: 'center' }}>
-        <div style={{ width: 80, height: 80, borderRadius: '50%', background: 'rgba(239, 68, 68, 0.15)', border: '2px solid rgba(239, 68, 68, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1.5rem', color: '#ef4444' }}>
-          <Lock size={40} />
-        </div>
-        <h2 style={{ fontSize: '1.6rem', fontWeight: 900, marginBottom: '0.75rem' }}>
-          Yetkisiz Erişim / Test Size Atanmamıştır
-        </h2>
-        <p style={{ maxWidth: 480, color: '#94a3b8', fontSize: '0.95rem', lineHeight: 1.6, marginBottom: '2rem' }}>
-          Bu soru bankası veya test öğretmeniniz tarafından size atanmamıştır. Testi çözme veya yanıtlama yetkiniz bulunmamaktadır.
-        </p>
-        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-          <button
-            onClick={() => navigate('/student/books')}
-            style={{ padding: '0.75rem 1.75rem', borderRadius: '0.75rem', background: '#3b82f6', color: 'white', fontWeight: 900, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, boxShadow: '0 4px 14px rgba(59,130,246,0.35)', fontSize: '0.95rem' }}
-          >
-            <BookOpen size={18} /> Kitaplarıma Dön
-          </button>
-          <button
-            onClick={() => navigate('/student')}
-            style={{ padding: '0.75rem 1.75rem', borderRadius: '0.75rem', background: '#1e293b', color: '#ffffff', fontWeight: 800, border: '1px solid #334155', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.95rem' }}
-          >
-            <ArrowLeft size={18} /> Ana Sayfaya Dön
-          </button>
-        </div>
-      </div>
+      <QuizNotFoundState
+        icon="🔒"
+        title="Yetkisiz Erişim / Test Size Atanmamıştır"
+        description="Bu soru bankası veya test öğretmeniniz tarafından size atanmamıştır. Testi çözme veya yanıtlama yetkiniz bulunmamaktadır."
+        primaryLabel="Kitaplarıma Dön"
+        onPrimary={() => navigate('/student/books')}
+        secondaryLabel="Ana Sayfaya Dön"
+        onSecondary={() => navigate('/student-v2')}
+      />
     );
   }
 
   // Not Found Screen
   if (!resolvedTest) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', background: '#0f172a', color: '#f8fafc', gap: '1.25rem', padding: '2rem', textAlign: 'center' }}>
-        <div style={{ width: 64, height: 64, borderRadius: 20, background: 'rgba(239, 68, 68, 0.15)', border: '2px solid #ef4444', color: '#f87171', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <AlertCircle size={32} />
-        </div>
-        <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 900 }}>Kitap Testi Bulunamadı</h2>
-        <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.9rem', maxWidth: 420, lineHeight: 1.5 }}>
-          Bu teste ait kayıt bulunamadı veya henüz yükleniyor olabilir. Lütfen kitap listenizi kontrol ediniz.
-        </p>
-        <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
-          <button onClick={() => navigate('/student/books')} style={{ padding: '0.75rem 1.5rem', borderRadius: '0.75rem', background: '#4f46e5', color: 'white', border: 'none', cursor: 'pointer', fontWeight: 900, fontSize: '0.85rem' }}>
-            Kitaplarıma Dön
-          </button>
-          <button onClick={() => navigate('/student')} style={{ padding: '0.75rem 1.5rem', borderRadius: '0.75rem', background: '#334155', color: 'white', border: 'none', cursor: 'pointer', fontWeight: 900, fontSize: '0.85rem' }}>
-            Öğrenci Paneli
-          </button>
-        </div>
-      </div>
+      <QuizNotFoundState
+        icon="📘"
+        title="Kitap Testi Bulunamadı"
+        description="Bu teste ait kayıt bulunamadı veya henüz yükleniyor olabilir. Lütfen kitap listenizi kontrol ediniz."
+        primaryLabel="Kitaplarıma Dön"
+        onPrimary={() => navigate('/student/books')}
+        secondaryLabel="Ana Sayfa"
+        onSecondary={() => navigate('/student-v2')}
+      />
     );
   }
 
@@ -4611,33 +4585,13 @@ export default function TrackedBookQuizRunner() {
       <DrawingCanvas isOpen={isDrawingOpen} onClose={() => setIsDrawingOpen(false)} />
 
       {/* ── FINISH MODAL ── */}
-      {showFinishModal && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)' }}>
-          <div style={{ width: '100%', maxWidth: '420px', textAlign: 'center', padding: '2rem', background: 'var(--color-surface)', borderRadius: '1.5rem', border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.35)', display: 'flex', flexDirection: 'column', gap: '1rem', color: 'var(--color-text)', margin: '1rem' }}>
-            <div style={{ width: '60px', height: '60px', borderRadius: '50%', background: '#f0fdf4', border: '2px solid #bbf7d0', color: '#15803d', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' }}>
-              <CheckCircle2 size={30} />
-            </div>
-            <h3 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 900, color: 'var(--color-text)' }}>Testi Bitiriyorsunuz</h3>
-            <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.9rem', lineHeight: 1.5 }}>
-              {answeredCount}/{questionCount} soru işaretlediniz. Testi tamamlayıp sonuçlarınızı görmek istiyor musunuz?
-            </p>
-            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', marginTop: '0.5rem' }}>
-              <button 
-                onClick={() => setShowFinishModal(false)}
-                style={{ flex: 1, padding: '0.8rem', borderRadius: '0.75rem', background: 'var(--color-surface-hover)', border: '1.5px solid var(--color-border-input)', color: 'var(--color-text)', fontWeight: 800, fontSize: '0.9rem', cursor: 'pointer' }}
-              >
-                Geri Dön
-              </button>
-              <button 
-                onClick={() => handleSubmit(true)}
-                style={{ flex: 1, padding: '0.8rem', borderRadius: '0.75rem', background: 'linear-gradient(135deg, #10b981, #059669)', border: 'none', color: 'white', fontWeight: 900, fontSize: '0.9rem', cursor: 'pointer', boxShadow: '0 4px 15px rgba(16, 185, 129, 0.25)' }}
-              >
-                Testi Bitir
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <QuizFinishModal
+        isOpen={Boolean(showFinishModal)}
+        answeredCount={answeredCount}
+        questionCount={questionCount}
+        onCancel={() => setShowFinishModal(false)}
+        onConfirm={() => handleSubmit(true)}
+      />
 
       {/* ── MOBILE FLOATING ACTION BUTTON ── */}
       {hasPdf && isMobile && !showOptikForm && (

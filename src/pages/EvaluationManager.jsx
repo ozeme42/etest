@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useEvaluation } from '../context/EvaluationContext';
 import { useQuestionBank } from '../context/QuestionBankContext';
@@ -8,31 +8,25 @@ import { useCurriculum } from '../context/CurriculumContext';
 import { useTrackedBooks } from '../context/TrackedBookContext';
 import { useAuth } from '../context/AuthContext';
 import {
-  CheckCircle2, XCircle, Clock3, Eye, Save, ArrowLeft,
-  ClipboardList, Users, BookOpen, Star, ChevronRight, ChevronLeft, ChevronDown, ChevronUp,
-  AlertCircle, Search, Filter, Layers, MessageSquare, Award,
-  Sparkles, Check, Edit3, Send, FileText, Globe, Image as ImageIcon,
-  RotateCcw, Trophy, ThumbsUp, ThumbsDown, CheckCircle, HelpCircle,
-  ClipboardCheck, Ruler, TestTube2, BookCopy, Zap, Plus, Minus, Maximize2,
-  Table, LayoutGrid
+  BookOpen,
+  CheckCircle2,
+  ClipboardList,
+  Clock3,
+  Edit3,
+  Eye,
+  LayoutGrid,
+  Search,
+  Sparkles,
+  Table,
 } from 'lucide-react';
+import { EmptyState, PageHeader, PageShell, StatCard } from '../components/v2';
 
-import PdfQuizReview from '../components/quiz/review/PdfQuizReview';
-import HtmlQuizReview from '../components/quiz/review/HtmlQuizReview';
-import ImageQuizReview from '../components/quiz/review/ImageQuizReview';
-import StandardQuizReview from '../components/quiz/review/StandardQuizReview';
 import PhysicalQuizReview from '../components/quiz/review/PhysicalQuizReview';
 import CompositeHomeworkReview from '../components/quiz/composite/CompositeHomeworkReview';
-import MultiHomeworkRunner, { resolveExactQuestionCount } from '../components/quiz/runner/MultiHomeworkRunner';
-import ImageLightbox, { StandardImageFrame } from '../components/quiz/common/ImageLightbox';
-import PdfViewerWithControls from '../components/PdfViewerWithControls';
-import HtmlViewerWithControls from '../components/HtmlViewerWithControls';
 
-import { resolveTestQuestions } from '../utils/testResolver';
-import { idbGetPayload } from '../services/indexedDbService';
 import { toUUID } from '../services/supabaseService';
 
-import { detectSubject, subjectThemes, QUICK_FEEDBACK_PRESETS, isItemOpenEnded } from '../features/evaluation/constants/evaluationConstants';
+import { subjectThemes } from '../features/evaluation/constants/evaluationConstants';
 import SmartEvaluationModal from '../features/evaluation/components/SmartEvaluationModal';
 import { getAiUsageMapForTest } from '../services/aiUsageLogService';
 
@@ -42,7 +36,7 @@ export default function EvaluationManager() {
   const { currentUser } = useAuth();
   const { users } = useUser();
   const { homeworks } = useHomework();
-  const { submissions: allSubmissions, approveSubmission, rejectSubmission, deleteSubmission } = useEvaluation();
+  const { submissions: allSubmissions } = useEvaluation();
   const { questions: allBankQuestions } = useQuestionBank();
   const { data: curriculumData } = useCurriculum();
   const { bookTests, books } = useTrackedBooks();
@@ -66,7 +60,6 @@ export default function EvaluationManager() {
   const [search, setSearch] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('all');
   const [studentFilter, setStudentFilter] = useState('all');
-  const [processingId, setProcessingId] = useState(null);
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
@@ -465,7 +458,7 @@ export default function EvaluationManager() {
       }
       return true;
     }).sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0));
-  }, [enrichedSubmissions, homeworks, isAdmin, teacherId, users]);
+  }, [enrichedSubmissions, homeworks, isAdmin, teacherId]);
 
   const pendingExamList = useMemo(() => scopedSubmissions.filter(s => s.isPending), [scopedSubmissions]);
   const completedList = useMemo(() => scopedSubmissions.filter(s => !s.isPending), [scopedSubmissions]);
@@ -579,24 +572,10 @@ export default function EvaluationManager() {
   }, [activeSubmission, bookTests, books]);
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      width: '100%',
-      maxWidth: '100%',
-      margin: 0,
-      padding: '1.25rem 1.5rem 5rem 1.5rem',
-      background: 'var(--color-bg)',
-      fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
-      color: 'var(--color-text)',
-      boxSizing: 'border-box',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '1.25rem'
-    }}>
-
+    <PageShell maxWidth="max-w-7xl">
       {activeSubmission && (
         isPhysicalSubmission(activeSubmission) ? (
-          <div style={{ position: 'fixed', inset: 0, zIndex: 99999, background: 'var(--color-bg)', overflow: 'hidden' }}>
+          <div className="fixed inset-0 z-[99999] bg-slate-50 dark:bg-slate-950 overflow-hidden">
             <PhysicalQuizReview
               submission={activeSubmission}
               test={resolvedActiveTest}
@@ -605,7 +584,7 @@ export default function EvaluationManager() {
             />
           </div>
         ) : activeSubmission.isMultiSection ? (
-          <div style={{ position: 'fixed', inset: 0, zIndex: 99999, background: 'var(--color-bg)', overflow: 'hidden' }}>
+          <div className="fixed inset-0 z-[99999] bg-slate-50 dark:bg-slate-950 overflow-hidden">
             <CompositeHomeworkReview
               submission={activeSubmission}
               test={activeSubmission.resolvedTest || activeSubmission}
@@ -628,496 +607,327 @@ export default function EvaluationManager() {
         )
       )}
 
-      {/* Manuel Test Onay Merkezi Yönlendirme Bildirimi */}
+      {/* Pending Manual Tests Notification Banner */}
       {manualPendingCount > 0 && (
         <div
           onClick={() => navigate('/approvals')}
-          style={{
-            background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.12), rgba(168, 85, 247, 0.12))',
-            border: '1.5px solid rgba(168, 85, 247, 0.35)',
-            borderRadius: '1.25rem',
-            padding: '0.85rem 1.25rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            cursor: 'pointer',
-            gap: 12
-          }}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => e.key === 'Enter' && navigate('/approvals')}
+          className="rounded-2xl border border-violet-300/60 dark:border-violet-700/60 bg-gradient-to-r from-violet-500/10 via-purple-500/10 to-fuchsia-500/10 p-4 flex flex-wrap items-center justify-between gap-3 mb-4 cursor-pointer hover:border-violet-400 transition-colors"
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontSize: '1.25rem' }}>⏳</span>
+          <div className="flex items-center gap-3">
+            <span className="text-2xl">⏳</span>
             <div>
-              <strong style={{ color: '#7c3aed', fontSize: '0.88rem' }}>
+              <div className="text-sm font-black text-violet-700 dark:text-violet-300">
                 Öğrencilere ait {manualPendingCount} adet manuel test sonucu onay bekliyor!
-              </strong>
-              <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: 2 }}>
-                Manuel test onaylarını ve incelemelerini <strong>Onay Merkezi</strong> sayfasından kolayca gerçekleştirebilirsiniz.
               </div>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                Manuel test onaylarını Onay Merkezi sayfasından hızlıca gerçekleştirebilirsiniz.
+              </p>
             </div>
           </div>
-          <button
-            type="button"
-            style={{
-              background: 'linear-gradient(135deg, #7c3aed, #a855f7)',
-              color: 'white',
-              border: 'none',
-              borderRadius: '0.65rem',
-              padding: '0.45rem 0.9rem',
-              fontWeight: 800,
-              fontSize: '0.78rem',
-              cursor: 'pointer',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            Onay Merkezi'ne Git →
-          </button>
+          <span className="px-4 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-xs font-black shadow-sm">
+            Onay Merkezi&apos;ne Git →
+          </span>
         </div>
       )}
 
-      <header style={{
-        background: 'var(--color-surface)',
-        border: '1.5px solid var(--color-border)',
-        borderRadius: '1.5rem',
-        padding: '1.25rem 1.75rem',
-        boxShadow: '0 8px 30px -4px rgba(0,0,0,0.04)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '1rem'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <div style={{
-            width: 48,
-            height: 48,
-            borderRadius: '1.1rem',
-            background: 'linear-gradient(135deg, #4f46e5, #6366f1)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'white',
-            boxShadow: '0 8px 20px -2px rgba(79, 70, 229, 0.4)'
-          }}>
-            <ClipboardCheck size={24} />
+      <PageHeader
+        title="Sınav Değerlendirmeleri"
+        subtitle="Yazılı sınav kağıtlarını ve öğrenci cevaplarını inceleyip puanlayın"
+        icon="📋"
+        iconGradient="from-indigo-500 via-violet-500 to-sky-500"
+        backTo={isAdmin ? '/admin' : '/teacher'}
+        backLabel={isAdmin ? 'Yönetim Paneli' : 'Öğretmen Paneli'}
+      />
+
+      {/* 4 KPI StatCards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+        <StatCard
+          label="Not Bekleyen Yazılı"
+          value={pendingExamList.length}
+          icon="✍️"
+          tone="amber"
+        />
+        <StatCard
+          label="Değerlendirilen"
+          value={completedList.length}
+          icon="✅"
+          tone="emerald"
+        />
+        <StatCard
+          label="Ortalama Puan"
+          value={`%${avgEvaluatedScore}`}
+          icon="🏆"
+          tone="indigo"
+        />
+        <StatCard
+          label="Toplam Sınav"
+          value={scopedSubmissions.length}
+          icon="📊"
+          tone="sky"
+        />
+      </div>
+
+      {/* Controls & Filter Toolbar */}
+      <div className="rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900/90 p-3.5 sm:p-4 shadow-sm mb-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('pending')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                activeTab === 'pending'
+                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/20'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <Edit3 size={14} /> Yazılı Not Bekleyenler ({pendingExamList.length})
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('completed')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                activeTab === 'completed'
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/20'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <CheckCircle2 size={14} /> Değerlendirilenler ({completedList.length})
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('all')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                activeTab === 'all'
+                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/20'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <ClipboardList size={14} /> Tüm Sınavlar ({scopedSubmissions.length})
+            </button>
           </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <h1 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 900, color: 'var(--color-text)', letterSpacing: '-0.02em' }}>
-                Sınav Değerlendirmeleri
-              </h1>
-              <span style={{
-                background: 'rgba(99, 102, 241, 0.12)',
-                color: '#6366f1',
-                fontSize: '0.72rem',
-                fontWeight: 900,
-                padding: '0.2rem 0.6rem',
-                borderRadius: 99,
-                border: '1px solid rgba(165, 180, 252, 0.35)'
-              }}>
-                {isAdmin ? 'Yönetici Modu' : 'Öğretmen Portalı'}
-              </span>
+
+          <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
+            <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-1">
+              <button
+                type="button"
+                onClick={() => handleViewModeChange('table')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                    : 'text-slate-500'
+                }`}
+              >
+                <Table size={13} /> Tablo
+              </button>
+              <button
+                type="button"
+                onClick={() => handleViewModeChange('cards')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${
+                  viewMode === 'cards'
+                    ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                    : 'text-slate-500'
+                }`}
+              >
+                <LayoutGrid size={13} /> Kartlar
+              </button>
             </div>
-            <p style={{ margin: '0.25rem 0 0', fontSize: '0.78rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>
-              Yazılı sınav kağıtlarını ve öğrenci cevaplarını inceleyip puanlayın
-            </p>
-          </div>
-        </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <div style={{
-            background: 'var(--color-surface-hover)',
-            border: '1px solid var(--color-border)',
-            borderRadius: '0.85rem',
-            padding: '0.45rem 0.85rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem'
-          }}>
-            <div style={{ width: 8, height: 8, borderRadius: '50%', background: pendingExamList.length > 0 ? '#f59e0b' : '#10b981' }} />
-            <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--color-text)' }}>
-              {pendingExamList.length} Yazılı Bekliyor
-            </span>
-          </div>
+            <div className="relative min-w-[180px] flex-1 sm:flex-initial">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Öğrenci, kitap veya sınav ara..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+              />
+            </div>
 
-          <div style={{
-            background: 'var(--color-surface-hover)',
-            border: '1px solid var(--color-border)',
-            borderRadius: '0.85rem',
-            padding: '0.45rem 0.85rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem'
-          }}>
-            <Trophy size={14} color="#f59e0b" />
-            <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--color-text)' }}>
-              Ort. %{avgEvaluatedScore}
-            </span>
-          </div>
-        </div>
-      </header>
-
-      {/* ── CONTROLS & FILTER TOOLBAR ── */}
-      <div style={{
-        background: 'var(--color-surface)',
-        border: '1.5px solid var(--color-border)',
-        borderRadius: '1.25rem',
-        padding: '0.85rem 1.25rem',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '0.85rem',
-        boxShadow: '0 4px 16px -2px rgba(0,0,0,0.03)'
-      }}>
-        {/* Tabs */}
-        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={() => setActiveTab('pending')}
-            style={{
-              padding: '0.5rem 0.95rem', borderRadius: '0.7rem', border: 'none',
-              background: activeTab === 'pending' ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'var(--color-surface-hover)',
-              color: activeTab === 'pending' ? '#ffffff' : 'var(--color-text-muted)',
-              fontWeight: 900, fontSize: '0.8rem', cursor: 'pointer',
-              display: 'flex', alignItems: 'center', gap: '0.35rem',
-              boxShadow: activeTab === 'pending' ? '0 4px 12px rgba(245,158,11,0.25)' : 'none'
-            }}
-          >
-            <Edit3 size={14} /> Yazılı Not Bekleyenler ({pendingExamList.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('completed')}
-            style={{
-              padding: '0.5rem 0.95rem', borderRadius: '0.7rem', border: 'none',
-              background: activeTab === 'completed' ? 'linear-gradient(135deg, #10b981, #059669)' : 'var(--color-surface-hover)',
-              color: activeTab === 'completed' ? '#ffffff' : 'var(--color-text-muted)',
-              fontWeight: 900, fontSize: '0.8rem', cursor: 'pointer',
-              display: 'flex', alignItems: 'center', gap: '0.35rem',
-              boxShadow: activeTab === 'completed' ? '0 4px 12px rgba(16,185,129,0.25)' : 'none'
-            }}
-          >
-            <CheckCircle2 size={14} /> Değerlendirilenler ({completedList.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('all')}
-            style={{
-              padding: '0.5rem 0.95rem', borderRadius: '0.7rem', border: 'none',
-              background: activeTab === 'all' ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : 'var(--color-surface-hover)',
-              color: activeTab === 'all' ? '#ffffff' : 'var(--color-text-muted)',
-              fontWeight: 900, fontSize: '0.8rem', cursor: 'pointer',
-              display: 'flex', alignItems: 'center', gap: '0.35rem',
-              boxShadow: activeTab === 'all' ? '0 4px 12px rgba(99,102,241,0.25)' : 'none'
-            }}
-          >
-            <ClipboardList size={14} /> Tüm Sınavlar ({scopedSubmissions.length})
-          </button>
-        </div>
-
-        {/* Search, Filters and View Toggle */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', flex: '1 1 320px', justifyContent: 'flex-end' }}>
-          {/* View Toggle (Table / Grid) */}
-          <div style={{
-            display: 'flex',
-            background: 'var(--color-surface-hover)',
-            border: '1px solid var(--color-border)',
-            borderRadius: '0.65rem',
-            padding: '2px'
-          }}>
-            <button
-              type="button"
-              onClick={() => handleViewModeChange('table')}
-              title="Tablo Görünümü"
-              style={{
-                padding: '0.4rem 0.65rem',
-                borderRadius: '0.5rem',
-                border: 'none',
-                background: viewMode === 'table' ? 'var(--color-surface)' : 'transparent',
-                color: viewMode === 'table' ? '#4f46e5' : 'var(--color-text-muted)',
-                fontWeight: 800,
-                fontSize: '0.75rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
-                boxShadow: viewMode === 'table' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none'
-              }}
+            <select
+              value={subjectFilter}
+              onChange={(e) => setSubjectFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-200 cursor-pointer"
             >
-              <Table size={14} /> Tablo
-            </button>
-            <button
-              type="button"
-              onClick={() => handleViewModeChange('cards')}
-              title="Kart Görünümü"
-              style={{
-                padding: '0.4rem 0.65rem',
-                borderRadius: '0.5rem',
-                border: 'none',
-                background: viewMode === 'cards' ? 'var(--color-surface)' : 'transparent',
-                color: viewMode === 'cards' ? '#4f46e5' : 'var(--color-text-muted)',
-                fontWeight: 800,
-                fontSize: '0.75rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
-                boxShadow: viewMode === 'cards' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none'
-              }}
+              <option value="all">Tüm Dersler</option>
+              {allSubjects.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={studentFilter}
+              onChange={(e) => setStudentFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-200 cursor-pointer"
             >
-              <LayoutGrid size={14} /> Kartlar
-            </button>
+              <option value="all">Tüm Öğrenciler</option>
+              {studentUsers.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                </option>
+              ))}
+            </select>
           </div>
-
-          <div style={{ position: 'relative', flex: '1 1 170px' }}>
-            <Search size={14} color="var(--color-text-muted)" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)' }} />
-            <input
-              type="text"
-              placeholder="Öğrenci, kitap veya sınav ara..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              style={{
-                width: '100%', padding: '0.45rem 0.85rem 0.45rem 2rem', borderRadius: '0.65rem',
-                background: 'var(--color-surface-hover)', border: '1.5px solid var(--color-border-input)',
-                color: 'var(--color-text)', fontSize: '0.8rem', outline: 'none', boxSizing: 'border-box'
-              }}
-            />
-          </div>
-
-          <select
-            value={subjectFilter}
-            onChange={e => setSubjectFilter(e.target.value)}
-            style={{
-              padding: '0.45rem 0.75rem', borderRadius: '0.65rem',
-              background: 'var(--color-surface-hover)', border: '1.5px solid var(--color-border-input)',
-              color: 'var(--color-text)', fontSize: '0.8rem', outline: 'none'
-            }}
-          >
-            <option value="all">Tüm Dersler</option>
-            {allSubjects.map(s => <option key={s} value={s}>{s}</option>)}
-          </select>
-
-          <select
-            value={studentFilter}
-            onChange={e => setStudentFilter(e.target.value)}
-            style={{
-              padding: '0.45rem 0.75rem', borderRadius: '0.65rem',
-              background: 'var(--color-surface-hover)', border: '1.5px solid var(--color-border-input)',
-              color: 'var(--color-text)', fontSize: '0.8rem', outline: 'none'
-            }}
-          >
-            <option value="all">Tüm Öğrenciler</option>
-            {studentUsers.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-          </select>
         </div>
       </div>
 
       {activeDisplayList.length === 0 ? (
-        <div style={{
-          background: 'var(--color-surface)',
-          borderRadius: '1.5rem', padding: '3.5rem 1.5rem', textAlign: 'center',
-          border: '1.5px solid var(--color-border)',
-          display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem'
-        }}>
-          <Sparkles size={44} style={{ opacity: 0.35, color: '#6366f1' }} />
-          <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 900, color: 'var(--color-text)' }}>
-            {activeTab === 'manual_pending'
-              ? 'Onay Bekleyen Manuel Test Bulunmuyor'
-              : (activeTab === 'pending' ? 'Not Bekleyen Yazılı Sınav Bulunmuyor' : 'Kayıtlı Sınav / Test Bulunamadı')}
-          </h3>
-          <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.82rem', maxWidth: 420 }}>
-            {activeTab === 'manual_pending'
-              ? 'Harika! Öğrenciler tarafından eklenen tüm manuel testler onaylanmış veya incelenmiş durumda.'
-              : (activeTab === 'pending'
-                ? 'Tüm öğrenci yazılı yanıtları başarıyla değerlendirilmiş durumda.'
-                : 'Arama kriterlerinize uygun kayıt bulunamadı.')}
-          </p>
-        </div>
+        <EmptyState
+          icon="✨"
+          title={
+            activeTab === 'pending'
+              ? 'Not Bekleyen Yazılı Sınav Bulunmuyor'
+              : 'Kayıtlı Sınav / Test Bulunamadı'
+          }
+          description={
+            activeTab === 'pending'
+              ? 'Tüm öğrenci yazılı yanıtları başarıyla değerlendirilmiş durumda.'
+              : 'Arama kriterlerinize uygun kayıt bulunamadı.'
+          }
+        />
       ) : viewMode === 'table' ? (
-        /* ── 1. COMPACT TABLE VIEW (TABLO GÖRÜNÜMÜ) ── */
-        <div style={{
-          background: 'var(--color-surface)',
-          borderRadius: '1.25rem',
-          border: '1.5px solid var(--color-border)',
-          boxShadow: '0 4px 20px -2px rgba(0,0,0,0.03)',
-          overflow: 'hidden'
-        }}>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs sm:text-sm min-w-[780px]">
               <thead>
-                <tr style={{
-                  background: 'var(--color-surface-hover)',
-                  borderBottom: '1.5px solid var(--color-border)',
-                  color: 'var(--color-text-muted)',
-                  fontSize: '0.72rem',
-                  fontWeight: 900,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em'
-                }}>
-                  <th style={{ padding: '0.85rem 1.15rem' }}>Öğrenci</th>
-                  <th style={{ padding: '0.85rem 1rem' }}>Sınav / Test Başlığı</th>
-                  <th style={{ padding: '0.85rem 0.85rem' }}>Ders</th>
-                  <th style={{ padding: '0.85rem 0.85rem', textAlign: 'center' }}>Soru</th>
-                  <th style={{ padding: '0.85rem 0.85rem' }}>Tarih</th>
-                  <th style={{ padding: '0.85rem 0.85rem' }}>Durum</th>
-                  <th style={{ padding: '0.85rem 0.85rem', textAlign: 'center' }}>Not</th>
-                  <th style={{ padding: '0.85rem 1.15rem', textAlign: 'right' }}>İşlem</th>
+                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <th className="py-3 px-4">Öğrenci</th>
+                  <th className="py-3 px-4">Sınav / Test Başlığı</th>
+                  <th className="py-3 px-3">Ders</th>
+                  <th className="py-3 px-3 text-center">Soru</th>
+                  <th className="py-3 px-3">Tarih</th>
+                  <th className="py-3 px-3">Durum</th>
+                  <th className="py-3 px-3 text-center">Not</th>
+                  <th className="py-3 px-4 text-right">İşlem</th>
                 </tr>
               </thead>
-              <tbody>
-                {activeDisplayList.map((sub, idx) => {
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {activeDisplayList.map((sub) => {
                   const isPending = sub.isPending;
-                  const isManual = sub.isManual;
-                  const scoreVal = sub.score !== undefined && sub.score !== null ? sub.score : null;
-                  const dateStr = sub.submittedAt ? new Date(sub.submittedAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Tamamlandı';
+                  const scoreVal =
+                    sub.score !== undefined && sub.score !== null ? sub.score : null;
+                  const dateStr = sub.submittedAt
+                    ? new Date(sub.submittedAt).toLocaleDateString('tr-TR', {
+                        day: 'numeric',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : 'Tamamlandı';
                   const totalQ = sub.totalQuestions || 1;
                   const subConf = subjectThemes[sub.subject] || subjectThemes['Genel Testler'];
-
-                  const aiMap = getAiUsageMapForTest(sub.testId || sub.id, sub.studentId || sub.userId);
-                  const aiCount = Object.keys(aiMap).length;
+                  const aiCount = Object.keys(
+                    getAiUsageMapForTest(sub.testId || sub.id, sub.studentId || sub.userId)
+                  ).length;
 
                   return (
                     <tr
                       key={sub.id}
-                      style={{
-                        borderBottom: idx === activeDisplayList.length - 1 ? 'none' : '1px solid var(--color-border)',
-                        transition: 'background-color 0.15s ease',
-                        background: isPending ? 'rgba(245, 158, 11, 0.03)' : 'transparent'
-                      }}
-                      onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'var(--color-surface-hover)'; }}
-                      onMouseLeave={e => { e.currentTarget.style.backgroundColor = isPending ? 'rgba(245, 158, 11, 0.03)' : 'transparent'; }}
+                      className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors ${
+                        isPending ? 'bg-amber-500/[0.03]' : ''
+                      }`}
                     >
-                      {/* Öğrenci */}
-                      <td style={{ padding: '0.75rem 1.15rem', whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <div style={{
-                            width: 28, height: 28, borderRadius: '50%',
-                            background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            color: 'white', fontWeight: 900, fontSize: '0.75rem',
-                            flexShrink: 0
-                          }}>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-white text-xs font-black flex items-center justify-center shrink-0">
                             {sub.studentName?.charAt(0) || 'Ö'}
-                          </div>
-                          <span style={{ fontWeight: 800, color: 'var(--color-text)' }}>
+                          </span>
+                          <span className="font-extrabold text-slate-800 dark:text-slate-100">
                             {sub.studentName || 'Öğrenci'}
                           </span>
                         </div>
                       </td>
 
-                      {/* Sınav / Test Başlığı */}
-                      <td style={{ padding: '0.75rem 1rem', maxWidth: '280px' }}>
-                        <div style={{ fontWeight: 800, color: 'var(--color-text)', lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={sub.testTitle}>
+                      <td className="py-3 px-4 max-w-[260px]">
+                        <div className="font-extrabold text-slate-800 dark:text-slate-100 truncate">
                           {sub.testTitle || 'Ödev / Sınav'}
                         </div>
                         {sub.bookTitle && (
-                          <div style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)', fontWeight: 600, marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
-                            <BookOpen size={10} color="#818cf8" />
-                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub.bookTitle}</span>
+                          <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-400 truncate mt-0.5">
+                            <BookOpen size={10} className="text-indigo-500 shrink-0" />
+                            <span className="truncate">{sub.bookTitle}</span>
                           </div>
                         )}
                       </td>
 
-                      {/* Ders */}
-                      <td style={{ padding: '0.75rem 0.85rem', whiteSpace: 'nowrap' }}>
-                        <span style={{
-                          background: subConf.bg,
-                          color: subConf.color,
-                          padding: '0.18rem 0.55rem',
-                          borderRadius: '0.45rem',
-                          fontSize: '0.68rem',
-                          fontWeight: 800,
-                          border: `1px solid ${subConf.border}`,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 3
-                        }}>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span
+                          style={{
+                            background: subConf.bg,
+                            color: subConf.color,
+                            border: `1px solid ${subConf.border}`,
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-extrabold"
+                        >
                           <span>{subConf.icon}</span>
                           <span>{sub.subject}</span>
                         </span>
                       </td>
 
-                      {/* Soru Sayısı & AI */}
-                      <td style={{ padding: '0.75rem 0.85rem', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                          <span style={{ fontWeight: 800, color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <span className="text-xs font-extrabold text-slate-500 dark:text-slate-400">
                             {totalQ} Soru
                           </span>
                           {aiCount > 0 && (
-                            <span title={`${aiCount} soruda yapay zeka çözümü incelemiştir.`} style={{ background: 'rgba(168,85,247,0.15)', color: '#7c3aed', padding: '0.1rem 0.35rem', borderRadius: 4, fontSize: '0.65rem', fontWeight: 800 }}>
+                            <span className="px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-600 dark:text-violet-400 text-[10px] font-black">
                               ✨ {aiCount} AI
                             </span>
                           )}
                         </div>
                       </td>
 
-                      {/* Tarih */}
-                      <td style={{ padding: '0.75rem 0.85rem', color: 'var(--color-text-muted)', fontSize: '0.75rem', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                          <Clock3 size={11} />
-                          <span>{dateStr}</span>
-                        </div>
+                      <td className="py-3 px-3 whitespace-nowrap text-xs font-semibold text-slate-400">
+                        <span className="inline-flex items-center gap-1">
+                          <Clock3 size={11} /> {dateStr}
+                        </span>
                       </td>
 
-                      {/* Durum */}
-                      <td style={{ padding: '0.75rem 0.85rem', whiteSpace: 'nowrap' }}>
+                      <td className="py-3 px-3 whitespace-nowrap">
                         {isPending ? (
-                          <span style={{
-                            background: 'rgba(245,158,11,0.12)', color: '#d97706',
-                            border: '1px solid rgba(245,158,11,0.3)',
-                            padding: '0.2rem 0.6rem', borderRadius: 99,
-                            fontWeight: 900, fontSize: '0.68rem', display: 'inline-flex', alignItems: 'center', gap: 3
-                          }}>
+                          <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30 text-[11px] font-black">
                             ✍️ Not Bekliyor
                           </span>
                         ) : (
-                          <span style={{
-                            background: 'rgba(16,185,129,0.12)', color: '#059669',
-                            border: '1px solid rgba(16,185,129,0.3)',
-                            padding: '0.2rem 0.6rem', borderRadius: 99,
-                            fontWeight: 900, fontSize: '0.68rem', display: 'inline-flex', alignItems: 'center', gap: 3
-                          }}>
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 text-[11px] font-black">
                             ✓ Değerlendirildi
                           </span>
                         )}
                       </td>
 
-                      {/* Puan / Not */}
-                      <td style={{ padding: '0.75rem 0.85rem', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
                         {scoreVal !== null ? (
-                          <span style={{
-                            fontWeight: 900,
-                            fontSize: '0.88rem',
-                            color: scoreVal >= 70 ? '#10b981' : (scoreVal >= 50 ? '#f59e0b' : '#ef4444')
-                          }}>
+                          <span
+                            className={`font-black text-sm ${
+                              scoreVal >= 70
+                                ? 'text-emerald-500'
+                                : scoreVal >= 50
+                                ? 'text-amber-500'
+                                : 'text-rose-500'
+                            }`}
+                          >
                             %{scoreVal}
                           </span>
                         ) : (
-                          <span style={{ color: 'var(--color-text-muted)', fontWeight: 700 }}>-</span>
+                          <span className="text-slate-400 font-bold">-</span>
                         )}
                       </td>
 
-                      {/* İşlem Butonu */}
-                      <td style={{ padding: '0.75rem 1.15rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => setActiveSubmission(sub)}
-                          style={{
-                            padding: '0.4rem 0.85rem',
-                            borderRadius: '0.6rem',
-                            border: 'none',
-                            background: isPending ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'linear-gradient(135deg, #4f46e5, #6366f1)',
-                            color: '#ffffff',
-                            fontWeight: 900,
-                            fontSize: '0.75rem',
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
-                            boxShadow: isPending ? '0 2px 8px rgba(245,158,11,0.25)' : '0 2px 8px rgba(99,102,241,0.2)'
-                          }}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-white text-xs font-black shadow-sm cursor-pointer ${
+                            isPending
+                              ? 'bg-gradient-to-r from-amber-500 to-orange-500'
+                              : 'bg-gradient-to-r from-indigo-600 to-violet-600'
+                          }`}
                         >
                           {isPending ? <Edit3 size={12} /> : <Eye size={12} />}
                           <span>{isPending ? 'Değerlendir' : 'İncele & Not'}</span>
@@ -1131,186 +941,135 @@ export default function EvaluationManager() {
           </div>
         </div>
       ) : (
-        /* ── 2. CARD GRID VIEW (KART GÖRÜNÜMÜ) ── */
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1rem' }}>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {activeDisplayList.map((sub) => {
             const isManual = sub.isManual;
             const isPending = sub.isPending;
-            const isManualPending = sub.isManualPending;
-            const isManualApproved = sub.isManualApproved;
-            const isManualRejected = sub.isManualRejected;
-
-            const scoreVal = sub.score !== undefined && sub.score !== null ? sub.score : null;
-            const dateStr = sub.submittedAt ? new Date(sub.submittedAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Tamamlandı';
+            const scoreVal =
+              sub.score !== undefined && sub.score !== null ? sub.score : null;
+            const dateStr = sub.submittedAt
+              ? new Date(sub.submittedAt).toLocaleDateString('tr-TR', {
+                  day: 'numeric',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })
+              : 'Tamamlandı';
             const totalQ = sub.totalQuestions || 1;
             const subConf = subjectThemes[sub.subject] || subjectThemes['Genel Testler'];
-            const isBusy = processingId === sub.id;
+            const aiQuestionCount = Object.keys(
+              getAiUsageMapForTest(sub.testId || sub.id, sub.studentId || sub.userId)
+            ).length;
 
             return (
               <div
                 key={sub.id}
-                style={{
-                  background: 'var(--color-surface)',
-                  border: isPending ? (isManual ? '1.5px solid #a855f7' : '1.5px solid #fbbf24') : '1.5px solid var(--color-border)',
-                  borderRadius: '1.25rem', padding: '1.25rem',
-                  boxShadow: '0 4px 16px -2px rgba(0,0,0,0.03)',
-                  display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.85rem',
-                  transition: 'transform 0.15s ease, border-color 0.15s ease',
-                  position: 'relative', overflow: 'hidden',
-                  opacity: isBusy ? 0.6 : 1
-                }}
-                onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; }}
-                onMouseLeave={e => { e.currentTarget.style.transform = 'none'; }}
+                className={`relative overflow-hidden rounded-2xl border bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-3 ${
+                  isPending
+                    ? isManual
+                      ? 'border-violet-400/70'
+                      : 'border-amber-400/70'
+                    : 'border-slate-200 dark:border-slate-700'
+                }`}
               >
                 {isPending && (
-                  <div style={{
-                    position: 'absolute', top: 0, left: 0, right: 0, height: 3.5,
-                    background: isManual ? 'linear-gradient(90deg, #7c3aed, #a855f7)' : 'linear-gradient(90deg, #f59e0b, #d97706)'
-                  }} />
+                  <div
+                    className={`absolute top-0 inset-x-0 h-1 bg-gradient-to-r ${
+                      isManual ? 'from-violet-500 to-fuchsia-500' : 'from-amber-400 to-orange-500'
+                    }`}
+                  />
                 )}
 
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.65rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <div style={{
-                        width: 36, height: 36, borderRadius: '50%',
-                        background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        color: 'white', fontWeight: 900, fontSize: '0.88rem',
-                        boxShadow: '0 2px 8px rgba(99,102,241,0.2)', border: '1.5px solid var(--color-surface)'
-                      }}>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-white text-sm font-black flex items-center justify-center shrink-0">
                         {sub.studentName?.charAt(0) || 'Ö'}
-                      </div>
-                      <div>
-                        <div style={{ fontWeight: 900, fontSize: '0.9rem', color: 'var(--color-text)' }}>
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-sm font-black text-slate-800 dark:text-slate-100 truncate">
                           {sub.studentName || 'Öğrenci'}
                         </div>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                          <Clock3 size={11} /> {dateStr}
+                        <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-400">
+                          <Clock3 size={11} /> <span>{dateStr}</span>
                         </div>
                       </div>
                     </div>
 
-                    {isManual ? (
-                      isManualPending ? (
-                        <span style={{
-                          background: 'rgba(124, 58, 237, 0.15)', color: '#c084fc',
-                          border: '1px solid rgba(168, 85, 247, 0.35)',
-                          padding: '0.2rem 0.6rem', borderRadius: 99,
-                          fontWeight: 900, fontSize: '0.68rem', display: 'flex', alignItems: 'center', gap: 3
-                        }}>
-                          ⏳ Onay Bekliyor
-                        </span>
-                      ) : isManualRejected ? (
-                        <span style={{
-                          background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444',
-                          border: '1px solid rgba(239, 68, 68, 0.35)',
-                          padding: '0.2rem 0.6rem', borderRadius: 99,
-                          fontWeight: 900, fontSize: '0.68rem'
-                        }}>
-                          ❌ Reddedildi
-                        </span>
-                      ) : (
-                        <span style={{
-                          background: 'rgba(16, 185, 129, 0.15)', color: '#10b981',
-                          border: '1px solid rgba(16, 185, 129, 0.35)',
-                          padding: '0.2rem 0.6rem', borderRadius: 99,
-                          fontWeight: 900, fontSize: '0.68rem'
-                        }}>
-                          ✓ Onaylandı
-                        </span>
-                      )
-                    ) : isPending ? (
-                      <span style={{
-                        background: 'rgba(245,158,11,0.12)', color: '#fbbf24',
-                        border: '1px solid rgba(245,158,11,0.25)',
-                        padding: '0.2rem 0.6rem', borderRadius: 99,
-                        fontWeight: 900, fontSize: '0.68rem'
-                      }}>
+                    {isPending ? (
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30 text-[11px] font-black">
                         ✍️ Not Bekliyor
                       </span>
                     ) : (
-                      <span style={{
-                        background: 'rgba(16,185,129,0.12)', color: '#34d399',
-                        border: '1px solid rgba(16,185,129,0.25)',
-                        padding: '0.2rem 0.6rem', borderRadius: 99,
-                        fontWeight: 900, fontSize: '0.68rem'
-                      }}>
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 text-[11px] font-black">
                         ✓ Tamamlandı
                       </span>
                     )}
                   </div>
 
-                  <div style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--color-text)', lineHeight: 1.35, marginBottom: '0.35rem', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                    {sub.testTitle || 'Ödev / Sınav'}
+                  <div>
+                    <h4 className="font-black text-sm text-slate-900 dark:text-slate-50 leading-snug line-clamp-2">
+                      {sub.testTitle || 'Ödev / Sınav'}
+                    </h4>
+                    {sub.bookTitle && (
+                      <div className="flex items-center gap-1 text-xs font-bold text-slate-400 mt-1">
+                        <BookOpen size={12} className="text-indigo-500 shrink-0" />
+                        <span className="truncate">{sub.bookTitle}</span>
+                        {sub.unitTopic && <span className="truncate">• 📌 {sub.unitTopic}</span>}
+                      </div>
+                    )}
                   </div>
 
-                  {sub.bookTitle && (
-                    <div style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)', fontWeight: 700, marginBottom: '0.45rem', display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <BookOpen size={12} color="#818cf8" />
-                      <span>{sub.bookTitle}</span>
-                      {sub.unitTopic && <span style={{ opacity: 0.8 }}>• 📌 {sub.unitTopic}</span>}
-                    </div>
-                  )}
-
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                    <span style={{ background: 'var(--color-surface-hover)', color: 'var(--color-text-muted)', padding: '0.15rem 0.5rem', borderRadius: '0.45rem', fontSize: '0.68rem', fontWeight: 700, border: '1px solid var(--color-border)' }}>
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold">
                       📝 {totalQ} Soru
                     </span>
-                    <span style={{ background: subConf.bg, color: subConf.color, padding: '0.15rem 0.5rem', borderRadius: '0.45rem', fontSize: '0.68rem', fontWeight: 800, border: `1px solid ${subConf.border}` }}>
+                    <span
+                      style={{
+                        background: subConf.bg,
+                        color: subConf.color,
+                        border: `1px solid ${subConf.border}`,
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-extrabold"
+                    >
                       {subConf.icon} {sub.subject}
                     </span>
-                    {(() => {
-                      const aiMap = getAiUsageMapForTest(sub.testId || sub.id, sub.studentId || sub.userId);
-                      const aiQuestionCount = Object.keys(aiMap).length;
-                      if (aiQuestionCount === 0) return null;
-                      return (
-                        <span
-                          title={`Öğrenci bu sınavda ${aiQuestionCount} soruda yapay zeka çözümü incelemiştir.`}
-                          style={{
-                            background: 'linear-gradient(135deg, rgba(168,85,247,0.15), rgba(124,58,237,0.12))',
-                            color: '#7c3aed',
-                            padding: '0.15rem 0.5rem',
-                            borderRadius: '0.45rem',
-                            fontSize: '0.68rem',
-                            fontWeight: 800,
-                            border: '1px solid #c084fc',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 3
-                          }}
-                        >
-                          <Sparkles size={11} color="#a855f7" />
-                          <span>✨ {aiQuestionCount} Soru AI</span>
-                        </span>
-                      );
-                    })()}
+                    {aiQuestionCount > 0 && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-violet-500/15 text-violet-600 dark:text-violet-300 border border-violet-500/30 text-[11px] font-extrabold">
+                        <Sparkles size={11} /> {aiQuestionCount} AI
+                      </span>
+                    )}
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--color-border)', paddingTop: '0.75rem', gap: 6, flexWrap: 'wrap' }}>
+                <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                   <div>
                     {scoreVal !== null && (
-                      <div style={{ fontSize: '1.05rem', fontWeight: 900, color: scoreVal >= 70 ? '#10b981' : (scoreVal >= 50 ? '#f59e0b' : '#ef4444') }}>
+                      <span
+                        className={`text-base font-black ${
+                          scoreVal >= 70
+                            ? 'text-emerald-500'
+                            : scoreVal >= 50
+                            ? 'text-amber-500'
+                            : 'text-rose-500'
+                        }`}
+                      >
                         %{scoreVal}
-                      </div>
+                      </span>
                     )}
                   </div>
 
                   <button
                     type="button"
                     onClick={() => setActiveSubmission(sub)}
-                    style={{
-                      padding: '0.5rem 1rem', borderRadius: '0.7rem', border: 'none',
-                      background: isPending ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'linear-gradient(135deg, #4f46e5, #6366f1)',
-                      color: '#ffffff',
-                      fontWeight: 900, fontSize: '0.8rem', cursor: 'pointer',
-                      display: 'flex', alignItems: 'center', gap: '0.35rem',
-                      boxShadow: isPending ? '0 4px 12px rgba(245,158,11,0.25)' : '0 4px 12px rgba(99,102,241,0.25)'
-                    }}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-white text-xs font-black shadow-sm cursor-pointer ${
+                      isPending
+                        ? 'bg-gradient-to-r from-amber-500 to-orange-500'
+                        : 'bg-gradient-to-r from-indigo-600 to-violet-600'
+                    }`}
                   >
                     {isPending ? <Edit3 size={14} /> : <Eye size={14} />}
-                    <span>{isPending ? 'Değerlendir & Not Ver' : 'Sınavı & Çözümü İncele'}</span>
+                    <span>{isPending ? 'Değerlendir & Not Ver' : 'Sınavı İncele'}</span>
                   </button>
                 </div>
               </div>
@@ -1318,7 +1077,6 @@ export default function EvaluationManager() {
           })}
         </div>
       )}
-
-    </div>
+    </PageShell>
   );
 }

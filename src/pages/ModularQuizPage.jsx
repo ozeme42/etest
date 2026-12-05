@@ -7,7 +7,10 @@ import { useQuestionBank } from '../context/QuestionBankContext';
 import { useTrackedBooks } from '../context/TrackedBookContext';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { Clock3, Trophy, Eye, Home, CheckCircle2, BookOpen, ArrowLeft, Sparkles, Play, Layers, Calendar, ShieldCheck, Check, Zap, Sun, Moon, WifiOff } from 'lucide-react';
+import { WifiOff } from 'lucide-react';
+import { QuizLoadingState, QuizNotFoundState } from '../features/quiz-session/components/QuizStateScreens';
+import QuizIntroCard from '../features/quiz-session/components/QuizIntroCard';
+import QuizResultModal from '../features/quiz-session/components/QuizResultModal';
 import { checkIsAnswerCorrect, compareOpenEndedAnswers } from '../utils/answerEvaluation';
 import { toUUID } from '../services/supabaseService';
 import { isDeviceOnline } from '../services/offlineSyncService';
@@ -23,7 +26,6 @@ import RemedialQuizRunner from '../components/quiz/remedial/RemedialQuizRunner';
 import { isSectionOpenEnded, isMultipleChoice } from '../components/quiz/utils/quizTypeDetector';
 
 import { resolveTestQuestions, hasMeaningfulOptions } from '../utils/testResolver';
-import { useMediaQuery } from '../hooks/useMediaQuery';
 import { idbGetPayload } from '../services/indexedDbService';
 import { extractImageUrls } from '../components/quiz/common/ImageLightbox';
 
@@ -40,7 +42,6 @@ const toSafeLetter = (val) => {
 
 export default function ModularQuizPage() {
   const { testId } = useParams();
-  const isMobile = useMediaQuery('(max-width: 768px)');
   const { currentUser } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const [searchParams] = useSearchParams();
@@ -919,37 +920,20 @@ export default function ModularQuizPage() {
                         (booksLoading && (!bookTests || bookTests.length === 0));
 
   if (loading || isDataLoading) {
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', background: 'var(--color-bg)', color: 'var(--color-text)', fontWeight: 800 }}>
-        Sınav Yükleniyor...
-      </div>
-    );
+    return <QuizLoadingState message="Sınav Yükleniyor..." />;
   }
 
   if (!test) {
     if (initLoading) {
-      return (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', background: 'var(--color-bg)', color: 'var(--color-text)', fontWeight: 800 }}>
-          Sınav Yükleniyor...
-        </div>
-      );
+      return <QuizLoadingState message="Sınav Yükleniyor..." />;
     }
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', background: 'var(--color-bg)', color: 'var(--color-text)', gap: '1.25rem', padding: '2rem', textAlign: 'center' }}>
-        <div style={{ fontSize: '3rem' }}>🔍</div>
-        <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 900, color: 'var(--color-text)' }}>Sınav Bulunamadı</h2>
-        <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.9rem', maxWidth: '400px', lineHeight: 1.5 }}>
-          Bu teste ait kayıt bulunamadı veya henüz yükleniyor olabilir. Lütfen listenizi kontrol ediniz.
-        </p>
-        <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
-          <button onClick={() => navigate('/student')} style={{ padding: '0.65rem 1.25rem', borderRadius: '0.75rem', background: '#4f46e5', color: 'white', border: 'none', cursor: 'pointer', fontWeight: 800, fontSize: '0.85rem', boxShadow: '0 2px 8px rgba(79,70,229,0.25)' }}>
-            Öğrenci Paneline Dön
-          </button>
-          <button onClick={() => navigate('/student/books')} style={{ padding: '0.65rem 1.25rem', borderRadius: '0.75rem', background: 'var(--color-surface)', color: 'var(--color-text)', border: '1.5px solid var(--color-border-input)', cursor: 'pointer', fontWeight: 800, fontSize: '0.85rem' }}>
-            Kitaplarıma Dön
-          </button>
-        </div>
-      </div>
+      <QuizNotFoundState
+        primaryLabel="Ana Sayfaya Dön"
+        onPrimary={() => navigate('/student-v2')}
+        secondaryLabel="Kitaplarıma Dön"
+        onSecondary={() => navigate('/student/books')}
+      />
     );
   }
 
@@ -1527,657 +1511,56 @@ export default function ModularQuizPage() {
     const hasExistingDraft = Boolean(draftSubmission && draftSubmission.answers && draftSubmission.answers.length > 0);
 
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: 'var(--color-bg)', padding: isMobile ? '1rem 0.75rem' : '2rem 1.5rem', color: 'var(--color-text)' }}>
-        <div style={{
-          background: 'var(--color-surface)',
-          border: '1.5px solid var(--color-border)',
-          borderRadius: isMobile ? '1.25rem' : '1.5rem',
-          padding: isMobile ? '1.5rem 1.15rem' : '2.5rem 2rem',
-          maxWidth: '640px',
-          width: '100%',
-          textAlign: 'center',
-          boxShadow: '0 10px 35px rgba(0,0,0,0.06)',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: isMobile ? '1.15rem' : '1.35rem'
-        }}>
-          {/* ICON BADGE */}
-          <div style={{
-            width: isMobile ? '64px' : '80px',
-            height: isMobile ? '64px' : '80px',
-            borderRadius: '50%',
-            background: 'rgba(99,102,241,0.12)',
-            border: '2px solid #6366f1',
-            color: '#6366f1',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0 4px 16px rgba(99,102,241,0.2)'
-          }}>
-            <Sparkles size={isMobile ? 32 : 40} />
-          </div>
-
-          {/* BADGES & TITLE */}
-          <div style={{ width: '100%' }}>
-            <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', marginBottom: '0.65rem' }}>
-              <span style={{ padding: '0.25rem 0.65rem', background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.3)', color: '#6366f1', borderRadius: '99px', fontWeight: 900, fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                {testSubject}
-              </span>
-              <span style={{ padding: '0.25rem 0.65rem', background: isDark ? 'rgba(22, 163, 74, 0.2)' : '#f0fdf4', border: `1px solid ${isDark ? '#15803d' : '#bbf7d0'}`, color: isDark ? '#4ade80' : '#15803d', borderRadius: '99px', fontWeight: 800, fontSize: '0.72rem' }}>
-                {formatLabel}
-              </span>
-              {activeHomework && (
-                <span style={{ padding: '0.25rem 0.65rem', background: isDark ? 'rgba(217, 119, 6, 0.2)' : '#fffbeb', border: `1px solid ${isDark ? '#b45309' : '#fde68a'}`, color: isDark ? '#fbbf24' : '#b45309', borderRadius: '99px', fontWeight: 800, fontSize: '0.72rem' }}>
-                  Ödev Görevi
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={toggleTheme}
-                title={isDark ? "Açık Temaya Geç" : "Koyu Temaya Geç"}
-                style={{
-                  background: 'var(--color-surface-hover)',
-                  border: '1px solid var(--color-border-input)',
-                  color: 'var(--color-text)',
-                  padding: '0.22rem 0.6rem',
-                  borderRadius: '99px',
-                  fontSize: '0.72rem',
-                  fontWeight: 800,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s'
-                }}
-              >
-                {isDark ? <Sun size={12} color="#f59e0b" /> : <Moon size={12} color="#6366f1" />}
-                <span>{isDark ? 'Açık' : 'Koyu'}</span>
-              </button>
-            </div>
-
-            <h1 style={{ fontSize: isMobile ? '1.35rem' : '1.75rem', fontWeight: 900, margin: '0 0 0.45rem 0', color: 'var(--color-text)', lineHeight: 1.25 }}>
-              {testTitle}
-            </h1>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: isMobile ? '0.82rem' : '0.88rem', lineHeight: 1.5, margin: 0 }}>
-              Sınavınız hazırlandı. Başlamaya hazır olduğunuzda <b>"{hasExistingDraft ? 'Kaldığın Yerden Devam Et' : 'Sınava Başla'}"</b> butonuna tıklayınız.
-            </p>
-          </div>
-
-          {/* STATS 4-CARD GRID */}
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: '0.65rem', width: '100%' }}>
-            <div style={{ background: 'var(--color-surface-hover)', padding: '0.75rem 0.6rem', borderRadius: '0.85rem', border: '1.5px solid var(--color-border)', textAlign: 'center' }}>
-              <div style={{ color: '#6366f1', display: 'flex', justifyContent: 'center', marginBottom: 3 }}><Layers size={16} /></div>
-              <div style={{ fontSize: isMobile ? '1.05rem' : '1.2rem', fontWeight: 900, color: 'var(--color-text)' }}>{displayQuestionCount} Soru</div>
-              <div style={{ fontSize: '0.66rem', color: 'var(--color-text-muted)', fontWeight: 700, marginTop: 1 }}>Toplam Soru</div>
-            </div>
-            
-            <div style={{ background: 'var(--color-surface-hover)', padding: '0.75rem 0.6rem', borderRadius: '0.85rem', border: '1.5px solid var(--color-border)', textAlign: 'center' }}>
-              <div style={{ color: '#10b981', display: 'flex', justifyContent: 'center', marginBottom: 3 }}><Clock3 size={16} /></div>
-              <div style={{ fontSize: isMobile ? '1.05rem' : '1.2rem', fontWeight: 900, color: '#10b981' }}>{totalMinutes} Dk</div>
-              <div style={{ fontSize: '0.66rem', color: 'var(--color-text-muted)', fontWeight: 700, marginTop: 1 }}>{timePerQ} dk / soru</div>
-            </div>
-
-            {dueDateStr && (
-              <div style={{ background: 'var(--color-surface-hover)', padding: '0.75rem 0.6rem', borderRadius: '0.85rem', border: '1.5px solid var(--color-border)', textAlign: 'center' }}>
-                <div style={{ color: '#d97706', display: 'flex', justifyContent: 'center', marginBottom: 3 }}><Calendar size={16} /></div>
-                <div style={{ fontSize: isMobile ? '0.78rem' : '0.85rem', fontWeight: 900, color: '#d97706', lineHeight: 1.2, marginTop: 2 }}>{dueDateStr}</div>
-                <div style={{ fontSize: '0.66rem', color: 'var(--color-text-muted)', fontWeight: 700, marginTop: 1 }}>Son Teslim</div>
-              </div>
-            )}
-
-            <div style={{ background: 'var(--color-surface-hover)', padding: '0.75rem 0.6rem', borderRadius: '0.85rem', border: '1.5px solid var(--color-border)', textAlign: 'center' }}>
-              <div style={{ color: '#0284c7', display: 'flex', justifyContent: 'center', marginBottom: 3 }}><ShieldCheck size={16} /></div>
-              <div style={{ fontSize: isMobile ? '1.05rem' : '1.1rem', fontWeight: 900, color: '#0284c7', marginTop: 1 }}>Aktif</div>
-              <div style={{ fontSize: '0.66rem', color: 'var(--color-text-muted)', fontWeight: 700, marginTop: 1 }}>Sınav Durumu</div>
-            </div>
-          </div>
-
-          {/* RULES / TIPS BOX */}
-          <div style={{ width: '100%', background: 'var(--color-surface-hover)', borderRadius: '0.9rem', border: '1.5px solid var(--color-border)', padding: '0.85rem 1rem', textAlign: 'left' }}>
-            <div style={{ fontSize: '0.78rem', fontWeight: 900, color: 'var(--color-text)', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              💡 Sınav Bilgilendirmesi
-            </div>
-            <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.75rem', color: 'var(--color-text-muted)', lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              <li>İşaretlediğiniz cevaplar anlık olarak otomatik kaydedilir.</li>
-              <li>Sorular arasında dilediğiniz gibi geçiş yapabilir, cevabınızı güncelleyebilirsiniz.</li>
-              <li>Testi bitirdikten sonra sağ üstteki <b>"Sınavı Tamamla"</b> butonuna basarak teslim ediniz.</li>
-            </ul>
-          </div>
-
-          {/* ACTION BUTTONS */}
-          <div style={{ display: 'flex', gap: '0.65rem', width: '100%', marginTop: '0.3rem', flexWrap: 'wrap' }}>
-            <button
-              onClick={() => setHasStarted(true)}
-              style={{
-                flex: 2,
-                minWidth: isMobile ? '100%' : '180px',
-                padding: '0.9rem 1.25rem',
-                borderRadius: '0.85rem',
-                background: 'linear-gradient(135deg, #4f46e5, #7c3aed)',
-                color: 'white',
-                fontWeight: 900,
-                fontSize: isMobile ? '0.95rem' : '1rem',
-                border: 'none',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.6rem',
-                boxShadow: '0 4px 16px rgba(79,70,229,0.35)',
-                transition: 'all 0.15s'
-              }}
-            >
-              <Play size={18} fill="white" /> {hasExistingDraft ? 'Kaldığın Yerden Devam Et' : (completedSub ? 'Sınavı Tekrar Çöz' : 'Sınava Başla')}
-            </button>
-
-            {completedSub && (
-              <button
-                onClick={() => navigate(`/quiz-review/${testId}?studentId=${studentId}`, { replace: true })}
-                style={{
-                  flex: 1.2,
-                  minWidth: isMobile ? '100%' : '150px',
-                  padding: '0.85rem 1.15rem',
-                  borderRadius: '0.85rem',
-                  background: 'var(--color-surface)',
-                  color: '#4f46e5',
-                  fontWeight: 900,
-                  fontSize: '0.88rem',
-                  border: '2px solid #6366f1',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.45rem',
-                  boxShadow: '0 2px 8px rgba(99,102,241,0.15)',
-                  transition: 'all 0.15s'
-                }}
-              >
-                <Eye size={18} /> Önceki Sonucu İncele
-              </button>
-            )}
-
-            <button
-              onClick={() => navigate(-1)}
-              style={{
-                flex: 1,
-                minWidth: isMobile ? '100%' : '100px',
-                padding: '0.85rem 1rem',
-                borderRadius: '0.85rem',
-                background: 'var(--color-surface-hover)',
-                color: 'var(--color-text)',
-                fontWeight: 800,
-                fontSize: '0.85rem',
-                border: '1.5px solid var(--color-border-input)',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.4rem',
-                transition: 'all 0.15s'
-              }}
-            >
-              <ArrowLeft size={16} /> Geri Dön
-            </button>
-          </div>
-        </div>
-      </div>
+      <QuizIntroCard
+        testTitle={testTitle}
+        testSubject={testSubject}
+        formatLabel={formatLabel}
+        hasHomework={Boolean(activeHomework)}
+        displayQuestionCount={displayQuestionCount}
+        totalMinutes={totalMinutes}
+        timePerQ={timePerQ}
+        dueDateStr={dueDateStr}
+        hasExistingDraft={hasExistingDraft}
+        completedSub={completedSub}
+        isDark={isDark}
+        toggleTheme={toggleTheme}
+        onStart={() => setHasStarted(true)}
+        onReviewPrevious={() => navigate(`/quiz-review/${testId}?studentId=${studentId}`, { replace: true })}
+        onBack={() => navigate(-1)}
+      />
     );
   }
 
   return (
     <>
-      {/* Offline Status Badge */}
       {!isOnline && (
-        <div style={{
-          position: 'fixed',
-          top: 14,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 999999,
-          background: 'rgba(217, 119, 6, 0.95)',
-          backdropFilter: 'blur(8px)',
-          color: '#ffffff',
-          padding: '0.45rem 1rem',
-          borderRadius: '999px',
-          boxShadow: '0 6px 20px rgba(0,0,0,0.25)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          fontSize: '0.78rem',
-          fontWeight: 800,
-          pointerEvents: 'none'
-        }}>
+        <div className="fixed top-3.5 left-1/2 -translate-x-1/2 z-[999999] bg-amber-600/95 backdrop-blur-md text-white px-4 py-1.5 rounded-full shadow-xl flex items-center gap-2 text-xs font-extrabold pointer-events-none">
           <WifiOff size={15} />
           <span>Çevrimdışı Mod — Cevaplarınız cihazınızda güvenle saklanıyor</span>
         </div>
       )}
 
       {renderRunner()}
-      {submittedResult && (() => {
-        const cCount = submittedResult.correctCount || 0;
-        const wCount = submittedResult.wrongCount || 0;
-        const bCount = submittedResult.blankCount || 0;
 
-        // Count actual answered open-ended questions from submission answers or openEndedText
-        const answeredOECount = Array.isArray(submittedResult.answers)
-          ? submittedResult.answers.filter(a => {
-              const txt = a.userAnswerText || a.textAns;
-              return Boolean((txt && String(txt).trim() !== '' && String(txt).trim() !== 'empty') || (a.userAnswer && a.userAnswer !== 'empty' && a.isOpenEnded));
-            }).length
-          : (submittedResult.openEndedText ? Object.values(submittedResult.openEndedText).filter(t => t && String(t).trim() !== '' && String(t).trim() !== 'empty').length : 0);
-
-        const pCount = Math.max(submittedResult.pendingCount || 0, answeredOECount);
-        const totQ = submittedResult.totalQuestions || (cCount + wCount + bCount + pCount) || 1;
-        const scorePct = submittedResult.score !== undefined && submittedResult.score !== null ? submittedResult.score : Math.round((cCount / totQ) * 100);
-        const net = Math.max(0, cCount - (wCount * 0.25));
-
-        const getStatus = (pct) => {
-          if (pct >= 85) return { label: 'Mükemmel 🌟', color: '#10b981', bg: 'rgba(16,185,129,0.12)', border: 'rgba(16,185,129,0.3)' };
-          if (pct >= 70) return { label: 'Çok İyi 🎯', color: '#0284c7', bg: 'rgba(2,132,199,0.12)', border: 'rgba(2,132,199,0.3)' };
-          if (pct >= 50) return { label: 'Başarılı 👍', color: '#d97706', bg: 'rgba(217,119,6,0.12)', border: 'rgba(217,119,6,0.3)' };
-          return { label: 'Geliştirilmeli 📈', color: '#dc2626', bg: 'rgba(220,38,38,0.12)', border: 'rgba(220,38,38,0.3)' };
-        };
-
-        const status = getStatus(scorePct);
-
-        return (
-          <div style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.82)',
-            backdropFilter: 'blur(10px)',
-            zIndex: 999999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: isMobile ? '0.75rem' : '1.25rem',
-            overflowY: 'auto',
-            fontFamily: "'Inter', sans-serif"
-          }}>
-            <div style={{
-              background: 'var(--color-surface)',
-              border: '1.5px solid var(--color-border)',
-              borderRadius: isMobile ? '1.25rem' : '1.5rem',
-              width: '100%',
-              maxWidth: '680px',
-              color: 'var(--color-text)',
-              padding: isMobile ? '1.5rem 1.15rem' : '2rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: isMobile ? '1rem' : '1.25rem',
-              boxShadow: '0 25px 60px rgba(0,0,0,0.35)',
-              margin: 'auto'
-            }}>
-              {/* Header */}
-              <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem' }}>
-                <div style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: '50%',
-                  background: submittedResult.isOpenEnded ? 'rgba(124, 58, 237, 0.12)' : status.bg,
-                  border: `2px solid ${submittedResult.isOpenEnded ? 'rgba(167, 139, 250, 0.4)' : status.border}`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '2rem'
-                }}>
-                  {submittedResult.isOpenEnded ? '⏳' : '🎉'}
-                </div>
-                <h2 style={{ fontSize: '1.35rem', fontWeight: 900, margin: 0, color: 'var(--color-text)' }}>
-                  {submittedResult.isOpenEnded ? 'Sınav Başarıyla Gönderildi!' : 'Sınav Sonuç Raporu'}
-                </h2>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-                  <span style={{ background: isDark ? 'rgba(37, 99, 235, 0.2)' : '#eff6ff', color: isDark ? '#93c5fd' : '#2563eb', border: `1px solid ${isDark ? '#1d4ed8' : '#bfdbfe'}`, padding: '0.15rem 0.55rem', borderRadius: 99, fontWeight: 900, fontSize: '0.78rem' }}>
-                    🎓 {submittedResult.studentName || 'Öğrenci'}
-                  </span>
-                  <span style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', fontWeight: 800 }}>
-                    {submittedResult.testTitle}
-                  </span>
-                </div>
-              </div>
-
-              {/* Offline submission callout */}
-              {!isOnline && (
-                <div style={{
-                  background: 'rgba(217, 119, 6, 0.1)',
-                  border: '1.5px solid rgba(217, 119, 6, 0.3)',
-                  borderRadius: '1rem',
-                  padding: '0.85rem 1rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  color: '#d97706',
-                  fontSize: '0.82rem',
-                  fontWeight: 700
-                }}>
-                  <WifiOff size={18} style={{ flexShrink: 0 }} />
-                  <span>Sınavınız cihazınıza başarıyla kaydedildi. İnternet bağlantınız sağlandığında sonuçlarınız öğretmen paneline otomatik olarak senkronize edilecektir.</span>
-                </div>
-              )}
-
-              {/* Open Ended Evaluation Banner */}
-              {submittedResult.isOpenEnded && submittedResult.status === 'pending' ? (
-                <div style={{
-                  background: 'rgba(124, 58, 237, 0.08)',
-                  border: '1.5px solid rgba(167, 139, 250, 0.4)',
-                  borderRadius: '1rem',
-                  padding: '1.15rem',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '0.85rem'
-                }}>
-                  <div style={{ fontSize: '1.6rem' }}>📝</div>
-                  <div>
-                    <h4 style={{ margin: '0 0 0.3rem 0', fontWeight: 900, color: '#a78bfa', fontSize: '0.95rem' }}>
-                      Yazılı / Açık Uçlu Cevaplarınız Öğretmen Değerlendirmesine İletildi
-                    </h4>
-                    <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--color-text-secondary)', lineHeight: 1.5 }}>
-                      Açık uçlu ({pCount || totQ} soru) yanıtınız öğretmeniniz tarafından incelenip puanlandıktan sonra karne ve başarı durumunuza yansıyacaktır.
-                    </p>
-                  </div>
-                </div>
-              ) : null}
-
-              {/* Summary Cards */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '0.75rem' }}>
-                {/* Card 1: BAŞARI DURUMU */}
-                {submittedResult.isOpenEnded ? (
-                  <div style={{
-                    background: isDark ? 'rgba(124, 58, 237, 0.15)' : '#f5f3ff',
-                    border: '1.5px solid #ddd6fe',
-                    borderRadius: '1rem',
-                    padding: '0.85rem 0.65rem',
-                    textAlign: 'center',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.2rem'
-                  }}>
-                    <div style={{ fontSize: '0.7rem', color: '#a78bfa', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                      DURUM
-                    </div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#a78bfa', lineHeight: 1.1 }}>
-                      ⏳
-                    </div>
-                    <span style={{
-                      fontSize: '0.72rem', fontWeight: 900,
-                      color: isDark ? '#ddd6fe' : '#7c3aed', background: isDark ? 'rgba(124, 58, 237, 0.3)' : '#ede9fe',
-                      border: '1px solid #ddd6fe',
-                      padding: '0.12rem 0.5rem', borderRadius: '12px', marginTop: '0.2rem'
-                    }}>
-                      Değerlendirmede
-                    </span>
-                  </div>
-                ) : (
-                  <div style={{
-                    background: 'var(--color-surface-hover)',
-                    border: `1.5px solid ${status.border}`,
-                    borderRadius: '1rem',
-                    padding: '0.85rem 0.65rem',
-                    textAlign: 'center',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.2rem'
-                  }}>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                      BAŞARI DURUMU
-                    </div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 900, color: status.color, lineHeight: 1.1 }}>
-                      %{scorePct}
-                    </div>
-                    <span style={{
-                      fontSize: '0.72rem', fontWeight: 900,
-                      color: status.color, background: status.bg,
-                      border: `1px solid ${status.border}`,
-                      padding: '0.12rem 0.5rem', borderRadius: '12px', marginTop: '0.2rem'
-                    }}>
-                      {status.label}
-                    </span>
-                  </div>
-                )}
-
-                {/* Card 2: DOĞRU / YANLIŞ / BOŞ */}
-                {submittedResult.isOpenEnded ? (
-                  <div style={{
-                    background: 'var(--color-surface-hover)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: '1rem',
-                    padding: '0.85rem 0.65rem',
-                    textAlign: 'center',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.2rem'
-                  }}>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                      AÇIK UÇLU
-                    </div>
-                    <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#a78bfa', marginTop: '0.1rem' }}>
-                      {submittedResult.totalQuestions || total} Soru
-                    </div>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', fontWeight: 700 }}>
-                      Öğretmen İncelemesinde
-                    </span>
-                  </div>
-                ) : (
-                  <div style={{
-                    background: 'var(--color-surface-hover)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: '1rem',
-                    padding: '0.85rem 0.65rem',
-                    textAlign: 'center',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.2rem'
-                  }}>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                      DOĞRU / YANLIŞ
-                    </div>
-                    <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#16a34a', marginTop: '0.1rem' }}>
-                      {cCount} <span style={{ fontSize: '0.85rem', color: '#dc2626' }}>D / {wCount} Y</span>
-                    </div>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', fontWeight: 700 }}>
-                      {bCount > 0 ? `(${bCount} Boş Soru)` : '(Tümü Yanıtlandı)'}
-                    </span>
-                  </div>
-                )}
-
-                {/* Card 3: NET PUAN */}
-                {submittedResult.isOpenEnded ? (
-                  <div style={{
-                    background: 'var(--color-surface-hover)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: '1rem',
-                    padding: '0.85rem 0.65rem',
-                    textAlign: 'center',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.2rem'
-                  }}>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                      SONUÇ / PUAN
-                    </div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--color-text-muted)', lineHeight: 1.1 }}>
-                      —
-                    </div>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', fontWeight: 700 }}>
-                      Puanlama Sonrası
-                    </span>
-                  </div>
-                ) : (
-                  <div style={{
-                    background: 'var(--color-surface-hover)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: '1rem',
-                    padding: '0.85rem 0.65rem',
-                    textAlign: 'center',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.2rem'
-                  }}>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                      NET PUAN
-                    </div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#0284c7', lineHeight: 1.1 }}>
-                      {net.toFixed(2)}
-                    </div>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', fontWeight: 700 }}>
-                      Net
-                    </span>
-                  </div>
-                )}
-
-                {/* Card 4: Open Ended if applicable */}
-                {submittedResult.isOpenEnded && (
-                  <div style={{
-                    background: 'rgba(124, 58, 237, 0.08)',
-                    border: '1px solid rgba(167, 139, 250, 0.35)',
-                    borderRadius: '1rem',
-                    padding: '0.85rem 0.65rem',
-                    textAlign: 'center',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.2rem'
-                  }}>
-                    <div style={{ fontSize: '0.7rem', color: '#a78bfa', fontWeight: 800 }}>AÇIK UÇLU YANIT</div>
-                    <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#a78bfa', marginTop: 2 }}>
-                      {pCount} / {totQ} Soru
-                    </div>
-                    <span style={{ fontSize: '0.72rem', color: '#a78bfa', fontWeight: 700 }}>
-                      {submittedResult.status === 'pending' ? '⏳ Değerlendirmede' : '✓ Otomatik Değerlendirildi'}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* SECTION BREAKDOWN */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <h4 style={{ margin: 0, fontWeight: 900, fontSize: '0.88rem', color: 'var(--color-text)' }}>
-                  📊 Bölüm Bazlı Sonuç Özeti
-                </h4>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                  <div style={{
-                    background: 'var(--color-surface-hover)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: '0.75rem',
-                    padding: '0.65rem 0.85rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: '0.45rem'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <span style={{ padding: '0.15rem 0.45rem', background: submittedResult.isOpenEnded ? '#7c3aed' : '#0284c7', borderRadius: '0.35rem', fontSize: '0.68rem', fontWeight: 900, color: 'white' }}>
-                        {submittedResult.isOpenEnded ? '✍️ Yazılı Bölüm' : '📝 Test Bölümü'}
-                      </span>
-                      <span style={{ fontWeight: 800, fontSize: '0.84rem', color: 'var(--color-text)' }}>
-                        {submittedResult.testTitle}
-                      </span>
-                    </div>
-
-                    {submittedResult.isOpenEnded ? (
-                      <span style={{ padding: '0.2rem 0.55rem', borderRadius: '0.4rem', background: 'rgba(124, 58, 237, 0.1)', border: '1px solid rgba(167, 139, 250, 0.4)', color: '#a78bfa', fontSize: '0.75rem', fontWeight: 900 }}>
-                        ⏳ Öğretmen Değerlendirmesinde
-                      </span>
-                    ) : (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', fontSize: '0.78rem', fontWeight: 800, flexWrap: 'wrap' }}>
-                        <span style={{ color: '#16a34a' }}>{cCount} Doğru</span>
-                        <span style={{ color: '#dc2626' }}>{wCount} Yanlış</span>
-                        <span style={{ color: 'var(--color-text-muted)' }}>{bCount} Boş</span>
-                        <span style={{
-                          padding: '0.15rem 0.45rem',
-                          background: status.bg,
-                          border: `1px solid ${status.border}`,
-                          color: status.color,
-                          borderRadius: '0.4rem',
-                          fontWeight: 900,
-                          fontSize: '0.75rem'
-                        }}>
-                          %{scorePct} Başarı
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.25rem', flexWrap: 'wrap' }}>
-                <button
-                   type="button"
-                   onClick={() => {
-                     navigate(`/quiz-review/${submittedResult.testId || testId}?studentId=${studentId}&submissionId=${submittedResult.id}&hwId=${submittedResult.hwId || ''}`, {
-                       state: {
-                         submission: submittedResult,
-                         test: effectiveTest,
-                         hwId: submittedResult.hwId,
-                         from: returnUrl || (submittedResult.bookId ? `/student/books/${submittedResult.bookId}` : '/student')
-                       }
-                     });
-                   }}
-                   style={{
-                     flex: 1,
-                     minWidth: 150,
-                     padding: '0.85rem 1.25rem',
-                     borderRadius: '0.85rem',
-                     background: 'var(--color-surface)',
-                     border: '1.5px solid var(--color-border-input)',
-                     color: 'var(--color-text)',
-                     fontWeight: 900,
-                     fontSize: '0.9rem',
-                     cursor: 'pointer',
-                     display: 'flex',
-                     alignItems: 'center',
-                     justifyContent: 'center',
-                     gap: '0.45rem',
-                     boxShadow: '0 2px 6px rgba(0,0,0,0.03)'
-                   }}
-                 >
-                   <Eye size={17} /> Cevapları İncele
-                 </button>
-
-                 <button
-                   type="button"
-                   onClick={handleGoBack}
-                   style={{
-                     flex: 1.3,
-                     minWidth: 160,
-                     padding: '0.85rem 1.25rem',
-                     borderRadius: '0.85rem',
-                     background: 'linear-gradient(135deg, #10b981, #059669)',
-                     border: 'none',
-                     color: 'white',
-                     fontWeight: 900,
-                     fontSize: '0.92rem',
-                     cursor: 'pointer',
-                     display: 'flex',
-                     alignItems: 'center',
-                     justifyContent: 'center',
-                     gap: '0.45rem',
-                     boxShadow: '0 4px 16px rgba(16,185,129,0.35)'
-                   }}
-                 >
-                   <CheckCircle2 size={18} /> {returnUrl ? (returnUrl.includes('/program') || returnUrl.includes('/my-program') ? '📅 Programa Dön' : (returnUrl.includes('/homeworks') ? '📝 Ödevlere Dön' : (returnUrl === '/student' ? '🏠 Panoya Dön' : 'Geri Dön'))) : '🏠 Öğrenci Paneline Dön'}
-                 </button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      <QuizResultModal
+        submittedResult={submittedResult}
+        isOnline={isOnline}
+        returnUrl={returnUrl}
+        onReview={() => {
+          navigate(
+            `/quiz-review/${submittedResult.testId || testId}?studentId=${studentId}&submissionId=${submittedResult.id}&hwId=${submittedResult.hwId || ''}`,
+            {
+              state: {
+                submission: submittedResult,
+                test: effectiveTest,
+                hwId: submittedResult.hwId,
+                from: returnUrl || (submittedResult.bookId ? `/student/books/${submittedResult.bookId}` : '/student-v2'),
+              },
+            }
+          );
+        }}
+        onDone={handleGoBack}
+      />
     </>
   );
 }

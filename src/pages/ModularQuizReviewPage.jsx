@@ -23,6 +23,7 @@ import { resolveTestQuestions, isExamBook, hasMeaningfulOptions, hasMeaningfulQu
 import { findUnifiedSubmissionOrTest, normalizeUnifiedSubmission } from '../services/unifiedResultAdapter';
 import { extractImageUrls } from '../components/quiz/common/ImageLightbox';
 import { idbGetPayload } from '../services/indexedDbService';
+import { QuizLoadingState, QuizNotFoundState } from '../features/quiz-session/components/QuizStateScreens';
 
 export default function ModularQuizReviewPage() {
   const params = useParams();
@@ -31,16 +32,16 @@ export default function ModularQuizReviewPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const studentId = searchParams.get('studentId') || location.state?.studentId;
-  const fromPath = searchParams.get('from') || location.state?.from || '/student';
+  const fromPath = searchParams.get('from') || location.state?.from || '/student-v2';
   const navigate = useNavigate();
-  const { isDark, toggleTheme } = useTheme();
+  useTheme();
   const { currentUser } = useAuth();
 
-  const { homeworks, isLoading: hwLoading } = useHomework();
-  const { submissions, isLoading: subLoading } = useEvaluation();
+  const { homeworks } = useHomework();
+  const { submissions } = useEvaluation();
   const { data: curriculumData } = useCurriculum();
   const { questions: allBankQuestions } = useQuestionBank();
-  const { bookTests, books, isLoading: booksLoading } = useTrackedBooks();
+  const { bookTests, books } = useTrackedBooks();
 
   const [test, setTest] = useState(null);
   const [questions, setQuestions] = useState([]);
@@ -76,11 +77,11 @@ export default function ModularQuizReviewPage() {
     );
     if (!isEarlyHtml) {
       if (earlyHw && (earlyHw.type === 'physicalExam' || earlyHw.contentType === 'physicalExam' || earlyHw.isPhysical || isExamBook(earlyHw))) {
-        navigate(`/physical-exam/${targetId}?studentId=${effectiveStudentId}&from=${fromPath || '/student'}`, { replace: true });
+        navigate(`/physical-exam/${targetId}?studentId=${effectiveStudentId}&from=${fromPath || '/student-v2'}`, { replace: true });
         return;
       }
       if (earlyBook && isExamBook(earlyBook)) {
-        navigate(`/physical-exam/${targetId}?studentId=${effectiveStudentId}&from=${fromPath || '/student'}`, { replace: true });
+        navigate(`/physical-exam/${targetId}?studentId=${effectiveStudentId}&from=${fromPath || '/student-v2'}`, { replace: true });
         return;
       }
     }
@@ -886,9 +887,9 @@ export default function ModularQuizReviewPage() {
       if (isPhysicalExam) {
         const physHwId = foundSubmission.hwId || matchedHw?.id || foundSubmission.bookId || matchedBook?.id || foundTest?.id || foundSubmission.testId || targetId;
         if (physHwId) {
-          navigate(`/physical-exam/${physHwId}?studentId=${effectiveStudentId}&submissionId=${foundSubmission.id || ''}&from=${fromPath || '/student'}`, {
+          navigate(`/physical-exam/${physHwId}?studentId=${effectiveStudentId}&submissionId=${foundSubmission.id || ''}&from=${fromPath || '/student-v2'}`, {
             replace: true,
-            state: { from: fromPath || '/student', submission: foundSubmission }
+            state: { from: fromPath || '/student-v2', submission: foundSubmission }
           });
           return;
         }
@@ -976,23 +977,18 @@ export default function ModularQuizReviewPage() {
   }, [test?.id, test?.contentPayload, allBankQuestions]);
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', background: 'var(--color-bg)', color: 'var(--color-text)', fontWeight: 800 }}>
-        İnceleme Raporu Yükleniyor...
-      </div>
-    );
+    return <QuizLoadingState message="İnceleme Raporu Yükleniyor..." />;
   }
 
   if (!test || !submission) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', background: 'var(--color-bg)', color: 'var(--color-text)', gap: '1rem', padding: '2rem', textAlign: 'center' }}>
-        <div style={{ fontSize: '3rem' }}>📋</div>
-        <h2 style={{ margin: 0, color: 'var(--color-text)', fontWeight: 900 }}>İnceleme Raporu Bulunamadı</h2>
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem', margin: 0, maxWidth: 420 }}>Bu sınava ait herhangi bir tamamlanmış çözüm kaydı bulunamadı.</p>
-        <button onClick={() => navigate('/student', { replace: true })} style={{ padding: '0.65rem 1.25rem', borderRadius: '0.75rem', background: '#4f46e5', color: 'white', border: 'none', cursor: 'pointer', fontWeight: 800, boxShadow: '0 2px 8px rgba(79,70,229,0.25)' }}>
-          Geri Dön
-        </button>
-      </div>
+      <QuizNotFoundState
+        icon="📋"
+        title="İnceleme Raporu Bulunamadı"
+        description="Bu sınava ait herhangi bir tamamlanmış çözüm kaydı bulunamadı."
+        primaryLabel="Ana Sayfaya Dön"
+        onPrimary={() => navigate('/student-v2', { replace: true })}
+      />
     );
   }
 

@@ -1,0 +1,552 @@
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../../context/AuthContext';
+import { useUser } from '../../../context/UserContext';
+import { useCurriculum } from '../../../context/CurriculumContext';
+import { useHomework } from '../../../context/HomeworkContext';
+import { useEvaluation } from '../../../context/EvaluationContext';
+import { useCoaching } from '../../../context/CoachingContext';
+import { useTrackedBooks } from '../../../context/TrackedBookContext';
+import { useReading } from '../../../context/ReadingContext';
+import { useGoal } from '../../../context/GoalContext';
+import { useSchedule } from '../../../context/ScheduleContext';
+import { useStudyPlan } from '../../../context/StudyPlanContext';
+import { useTheme } from '../../../context/ThemeContext';
+import { useMediaQuery } from '../../../hooks/useMediaQuery';
+import { toUUID } from '../../../services/supabaseService';
+import { computeStudentGamificationData } from '../../../services/gamificationService';
+import { getAllUnifiedStudentSubmissions } from '../../../services/unifiedResultAdapter';
+import { computeStudentAnalyticsData, isExamBook } from '../../../utils/testResolver';
+import { useStudentWeeklySchedule } from '../../dashboard/hooks/useStudentWeeklySchedule';
+import {
+  getTurkishGreeting,
+  filterStudentSubmissions,
+  computeSolvedQuestionsStats,
+  computeOverallSuccessRate,
+  buildGoalTrackingData,
+  buildRoadmapSummary,
+  buildAssignedBooksSummary,
+  buildPendingHomeworksQueue,
+  selectPrimaryAction,
+  buildWeeklyMiniBars,
+  buildLast7DaysChart,
+  buildSubjectPerformance
+} from '../domain/studentHomeSelectors';
+
+/**
+ * Orchestration hook for StudentHomePage (v2).
+ * Combines domain selectors, weekly schedule state, and lazy tab data into one clean UI contract.
+ */
+export function useStudentHomeData() {
+  const navigate = useNavigate();
+  const { isDark } = useTheme();
+  const isMobile = useMediaQuery('(max-width: 768px)');
+  const { currentUser } = useAuth();
+  const { users = [] } = useUser();
+  const { data: curData } = useCurriculum();
+  const { homeworks = [], refreshHomeworks, updateHomework, deleteHomework } = useHomework();
+  const { submissions = [], syncFromSupabase } = useEvaluation();
+  const {
+    getCoachingNoteForStudent,
+    getMeetingsForStudent,
+    getMockExamsForStudent,
+    saveCoachingProfile,
+    refreshCoaching
+  } = useCoaching();
+  const { books = [], bookTests = [], refreshTrackedBooks } = useTrackedBooks() || {};
+  const {
+    books: readingBooks = [],
+    activeBook: activeReadingBook = null,
+    stats: readingStats = {},
+    logReading
+  } = useReading() || {};
+  const { goals = [], updateGoalProgress } = useGoal() || {};
+  const { deleteSchedule, refreshSchedules } = useSchedule() || {};
+  const { studyAssignments = [], studyPlans = [] } = useStudyPlan() || {};
+
+  const [activeTab, setActiveTabState] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('student_v2_active_tab');
+      if (saved && ['tasks', 'books', 'remedial', 'analytics'].includes(saved)) return saved;
+    } catch {}
+    return 'tasks';
+  });
+
+  const setActiveTab = useCallback((tab) => {
+    setActiveTabState(tab);
+    try {
+      sessionStorage.setItem('student_v2_active_tab', tab);
+    } catch {}
+  }, []);
+
+  const studentMembers = useMemo(
+    () => (users || []).filter((u) => u.role === 'student'),
+    [users]
+  );
+
+  const [selectedStudent, setSelectedStudent] = useState(() => {
+    if (currentUser?.role === 'student') return currentUser;
+    try {
+      const savedId = localStorage.getItem('etest_selected_student_id');
+      if (savedId && studentMembers.length > 0) {
+        const match = studentMembers.find((s) => String(s.id) === String(savedId));
+        if (match) return match;
+      }
+    } catch {}
+    return studentMembers[0] || currentUser || null;
+  });
+
+  useEffect(() => {
+    if (currentUser?.role === 'student') {
+      setSelectedStudent(currentUser);
+      return;
+    }
+    if (!selectedStudent && studentMembers.length > 0) {
+      setSelectedStudent(studentMembers[0]);
+    }
+  }, [currentUser, studentMembers, selectedStudent]);
+
+  const syncFnsRef = useRef({
+    refreshHomeworks,
+    refreshTrackedBooks,
+    syncFromSupabase,
+    refreshCoaching,
+    refreshSchedules
+  });
+  syncFnsRef.current = {
+    refreshHomeworks,
+    refreshTrackedBooks,
+    syncFromSupabase,
+    refreshCoaching,
+    refreshSchedules
+  };
+
+  // Deferred background sync once on mount for instant initial render
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const fns = syncFnsRef.current;
+      fns.refreshHomeworks?.(false);
+      fns.refreshTrackedBooks?.(false);
+      fns.syncFromSupabase?.(false, false);
+      fns.refreshCoaching?.(false);
+      fns.refreshSchedules?.(false);
+    }, 1800);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const handleRefresh = useCallback(async () => {
+    await Promise.allSettled([
+      refreshHomeworks?.(true),
+      refreshTrackedBooks?.(true),
+      syncFromSupabase?.(true, true),
+      refreshCoaching?.(true),
+      refreshSchedules?.(true)
+    ]);
+  }, [refreshHomeworks, refreshTrackedBooks, syncFromSupabase, refreshCoaching, refreshSchedules]);
+
+  const studentId = selectedStudent?.id;
+  const weeklySchedule = useStudentWeeklySchedule(studentId, selectedStudent);
+
+  const studentSubmissions = useMemo(
+    () => filterStudentSubmissions(submissions, homeworks, selectedStudent, users),
+    [submissions, homeworks, selectedStudent, users]
+  );
+
+  const studentMockExams = useMemo(
+    () => (studentId ? getMockExamsForStudent?.(studentId) || [] : []),
+    [studentId, getMockExamsForStudent]
+  );
+
+  const resolvedAnalytics = useMemo(() => {
+    if (!selectedStudent) return { generalTrialExams: [], otherHomeworkSubmissions: [] };
+    return computeStudentAnalyticsData({
+      studentId: selectedStudent.id,
+      targetStudent: selectedStudent,
+      submissions: studentSubmissions,
+      homeworks,
+      books,
+      bookTests,
+      studentMockExams
+    });
+  }, [selectedStudent, homeworks, studentSubmissions, books, bookTests, studentMockExams]);
+
+  const studentGamification = useMemo(() => {
+    if (!selectedStudent) return null;
+    return computeStudentGamificationData({
+      studentId: selectedStudent.id,
+      submissions: studentSubmissions,
+      homeworks,
+      books,
+      bookTests,
+      mockExams: studentMockExams,
+      studySessions: [],
+      resolvedAnalytics
+    });
+  }, [selectedStudent, studentSubmissions, homeworks, books, bookTests, studentMockExams, resolvedAnalytics]);
+
+  const todaySchedule = useMemo(
+    () => weeklySchedule.fullProcessedWeekMap?.[weeklySchedule.todayDayKey] || { totalCount: 0, completedCount: 0, items: [] },
+    [weeklySchedule.fullProcessedWeekMap, weeklySchedule.todayDayKey]
+  );
+
+  const solvedQuestionsStats = useMemo(
+    () =>
+      computeSolvedQuestionsStats({
+        studentSubmissions,
+        mockExams: studentMockExams,
+        coachingProfile: weeklySchedule.coachingProfile
+      }),
+    [studentSubmissions, studentMockExams, weeklySchedule.coachingProfile]
+  );
+
+  const pendingHomeworks = useMemo(
+    () =>
+      buildPendingHomeworksQueue({
+        homeworks,
+        student: selectedStudent,
+        grades: curData?.grades || [],
+        studentSubmissions
+      }),
+    [homeworks, selectedStudent, curData?.grades, studentSubmissions]
+  );
+
+  const booksSummary = useMemo(
+    () =>
+      buildAssignedBooksSummary({
+        books,
+        bookTests,
+        homeworks,
+        studentSubmissions,
+        student: selectedStudent,
+        users,
+        grades: curData?.grades || []
+      }),
+    [books, bookTests, homeworks, studentSubmissions, selectedStudent, users, curData?.grades]
+  );
+
+  const weeklyBars = useMemo(
+    () =>
+      buildWeeklyMiniBars({
+        fullProcessedWeekMap: weeklySchedule.fullProcessedWeekMap,
+        daysOfWeek: weeklySchedule.daysOfWeek,
+        todayDayKey: weeklySchedule.todayDayKey
+      }),
+    [weeklySchedule.fullProcessedWeekMap, weeklySchedule.daysOfWeek, weeklySchedule.todayDayKey]
+  );
+
+  const nextAction = useMemo(
+    () =>
+      selectPrimaryAction({
+        todayItems: todaySchedule.items || [],
+        catchUpTasks: weeklySchedule.catchUpTasks || [],
+        pendingHomeworks,
+        booksSummary
+      }),
+    [todaySchedule.items, weeklySchedule.catchUpTasks, pendingHomeworks, booksSummary]
+  );
+
+  const coachingNote = useMemo(
+    () => (studentId ? getCoachingNoteForStudent?.(studentId) : null),
+    [studentId, getCoachingNoteForStudent]
+  );
+
+  const studentMeetings = useMemo(
+    () => (studentId ? getMeetingsForStudent?.(studentId) || [] : []),
+    [studentId, getMeetingsForStudent]
+  );
+
+  // Lazy tab computations (only computed when their respective tab is open)
+  const roadmapSummary = useMemo(() => {
+    if (activeTab !== 'books') return { myRoadmaps: [], personalRoadmap: null };
+    return buildRoadmapSummary({
+      studyAssignments,
+      studyPlans,
+      coachingProfile: weeklySchedule.coachingProfile,
+      studentId
+    });
+  }, [activeTab, studyAssignments, studyPlans, weeklySchedule.coachingProfile, studentId]);
+
+  const overallSuccessRate = useMemo(() => {
+    if (activeTab !== 'analytics') return 0;
+    return computeOverallSuccessRate({
+      studentSubmissions,
+      otherHomeworkSubmissions: resolvedAnalytics.otherHomeworkSubmissions,
+      generalTrialExams: resolvedAnalytics.generalTrialExams
+    });
+  }, [activeTab, studentSubmissions, resolvedAnalytics]);
+
+  const goalTrackingData = useMemo(() => {
+    if (activeTab !== 'analytics') {
+      return { hasAnyGoals: false, visualGoals: [], monthly: [], weekly: [], daily: [], totalItemsCount: 0 };
+    }
+    return buildGoalTrackingData({
+      studentId,
+      coachingProfile: weeklySchedule.coachingProfile,
+      goals,
+      solvedQuestionsStats
+    });
+  }, [activeTab, studentId, weeklySchedule.coachingProfile, goals, solvedQuestionsStats]);
+
+  const last7DaysChart = useMemo(() => {
+    if (activeTab !== 'analytics') return [];
+    return buildLast7DaysChart({
+      studentSubmissions,
+      mockExams: studentMockExams
+    });
+  }, [activeTab, studentSubmissions, studentMockExams]);
+
+  const subjectPerformance = useMemo(() => {
+    if (activeTab !== 'analytics') return [];
+    return buildSubjectPerformance({
+      otherHomeworkSubmissions: resolvedAnalytics.otherHomeworkSubmissions,
+      generalTrialExams: resolvedAnalytics.generalTrialExams
+    });
+  }, [activeTab, resolvedAnalytics]);
+
+  const recentSolvedTests = useMemo(() => {
+    if (activeTab !== 'analytics' || !selectedStudent?.id) return [];
+    return getAllUnifiedStudentSubmissions({
+      studentId: selectedStudent.id,
+      targetStudent: selectedStudent,
+      submissions,
+      homeworks,
+      books,
+      bookTests
+    });
+  }, [activeTab, selectedStudent, submissions, homeworks, books, bookTests]);
+
+  const handleQuickLogReading = useCallback(
+    (book, pagesToAdd) => {
+      if (!book?.id || !logReading) return;
+      const nextPage = Math.min(book.totalPages || 9999, (Number(book.currentPage) || 0) + Number(pagesToAdd));
+      logReading(book.id, pagesToAdd, nextPage);
+    },
+    [logReading]
+  );
+
+  const handlePrimaryAction = useCallback(() => {
+    if (!nextAction) return;
+    if (nextAction.task) {
+      weeklySchedule.handleTaskAction(nextAction.task, navigate);
+      return;
+    }
+    if (nextAction.homework) {
+      navigate(nextAction.homework.isBookHw && nextAction.homework.bookId ? `/student/books/${nextAction.homework.bookId}` : '/student/homeworks');
+      return;
+    }
+    if (nextAction.book) {
+      const testId = nextAction.book.nextTest?.id;
+      if (testId) {
+        navigate(`/book-quiz/${testId}?studentId=${studentId}`, { state: { from: '/student-v2' } });
+      } else {
+        navigate(`/student/books/${nextAction.book.id}`);
+      }
+    }
+  }, [nextAction, weeklySchedule, navigate, studentId]);
+
+  const handleDeleteCatchUpTask = useCallback(
+    async (task) => {
+      if (!task || !selectedStudent?.id) return;
+      if (!window.confirm(`"${task.title || task.topic || 'Bu görev'}" telafi listesinden kaldırılsın mı?`)) return;
+      try {
+        if (task.hwId && !task.testId && !task.bookTestId && deleteHomework) {
+          await deleteHomework(task.hwId);
+          return;
+        }
+        const activeTestId = task.testId || task.bookTestId || task.realTestId;
+        if (activeTestId && Array.isArray(homeworks) && updateHomework) {
+          const cleanTId = String(activeTestId).replace(/^bt_/, '').replace(/^q_/, '');
+          const uuidTId = toUUID(cleanTId);
+          const matchingHws = homeworks.filter((h) => {
+            const d = h.testDueDates || h.scheduleDates || h.test_due_dates || {};
+            return d[activeTestId] || d[cleanTId] || d[`bt_${cleanTId}`] || (uuidTId && d[uuidTId]);
+          });
+          for (const mHw of matchingHws) {
+            const newTestDueDates = { ...(mHw.testDueDates || mHw.test_due_dates || {}) };
+            const newScheduleDates = { ...(mHw.scheduleDates || {}) };
+            [activeTestId, cleanTId, `bt_${cleanTId}`, uuidTId].filter(Boolean).forEach((k) => {
+              delete newTestDueDates[k];
+              delete newScheduleDates[k];
+            });
+            await updateHomework(mHw.id, {
+              ...mHw,
+              testDueDates: newTestDueDates,
+              test_due_dates: newTestDueDates,
+              scheduleDates: newScheduleDates
+            });
+          }
+        }
+        if (task.isScheduleContextItem && deleteSchedule) {
+          await deleteSchedule(task.id);
+        }
+        const profile = weeklySchedule.coachingProfile;
+        if (profile && Array.isArray(profile.weeklyProgram) && saveCoachingProfile) {
+          let modified = false;
+          const updated = profile.weeklyProgram.map((dayRow) => {
+            const filtered = (dayRow.items || []).filter(
+              (item) => item.id !== task.id && item.id !== task.hwId && item.hwId !== task.hwId && item.testId !== task.testId
+            );
+            if (filtered.length !== (dayRow.items || []).length) modified = true;
+            return { ...dayRow, items: filtered };
+          });
+          if (modified) {
+            await saveCoachingProfile({ ...profile, studentId: selectedStudent.id, weeklyProgram: updated });
+          }
+        }
+      } catch (err) {
+        console.error('Error deleting catch-up task:', err);
+      }
+    },
+    [selectedStudent?.id, deleteHomework, homeworks, updateHomework, deleteSchedule, weeklySchedule.coachingProfile, saveCoachingProfile]
+  );
+
+  const handleReviewRecentTest = useCallback(
+    (test) => {
+      const targetId = test.testId || test.submissionId || test.id;
+      const matchingBook = books?.find((b) => String(b.id) === String(test.bookId));
+      const isHtmlOrDigital = Boolean(
+        test.isHtml ||
+          test.contentType === 'html' ||
+          test.formatType === 'html' ||
+          test.htmlPayload ||
+          test.raw_data?.contentType === 'html' ||
+          test.raw_data?.htmlPayload ||
+          test.sourceType === 'questionBank'
+      );
+      const isPhysical =
+        !isHtmlOrDigital &&
+        (test.type === 'physicalExam' || test.isPhysical || test.contentType === 'physicalExam' || isExamBook(test) || isExamBook(matchingBook));
+
+      if (isPhysical) {
+        navigate(`/physical-exam/${test.hwId || test.bookId || targetId}?studentId=${selectedStudent?.id || ''}&submissionId=${test.submissionId || test.id || ''}`, {
+          state: { from: '/student-v2', submission: test }
+        });
+        return;
+      }
+      navigate(`/quiz-review/${targetId}?studentId=${selectedStudent?.id || ''}&submissionId=${test.submissionId || test.id || ''}`, {
+        state: { from: '/student-v2' }
+      });
+    },
+    [books, navigate, selectedStudent?.id]
+  );
+
+  const handleSelectPreviewStudent = useCallback(
+    (newStudentId) => {
+      const found = studentMembers.find((s) => String(s.id) === String(newStudentId));
+      if (!found) return;
+      setSelectedStudent(found);
+      try {
+        localStorage.setItem('etest_selected_student_id', found.id);
+      } catch {}
+    },
+    [studentMembers]
+  );
+
+  const gradeLabel = useMemo(
+    () => curData?.grades?.find((g) => g.id === selectedStudent?.gradeId)?.name || '',
+    [curData?.grades, selectedStudent?.gradeId]
+  );
+
+  const levelInfo = studentGamification?.levelInfo || {
+    level: 1,
+    title: 'Acemi',
+    icon: '🥉',
+    totalXp: 0,
+    progressPercent: 0
+  };
+
+  const streakDays = studentGamification?.stats?.dailyStreak || studentGamification?.streakTierInfo?.streak || 0;
+  const studentGoalsCount = useMemo(
+    () => (goals || []).filter((g) => !g.studentId || String(g.studentId) === String(studentId)).length,
+    [goals, studentId]
+  );
+
+  return {
+    isDark,
+    isMobile,
+    activeTab,
+    setActiveTab,
+    isTeacherPreview: currentUser?.role !== 'student' && studentMembers.length > 0,
+    studentMembers,
+    selectedStudent,
+    handleSelectPreviewStudent,
+    greeting: getTurkishGreeting(),
+    todayLabel: new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }),
+    gradeLabel,
+    status: {
+      streakDays,
+      completedToday: todaySchedule.completedCount || 0,
+      totalToday: todaySchedule.totalCount || 0,
+      todaySolvedQuestions: solvedQuestionsStats.today,
+      level: levelInfo.level,
+      levelTitle: levelInfo.title,
+      levelIcon: levelInfo.icon,
+      totalXp: levelInfo.totalXp || 0,
+      levelProgress: levelInfo.progressPercent || 0
+    },
+    tabCounts: {
+      pendingCount: pendingHomeworks.length + Math.max(0, (todaySchedule.totalCount || 0) - (todaySchedule.completedCount || 0)),
+      booksCount: booksSummary.length,
+      catchUpCount: (weeklySchedule.catchUpTasks || []).length
+    },
+    nextAction,
+    handlePrimaryAction,
+    weeklySchedule,
+    todaySchedule,
+    weeklyBars,
+    pendingHomeworks,
+    booksSummary,
+    readingBooksCount: (readingBooks || []).length,
+    studentGoalsCount,
+    coachSummary: {
+      hasNote: Boolean(coachingNote),
+      noteText: typeof coachingNote === 'string' ? coachingNote : coachingNote?.note || '',
+      meetingCount: studentMeetings.length
+    },
+    booksTabProps: {
+      studentId,
+      booksSummary,
+      activeReadingBook,
+      readingStats,
+      onQuickLogReading: handleQuickLogReading,
+      personalRoadmap: roadmapSummary.personalRoadmap,
+      myRoadmaps: roadmapSummary.myRoadmaps
+    },
+    remedialTabProps: {
+      catchUpTasks: weeklySchedule.catchUpTasks || [],
+      onToggleTask: weeklySchedule.handleToggleTask,
+      onTaskClick: (task) => weeklySchedule.handleTaskAction(task, navigate),
+      onDeleteTask: handleDeleteCatchUpTask,
+      onGoToTasks: () => setActiveTab('tasks'),
+      onGoToBooks: () => setActiveTab('books')
+    },
+    analyticsTabProps: {
+      overallSuccessRate,
+      solvedQuestionsStats,
+      streakDays,
+      streakMultiplier: studentGamification?.streakTierInfo?.multiplier || 1,
+      levelInfo,
+      totalQuestionsSolved: studentGamification?.stats?.totalQuestionsSolved || solvedQuestionsStats.total || 0,
+      totalCorrect: studentGamification?.stats?.totalCorrect || 0,
+      totalWrong: studentGamification?.stats?.totalWrong || 0,
+      unlockedBadges: studentGamification?.unlockedBadges || [],
+      last7DaysChart,
+      subjectPerformance,
+      goalTrackingData,
+      recentSolvedTests,
+      onReviewRecentTest: handleReviewRecentTest,
+      onUpdateGoalProgress: updateGoalProgress
+    },
+    gamificationModalProps: {
+      student: selectedStudent,
+      submissions: studentSubmissions,
+      homeworks,
+      books,
+      bookTests,
+      mockExams: studentMockExams,
+      studySessions: [],
+      users
+    },
+    handleRefresh
+  };
+}

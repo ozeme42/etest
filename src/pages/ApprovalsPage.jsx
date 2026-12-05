@@ -1,1045 +1,491 @@
-import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React from 'react';
 import {
-  Check, X, Clock3, Edit3, Trash2, Plus, BookOpen, Award,
-  AlertCircle, CheckCircle2, Search, Sparkles, User,
-  Calendar, Layers, ShieldCheck, CheckCheck, RefreshCw,
-  FileText, BarChart3, TrendingUp, ChevronRight
+  BarChart3,
+  BookOpen,
+  Calendar,
+  Check,
+  CheckCheck,
+  CheckCircle2,
+  Edit3,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  X,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { useEvaluation } from '../context/EvaluationContext';
-import { useCoaching } from '../context/CoachingContext';
-import { useHomework } from '../context/HomeworkContext';
-import { useTheme } from '../context/ThemeContext';
+import { EmptyState, PageHeader, PageShell, StatCard } from '../components/v2';
 import ManualTestModal from '../components/ManualTestModal';
-
-const subjectThemes = {
-  'Türkçe': { bg: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', border: 'rgba(239, 68, 68, 0.3)', icon: '📖' },
-  'Matematik': { bg: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6', border: 'rgba(59, 130, 246, 0.3)', icon: '📐' },
-  'Fen Bilimleri': { bg: 'rgba(16, 185, 129, 0.1)', color: '#10b981', border: 'rgba(16, 185, 129, 0.3)', icon: '🔬' },
-  'Sosyal Bilgiler': { bg: 'rgba(245, 158, 11, 0.1)', color: '#f59e0b', border: 'rgba(245, 158, 11, 0.3)', icon: '🌍' },
-  'İngilizce': { bg: 'rgba(139, 92, 246, 0.1)', color: '#8b5cf6', border: 'rgba(139, 92, 246, 0.3)', icon: '🔤' },
-  'Din Kültürü': { bg: 'rgba(20, 184, 166, 0.1)', color: '#14b8a6', border: 'rgba(20, 184, 166, 0.3)', icon: '🌙' },
-  'Genel Deneme': { bg: 'rgba(99, 102, 241, 0.1)', color: '#6366f1', border: 'rgba(99, 102, 241, 0.3)', icon: '🏛️' },
-  'Genel Testler': { bg: 'rgba(99, 102, 241, 0.1)', color: '#6366f1', border: 'rgba(99, 102, 241, 0.3)', icon: '📝' }
-};
+import {
+  APPROVAL_SUBJECT_THEMES,
+  useApprovalsCenter,
+} from '../features/teacher-ops/hooks/useApprovalsCenter';
 
 export default function ApprovalsPage() {
-  const { isDark } = useTheme();
-  const { currentUser, users = [] } = useAuth();
-  const {
-    submissions = [],
-    approveSubmission,
-    rejectSubmission,
-    deleteSubmission,
-    refreshSubmissions,
-    isSyncing
-  } = useEvaluation();
-  const {
-    mockExams = [],
-    approveMockExam,
-    rejectMockExam,
-    deleteMockExam,
-    updateMockExam
-  } = useCoaching();
-  const { homeworks = [] } = useHomework();
-  const navigate = useNavigate();
+  const a = useApprovalsCenter();
 
-  // ONLY 2 Primary Tabs: Manuel Testler & Manuel Denemeler (plus Geçmiş)
-  const [activeMainTab, setActiveMainTab] = useState('manual_tests'); // 'manual_tests' | 'manual_mocks' | 'history'
-  const [statusFilter, setStatusFilter] = useState('pending'); // 'pending' | 'approved' | 'rejected' | 'all'
-  const [search, setSearch] = useState('');
-  const [subjectFilter, setSubjectFilter] = useState('all');
-  const [studentFilter, setStudentFilter] = useState('all');
-
-  const [processingId, setProcessingId] = useState(null);
-  const [isBatchApproving, setIsBatchApproving] = useState(false);
-
-  // Manual Test Modal state for adding or editing
-  const [manualModalData, setManualModalData] = useState({ isOpen: false, data: null });
-
-  const teacherId = currentUser?.id;
-  const isAdmin = currentUser?.role === 'admin';
-
-  // Student Users List
-  const studentUsers = useMemo(() => {
-    return (users || []).filter(u => u.role === 'student' || !u.role);
-  }, [users]);
-
-  // 1. MANUEL TESTLER (Sadece Elle Girilen Kitap / Konu / Ödev Testleri)
-  const enrichedManualTests = useMemo(() => {
-    return (submissions || [])
-      .filter(sub => {
-        if (!sub) return false;
-        if (sub.status === 'draft' || sub.status === 'in_progress') return false;
-
-        // Dijital/Online çözülen testleri ve optik sınavları kesinlikle dahil etme
-        if (
-          sub.sourceType === 'trackedBook' ||
-          sub.sourceType === 'online_quiz' ||
-          sub.sourceType === 'modular_quiz' ||
-          sub.sourceType === 'physical_exam' ||
-          sub.sourceType === 'exam'
-        ) {
-          return false;
-        }
-
-        // Sadece açıkça elle/manuel girilmiş testler
-        const isManual = Boolean(
-          sub.isManual === true ||
-          sub.sourceType === 'manual_test' ||
-          String(sub.id || '').startsWith('sub_manual') ||
-          String(sub.testId || '').startsWith('sub_manual')
-        );
-
-        return isManual;
-      })
-      .map(sub => {
-        const student = (users || []).find(u => String(u.id) === String(sub.studentId) || String(u.studentId) === String(sub.studentId));
-        const studentName = student?.name || sub.studentName || sub.studentUsername || 'Öğrenci';
-        let title = sub.title || sub.testTitle || sub.name || 'Manuel Test';
-        let subject = sub.subject || 'Genel Testler';
-        let totalQ = Number(sub.totalQuestions) || Number(sub.questionCount) || ((Number(sub.correctCount) || 0) + (Number(sub.wrongCount) || 0) + (Number(sub.emptyCount) || 0)) || 20;
-
-        const isPending = sub.approvalStatus === 'pending' || sub.status === 'pending_approval' || (sub.isApproved === false && sub.approvalStatus !== 'rejected');
-        const isApproved = sub.approvalStatus === 'approved' || sub.isApproved === true || sub.status === 'completed';
-        const isRejected = sub.approvalStatus === 'rejected' || sub.status === 'rejected';
-
-        return {
-          ...sub,
-          itemType: 'test',
-          studentName,
-          studentGrade: student?.grade,
-          testTitle: title,
-          subject,
-          totalQuestions: totalQ,
-          isPending,
-          isApproved,
-          isRejected,
-          dateObj: new Date(sub.submittedAt || sub.createdAt || sub.date || 0)
-        };
-      })
-      .filter(sub => {
-        if (!isAdmin) {
-          if (!teacherId) return false;
-          if (sub.id && String(sub.id).startsWith('sub_sample')) return false;
-          const sId = String(sub.studentId);
-          const matchedStudent = (users || []).find(u => String(u.id) === sId || String(u.studentId) === sId);
-          const teacherObj = (users || []).find(u => String(u.id) === String(teacherId));
-          if (matchedStudent?.teacherId && String(matchedStudent.teacherId) === String(teacherId)) return true;
-          if (teacherObj?.studentIds && teacherObj.studentIds.includes(sId)) return true;
-          return false;
-        }
-        return true;
-      })
-      .sort((a, b) => b.dateObj - a.dateObj);
-  }, [submissions, users, isAdmin, teacherId]);
-
-  // 2. MANUEL DENEME SINAVLARI (Genel Denemeler)
-  const enrichedManualMocks = useMemo(() => {
-    return (mockExams || [])
-      .map(exam => {
-        const student = (users || []).find(u => String(u.id) === String(exam.studentId) || String(u.studentId) === String(exam.studentId));
-        const studentName = student?.name || exam.studentName || 'Öğrenci';
-        const title = exam.title || exam.examName || 'Deneme Sınavı';
-
-        const isPending = exam.approvalStatus === 'pending' || (exam.createdBy === 'student' && exam.approvalStatus !== 'approved' && exam.approvalStatus !== 'rejected');
-        const isApproved = exam.approvalStatus === 'approved' || exam.isApproved === true || (!exam.approvalStatus && exam.createdBy !== 'student');
-        const isRejected = exam.approvalStatus === 'rejected';
-
-        // Calculate total questions, D, Y, B, Net from subjects
-        let totalD = 0, totalY = 0, totalB = 0, totalNet = Number(exam.totalNet) || 0;
-        const scoreEntries = Object.entries(exam.scores || {});
-        if (scoreEntries.length > 0) {
-          totalD = scoreEntries.reduce((acc, [, sc]) => acc + (Number(sc?.d) || 0), 0);
-          totalY = scoreEntries.reduce((acc, [, sc]) => acc + (Number(sc?.y) || 0), 0);
-          totalB = scoreEntries.reduce((acc, [, sc]) => acc + (Number(sc?.b) || 0), 0);
-          if (!exam.totalNet) {
-            totalNet = scoreEntries.reduce((acc, [, sc]) => acc + (Number(sc?.net) || 0), 0);
-          }
-        }
-        const totalQ = totalD + totalY + totalB || 90;
-
-        return {
-          ...exam,
-          itemType: 'mock',
-          studentName,
-          studentGrade: student?.grade,
-          testTitle: title,
-          subject: 'Genel Deneme',
-          totalQuestions: totalQ,
-          correctCount: totalD,
-          wrongCount: totalY,
-          emptyCount: totalB,
-          totalNet: parseFloat(totalNet.toFixed(2)),
-          isPending,
-          isApproved,
-          isRejected,
-          dateObj: new Date(exam.date || exam.createdAt || 0)
-        };
-      })
-      .filter(exam => {
-        if (!isAdmin) {
-          if (!teacherId) return false;
-          const sId = String(exam.studentId);
-          const matchedStudent = (users || []).find(u => String(u.id) === sId || String(u.studentId) === sId);
-          const teacherObj = (users || []).find(u => String(u.id) === String(teacherId));
-          if (matchedStudent?.teacherId && String(matchedStudent.teacherId) === String(teacherId)) return true;
-          if (teacherObj?.studentIds && teacherObj.studentIds.includes(sId)) return true;
-          return false;
-        }
-        return true;
-      })
-      .sort((a, b) => b.dateObj - a.dateObj);
-  }, [mockExams, users, isAdmin, teacherId]);
-
-  // Pending counts
-  const pendingManualTests = useMemo(() => enrichedManualTests.filter(t => t.isPending), [enrichedManualTests]);
-  const pendingManualMocks = useMemo(() => enrichedManualMocks.filter(m => m.isPending), [enrichedManualMocks]);
-
-  const totalPendingCount = pendingManualTests.length + pendingManualMocks.length;
-  const totalApprovedCount = enrichedManualTests.filter(t => t.isApproved).length + enrichedManualMocks.filter(m => m.isApproved).length;
-
-  // Filtered Display List
-  const displayedList = useMemo(() => {
-    let list = [];
-
-    if (activeMainTab === 'manual_tests') {
-      if (statusFilter === 'pending') list = enrichedManualTests.filter(t => t.isPending);
-      else if (statusFilter === 'approved') list = enrichedManualTests.filter(t => t.isApproved);
-      else if (statusFilter === 'rejected') list = enrichedManualTests.filter(t => t.isRejected);
-      else list = enrichedManualTests;
-    } else if (activeMainTab === 'manual_mocks') {
-      if (statusFilter === 'pending') list = enrichedManualMocks.filter(m => m.isPending);
-      else if (statusFilter === 'approved') list = enrichedManualMocks.filter(m => m.isApproved);
-      else if (statusFilter === 'rejected') list = enrichedManualMocks.filter(m => m.isRejected);
-      else list = enrichedManualMocks;
-    } else if (activeMainTab === 'history') {
-      const allApprovedOrRejected = [
-        ...enrichedManualTests.filter(t => t.isApproved || t.isRejected),
-        ...enrichedManualMocks.filter(m => m.isApproved || m.isRejected)
-      ].sort((a, b) => b.dateObj - a.dateObj);
-      list = allApprovedOrRejected;
-    }
-
-    return list.filter(item => {
-      const sName = String(item.studentName || '').toLowerCase();
-      const tTitle = String(item.testTitle || item.title || '').toLowerCase();
-      const bTitle = String(item.bookTitle || '').toLowerCase();
-      const query = search.toLowerCase().trim();
-      const matchesSearch = !query || sName.includes(query) || tTitle.includes(query) || bTitle.includes(query);
-
-      const matchesSubject = subjectFilter === 'all' || (item.subject && item.subject === subjectFilter) || tTitle.includes(subjectFilter.toLowerCase());
-      const matchesStudent = studentFilter === 'all' || String(item.studentId) === String(studentFilter);
-
-      return matchesSearch && matchesSubject && matchesStudent;
-    });
-  }, [activeMainTab, statusFilter, enrichedManualTests, enrichedManualMocks, search, subjectFilter, studentFilter]);
-
-  // Action handlers
-  const handleApproveItem = async (item) => {
-    if (!item?.id) return;
-    setProcessingId(item.id);
-    try {
-      if (item.itemType === 'mock') {
-        if (typeof approveMockExam === 'function') {
-          await approveMockExam(item.id);
-        } else {
-          await updateMockExam(item.id, { approvalStatus: 'approved', approvedAt: new Date().toISOString() });
-        }
-      } else {
-        await approveSubmission(item.id, currentUser);
-      }
-    } catch (e) {
-      console.error(e);
-      alert('Onaylama sırasında hata oluştu: ' + e.message);
-    } finally {
-      setProcessingId(null);
-    }
-  };
-
-  const handleRejectItem = async (item) => {
-    if (!item?.id) return;
-    const reason = window.prompt('Reddetme nedeni belirtmek ister misiniz? (Opsiyonel)', 'Öğretmen tarafından onaylanmadı');
-    if (reason === null) return;
-    setProcessingId(item.id);
-    try {
-      if (item.itemType === 'mock') {
-        if (typeof rejectMockExam === 'function') {
-          await rejectMockExam(item.id, reason);
-        } else {
-          await updateMockExam(item.id, { approvalStatus: 'rejected', rejectedReason: reason, rejectedAt: new Date().toISOString() });
-        }
-      } else {
-        await rejectSubmission(item.id, reason, currentUser);
-      }
-    } catch (e) {
-      console.error(e);
-      alert('Reddetme sırasında hata oluştu: ' + e.message);
-    } finally {
-      setProcessingId(null);
-    }
-  };
-
-  const handleDeleteItem = async (item) => {
-    if (!item?.id) return;
-    if (!window.confirm(`"${item.testTitle || 'Bu kaydı'}" tamamen silmek istediğinize emin misiniz?`)) return;
-    setProcessingId(item.id);
-    try {
-      if (item.itemType === 'mock') {
-        await deleteMockExam(item.id);
-      } else {
-        await deleteSubmission(item.id);
-      }
-    } catch (e) {
-      console.error(e);
-      alert('Silme sırasında hata oluştu: ' + e.message);
-    } finally {
-      setProcessingId(null);
-    }
-  };
-
-  const handleBatchApproveTests = async () => {
-    if (pendingManualTests.length === 0) return;
-    if (!window.confirm(`Onay bekleyen ${pendingManualTests.length} adet manuel test sonucunun tümünü topluca onaylamak istiyor musunuz?`)) return;
-    setIsBatchApproving(true);
-    try {
-      for (const sub of pendingManualTests) {
-        await approveSubmission(sub.id, currentUser);
-      }
-    } catch (e) {
-      console.error(e);
-      alert('Toplu onaylama sırasında hata oluştu: ' + e.message);
-    } finally {
-      setIsBatchApproving(false);
-    }
-  };
-
-  const handleBatchApproveMocks = async () => {
-    if (pendingManualMocks.length === 0) return;
-    if (!window.confirm(`Onay bekleyen ${pendingManualMocks.length} adet deneme sınavı sonucunun tümünü onaylamak istiyor musunuz?`)) return;
-    setIsBatchApproving(true);
-    try {
-      for (const mock of pendingManualMocks) {
-        if (typeof approveMockExam === 'function') {
-          await approveMockExam(mock.id);
-        } else {
-          await updateMockExam(mock.id, { approvalStatus: 'approved', approvedAt: new Date().toISOString() });
-        }
-      }
-    } catch (e) {
-      console.error(e);
-      alert('Toplu onaylama sırasında hata oluştu: ' + e.message);
-    } finally {
-      setIsBatchApproving(false);
-    }
-  };
+  const statusPills = [
+    {
+      id: 'pending',
+      label: '⏳ Onay Bekleyenler',
+      count:
+        a.activeMainTab === 'manual_tests'
+          ? a.pendingManualTests.length
+          : a.pendingManualMocks.length,
+    },
+    {
+      id: 'approved',
+      label: '✓ Onaylananlar',
+      count:
+        a.activeMainTab === 'manual_tests'
+          ? a.enrichedManualTests.filter((t) => t.isApproved).length
+          : a.enrichedManualMocks.filter((m) => m.isApproved).length,
+    },
+    {
+      id: 'rejected',
+      label: '❌ Reddedilenler',
+      count:
+        a.activeMainTab === 'manual_tests'
+          ? a.enrichedManualTests.filter((t) => t.isRejected).length
+          : a.enrichedManualMocks.filter((m) => m.isRejected).length,
+    },
+    {
+      id: 'all',
+      label: 'Tümü',
+      count:
+        a.activeMainTab === 'manual_tests'
+          ? a.enrichedManualTests.length
+          : a.enrichedManualMocks.length,
+    },
+  ];
 
   return (
-    <div style={{ maxWidth: 1280, margin: '0 auto', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      
-      {/* ═══ MODAL OVERLAY (MANUAL TEST) ═══ */}
-      {manualModalData.isOpen && (
+    <PageShell maxWidth="max-w-7xl">
+      {a.manualModalData.isOpen && (
         <ManualTestModal
-          isOpen={manualModalData.isOpen}
-          initialData={manualModalData.data}
-          onClose={() => setManualModalData({ isOpen: false, data: null })}
-          onSaved={() => setManualModalData({ isOpen: false, data: null })}
+          isOpen={a.manualModalData.isOpen}
+          initialData={a.manualModalData.data}
+          onClose={() => a.setManualModalData({ isOpen: false, data: null })}
+          onSaved={() => a.setManualModalData({ isOpen: false, data: null })}
         />
       )}
 
-      {/* ═══ HEADER ═══ */}
-      <header style={{
-        background: 'var(--color-surface)',
-        border: '1.5px solid var(--color-border)',
-        borderRadius: '1.5rem',
-        padding: '1.5rem 1.75rem',
-        boxShadow: '0 8px 30px -4px rgba(0,0,0,0.04)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '1.25rem'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <div style={{
-            width: 52,
-            height: 52,
-            borderRadius: '1.1rem',
-            background: 'linear-gradient(135deg, #7c3aed, #a855f7)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'white',
-            boxShadow: '0 8px 20px -2px rgba(124, 58, 237, 0.4)'
-          }}>
-            <ShieldCheck size={26} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 900, color: 'var(--color-text)', letterSpacing: '-0.02em' }}>
-                Onay Merkezi
-              </h1>
-              <span style={{
-                background: 'rgba(124, 58, 237, 0.15)',
-                color: '#a855f7',
-                fontSize: '0.72rem',
-                fontWeight: 900,
-                padding: '0.2rem 0.65rem',
-                borderRadius: 99,
-                border: '1px solid rgba(168, 85, 247, 0.35)'
-              }}>
-                {isAdmin ? 'Yönetici Onayı' : 'Öğretmen Onay Portalı'}
-              </span>
-            </div>
-            <p style={{ margin: '0.25rem 0 0', fontSize: '0.8rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>
-              Öğrencilerinizin girdiği manuel test ve manuel deneme sınavı sonuçlarını onaylayın
-            </p>
-          </div>
-        </div>
-
-        {/* Stats & Actions */}
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <div style={{
-            background: pendingManualTests.length > 0 ? 'rgba(124, 58, 237, 0.12)' : 'var(--color-surface-hover)',
-            border: pendingManualTests.length > 0 ? '1.5px solid rgba(168, 85, 247, 0.35)' : '1px solid var(--color-border)',
-            borderRadius: '0.85rem',
-            padding: '0.5rem 0.9rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem'
-          }}>
-            <div style={{ width: 9, height: 9, borderRadius: '50%', background: pendingManualTests.length > 0 ? '#a855f7' : '#10b981' }} />
-            <span style={{ fontSize: '0.78rem', fontWeight: 900, color: pendingManualTests.length > 0 ? '#a855f7' : 'var(--color-text)' }}>
-              {pendingManualTests.length} Manuel Test Bekliyor
-            </span>
-          </div>
-
-          <div style={{
-            background: pendingManualMocks.length > 0 ? 'rgba(245, 158, 11, 0.12)' : 'var(--color-surface-hover)',
-            border: pendingManualMocks.length > 0 ? '1.5px solid rgba(245, 158, 11, 0.35)' : '1px solid var(--color-border)',
-            borderRadius: '0.85rem',
-            padding: '0.5rem 0.9rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem'
-          }}>
-            <div style={{ width: 9, height: 9, borderRadius: '50%', background: pendingManualMocks.length > 0 ? '#fbbf24' : '#10b981' }} />
-            <span style={{ fontSize: '0.78rem', fontWeight: 900, color: pendingManualMocks.length > 0 ? '#fbbf24' : 'var(--color-text)' }}>
-              {pendingManualMocks.length} Manuel Deneme Bekliyor
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setManualModalData({ isOpen: true, data: null })}
-            style={{
-              padding: '0.55rem 1rem',
-              borderRadius: '0.85rem',
-              border: 'none',
-              background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-              color: 'white',
-              fontWeight: 800,
-              fontSize: '0.82rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              boxShadow: '0 4px 12px rgba(99, 102, 241, 0.35)'
-            }}
-          >
-            <Plus size={15} /> Manuel Test Ekle
-          </button>
-
-          <button
-            type="button"
-            onClick={() => refreshSubmissions && refreshSubmissions(true)}
-            disabled={isSyncing}
-            title="Yenile & Senkronize Et"
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: '0.85rem',
-              border: '1.5px solid var(--color-border)',
-              background: 'var(--color-surface-hover)',
-              color: 'var(--color-text-muted)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer'
-            }}
-          >
-            <RefreshCw size={15} className={isSyncing ? 'animate-spin' : ''} />
-          </button>
-        </div>
-      </header>
-
-      {/* ═══ SADECE MANUEL TEST VE MANUEL DENEME SEKMELERİ ═══ */}
-      <div style={{
-        background: 'var(--color-surface)',
-        border: '1.5px solid var(--color-border)',
-        borderRadius: '1.25rem',
-        padding: '0.85rem 1.25rem',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '0.85rem',
-        boxShadow: '0 4px 16px -2px rgba(0,0,0,0.03)'
-      }}>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          {/* TAB 1: MANUEL TESTLER */}
-          <button
-            type="button"
-            onClick={() => setActiveMainTab('manual_tests')}
-            style={{
-              padding: '0.55rem 1.1rem',
-              borderRadius: '0.75rem',
-              border: 'none',
-              background: activeMainTab === 'manual_tests' ? 'linear-gradient(135deg, #7c3aed, #9333ea)' : 'var(--color-surface-hover)',
-              color: activeMainTab === 'manual_tests' ? '#ffffff' : (pendingManualTests.length > 0 ? '#a855f7' : 'var(--color-text-muted)'),
-              fontWeight: 900,
-              fontSize: '0.84rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              boxShadow: activeMainTab === 'manual_tests' ? '0 4px 12px rgba(124,58,237,0.25)' : 'none'
-            }}
-          >
-            <BookOpen size={16} /> 📝 Manuel Test Onayları ({pendingManualTests.length})
-          </button>
-
-          {/* TAB 2: MANUEL DENEME SINAVLARI */}
-          <button
-            type="button"
-            onClick={() => setActiveMainTab('manual_mocks')}
-            style={{
-              padding: '0.55rem 1.1rem',
-              borderRadius: '0.75rem',
-              border: 'none',
-              background: activeMainTab === 'manual_mocks' ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'var(--color-surface-hover)',
-              color: activeMainTab === 'manual_mocks' ? '#ffffff' : (pendingManualMocks.length > 0 ? '#f59e0b' : 'var(--color-text-muted)'),
-              fontWeight: 900,
-              fontSize: '0.84rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              boxShadow: activeMainTab === 'manual_mocks' ? '0 4px 12px rgba(245,158,11,0.25)' : 'none'
-            }}
-          >
-            <BarChart3 size={16} /> 📊 Manuel Deneme Onayları ({pendingManualMocks.length})
-          </button>
-
-          {/* TAB 3: ONAY GEÇMİŞİ */}
-          <button
-            type="button"
-            onClick={() => setActiveMainTab('history')}
-            style={{
-              padding: '0.55rem 1.1rem',
-              borderRadius: '0.75rem',
-              border: 'none',
-              background: activeMainTab === 'history' ? 'linear-gradient(135deg, #10b981, #059669)' : 'var(--color-surface-hover)',
-              color: activeMainTab === 'history' ? '#ffffff' : 'var(--color-text-muted)',
-              fontWeight: 900,
-              fontSize: '0.84rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              boxShadow: activeMainTab === 'history' ? '0 4px 12px rgba(16,185,129,0.25)' : 'none'
-            }}
-          >
-            <CheckCircle2 size={16} /> 📋 Onay Geçmişi ({totalApprovedCount})
-          </button>
-        </div>
-
-        {/* Search & Filters */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', flex: '1 1 320px', justifyContent: 'flex-end' }}>
-          <div style={{ position: 'relative', flex: '1 1 180px' }}>
-            <Search size={14} color="var(--color-text-muted)" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)' }} />
-            <input
-              type="text"
-              placeholder="Öğrenci, kitap veya deneme ara..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '0.5rem 0.85rem 0.5rem 2rem',
-                borderRadius: '0.65rem',
-                background: 'var(--color-surface-hover)',
-                border: '1.5px solid var(--color-border-input)',
-                color: 'var(--color-text)',
-                fontSize: '0.8rem',
-                outline: 'none',
-                boxSizing: 'border-box'
-              }}
-            />
-          </div>
-
-          {activeMainTab === 'manual_tests' && (
-            <select
-              value={subjectFilter}
-              onChange={e => setSubjectFilter(e.target.value)}
-              style={{
-                padding: '0.5rem 0.75rem',
-                borderRadius: '0.65rem',
-                background: 'var(--color-surface-hover)',
-                border: '1.5px solid var(--color-border-input)',
-                color: 'var(--color-text)',
-                fontSize: '0.8rem',
-                fontWeight: 700,
-                outline: 'none',
-                cursor: 'pointer'
-              }}
+      <PageHeader
+        title="Onay Merkezi"
+        subtitle="Öğrencilerinizin girdiği manuel test ve manuel deneme sınavı sonuçlarını inceleyip onaylayın"
+        icon="🛡️"
+        iconGradient="from-violet-600 via-purple-600 to-fuchsia-600"
+        backTo={a.isAdmin ? '/admin' : '/teacher'}
+        backLabel={a.isAdmin ? 'Yönetim Paneli' : 'Öğretmen Paneli'}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => a.setManualModalData({ isOpen: true, data: null })}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs sm:text-sm font-black shadow-md shadow-indigo-500/25 hover:opacity-95 cursor-pointer"
             >
-              <option value="all">Tüm Dersler</option>
-              {Object.keys(subjectThemes).map((s, idx) => (
-                <option key={`${s}_${idx}`} value={s}>{s}</option>
-              ))}
-            </select>
-          )}
+              <Plus size={15} /> Manuel Test Ekle
+            </button>
+            <button
+              type="button"
+              onClick={() => a.refreshSubmissions && a.refreshSubmissions(true)}
+              disabled={a.isSyncing}
+              title="Yenile & Senkronize Et"
+              className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center hover:border-indigo-400 cursor-pointer"
+            >
+              <RefreshCw size={15} className={a.isSyncing ? 'animate-spin' : ''} />
+            </button>
+          </div>
+        }
+      />
 
-          <select
-            value={studentFilter}
-            onChange={e => setStudentFilter(e.target.value)}
-            style={{
-              padding: '0.5rem 0.75rem',
-              borderRadius: '0.65rem',
-              background: 'var(--color-surface-hover)',
-              border: '1.5px solid var(--color-border-input)',
-              color: 'var(--color-text)',
-              fontSize: '0.8rem',
-              fontWeight: 700,
-              outline: 'none',
-              cursor: 'pointer'
-            }}
-          >
-            <option value="all">Tüm Öğrenciler</option>
-            {studentUsers.map(u => (
-              <option key={u.id} value={u.id}>{u.name}</option>
-            ))}
-          </select>
-        </div>
+      {/* 4 KPI StatCards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+        <StatCard
+          label="Bekleyen Manuel Test"
+          value={a.pendingManualTests.length}
+          icon="📝"
+          tone="violet"
+        />
+        <StatCard
+          label="Bekleyen Deneme"
+          value={a.pendingManualMocks.length}
+          icon="📊"
+          tone="amber"
+        />
+        <StatCard
+          label="Toplam Onaylanan"
+          value={a.totalApprovedCount}
+          icon="✅"
+          tone="emerald"
+        />
+        <StatCard
+          label="Toplam Kayıt"
+          value={a.enrichedManualTests.length + a.enrichedManualMocks.length}
+          icon="🗂️"
+          tone="sky"
+        />
       </div>
 
-      {/* ═══ SUB-FILTERS & BATCH APPROVE PILLS ═══ */}
-      {activeMainTab !== 'history' && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-            {[
-              {
-                id: 'pending',
-                label: '⏳ Onay Bekleyenler',
-                count: activeMainTab === 'manual_tests' ? pendingManualTests.length : pendingManualMocks.length,
-                color: activeMainTab === 'manual_tests' ? '#a855f7' : '#f59e0b'
-              },
-              {
-                id: 'approved',
-                label: '✓ Onaylananlar',
-                count: activeMainTab === 'manual_tests' ? enrichedManualTests.filter(t => t.isApproved).length : enrichedManualMocks.filter(m => m.isApproved).length,
-                color: '#10b981'
-              },
-              {
-                id: 'rejected',
-                label: '❌ Reddedilenler',
-                count: activeMainTab === 'manual_tests' ? enrichedManualTests.filter(t => t.isRejected).length : enrichedManualMocks.filter(m => m.isRejected).length,
-                color: '#ef4444'
-              },
-              {
-                id: 'all',
-                label: 'Tümü',
-                count: activeMainTab === 'manual_tests' ? enrichedManualTests.length : enrichedManualMocks.length,
-                color: '#6366f1'
-              }
-            ].map(pill => (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => setStatusFilter(pill.id)}
-                style={{
-                  padding: '0.4rem 0.85rem',
-                  borderRadius: '0.65rem',
-                  fontSize: '0.76rem',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  border: statusFilter === pill.id ? `1.5px solid ${pill.color}` : '1px solid var(--color-border)',
-                  background: statusFilter === pill.id ? (isDark ? 'rgba(255,255,255,0.08)' : '#f8fafc') : 'transparent',
-                  color: statusFilter === pill.id ? pill.color : 'var(--color-text-muted)',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                {pill.label} ({pill.count})
-              </button>
-            ))}
+      {/* Main Tabs & Filter Toolbar */}
+      <div className="rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900/90 p-3.5 sm:p-4 shadow-sm mb-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => a.setActiveMainTab('manual_tests')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                a.activeMainTab === 'manual_tests'
+                  ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-md shadow-violet-500/20'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <BookOpen size={15} /> Manuel Test Onayları ({a.pendingManualTests.length})
+            </button>
+
+            <button
+              type="button"
+              onClick={() => a.setActiveMainTab('manual_mocks')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                a.activeMainTab === 'manual_mocks'
+                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/20'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <BarChart3 size={15} /> Manuel Deneme Onayları ({a.pendingManualMocks.length})
+            </button>
+
+            <button
+              type="button"
+              onClick={() => a.setActiveMainTab('history')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                a.activeMainTab === 'history'
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/20'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <CheckCircle2 size={15} /> Onay Geçmişi ({a.totalApprovedCount})
+            </button>
           </div>
 
-          {/* Toplu Onayla Butonları */}
-          {activeMainTab === 'manual_tests' && pendingManualTests.length > 0 && statusFilter === 'pending' && (
-            <button
-              type="button"
-              onClick={handleBatchApproveTests}
-              disabled={isBatchApproving}
-              style={{
-                padding: '0.45rem 0.95rem',
-                borderRadius: '0.65rem',
-                border: 'none',
-                background: 'linear-gradient(135deg, #10b981, #059669)',
-                color: 'white',
-                fontWeight: 900,
-                fontSize: '0.78rem',
-                cursor: isBatchApproving ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-                boxShadow: '0 4px 12px rgba(16,185,129,0.3)'
-              }}
-            >
-              <CheckCheck size={15} />
-              {isBatchApproving ? 'Onaylanıyor...' : `⚡ Tüm Testleri Onayla (${pendingManualTests.length})`}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
+            <div className="relative min-w-[200px] flex-1 sm:flex-initial">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Öğrenci, kitap veya deneme ara..."
+                value={a.search}
+                onChange={(e) => a.setSearch(e.target.value)}
+                className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+              />
+            </div>
 
-          {activeMainTab === 'manual_mocks' && pendingManualMocks.length > 0 && statusFilter === 'pending' && (
-            <button
-              type="button"
-              onClick={handleBatchApproveMocks}
-              disabled={isBatchApproving}
-              style={{
-                padding: '0.45rem 0.95rem',
-                borderRadius: '0.65rem',
-                border: 'none',
-                background: 'linear-gradient(135deg, #f59e0b, #d97706)',
-                color: 'white',
-                fontWeight: 900,
-                fontSize: '0.78rem',
-                cursor: isBatchApproving ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-                boxShadow: '0 4px 12px rgba(245,158,11,0.3)'
-              }}
+            {a.activeMainTab === 'manual_tests' && (
+              <select
+                value={a.subjectFilter}
+                onChange={(e) => a.setSubjectFilter(e.target.value)}
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                <option value="all">Tüm Dersler</option>
+                {Object.keys(APPROVAL_SUBJECT_THEMES).map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <select
+              value={a.studentFilter}
+              onChange={(e) => a.setStudentFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-200 cursor-pointer"
             >
-              <CheckCheck size={15} />
-              {isBatchApproving ? 'Onaylanıyor...' : `⚡ Tüm Denemeleri Onayla (${pendingManualMocks.length})`}
-            </button>
-          )}
+              <option value="all">Tüm Öğrenciler</option>
+              {a.studentUsers.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-      )}
 
-      {/* ═══ CONTENT GRID / EMPTY STATE ═══ */}
-      {displayedList.length === 0 ? (
-        <div style={{
-          background: 'var(--color-surface)',
-          borderRadius: '1.5rem',
-          padding: '4rem 1.5rem',
-          textAlign: 'center',
-          border: '1.5px solid var(--color-border)',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: '0.85rem'
-        }}>
-          <Sparkles size={46} style={{ opacity: 0.35, color: '#7c3aed' }} />
-          <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 900, color: 'var(--color-text)' }}>
-            {activeMainTab === 'manual_tests'
-              ? (statusFilter === 'pending' ? 'Onay Bekleyen Manuel Test Bulunmuyor' : 'Filtreye Uygun Manuel Test Bulunamadı')
-              : activeMainTab === 'manual_mocks'
-              ? (statusFilter === 'pending' ? 'Onay Bekleyen Manuel Deneme Sınavı Bulunmuyor' : 'Filtreye Uygun Deneme Bulunamadı')
-              : 'Onay Geçmişinde Kayıt Bulunamadı'}
-          </h3>
-          <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.84rem', maxWidth: 460 }}>
-            {statusFilter === 'pending'
+        {/* Sub-filters & Batch approve */}
+        {a.activeMainTab !== 'history' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex flex-wrap gap-1.5">
+              {statusPills.map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => a.setStatusFilter(pill.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-all cursor-pointer ${
+                    a.statusFilter === pill.id
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                      : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  {pill.label} ({pill.count})
+                </button>
+              ))}
+            </div>
+
+            {a.activeMainTab === 'manual_tests' &&
+              a.pendingManualTests.length > 0 &&
+              a.statusFilter === 'pending' && (
+                <button
+                  type="button"
+                  onClick={a.handleBatchApproveTests}
+                  disabled={a.isBatchApproving}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-black shadow-md shadow-emerald-500/20 cursor-pointer disabled:opacity-50"
+                >
+                  <CheckCheck size={15} />
+                  {a.isBatchApproving
+                    ? 'Onaylanıyor...'
+                    : `Tüm Testleri Onayla (${a.pendingManualTests.length})`}
+                </button>
+              )}
+
+            {a.activeMainTab === 'manual_mocks' &&
+              a.pendingManualMocks.length > 0 &&
+              a.statusFilter === 'pending' && (
+                <button
+                  type="button"
+                  onClick={a.handleBatchApproveMocks}
+                  disabled={a.isBatchApproving}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-black shadow-md shadow-amber-500/20 cursor-pointer disabled:opacity-50"
+                >
+                  <CheckCheck size={15} />
+                  {a.isBatchApproving
+                    ? 'Onaylanıyor...'
+                    : `Tüm Denemeleri Onayla (${a.pendingManualMocks.length})`}
+                </button>
+              )}
+          </div>
+        )}
+      </div>
+
+      {/* Content Grid */}
+      {a.displayedList.length === 0 ? (
+        <EmptyState
+          icon="✨"
+          title={
+            a.activeMainTab === 'manual_tests'
+              ? a.statusFilter === 'pending'
+                ? 'Onay Bekleyen Manuel Test Bulunmuyor'
+                : 'Filtreye Uygun Manuel Test Bulunamadı'
+              : a.activeMainTab === 'manual_mocks'
+              ? a.statusFilter === 'pending'
+                ? 'Onay Bekleyen Manuel Deneme Bulunmuyor'
+                : 'Filtreye Uygun Deneme Bulunamadı'
+              : 'Onay Geçmişinde Kayıt Bulunamadı'
+          }
+          description={
+            a.statusFilter === 'pending'
               ? 'Tebrikler! İncelenmeyi bekleyen hiçbir sonuç bulunmuyor.'
-              : 'Arama ve filtre kriterlerinize uygun kayıt bulunamadı.'}
-          </p>
-        </div>
+              : 'Arama ve filtre kriterlerinize uygun kayıt bulunamadı.'
+          }
+        />
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '1.15rem' }}>
-          {displayedList.map(item => {
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {a.displayedList.map((item) => {
             const isMock = item.itemType === 'mock';
-            const isPending = item.isPending;
-            const isApproved = item.isApproved;
-            const isRejected = item.isRejected;
-
-            const dateStr = item.dateObj && !isNaN(item.dateObj.getTime())
-              ? item.dateObj.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })
-              : 'Belirtilmedi';
-
-            const subConf = subjectThemes[item.subject] || subjectThemes['Genel Testler'];
-            const isBusy = processingId === item.id;
+            const dateStr =
+              item.dateObj && !Number.isNaN(item.dateObj.getTime())
+                ? item.dateObj.toLocaleDateString('tr-TR', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })
+                : 'Belirtilmedi';
+            const subConf =
+              APPROVAL_SUBJECT_THEMES[item.subject] || APPROVAL_SUBJECT_THEMES['Genel Testler'];
+            const isBusy = a.processingId === item.id;
 
             return (
               <div
                 key={item.id}
-                style={{
-                  background: 'var(--color-surface)',
-                  border: isPending
-                    ? (isMock ? '1.5px solid #f59e0b' : '1.5px solid #a855f7')
-                    : '1.5px solid var(--color-border)',
-                  borderRadius: '1.25rem',
-                  padding: '1.25rem',
-                  boxShadow: '0 4px 16px -2px rgba(0,0,0,0.03)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  gap: '0.85rem',
-                  position: 'relative',
-                  overflow: 'hidden',
-                  opacity: isBusy ? 0.6 : 1,
-                  transition: 'transform 0.15s ease, border-color 0.15s ease'
-                }}
+                className={`relative overflow-hidden rounded-2xl border bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-3 transition-opacity ${
+                  item.isPending
+                    ? isMock
+                      ? 'border-amber-400/70'
+                      : 'border-violet-400/70'
+                    : 'border-slate-200 dark:border-slate-700'
+                } ${isBusy ? 'opacity-60' : ''}`}
               >
-                {/* Top Accent Stripe */}
-                {isPending && (
-                  <div style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: 4,
-                    background: isMock
-                      ? 'linear-gradient(90deg, #f59e0b, #fbbf24)'
-                      : 'linear-gradient(90deg, #7c3aed, #c084fc)'
-                  }} />
+                {item.isPending && (
+                  <div
+                    className={`absolute top-0 inset-x-0 h-1 bg-gradient-to-r ${
+                      isMock ? 'from-amber-400 to-orange-500' : 'from-violet-500 to-fuchsia-500'
+                    }`}
+                  />
                 )}
 
-                <div>
-                  {/* Student & Status Row */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <div style={{
-                        width: 38,
-                        height: 38,
-                        borderRadius: '50%',
-                        background: isMock ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'linear-gradient(135deg, #6366f1, #4f46e5)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'white',
-                        fontWeight: 900,
-                        fontSize: '0.9rem',
-                        boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-                      }}>
+                <div className="space-y-3">
+                  {/* Student & Status */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-9 h-9 rounded-full flex items-center justify-center text-white text-sm font-black shrink-0 ${
+                          isMock
+                            ? 'bg-gradient-to-br from-amber-500 to-orange-600'
+                            : 'bg-gradient-to-br from-indigo-500 to-violet-600'
+                        }`}
+                      >
                         {item.studentName?.charAt(0) || 'Ö'}
-                      </div>
-                      <div>
-                        <div style={{ fontWeight: 900, fontSize: '0.92rem', color: 'var(--color-text)' }}>
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-sm font-black text-slate-800 dark:text-slate-100 truncate">
                           {item.studentName || 'Öğrenci'}
                         </div>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                          <Calendar size={11} /> {dateStr}
-                          {item.studentGrade && <span style={{ opacity: 0.8 }}>• {item.studentGrade}. Sınıf</span>}
+                        <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-400">
+                          <Calendar size={11} />
+                          <span>{dateStr}</span>
+                          {item.studentGrade && <span>• {item.studentGrade}. Sınıf</span>}
                         </div>
                       </div>
                     </div>
 
-                    {/* Status Badge */}
-                    {isPending ? (
-                      <span style={{
-                        background: isMock ? 'rgba(245, 158, 11, 0.15)' : 'rgba(124, 58, 237, 0.15)',
-                        color: isMock ? '#fbbf24' : '#c084fc',
-                        border: isMock ? '1px solid rgba(245, 158, 11, 0.35)' : '1px solid rgba(168, 85, 247, 0.35)',
-                        padding: '0.2rem 0.65rem',
-                        borderRadius: 99,
-                        fontWeight: 900,
-                        fontSize: '0.68rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 3
-                      }}>
-                        ⏳ Onay Bekliyor
+                    {item.isPending ? (
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-black border shrink-0 ${
+                          isMock
+                            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/30'
+                            : 'bg-violet-500/15 text-violet-600 dark:text-violet-300 border-violet-500/30'
+                        }`}
+                      >
+                        ⏳ Bekliyor
                       </span>
-                    ) : isRejected ? (
-                      <span style={{
-                        background: 'rgba(239, 68, 68, 0.15)',
-                        color: '#ef4444',
-                        border: '1px solid rgba(239, 68, 68, 0.35)',
-                        padding: '0.2rem 0.65rem',
-                        borderRadius: 99,
-                        fontWeight: 900,
-                        fontSize: '0.68rem'
-                      }}>
+                    ) : item.isRejected ? (
+                      <span className="px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-[11px] font-black shrink-0">
                         ❌ Reddedildi
                       </span>
                     ) : (
-                      <span style={{
-                        background: 'rgba(16, 185, 129, 0.15)',
-                        color: '#10b981',
-                        border: '1px solid rgba(16, 185, 129, 0.35)',
-                        padding: '0.2rem 0.65rem',
-                        borderRadius: 99,
-                        fontWeight: 900,
-                        fontSize: '0.68rem'
-                      }}>
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[11px] font-black shrink-0">
                         ✓ Onaylandı
                       </span>
                     )}
                   </div>
 
-                  {/* Title */}
-                  <div style={{ fontWeight: 800, fontSize: '0.98rem', color: 'var(--color-text)', lineHeight: 1.35, marginBottom: '0.35rem' }}>
-                    {item.testTitle || (isMock ? 'Genel Deneme Sınavı' : 'Manuel Test')}
+                  {/* Title & Book */}
+                  <div>
+                    <h4 className="font-black text-sm text-slate-900 dark:text-slate-50 leading-snug">
+                      {item.testTitle || (isMock ? 'Genel Deneme Sınavı' : 'Manuel Test')}
+                    </h4>
+                    {item.bookTitle && (
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 mt-1">
+                        <BookOpen size={12} className="text-indigo-500 shrink-0" />
+                        <span className="truncate">{item.bookTitle}</span>
+                        {item.unitTopic && <span className="truncate">• 📌 {item.unitTopic}</span>}
+                      </div>
+                    )}
                   </div>
 
-                  {/* Book & Topic details (if test) */}
-                  {item.bookTitle && (
-                    <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', fontWeight: 700, marginBottom: '0.45rem', display: 'flex', alignItems: 'center', gap: 5 }}>
-                      <BookOpen size={13} color="#818cf8" />
-                      <span>{item.bookTitle}</span>
-                      {item.unitTopic && <span style={{ opacity: 0.8 }}>• 📌 {item.unitTopic}</span>}
-                    </div>
-                  )}
-
-                  {/* Badges / Type Tags */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.65rem' }}>
+                  {/* Badges */}
+                  <div className="flex flex-wrap gap-1.5">
                     {isMock ? (
-                      <span style={{ background: 'rgba(245, 158, 11, 0.12)', color: '#f59e0b', padding: '0.15rem 0.5rem', borderRadius: '0.45rem', fontSize: '0.7rem', fontWeight: 800, border: '1px solid rgba(245, 158, 11, 0.3)' }}>
-                        📊 Genel Deneme Sınavı
+                      <span className="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30 text-[11px] font-extrabold">
+                        📊 Genel Deneme
                       </span>
                     ) : (
                       <>
-                        <span style={{ background: 'var(--color-surface-hover)', color: 'var(--color-text-muted)', padding: '0.15rem 0.5rem', borderRadius: '0.45rem', fontSize: '0.7rem', fontWeight: 700, border: '1px solid var(--color-border)' }}>
+                        <span className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold">
                           📝 {item.totalQuestions} Soru
                         </span>
-                        <span style={{ background: subConf.bg, color: subConf.color, padding: '0.15rem 0.5rem', borderRadius: '0.45rem', fontSize: '0.7rem', fontWeight: 800, border: `1px solid ${subConf.border}` }}>
+                        <span
+                          className={`px-2 py-0.5 rounded-lg border text-[11px] font-extrabold ${subConf.badgeCls}`}
+                        >
                           {subConf.icon} {item.subject}
-                        </span>
-                        <span style={{ background: 'rgba(124, 58, 237, 0.12)', color: '#a855f7', padding: '0.15rem 0.5rem', borderRadius: '0.45rem', fontSize: '0.7rem', fontWeight: 800, border: '1px solid rgba(168, 85, 247, 0.3)' }}>
-                          ✏️ Manuel Test
                         </span>
                       </>
                     )}
                   </div>
 
-                  {/* ── MANUEL TEST: 4-BOX METRIC SUMMARY ── */}
-                  {!isMock && (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, marginTop: '0.4rem', marginBottom: '0.4rem' }}>
-                      <div style={{ background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: 8, padding: '0.35rem 0.2rem', textAlign: 'center' }}>
-                        <div style={{ fontSize: '0.6rem', color: '#10b981', fontWeight: 900 }}>DOĞRU</div>
-                        <div style={{ fontSize: '0.92rem', fontWeight: 900, color: '#10b981' }}>{item.correctCount || 0}</div>
+                  {/* Metrics Grid */}
+                  {!isMock ? (
+                    <div className="grid grid-cols-4 gap-1.5 text-center">
+                      <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 py-1.5">
+                        <div className="text-[10px] font-black text-emerald-600">DOĞRU</div>
+                        <div className="text-sm font-black text-emerald-600">{item.correctCount || 0}</div>
                       </div>
-                      <div style={{ background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: 8, padding: '0.35rem 0.2rem', textAlign: 'center' }}>
-                        <div style={{ fontSize: '0.6rem', color: '#ef4444', fontWeight: 900 }}>YANLIŞ</div>
-                        <div style={{ fontSize: '0.92rem', fontWeight: 900, color: '#ef4444' }}>{item.wrongCount || 0}</div>
+                      <div className="rounded-xl bg-rose-500/10 border border-rose-500/20 py-1.5">
+                        <div className="text-[10px] font-black text-rose-500">YANLIŞ</div>
+                        <div className="text-sm font-black text-rose-500">{item.wrongCount || 0}</div>
                       </div>
-                      <div style={{ background: 'rgba(148, 163, 184, 0.12)', border: '1px solid rgba(148, 163, 184, 0.3)', borderRadius: 8, padding: '0.35rem 0.2rem', textAlign: 'center' }}>
-                        <div style={{ fontSize: '0.6rem', color: 'var(--color-text-muted)', fontWeight: 900 }}>BOŞ</div>
-                        <div style={{ fontSize: '0.92rem', fontWeight: 900, color: 'var(--color-text-muted)' }}>{item.emptyCount || 0}</div>
+                      <div className="rounded-xl bg-slate-500/10 border border-slate-500/20 py-1.5">
+                        <div className="text-[10px] font-black text-slate-500">BOŞ</div>
+                        <div className="text-sm font-black text-slate-500">{item.emptyCount || 0}</div>
                       </div>
-                      <div style={{ background: 'rgba(59, 130, 246, 0.12)', border: '1px solid rgba(59, 130, 246, 0.3)', borderRadius: 8, padding: '0.35rem 0.2rem', textAlign: 'center' }}>
-                        <div style={{ fontSize: '0.6rem', color: '#3b82f6', fontWeight: 900 }}>NET</div>
-                        <div style={{ fontSize: '0.92rem', fontWeight: 900, color: '#3b82f6' }}>
-                          {item.totalNet ?? ((item.correctCount || 0) - ((item.wrongCount || 0) / 4)).toFixed(2)}
+                      <div className="rounded-xl bg-sky-500/10 border border-sky-500/20 py-1.5">
+                        <div className="text-[10px] font-black text-sky-600">NET</div>
+                        <div className="text-sm font-black text-sky-600">
+                          {item.totalNet ??
+                            ((item.correctCount || 0) - (item.wrongCount || 0) / 4).toFixed(2)}
                         </div>
                       </div>
                     </div>
-                  )}
-
-                  {/* ── MANUEL DENEME: DERS DERS NET TABLOSU ── */}
-                  {isMock && item.scores && Object.keys(item.scores).length > 0 && (
-                    <div style={{
-                      background: 'var(--color-surface-hover)',
-                      border: '1px solid var(--color-border)',
-                      borderRadius: '0.75rem',
-                      padding: '0.5rem 0.65rem',
-                      marginTop: '0.4rem',
-                      marginBottom: '0.4rem'
-                    }}>
-                      <div style={{ fontSize: '0.68rem', fontWeight: 900, color: 'var(--color-text-muted)', marginBottom: 4, textTransform: 'uppercase' }}>
-                        Ders Bazlı Net Dağılımı:
+                  ) : (
+                    item.scores &&
+                    Object.keys(item.scores).length > 0 && (
+                      <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 p-2.5">
+                        <div className="text-[10px] font-black uppercase text-slate-400 mb-1.5">
+                          Ders Bazlı Netler
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {Object.entries(item.scores).map(([sName, sc]) => {
+                            const netVal =
+                              sc?.net ??
+                              ((Number(sc?.d) || 0) - (Number(sc?.y) || 0) / 3).toFixed(2);
+                            return (
+                              <div
+                                key={sName}
+                                className="flex items-center justify-between px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px]"
+                              >
+                                <span className="font-bold text-slate-700 dark:text-slate-200 truncate">
+                                  {sName}
+                                </span>
+                                <span className="font-black text-sky-600 dark:text-sky-400 shrink-0">
+                                  {netVal}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 4 }}>
-                        {Object.entries(item.scores).map(([sName, sc]) => {
-                          const netVal = sc?.net ?? ((Number(sc?.d) || 0) - ((Number(sc?.y) || 0) / 3)).toFixed(2);
-                          return (
-                            <div key={sName} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.72rem', background: 'var(--color-surface)', padding: '2px 6px', borderRadius: 4, border: '1px solid var(--color-border)' }}>
-                              <span style={{ fontWeight: 700, color: 'var(--color-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '65%' }}>
-                                {sName}
-                              </span>
-                              <span style={{ fontWeight: 900, color: '#3b82f6' }}>
-                                {netVal} N
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
+                    )
                   )}
 
-                  {/* Mistake reasons chips if test */}
-                  {!isMock && item.mistakeReasons && Object.keys(item.mistakeReasons).length > 0 && (
-                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
-                      {Object.entries(item.mistakeReasons).slice(0, 4).map(([qNo, rText], rIdx) => (
-                        <span key={rIdx} style={{ fontSize: '0.65rem', background: 'var(--color-surface-hover)', border: '1px solid var(--color-border)', borderRadius: 6, padding: '2px 6px', color: 'var(--color-text-muted)', fontWeight: 700 }}>
-                          S{qNo}: {rText}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Rejection reason if any */}
                   {item.rejectedReason && (
-                    <div style={{ marginTop: 6, padding: '0.4rem 0.6rem', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.25)', borderRadius: '0.5rem', fontSize: '0.72rem', color: '#ef4444', fontWeight: 700 }}>
+                    <div className="rounded-xl bg-rose-500/10 border border-rose-500/25 px-3 py-2 text-xs font-bold text-rose-600 dark:text-rose-400">
                       ⚠️ Neden: {item.rejectedReason}
                     </div>
                   )}
                 </div>
 
-                {/* Card Footer with Actions */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--color-border)', paddingTop: '0.75rem', gap: 6, flexWrap: 'wrap' }}>
+                {/* Footer Actions */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                   <div>
-                    <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--color-text-muted)' }}>
-                      TOPLAM NET
-                    </div>
-                    <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#3b82f6' }}>
+                    <div className="text-[10px] font-black uppercase text-slate-400">TOPLAM NET</div>
+                    <div className="text-base font-black text-sky-600 dark:text-sky-400">
                       {item.totalNet ?? 0} Net
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {isPending ? (
+                  <div className="flex items-center gap-1.5">
+                    {item.isPending ? (
                       <>
                         <button
                           type="button"
-                          onClick={() => handleApproveItem(item)}
+                          onClick={() => a.handleApproveItem(item)}
                           disabled={isBusy}
-                          style={{
-                            background: 'linear-gradient(135deg, #10b981, #059669)',
-                            color: 'white',
-                            border: 'none',
-                            padding: '0.4rem 0.85rem',
-                            borderRadius: '0.65rem',
-                            fontSize: '0.76rem',
-                            fontWeight: 900,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 4,
-                            boxShadow: '0 2px 8px rgba(16,185,129,0.3)'
-                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-black shadow-sm cursor-pointer"
                         >
                           <Check size={14} /> Onayla
                         </button>
-
                         <button
                           type="button"
-                          onClick={() => handleRejectItem(item)}
+                          onClick={() => a.handleRejectItem(item)}
                           disabled={isBusy}
-                          style={{
-                            background: 'rgba(239, 68, 68, 0.1)',
-                            color: '#ef4444',
-                            border: '1px solid rgba(239, 68, 68, 0.3)',
-                            padding: '0.4rem 0.75rem',
-                            borderRadius: '0.65rem',
-                            fontSize: '0.76rem',
-                            fontWeight: 800,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 4
-                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-extrabold cursor-pointer"
                         >
                           <X size={14} /> Reddet
                         </button>
@@ -1047,43 +493,20 @@ export default function ApprovalsPage() {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => handleApproveItem(item)}
+                        onClick={() => a.handleApproveItem(item)}
                         disabled={isBusy}
-                        title="Yeniden Onayla"
-                        style={{
-                          background: 'var(--color-surface-hover)',
-                          color: '#10b981',
-                          border: '1px solid var(--color-border)',
-                          padding: '0.4rem 0.65rem',
-                          borderRadius: '0.65rem',
-                          fontSize: '0.74rem',
-                          fontWeight: 800,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 4
-                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-emerald-600 dark:text-emerald-400 text-xs font-extrabold cursor-pointer"
                       >
-                        <Check size={13} /> Onay Durumu
+                        <Check size={13} /> Yeniden Onayla
                       </button>
                     )}
 
                     {!isMock && (
                       <button
                         type="button"
-                        onClick={() => setManualModalData({ isOpen: true, data: item })}
+                        onClick={() => a.setManualModalData({ isOpen: true, data: item })}
                         title="Düzenle"
-                        style={{
-                          background: 'var(--color-surface-hover)',
-                          color: 'var(--color-text)',
-                          border: '1px solid var(--color-border)',
-                          padding: '0.4rem',
-                          borderRadius: '0.65rem',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          cursor: 'pointer'
-                        }}
+                        className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
                       >
                         <Edit3 size={14} />
                       </button>
@@ -1091,19 +514,9 @@ export default function ApprovalsPage() {
 
                     <button
                       type="button"
-                      onClick={() => handleDeleteItem(item)}
+                      onClick={() => a.handleDeleteItem(item)}
                       title="Sil"
-                      style={{
-                        background: 'rgba(239, 68, 68, 0.1)',
-                        color: '#ef4444',
-                        border: '1px solid rgba(239, 68, 68, 0.25)',
-                        padding: '0.4rem',
-                        borderRadius: '0.65rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: 'pointer'
-                      }}
+                      className="p-1.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-500 cursor-pointer"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -1114,6 +527,6 @@ export default function ApprovalsPage() {
           })}
         </div>
       )}
-    </div>
+    </PageShell>
   );
 }

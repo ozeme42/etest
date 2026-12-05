@@ -52,7 +52,7 @@ export default function MobileBottomNav() {
 
   const isTabActive = (tabPath) => {
     const current = location.pathname;
-    if (tabPath === '/student') return current === '/student' || current === '/';
+    if (tabPath === '/student') return current === '/student' || current === '/student-v2' || current === '/';
     if (tabPath === '/admin') return current === '/admin';
     if (tabPath === '/teacher') return current === '/teacher';
     if (tabPath === '/student/program' || tabPath === '/my-program') return current === '/student/program' || current === '/my-program';

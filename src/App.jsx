@@ -18,6 +18,7 @@ import Landing from './pages/Landing';
 
 // Code-split lazy loaded pages
 const StudentDashboard = lazy(() => import('./pages/StudentDashboard'));
+const StudentHomePage = lazy(() => import('./features/student-home/StudentHomePage'));
 const StudentBooksPage = lazy(() => import('./pages/StudentBooksPage'));
 const ReadingTrackerPage = lazy(() => import('./pages/ReadingTrackerPage'));
 const GoalsAndSchedulePage = lazy(() => import('./pages/GoalsAndSchedulePage'));
@@ -367,10 +368,10 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
               title="Arama (Ctrl K)"
             >
               <div className="tready-search-inner">
-                <Search size={16} className="tready-search-icon" />
-                <span className="tready-search-placeholder">Search</span>
+                <Search size={15} className="tready-search-icon" />
+                <span className="tready-search-placeholder">Ara...</span>
               </div>
-              <kbd className="tready-search-kbd">⌘ F</kbd>
+              <kbd className="tready-search-kbd">Ctrl K</kbd>
             </div>
           </>
         )}
@@ -379,25 +380,53 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
         <div className="tready-nav-container custom-scrollbar">
           {currentUser?.role === 'student' && (
             <>
-              <div className="tready-section-title">MENÜ</div>
+              <div className="tready-section-title">BUGÜN &amp; ODAK</div>
+              <NavLink 
+                to="/student-v2" 
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="Yeni Ana Sayfa (v2)"
+                data-tone="violet"
+              >
+                <div className="tready-nav-icon"><Sparkles size={17} /></div>
+                <span className="tready-nav-label">Yeni Ana Sayfa</span>
+                <span className="tready-nav-badge">v2</span>
+              </NavLink>
+
               <NavLink 
                 to="/student" 
                 end 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Ana Sayfa"
+                data-tooltip="Klasik Ana Sayfa"
+                data-tone="indigo"
               >
-                <div className="tready-nav-icon"><LayoutGrid size={19} /></div>
-                <span className="tready-nav-label">Ana Sayfa</span>
+                <div className="tready-nav-icon"><LayoutGrid size={17} /></div>
+                <span className="tready-nav-label">Klasik Ana Sayfa</span>
               </NavLink>
+
+              <NavLink 
+                to="/study-room" 
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="Çalışma Odası"
+                data-tone="fuchsia"
+              >
+                <div className="tready-nav-icon"><Headphones size={17} /></div>
+                <span className="tready-nav-label">Çalışma Odası</span>
+                <span className="tready-nav-badge">CANLI</span>
+              </NavLink>
+
+              <div className="tready-section-title">DERSLER &amp; PLAN</div>
 
               <NavLink 
                 to="/my-program" 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Çalışma Planım"
+                data-tone="indigo"
               >
-                <div className="tready-nav-icon"><Calendar size={19} /></div>
+                <div className="tready-nav-icon"><Calendar size={17} /></div>
                 <span className="tready-nav-label">Çalışma Planım</span>
               </NavLink>
 
@@ -406,8 +435,9 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Kitaplarım"
+                data-tone="sky"
               >
-                <div className="tready-nav-icon"><BookOpen size={19} /></div>
+                <div className="tready-nav-icon"><BookOpen size={17} /></div>
                 <span className="tready-nav-label">Kitaplarım</span>
               </NavLink>
 
@@ -416,8 +446,9 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Ödevlerim"
+                data-tone="rose"
               >
-                <div className="tready-nav-icon"><BookMarked size={19} /></div>
+                <div className="tready-nav-icon"><BookMarked size={17} /></div>
                 <span className="tready-nav-label">Ödevlerim</span>
                 {studentOverdueBadgeCount > 0 && (
                   <span className="tready-nav-badge">🔥 {studentOverdueBadgeCount}</span>
@@ -425,35 +456,70 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
               </NavLink>
 
               <NavLink 
+                to="/student/summaries" 
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="Ders Özetleri"
+                data-tone="cyan"
+              >
+                <div className="tready-nav-icon"><FileText size={17} /></div>
+                <span className="tready-nav-label">Ders Özetleri</span>
+              </NavLink>
+
+              <NavLink 
+                to="/student/reading" 
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="Kitap Okuma"
+                data-tone="amber"
+              >
+                <div className="tready-nav-icon"><BookMarked size={17} /></div>
+                <span className="tready-nav-label">Kitap Okuma</span>
+              </NavLink>
+
+              <div className="tready-section-title">GELİŞİMİM</div>
+
+              <NavLink 
                 to="/student-results" 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Sonuçlarım"
+                data-tone="emerald"
               >
-                <div className="tready-nav-icon"><BarChart2 size={19} /></div>
+                <div className="tready-nav-icon"><BarChart2 size={17} /></div>
                 <span className="tready-nav-label">Sonuçlarım</span>
               </NavLink>
 
               <NavLink 
-                to="/study-room" 
+                to="/student/exams" 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Çalışma Odası"
+                data-tooltip="Denemelerim"
+                data-tone="amber"
               >
-                <div className="tready-nav-icon"><Headphones size={19} /></div>
-                <span className="tready-nav-label">Çalışma Odası</span>
-                <span className="tready-nav-badge" style={{ background: 'rgba(99, 102, 241, 0.25)', color: '#6366f1' }}>CANLI</span>
+                <div className="tready-nav-icon"><Award size={17} /></div>
+                <span className="tready-nav-label">Denemelerim</span>
               </NavLink>
 
-              <div className="tready-section-title">DİĞER MODÜLLER</div>
+              <NavLink 
+                to="/wrong-answers" 
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="Hatalarım &amp; Boşlarım"
+                data-tone="rose"
+              >
+                <div className="tready-nav-icon"><AlertTriangle size={17} /></div>
+                <span className="tready-nav-label">Hatalarım &amp; Boşlarım</span>
+              </NavLink>
 
               <NavLink 
                 to="/student/roadmap" 
                 className={({ isActive }) => `tready-nav-link ${(isActive || location.pathname.startsWith('/student/study-plan')) ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Yol Haritası"
+                data-tone="violet"
               >
-                <div className="tready-nav-icon"><Compass size={19} /></div>
+                <div className="tready-nav-icon"><Compass size={17} /></div>
                 <span className="tready-nav-label">Yol Haritası</span>
               </NavLink>
 
@@ -463,51 +529,12 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                   className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                   onClick={closeSidebar}
                   data-tooltip="Koçluk Dosyam"
+                  data-tone="emerald"
                 >
-                  <div className="tready-nav-icon"><Target size={19} /></div>
+                  <div className="tready-nav-icon"><Target size={17} /></div>
                   <span className="tready-nav-label">Koçluk Dosyam</span>
                 </NavLink>
               )}
-
-              <NavLink 
-                to="/student/reading" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Kitap Okuma"
-              >
-                <div className="tready-nav-icon"><BookMarked size={19} /></div>
-                <span className="tready-nav-label">Kitap Okuma</span>
-              </NavLink>
-
-              <NavLink 
-                to="/student/summaries" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Ders Özetleri"
-              >
-                <div className="tready-nav-icon"><FileText size={19} /></div>
-                <span className="tready-nav-label">Ders Özetleri</span>
-              </NavLink>
-
-              <NavLink 
-                to="/student/exams" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Denemelerim"
-              >
-                <div className="tready-nav-icon"><Award size={19} /></div>
-                <span className="tready-nav-label">Denemelerim</span>
-              </NavLink>
-
-              <NavLink 
-                to="/wrong-answers" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Hatalarım &amp; Boşlarım"
-              >
-                <div className="tready-nav-icon"><AlertTriangle size={19} /></div>
-                <span className="tready-nav-label">Hatalarım &amp; Boşlarım</span>
-              </NavLink>
             </>
           )}
 
@@ -521,8 +548,9 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Ana Sayfa"
+                data-tone="indigo"
               >
-                <div className="tready-nav-icon"><LayoutGrid size={19} /></div>
+                <div className="tready-nav-icon"><LayoutGrid size={17} /></div>
                 <span className="tready-nav-label">Ana Sayfa</span>
               </NavLink>
 
@@ -531,11 +559,12 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Onay Merkezi"
+                data-tone="rose"
               >
-                <div className="tready-nav-icon"><ShieldCheck size={19} /></div>
+                <div className="tready-nav-icon"><ShieldCheck size={17} /></div>
                 <span className="tready-nav-label">Onay Merkezi</span>
                 {pendingApprovalsCount > 0 && (
-                  <span className="tready-nav-badge" style={{ background: '#ff1493', color: 'white' }}>
+                  <span className="tready-nav-badge">
                     {pendingApprovalsCount}
                   </span>
                 )}
@@ -546,8 +575,9 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Ödev Yönetimi"
+                data-tone="sky"
               >
-                <div className="tready-nav-icon"><BookMarked size={19} /></div>
+                <div className="tready-nav-icon"><BookMarked size={17} /></div>
                 <span className="tready-nav-label">Ödev Yönetimi</span>
               </NavLink>
 
@@ -556,8 +586,9 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Telafi &amp; Ustalık"
+                data-tone="amber"
               >
-                <div className="tready-nav-icon"><Scissors size={19} /></div>
+                <div className="tready-nav-icon"><Scissors size={17} /></div>
                 <span className="tready-nav-label">Telafi &amp; Ustalık</span>
               </NavLink>
 
@@ -566,8 +597,9 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Değerlendirmeler"
+                data-tone="emerald"
               >
-                <div className="tready-nav-icon"><ClipboardCheck size={19} /></div>
+                <div className="tready-nav-icon"><ClipboardCheck size={17} /></div>
                 <span className="tready-nav-label">Değerlendirmeler</span>
               </NavLink>
 
@@ -576,8 +608,9 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Fiziki Deneme &amp; Optik"
+                data-tone="violet"
               >
-                <div className="tready-nav-icon"><ClipboardCheck size={19} /></div>
+                <div className="tready-nav-icon"><ClipboardCheck size={17} /></div>
                 <span className="tready-nav-label">Fiziki Deneme &amp; Optik</span>
               </NavLink>
 
@@ -588,8 +621,9 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Soru Bankası"
+                data-tone="cyan"
               >
-                <div className="tready-nav-icon"><Database size={19} /></div>
+                <div className="tready-nav-icon"><Database size={17} /></div>
                 <span className="tready-nav-label">Soru Bankası</span>
               </NavLink>
 
@@ -598,8 +632,9 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Kitap Takip"
+                data-tone="sky"
               >
-                <div className="tready-nav-icon"><BookOpen size={19} /></div>
+                <div className="tready-nav-icon"><BookOpen size={17} /></div>
                 <span className="tready-nav-label">Kitap Takip</span>
               </NavLink>
 
@@ -608,8 +643,9 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Ders Özetleri Editörü"
+                data-tone="fuchsia"
               >
-                <div className="tready-nav-icon"><FileText size={19} /></div>
+                <div className="tready-nav-icon"><FileText size={17} /></div>
                 <span className="tready-nav-label">Ders Özetleri</span>
               </NavLink>
 
@@ -618,8 +654,9 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Kitap Okuma"
+                data-tone="amber"
               >
-                <div className="tready-nav-icon"><BookMarked size={19} /></div>
+                <div className="tready-nav-icon"><BookMarked size={17} /></div>
                 <span className="tready-nav-label">Kitap Okuma</span>
               </NavLink>
 
@@ -628,8 +665,9 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Yol Haritası"
+                data-tone="violet"
               >
-                <div className="tready-nav-icon"><Map size={19} /></div>
+                <div className="tready-nav-icon"><Map size={17} /></div>
                 <span className="tready-nav-label">Yol Haritası</span>
               </NavLink>
 
@@ -638,8 +676,9 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Ölçek &amp; Takip"
+                data-tone="emerald"
               >
-                <div className="tready-nav-icon"><ListTree size={19} /></div>
+                <div className="tready-nav-icon"><ListTree size={17} /></div>
                 <span className="tready-nav-label">Ölçek &amp; Takip</span>
               </NavLink>
 
@@ -650,8 +689,9 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Tüm Sonuçlar &amp; Karne"
+                data-tone="emerald"
               >
-                <div className="tready-nav-icon"><Award size={19} /></div>
+                <div className="tready-nav-icon"><Award size={17} /></div>
                 <span className="tready-nav-label">Tüm Sonuçlar</span>
               </NavLink>
 
@@ -660,8 +700,9 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="İstatistik &amp; Analiz"
+                data-tone="indigo"
               >
-                <div className="tready-nav-icon"><BarChart2 size={19} /></div>
+                <div className="tready-nav-icon"><BarChart2 size={17} /></div>
                 <span className="tready-nav-label">İstatistik</span>
               </NavLink>
 
@@ -671,8 +712,9 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                   className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                   onClick={closeSidebar}
                   data-tooltip="Admin Kontrolü"
+                  data-tone="rose"
                 >
-                  <div className="tready-nav-icon"><Settings size={19} /></div>
+                  <div className="tready-nav-icon"><Settings size={17} /></div>
                   <span className="tready-nav-label">Admin Kontrolü</span>
                 </NavLink>
               )}
@@ -691,7 +733,7 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
               data-tooltip={isDark ? 'Açık Tema' : 'Koyu Tema'}
               title={isDark ? 'Açık Tema' : 'Koyu Tema'}
             >
-              {isDark ? <Sun size={17} color="#fbbf24" /> : <Moon size={17} color="#cbd5e1" />}
+              {isDark ? <Sun size={17} color="#fbbf24" /> : <Moon size={17} color="#6366f1" />}
             </button>
             <button 
               type="button"
@@ -709,26 +751,22 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
             {currentUser?.role === 'student' && (
               <div 
                 style={{
-                  margin: '4px 6px 12px',
-                  padding: '16px 12px 14px',
+                  margin: '0 2px 4px',
+                  padding: '9px 12px',
                   background: isDark 
-                    ? 'linear-gradient(180deg, rgba(30, 27, 75, 0.75) 0%, rgba(49, 46, 129, 0.6) 100%)' 
-                    : 'linear-gradient(180deg, #eef2ff 0%, #e0e7ff 100%)',
-                  borderRadius: 20,
-                  textAlign: 'center',
+                    ? 'linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(236, 72, 153, 0.14))' 
+                    : 'linear-gradient(135deg, rgba(99, 102, 241, 0.10), rgba(236, 72, 153, 0.08))',
+                  borderRadius: 14,
                   display: 'flex',
-                  flexDirection: 'column',
                   alignItems: 'center',
-                  border: isDark ? '1.5px solid rgba(129, 140, 248, 0.35)' : '1.5px solid rgba(199, 210, 254, 0.8)',
-                  boxShadow: isDark ? '0 10px 24px rgba(0,0,0,0.35)' : '0 10px 24px rgba(99, 102, 241, 0.08)'
+                  gap: 9,
+                  border: isDark ? '1px solid rgba(129, 140, 248, 0.28)' : '1px solid rgba(99, 102, 241, 0.18)'
                 }}
               >
-                <div style={{ width: 50, height: 50, marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <span style={{ fontSize: '2.5rem', filter: 'drop-shadow(0 4px 8px rgba(245, 158, 11, 0.4))' }}>🏆</span>
-                </div>
-                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: isDark ? '#e0e7ff' : '#1e1b4b', lineHeight: 1.35 }}>
-                  Hedeflerine odaklan, başaracaksın!
-                </div>
+                <span style={{ fontSize: '1.25rem', lineHeight: 1 }}>🏆</span>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: isDark ? '#e0e7ff' : '#312e81', lineHeight: 1.25 }}>
+                  Hedefine odaklan, başaracaksın!
+                </span>
               </div>
             )}
 
@@ -750,7 +788,7 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                     className="tready-footer-btn"
                     title={isDark ? 'Açık Tema' : 'Koyu Tema'}
                   >
-                    {isDark ? <Sun size={15} color="#fbbf24" /> : <Moon size={15} color="#cbd5e1" />}
+                    {isDark ? <Sun size={15} color="#fbbf24" /> : <Moon size={15} color="#6366f1" />}
                   </button>
                   <button 
                     type="button"
@@ -876,6 +914,7 @@ function AppContent() {
               <Route path="/admin" element={<RequireRole roles={['admin']}><AdminDashboard /></RequireRole>} />
               <Route path="/teacher" element={<RequireRole roles={['teacher', 'admin']}><TeacherDashboard /></RequireRole>} />
               <Route path="/student" element={<RequireRole roles={['student', 'admin', 'teacher']}><StudentDashboard /></RequireRole>} />
+              <Route path="/student-v2" element={<RequireRole roles={['student', 'admin', 'teacher']}><StudentHomePage /></RequireRole>} />
               <Route path="/student/homeworks" element={<RequireAuth><StudentHomeworksPage /></RequireAuth>} />
               <Route path="/study-room" element={<RequireAuth><StudyRoomPage /></RequireAuth>} />
               <Route path="/student/study-room" element={<RequireAuth><StudyRoomPage /></RequireAuth>} />
