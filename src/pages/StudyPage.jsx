@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { PageHeader, PageShell } from "../components/v2";
 
 function cn(...inputs) {
   return twMerge(clsx(inputs));
@@ -170,79 +171,67 @@ export default function StudyPage() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-50/50 dark:bg-[#0B1120]">
-      <header className="sticky top-0 z-50 bg-white/80 dark:bg-[#0F172A]/80 backdrop-blur-xl border-b border-slate-200/50 dark:border-slate-800/50 shadow-sm">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6">
-            <div className="flex items-center justify-between py-4">
-                <div className="flex items-center gap-4">
-                    <button 
-                        onClick={() => navigate(-1)} 
-                        className="rounded-full w-10 h-10 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-colors"
-                    >
-                        <ArrowLeft className="w-5 h-5" />
-                    </button>
-                    <div>
-                        <h1 className="text-xl sm:text-2xl font-black bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent leading-none">Konu Çalışma</h1>
-                        <p className="text-xs font-bold text-slate-400 mt-1 uppercase tracking-widest">Platform Education</p>
-                    </div>
-                </div>
+    <PageShell maxWidth="max-w-5xl">
+      <PageHeader
+        title="Konu Çalışma"
+        subtitle="Atanan konu çalışma planları ve tamamlama takibi"
+        icon={BookOpen}
+        iconGradient="from-blue-500 to-indigo-600"
+        onBack={() => navigate(-1)}
+        backLabel="Geri"
+        actions={(
+          <div className="flex flex-wrap items-center gap-2">
+            {studentMembers.map((student) => {
+              const isActive = selectedStudent?.id === student.id;
+              const bgColor = student.color || '#6366f1';
+              return (
+                <button
+                  key={student.id}
+                  onClick={() => setSelectedStudent(student)}
+                  className={cn(
+                    "relative rounded-full transition-all duration-300 p-0.5 group flex items-center justify-center cursor-pointer",
+                    isActive ? "ring-2 ring-blue-500 ring-offset-2 dark:ring-offset-slate-900" : "hover:scale-105 opacity-70 hover:opacity-100"
+                  )}
+                  title={student.name}
+                >
+                  <div
+                    className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-black shadow-inner"
+                    style={{ backgroundColor: bgColor, color: '#fff' }}
+                  >
+                    {student.name.charAt(0).toUpperCase()}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      />
 
-                <div className="flex items-center gap-2">
-                    {studentMembers.map((student) => {
-                        const isActive = selectedStudent?.id === student.id;
-                        // Use a fallback color if student.color is not defined
-                        const bgColor = student.color || '#6366f1';
-                        return (
-                            <button
-                                key={student.id}
-                                onClick={() => setSelectedStudent(student)}
-                                className={cn(
-                                    "relative rounded-full transition-all duration-300 p-1 group flex items-center justify-center",
-                                    isActive ? "ring-2 ring-blue-500 ring-offset-2 dark:ring-offset-[#0F172A]" : "hover:scale-105 opacity-70 hover:opacity-100"
-                                )}
-                            >
-                                <div 
-                                    className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-black shadow-inner" 
-                                    style={{ backgroundColor: bgColor, color: '#fff' }}
-                                >
-                                    {student.name.charAt(0).toUpperCase()}
-                                </div>
-                                <div className="absolute -bottom-8 bg-slate-800 text-white text-[10px] font-bold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-                                    {student.name}
-                                </div>
-                            </button>
-                        );
-                    })}
-                </div>
-            </div>
-
-            <div className="flex items-center pb-4 pt-2 w-full">
-                <div className="flex p-1.5 bg-slate-100/80 dark:bg-slate-800/60 rounded-2xl w-full max-w-sm shadow-inner border border-slate-200/50 dark:border-slate-700/50">
-                    <button
-                        onClick={() => setActiveTab('pending')}
-                        className={cn("flex-1 relative py-2 px-4 rounded-xl text-sm font-black transition-colors flex items-center justify-center gap-2 z-10", activeTab === 'pending' ? "text-blue-700 dark:text-blue-300" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300")}
-                    >
-                        {activeTab === 'pending' && <motion.div layoutId="tab-bg-2" className="absolute inset-0 bg-white dark:bg-slate-700 rounded-xl shadow-[0_2px_10px_-2px_rgba(0,0,0,0.1)] border border-slate-200/50 dark:border-slate-600/50 -z-10" transition={{ type: "spring", bounce: 0.2, duration: 0.6 }} />}
-                        <Clock className="w-4 h-4" />
-                        Bekleyenler
-                        {pendingTasks.length > 0 && (
-                            <span className="bg-rose-500 text-white text-[10px] px-2 py-0.5 rounded-full ml-1">{pendingTasks.length}</span>
-                        )}
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('completed')}
-                        className={cn("flex-1 relative py-2 px-4 rounded-xl text-sm font-black transition-colors flex items-center justify-center gap-2 z-10", activeTab === 'completed' ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300")}
-                    >
-                        {activeTab === 'completed' && <motion.div layoutId="tab-bg-2" className="absolute inset-0 bg-white dark:bg-slate-700 rounded-xl shadow-[0_2px_10px_-2px_rgba(0,0,0,0.1)] border border-slate-200/50 dark:border-slate-600/50 -z-10" transition={{ type: "spring", bounce: 0.2, duration: 0.6 }} />}
-                        <CheckCircle2 className="w-4 h-4" />
-                        Tamamlananlar
-                    </button>
-                </div>
-            </div>
+      <div className="flex items-center">
+        <div className="flex p-1.5 bg-white/80 dark:bg-slate-900/80 rounded-2xl w-full max-w-sm shadow-sm border border-slate-200/70 dark:border-slate-800">
+          <button
+            onClick={() => setActiveTab('pending')}
+            className={cn("flex-1 relative py-2 px-4 rounded-xl text-sm font-black transition-colors flex items-center justify-center gap-2 z-10 cursor-pointer", activeTab === 'pending' ? "text-blue-700 dark:text-blue-300" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300")}
+          >
+            {activeTab === 'pending' && <motion.div layoutId="tab-bg-2" className="absolute inset-0 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/60 dark:border-slate-700/60 -z-10" transition={{ type: "spring", bounce: 0.2, duration: 0.6 }} />}
+            <Clock className="w-4 h-4" />
+            Bekleyenler
+            {pendingTasks.length > 0 && (
+              <span className="bg-rose-500 text-white text-[10px] px-2 py-0.5 rounded-full ml-1">{pendingTasks.length}</span>
+            )}
+          </button>
+          <button
+            onClick={() => setActiveTab('completed')}
+            className={cn("flex-1 relative py-2 px-4 rounded-xl text-sm font-black transition-colors flex items-center justify-center gap-2 z-10 cursor-pointer", activeTab === 'completed' ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300")}
+          >
+            {activeTab === 'completed' && <motion.div layoutId="tab-bg-2" className="absolute inset-0 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/60 dark:border-slate-700/60 -z-10" transition={{ type: "spring", bounce: 0.2, duration: 0.6 }} />}
+            <CheckCircle2 className="w-4 h-4" />
+            Tamamlananlar
+          </button>
         </div>
-      </header>
+      </div>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+      <main className="py-2">
         {selectedStudent ? (
             <AnimatePresence mode="wait">
                 <motion.div 
@@ -400,6 +389,6 @@ export default function StudyPage() {
           </div>
         )}
       </main>
-    </div>
+    </PageShell>
   );
 }

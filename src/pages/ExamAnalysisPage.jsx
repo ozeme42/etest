@@ -19,6 +19,7 @@ import { useUser } from '../context/UserContext';
 import { useHomework } from '../context/HomeworkContext';
 import { useCurriculum } from '../context/CurriculumContext';
 import { useAuth } from '../context/AuthContext';
+import { PageHeader, PageShell, StatCard } from '../components/v2';
 
 const PIE_COLORS = ['#10b981', '#ef4444', '#94a3b8', '#6366f1', '#f59e0b', '#ec4899', '#06b6d4'];
 
@@ -740,194 +741,75 @@ export default function ExamAnalysisPage() {
   ];
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      width: '100%',
-      boxSizing: 'border-box',
-      margin: 0,
-      padding: '1.25rem 1.5rem 5rem 1.5rem',
-      backgroundColor: 'var(--color-bg)',
-      color: 'var(--color-text)',
-      fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif"
-    }}>
-      
-      {/* ── TOP HERO HEADER & EXAM SWITCHER ── */}
-      <div style={{
-        background: 'var(--color-surface)',
-        border: '1.5px solid var(--color-border)',
-        borderRadius: '1.25rem',
-        padding: '1.5rem 1.75rem',
-        marginBottom: '1.25rem',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '1.25rem',
-        boxShadow: '0 4px 20px -2px rgba(0,0,0,0.03)'
-      }}>
-        
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flex: 1, minWidth: 280 }}>
-          <button 
-            onClick={() => navigate('/physical-exam')}
-            style={{
-              padding: '0.7rem',
-              borderRadius: '1rem',
-              background: 'var(--color-surface-hover)',
-              border: '1.5px solid var(--color-border-input)',
-              color: 'var(--color-text)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}
-            title="Fiziki Deneme Havuzuna Dön"
-          >
-            <ArrowLeft size={20} />
-          </button>
-          
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-              <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 900, color: 'var(--color-text)', letterSpacing: '-0.02em', lineHeight: 1.25 }}>
-                {resolvedExam ? resolvedExam.title : 'Fiziki Deneme Sınavı Analizi'}
-              </h1>
-              <span style={{ fontSize: '0.72rem', fontWeight: 900, background: isAllExams ? 'linear-gradient(135deg, #10b981, #059669)' : 'rgba(37,99,235,0.12)', color: isAllExams ? '#ffffff' : '#60a5fa', padding: '0.2rem 0.65rem', borderRadius: '1rem', border: isAllExams ? 'none' : '1px solid #3b82f6' }}>
-                {isAllExams ? `${allExamsList.length} Deneme Toplamı` : `${resolvedExam?.targetClass || 'LGS'} • ${resolvedExam?.totalQuestions || 30} Soru`}
-              </span>
-            </div>
-            <p style={{ margin: '0.35rem 0 0 0', color: 'var(--color-text-muted)', fontSize: '0.86rem', fontWeight: 600 }}>
-              {isAllExams 
-                ? 'Tüm denemelerin sınıf net ortalamaları, öğrenci karne sıralamaları ve gelişim grafikleri 📊' 
-                : 'Sınava katılan öğrencilerin ders bazlı netleri, optik form cevap dağılımı ve soru zorluk analizi 📊'}
-            </p>
-          </div>
-        </div>
-
-        {/* Action Controls & Exam Switcher */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-          
-          {/* Quick Exam Dropdown Selector */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--color-text-muted)' }}>Sınav:</span>
+    <PageShell maxWidth="max-w-7xl">
+      <PageHeader
+        title={resolvedExam ? resolvedExam.title : 'Fiziki Deneme Sınavı Analizi'}
+        subtitle={`${isAllExams ? `${allExamsList.length} Deneme Toplamı` : `${resolvedExam?.targetClass || 'LGS'} • ${resolvedExam?.totalQuestions || 30} Soru`} • ${isAllExams ? 'Tüm denemelerin sınıf net ortalamaları, öğrenci karne sıralamaları ve gelişim grafikleri' : 'Ders bazlı netler, optik form cevap dağılımı ve soru zorluk analizi'}`}
+        icon={BarChart3}
+        iconGradient="from-indigo-500 to-blue-600"
+        backTo="/physical-exam"
+        backLabel="Deneme Havuzu"
+        actions={(
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={isAllExams ? 'all' : examId}
               onChange={(e) => {
                 if (e.target.value === 'all') navigate('/exam-analysis/all');
                 else navigate(`/exam-analysis/${e.target.value}`);
               }}
-              style={{
-                padding: '0.55rem 0.85rem',
-                borderRadius: '0.75rem',
-                background: 'var(--color-surface-hover)',
-                border: '1.5px solid var(--color-border-input)',
-                color: 'var(--color-text)',
-                fontWeight: 800,
-                fontSize: '0.82rem',
-                cursor: 'pointer',
-                outline: 'none',
-                maxWidth: 240
-              }}
+              className="max-w-[240px] cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-extrabold text-slate-800 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             >
               <option value="all">🌟 Tüm Denemeler (Genel Toplam)</option>
               {allExamsList.map(e => (
                 <option key={e.id} value={e.id}>{e.title}</option>
               ))}
             </select>
-          </div>
 
-          <button
-            onClick={() => window.print()}
-            style={{
-              padding: '0.55rem 1.15rem',
-              borderRadius: '0.75rem',
-              background: 'rgba(2,132,199,0.12)',
-              border: '1.5px solid #0284c7',
-              color: '#38bdf8',
-              fontWeight: 800,
-              fontSize: '0.82rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              cursor: 'pointer'
-            }}
-          >
-            <Printer size={15} /> Yazdır / PDF
-          </button>
-        </div>
+            <button
+              onClick={() => window.print()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/10 px-3.5 py-2 text-xs sm:text-sm font-extrabold text-sky-600 dark:text-sky-300 transition hover:bg-sky-500/20"
+            >
+              <Printer size={15} /> Yazdır / PDF
+            </button>
+          </div>
+        )}
+      />
 
-      </div>
-
-      {/* ── 5 LIVE KPI HERO CARDS WITH SUCCESS STATUS & NETS ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.85rem', marginBottom: '1.25rem' }}>
-        
-        {/* Card 1: Katılımcı */}
-        <div style={{ background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', borderRadius: '1.15rem', padding: '1.15rem 1.25rem', display: 'flex', alignItems: 'center', gap: '0.85rem', boxShadow: '0 4px 16px -2px rgba(0,0,0,0.03)' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: '1rem', background: 'rgba(37,99,235,0.12)', color: '#818cf8', border: '1px solid #3b82f6', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Users size={22} />
-          </div>
-          <div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--color-text)', lineHeight: 1.1 }}>{totalParticipants} Öğrenci</div>
-            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginTop: '0.2rem' }}>Toplam Katılımcı</div>
-          </div>
-        </div>
-
-        {/* Card 2: Sınıf Net & Başarı Ortalama */}
-        <div style={{ background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', borderRadius: '1.15rem', padding: '1.15rem 1.25rem', display: 'flex', alignItems: 'center', gap: '0.85rem', boxShadow: '0 4px 16px -2px rgba(0,0,0,0.03)' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: '1rem', background: overallSuccessStatus?.bg || 'rgba(16,185,129,0.12)', color: overallSuccessStatus?.color || '#34d399', border: `1px solid ${overallSuccessStatus?.border || 'rgba(16,185,129,0.25)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <TrendingUp size={22} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-              <span style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--color-text)', lineHeight: 1.1 }}>{overallAvgScore.toFixed(1)} Net</span>
-              <span style={{ fontSize: '0.74rem', fontWeight: 900, color: overallSuccessStatus?.color || '#10b981' }}>%{overallSuccessStatus?.pct}</span>
-            </div>
-            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginTop: '0.2rem' }}>Ortalama Net &amp; Başarı</div>
-          </div>
-        </div>
-
-        {/* Card 3: Genel Başarı Durumu Rozeti */}
-        <div style={{ background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', borderRadius: '1.15rem', padding: '1.15rem 1.25rem', display: 'flex', alignItems: 'center', gap: '0.85rem', boxShadow: '0 4px 16px -2px rgba(0,0,0,0.03)' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: '1rem', background: overallSuccessStatus?.bg || 'rgba(99,102,241,0.12)', color: overallSuccessStatus?.color || '#6366f1', border: `1px solid ${overallSuccessStatus?.border || 'rgba(99,102,241,0.25)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Activity size={22} />
-          </div>
-          <div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 900, color: overallSuccessStatus?.color || '#6366f1', lineHeight: 1.1, display: 'flex', alignItems: 'center', gap: 4 }}>
-              <span>{overallSuccessStatus?.icon}</span>
-              <span>%{overallSuccessStatus?.pct} {overallSuccessStatus?.label}</span>
-            </div>
-            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginTop: '0.2rem' }}>Genel Başarı Durumu</div>
-          </div>
-        </div>
-
-        {/* Card 4: Zirve Net & Zirve Başarı */}
-        <div style={{ background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', borderRadius: '1.15rem', padding: '1.15rem 1.25rem', display: 'flex', alignItems: 'center', gap: '0.85rem', boxShadow: '0 4px 16px -2px rgba(0,0,0,0.03)' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: '1rem', background: 'rgba(245,158,11,0.12)', color: '#fbbf24', border: '1px solid rgba(245,158,11,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Trophy size={22} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-              <span style={{ fontSize: '1.5rem', fontWeight: 900, color: '#fbbf24', lineHeight: 1.1 }}>{maxScore.toFixed(1)} Net</span>
-              <span style={{ fontSize: '0.74rem', fontWeight: 900, color: '#f59e0b' }}>%{maxSuccessStatus?.pct}</span>
-            </div>
-            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginTop: '0.2rem' }}>Zirve Net &amp; Başarı</div>
-          </div>
-        </div>
-
-        {/* Card 5: Kapsam / Çözülen Deneme */}
-        <div style={{ background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', borderRadius: '1.15rem', padding: '1.15rem 1.25rem', display: 'flex', alignItems: 'center', gap: '0.85rem', boxShadow: '0 4px 16px -2px rgba(0,0,0,0.03)' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: '1rem', background: 'rgba(219,39,119,0.12)', color: '#f472b6', border: '1px solid rgba(219,39,119,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Award size={22} />
-          </div>
-          <div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--color-text)', lineHeight: 1.1 }}>
-              {isAllExams ? `${totalExamsCompleted} Çözüm` : `${resolvedExam?.subjects?.length || 2} Ders`}
-            </div>
-            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', marginTop: '0.2rem' }}>
-              {isAllExams ? 'Toplam Çözülen Sınav' : 'Sınav Kapsamı'}
-            </div>
-          </div>
-        </div>
-
+      {/* ── 5 KPI HERO CARDS ── */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <StatCard
+          label="Toplam Katılımcı"
+          value={`${totalParticipants} Öğrenci`}
+          icon={Users}
+          tone="indigo"
+        />
+        <StatCard
+          label="Ortalama Net"
+          value={`${overallAvgScore.toFixed(1)} Net`}
+          subtext={`%${overallSuccessStatus?.pct ?? 0} Başarı`}
+          icon={TrendingUp}
+          tone="emerald"
+        />
+        <StatCard
+          label="Genel Başarı Durumu"
+          value={`${overallSuccessStatus?.icon || ''} %${overallSuccessStatus?.pct ?? 0}`}
+          subtext={overallSuccessStatus?.label || ''}
+          icon={Activity}
+          tone="violet"
+        />
+        <StatCard
+          label="Zirve Net & Başarı"
+          value={`${maxScore.toFixed(1)} Net`}
+          subtext={`%${maxSuccessStatus?.pct ?? 0} Zirve`}
+          icon={Trophy}
+          tone="amber"
+        />
+        <StatCard
+          label={isAllExams ? 'Toplam Çözülen Sınav' : 'Sınav Kapsamı'}
+          value={isAllExams ? `${totalExamsCompleted} Çözüm` : `${resolvedExam?.subjects?.length || 2} Ders`}
+          icon={Award}
+          tone="fuchsia"
+        />
       </div>
 
       {/* ── SEARCH & MULTI-FILTER BAR ── */}
@@ -1979,7 +1861,7 @@ export default function ExamAnalysisPage() {
         );
       })()}
 
-    </div>
+    </PageShell>
   );
 }
 

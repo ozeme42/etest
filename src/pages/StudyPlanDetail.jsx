@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import './StudyPlan.css';
+import { PageHeader, PageShell } from '../components/v2';
+import { QuizNotFoundState } from '../features/quiz-session/components/QuizStateScreens';
 
 export const STANDARD_SUBJECTS = [
   'Matematik',
@@ -308,42 +310,26 @@ export default function StudyPlanDetail() {
 
   if (!plan) {
     return (
-      <div className="study-plans-page-container" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '80vh', textAlign: 'center' }}>
-        <div className="study-glass-card" style={{ padding: '3rem 2.5rem', maxWidth: '460px' }}>
-          <Compass size={48} style={{ color: '#818cf8', margin: '0 auto 1rem auto' }} />
-          <h2 style={{ color: 'var(--color-text, #0f172a)', fontWeight: 900, fontSize: '1.4rem' }}>Plan Bulunamadı</h2>
-          <p style={{ color: 'var(--color-text-muted, #64748b)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
-            İstediğiniz çalışma yol haritası silinmiş veya taşınmış olabilir.
-          </p>
-          <button 
-            onClick={() => navigate('/study-plans')}
-            style={{ padding: '0.75rem 1.5rem', background: 'linear-gradient(135deg, #6366f1, #4f46e5)', border: 'none', borderRadius: '0.75rem', color: '#ffffff', fontWeight: 900, cursor: 'pointer' }}
-          >
-            ← Yol Haritalarına Dön
-          </button>
-        </div>
-      </div>
+      <QuizNotFoundState
+        icon="🧭"
+        title="Plan Bulunamadı"
+        description="İstediğiniz çalışma yol haritası silinmiş veya taşınmış olabilir."
+        primaryLabel="Yol Haritalarına Dön"
+        onPrimary={() => navigate('/study-plans')}
+      />
     );
   }
 
   // If a teacher tries to access another teacher's plan
   if (isTeacher && !isOwner) {
     return (
-      <div className="study-plans-page-container" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '80vh', textAlign: 'center' }}>
-        <div className="study-glass-card" style={{ padding: '3rem 2.5rem', maxWidth: '480px' }}>
-          <Lock size={48} style={{ color: '#f87171', margin: '0 auto 1rem auto' }} />
-          <h2 style={{ color: 'var(--color-text, #0f172a)', fontWeight: 900, fontSize: '1.4rem' }}>Yetkisiz Erişim</h2>
-          <p style={{ color: 'var(--color-text-muted, #64748b)', fontSize: '0.9rem', marginBottom: '1.5rem', lineHeight: 1.5 }}>
-            Bu yol haritası başka bir öğretmene aittir. Yalnızca kendi oluşturduğunuz veya eklediğiniz yol haritalarını görüntüleyebilir ve düzenleyebilirsiniz.
-          </p>
-          <button 
-            onClick={() => navigate('/study-plans')}
-            style={{ padding: '0.75rem 1.5rem', background: 'linear-gradient(135deg, #6366f1, #4f46e5)', border: 'none', borderRadius: '0.75rem', color: '#ffffff', fontWeight: 900, cursor: 'pointer' }}
-          >
-            ← Kendi Yol Haritalarıma Dön
-          </button>
-        </div>
-      </div>
+      <QuizNotFoundState
+        icon="🔒"
+        title="Yetkisiz Erişim"
+        description="Bu yol haritası başka bir öğretmene aittir. Yalnızca kendi oluşturduğunuz veya eklediğiniz yol haritalarını görüntüleyebilir ve düzenleyebilirsiniz."
+        primaryLabel="Kendi Yol Haritalarıma Dön"
+        onPrimary={() => navigate('/study-plans')}
+      />
     );
   }
 
@@ -878,8 +864,15 @@ export default function StudyPlanDetail() {
     showToast(`${importedSubjects.length} ünite ve konuları başarıyla eklendi! 🎉`);
   };
 
+  const headerSummary = [
+    planDersList.length > 0 ? `${planDersList.length} Ders` : null,
+    `${subjects.length} Ünite`,
+    `${totalTopicsCount} Konu`,
+    assignedCount > 0 ? `${assignedCount} Öğrenci` : null,
+  ].filter(Boolean).join(' • ');
+
   return (
-    <div className="study-plans-page-container custom-scrollbar">
+    <PageShell maxWidth="max-w-7xl" className="study-plans-page-container custom-scrollbar">
       
       {/* Toast Alert */}
       {toast && (
@@ -908,147 +901,54 @@ export default function StudyPlanDetail() {
         </div>
       )}
 
-      {/* ── TOP HERO HEADER ── */}
-      <div className="study-glass-card" style={{ padding: isMobile ? '0.85rem' : '1.5rem 1.75rem', marginBottom: isMobile ? '0.85rem' : '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: isMobile ? '0.75rem' : '1.25rem' }}>
-        
-        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '0.5rem' : '1rem', width: isMobile ? '100%' : 'auto' }}>
-          <button 
-            onClick={() => navigate('/study-plans')}
-            style={{
-              padding: isMobile ? '0.5rem' : '0.7rem',
-              borderRadius: isMobile ? '0.75rem' : '1rem',
-              background: 'var(--color-surface-hover, #f1f5f9)',
-              border: '1.5px solid var(--color-border, #cbd5e1)',
-              color: 'var(--color-text, #0f172a)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}
-            title="Yol Haritalarına Dön"
-          >
-            <ArrowLeft size={isMobile ? 18 : 20} />
-          </button>
-          
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-              <h1 style={{ margin: 0, fontSize: isMobile ? '1.15rem' : '1.75rem', fontWeight: 900, color: 'var(--color-text, #0f172a)', letterSpacing: '-0.02em', lineHeight: 1.25 }}>
-                {plan.title}
-              </h1>
-              <span style={{ fontSize: isMobile ? '0.65rem' : '0.75rem', fontWeight: 900, background: 'rgba(99,102,241,0.12)', color: '#818cf8', padding: '0.15rem 0.55rem', borderRadius: '1rem', border: '1px solid rgba(165,180,252,0.3)' }}>
-                {planDersList.length > 0 ? `${planDersList.length} Ders • ` : ''}{subjects.length} Ünite • {totalTopicsCount} Konu
-              </span>
-              {assignedCount > 0 && (
-                <span style={{ fontSize: isMobile ? '0.65rem' : '0.75rem', fontWeight: 900, background: 'rgba(236,72,153,0.12)', color: '#ec4899', padding: '0.15rem 0.55rem', borderRadius: '1rem', border: '1px solid rgba(244,114,182,0.3)' }}>
-                  👥 {assignedCount} Öğrenci
-                </span>
-              )}
-            </div>
-            {!isMobile && (
-              <p style={{ margin: '0.35rem 0 0 0', color: 'var(--color-text-muted, #64748b)', fontSize: '0.88rem', fontWeight: 600 }}>
-                {plan.description || 'Yol haritasındaki dersleri, üniteleri, konuları, hedef tarihleri ve ders kaynaklarını düzenleyin.'}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Action Buttons */}
-        <div style={{ display: isMobile ? 'grid' : 'flex', gridTemplateColumns: isMobile ? (subjects.length > 0 ? '1fr 1fr' : '1fr') : 'auto', width: isMobile ? '100%' : 'auto', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-          <button
-            onClick={() => openDersModal()}
-            style={{
-              padding: isMobile ? '0.5rem 0.65rem' : '0.65rem 1.15rem',
-              borderRadius: '0.75rem',
-              background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-              border: 'none',
-              color: '#ffffff',
-              fontWeight: 900,
-              fontSize: isMobile ? '0.74rem' : '0.84rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.35rem',
-              cursor: 'pointer',
-              boxShadow: '0 4px 12px rgba(37,99,235,0.35)'
-            }}
-          >
-            <BookOpen size={14} /> + Yeni Ders Ekle
-          </button>
-
-          {subjects.length > 0 && (
+      <PageHeader
+        title={plan.title}
+        subtitle={`${headerSummary}${!isMobile && plan.description ? ` — ${plan.description}` : ''}`}
+        icon={Compass}
+        iconGradient="from-indigo-500 to-violet-600"
+        backTo="/study-plans"
+        backLabel="Yol Haritaları"
+        actions={(
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              onClick={() => handleAutoNumberDays()}
-              style={{
-                padding: isMobile ? '0.5rem 0.65rem' : '0.65rem 1.15rem',
-                borderRadius: '0.75rem',
-                background: 'rgba(168, 85, 247, 0.12)',
-                border: '1.5px solid rgba(192, 132, 252, 0.4)',
-                color: '#a855f7',
-                fontWeight: 800,
-                fontSize: isMobile ? '0.74rem' : '0.84rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.35rem',
-                cursor: 'pointer'
-              }}
-              title="Tüm konulara sırayla Gün 1, Gün 2, Gün 3... atar"
+              onClick={() => openDersModal()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-3.5 py-2 text-xs sm:text-sm font-black text-white shadow-md shadow-blue-500/20 transition hover:brightness-105"
             >
-              <Sparkles size={14} style={{ color: '#fbbf24' }} /> {isMobile ? 'Gün Sırala' : 'Günleri Otomatik Sırala (1..N)'}
+              <BookOpen size={14} /> + Yeni Ders Ekle
             </button>
-          )}
 
-          <button
-            onClick={() => setJsonModal(true)}
-            style={{
-              padding: isMobile ? '0.5rem 0.65rem' : '0.65rem 1.15rem',
-              borderRadius: '0.75rem',
-              background: 'rgba(56, 189, 248, 0.12)',
-              border: '1.5px solid rgba(56, 189, 248, 0.35)',
-              color: '#0284c7',
-              fontWeight: 800,
-              fontSize: isMobile ? '0.74rem' : '0.84rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.35rem',
-              cursor: 'pointer'
-            }}
-          >
-            <ListPlus size={14} /> {isMobile ? 'Toplu Ekle' : 'Toplu Ünite & Konu Ekle'}
-          </button>
+            {subjects.length > 0 && (
+              <button
+                onClick={() => handleAutoNumberDays()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-purple-400/40 bg-purple-500/10 px-3 py-2 text-xs sm:text-sm font-extrabold text-purple-600 dark:text-purple-300 transition hover:bg-purple-500/20"
+                title="Tüm konulara sırayla Gün 1, Gün 2, Gün 3... atar"
+              >
+                <Sparkles size={14} className="text-amber-400" /> {isMobile ? 'Gün Sırala' : 'Günleri Sırala (1..N)'}
+              </button>
+            )}
 
-          <button
-            onClick={() => {
-              const alreadyAssigned = (studyAssignments || [])
-                .filter(a => String(a.planId || a.studyPlanId) === String(plan.id))
-                .map(a => String(a.studentId));
-              setSelectedStudents(alreadyAssigned);
-              setAssignModal(true);
-            }}
-            style={{
-              gridColumn: isMobile ? 'span 2' : 'auto',
-              padding: isMobile ? '0.55rem 0.85rem' : '0.65rem 1.25rem',
-              borderRadius: '0.75rem',
-              background: 'linear-gradient(135deg, #ec4899 0%, #d946ef 100%)',
-              border: 'none',
-              color: '#ffffff',
-              fontWeight: 900,
-              fontSize: isMobile ? '0.78rem' : '0.84rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.4rem',
-              cursor: 'pointer',
-              boxShadow: '0 4px 14px rgba(236,72,153,0.35)'
-            }}
-          >
-            <Users size={15} /> Öğrenciye Ata
-          </button>
-        </div>
+            <button
+              onClick={() => setJsonModal(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-400/35 bg-sky-500/10 px-3 py-2 text-xs sm:text-sm font-extrabold text-sky-600 dark:text-sky-300 transition hover:bg-sky-500/20"
+            >
+              <ListPlus size={14} /> {isMobile ? 'Toplu Ekle' : 'Toplu Ünite & Konu'}
+            </button>
 
-      </div>
+            <button
+              onClick={() => {
+                const alreadyAssigned = (studyAssignments || [])
+                  .filter(a => String(a.planId || a.studyPlanId) === String(plan.id))
+                  .map(a => String(a.studentId));
+                setSelectedStudents(alreadyAssigned);
+                setAssignModal(true);
+              }}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-600 px-3.5 py-2 text-xs sm:text-sm font-black text-white shadow-md shadow-pink-500/20 transition hover:brightness-105"
+            >
+              <Users size={15} /> Öğrenciye Ata
+            </button>
+          </div>
+        )}
+      />
 
       {/* ── ASSIGNED STUDENTS & COMPLETION STATUS SECTION ── */}
       <div id="assigned-students-section" className="study-glass-card" style={{ padding: isMobile ? '1rem' : '1.5rem', marginBottom: isMobile ? '0.85rem' : '1.5rem' }}>
@@ -2684,7 +2584,7 @@ export default function StudyPlanDetail() {
         </div>
       )}
 
-    </div>
+    </PageShell>
   );
 }
 
