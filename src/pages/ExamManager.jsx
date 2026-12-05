@@ -17,6 +17,7 @@ import { useEvaluation } from '../context/EvaluationContext';
 import { toUUID } from '../services/supabaseService';
 import { sortSubjectsByTeacherOrder } from '../utils/answerEvaluation';
 import { useNavigate } from 'react-router-dom';
+import { PageHeader, PageShell, StatCard } from '../components/v2';
 import './ExamManager.css';
 
 const EXAM_PRESETS = {
@@ -959,140 +960,81 @@ export default function ExamManager() {
   };
 
   return (
-    <div className="exam-container" style={{ minHeight: '100vh', background: 'var(--color-bg)', color: 'var(--color-text)', padding: '1.25rem 1.5rem 5rem 1.5rem', boxSizing: 'border-box' }}>
-
-      {/* ══════════ STICKY TOP CONTROL HEADER ══════════ */}
-      <header className="exam-hero-header">
-        <div className="exam-header-left">
-          <button
-            onClick={() => {
-              if (showAddForm) setShowAddForm(false);
-              else if (window.history.length > 1) navigate(-1);
-              else navigate(currentUser?.role === 'admin' ? '/admin' : '/teacher');
-            }}
-            style={{
-              background: 'var(--color-surface-hover)',
-              border: '1.5px solid var(--color-border-input)',
-              borderRadius: '0.75rem',
-              padding: '0.55rem 0.9rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              fontWeight: 800,
-              color: 'var(--color-text)',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
-            }}
-          >
-            <ArrowLeft size={16} /> {showAddForm ? 'Deneme Havuzuna Dön' : 'Geri'}
-          </button>
-          
-          <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '0.25rem 0.75rem', borderRadius: 99, background: 'rgba(37,99,235,0.12)', border: '1px solid #3b82f6', color: '#60a5fa', fontSize: '0.7rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>
-              <Sparkles size={13} /> Fiziki Deneme & Dijital Optik Merkezi
-            </div>
-            <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 900, color: 'var(--color-text)', lineHeight: 1.2 }}>
-              {showAddForm ? 'Yeni Fiziki Deneme Optik Kodlama 📝' : 'Fiziki Deneme Sınavları & Optik Havuzu 📋'}
-            </h1>
-            <p style={{ margin: '3px 0 0', fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-              {showAddForm ? 'Özdebir, Töder, Kurumsal vb. fiziki denemelerin cevap anahtarını dijital optik forma kodlayın.' : 'Kayıtlı fiziki deneme sınavları, cevap anahtarları ve öğrenci ödev atama yönetimi.'}
-            </p>
-          </div>
-        </div>
-
-        <div className="exam-header-actions">
-          {!showAddForm ? (
-            <>
+    <PageShell maxWidth="max-w-7xl">
+      <div className="exam-container space-y-5" style={{ padding: 0, minHeight: 'auto', background: 'transparent' }}>
+        <PageHeader
+          title={showAddForm ? 'Yeni Fiziki Deneme Optik Kodlama' : 'Fiziki Deneme Sınavları & Optik Havuzu'}
+          subtitle={
+            showAddForm
+              ? 'Özdebir, Töder, kurumsal vb. fiziki denemelerin cevap anahtarını dijital optik forma kodlayın'
+              : 'Kayıtlı fiziki deneme sınavları, cevap anahtarları ve öğrenci ödev atama yönetimi'
+          }
+          icon={showAddForm ? '📝' : '📋'}
+          iconGradient="from-indigo-500 via-sky-500 to-emerald-500"
+          onBack={showAddForm ? () => setShowAddForm(false) : null}
+          backTo={showAddForm ? null : (currentUser?.role === 'admin' ? '/admin' : '/teacher')}
+          backLabel={showAddForm ? 'Deneme Havuzuna Dön' : (currentUser?.role === 'admin' ? 'Yönetim Paneli' : 'Öğretmen Paneli')}
+          actions={
+            !showAddForm ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowJsonModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-600 dark:text-emerald-300 text-xs sm:text-sm font-extrabold cursor-pointer"
+                >
+                  <FileCode2 size={15} /> Toplu JSON Aktar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAddForm(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs sm:text-sm font-black shadow-md shadow-indigo-500/20 hover:opacity-95 cursor-pointer"
+                >
+                  <Plus size={15} /> Yeni Deneme Ekle
+                </button>
+              </div>
+            ) : (
               <button
-                onClick={() => setShowJsonModal(true)}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 6,
-                  padding: '0.55rem 1.1rem', borderRadius: '0.75rem',
-                  background: 'rgba(16,185,129,0.12)',
-                  border: '1.5px solid #10b981',
-                  color: '#34d399', fontWeight: 800, fontSize: '0.8rem',
-                  cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
-                }}
+                type="button"
+                onClick={() => setShowAddForm(false)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-extrabold cursor-pointer"
               >
-                <FileCode2 size={15} /> Toplu JSON Aktar
+                <ArrowLeft size={15} /> İptal &amp; Geri Dön
               </button>
-              <button
-                onClick={() => setShowAddForm(true)}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 6,
-                  padding: '0.55rem 1.2rem', borderRadius: '0.75rem',
-                  background: 'linear-gradient(135deg,#4f46e5,#6366f1)',
-                  border: 'none', color: 'white', fontWeight: 900, fontSize: '0.82rem',
-                  cursor: 'pointer', boxShadow: '0 4px 14px rgba(99,102,241,0.3)'
-                }}
-              >
-                <Plus size={15} /> + Yeni Deneme Ekle
-              </button>
-            </>
-          ) : (
-            <button
-              onClick={() => setShowAddForm(false)}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 6,
-                padding: '0.55rem 1.1rem', borderRadius: '0.75rem',
-                background: 'var(--color-surface-hover)',
-                border: '1.5px solid var(--color-border-input)',
-                color: 'var(--color-text)', fontWeight: 800, fontSize: '0.8rem',
-                cursor: 'pointer'
-              }}
-            >
-              <ArrowLeft size={15} /> İptal & Geri Dön
-            </button>
-          )}
-        </div>
-      </header>
+            )
+          }
+        />
 
-      {/* ══════════ 4 LIVE KPI METRIC CARDS (2x2 ON MOBILE) ══════════ */}
-      <div className="exam-kpi-grid">
-        <div className="exam-kpi-card" style={{ border: '1.5px solid var(--color-card-border)' }}>
-          <div className="exam-kpi-icon" style={{ background: 'rgba(2,132,199,0.15)', color: '#38bdf8', border: '1px solid rgba(2,132,199,0.3)' }}>
-            <FileSpreadsheet size={24} />
-          </div>
-          <div>
-            <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block' }}>Kayıtlı Fiziki Deneme</span>
-            <span style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--color-text)', display: 'block', lineHeight: 1.2 }}>{physicalExamsDatabase.length} Deneme</span>
-            <span style={{ fontSize: '0.72rem', color: '#38bdf8', fontWeight: 700 }}>Havuzda hazır</span>
-          </div>
+        {/* ══════════ 4 V2 KPI METRIC CARDS ══════════ */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <StatCard
+            label="Kayıtlı Fiziki Deneme"
+            value={`${physicalExamsDatabase.length} Deneme`}
+            subtext="Havuzda hazır"
+            icon="📋"
+            tone="sky"
+          />
+          <StatCard
+            label="Toplam Soru Havuzu"
+            value={`${totalQuestionsInPool} Soru`}
+            subtext="Cevap anahtarlı"
+            icon="🗂️"
+            tone="emerald"
+          />
+          <StatCard
+            label="Sınav Formatları"
+            value="LGS · TYT · AYT"
+            subtext="Özel şablon destekli"
+            icon="🏆"
+            tone="amber"
+          />
+          <StatCard
+            label="Ödev & Optik Sync"
+            value="1-Tıkla Atama"
+            subtext="Öğrenci & Sınıf"
+            icon="🎯"
+            tone="violet"
+          />
         </div>
-
-        <div className="exam-kpi-card" style={{ border: '1.5px solid var(--color-card-border)' }}>
-          <div className="exam-kpi-icon" style={{ background: 'rgba(16,185,129,0.15)', color: '#34d399', border: '1px solid rgba(16,185,129,0.3)' }}>
-            <Layers size={24} />
-          </div>
-          <div>
-            <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block' }}>Toplam Soru Havuzu</span>
-            <span style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--color-text)', display: 'block', lineHeight: 1.2 }}>{totalQuestionsInPool} Soru</span>
-            <span style={{ fontSize: '0.72rem', color: '#34d399', fontWeight: 700 }}>Cevap anahtarlı</span>
-          </div>
-        </div>
-
-        <div className="exam-kpi-card" style={{ border: '1.5px solid var(--color-card-border)' }}>
-          <div className="exam-kpi-icon" style={{ background: 'rgba(245,158,11,0.15)', color: '#fbbf24', border: '1px solid rgba(245,158,11,0.3)' }}>
-            <Award size={24} />
-          </div>
-          <div>
-            <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block' }}>Sınav Formatları</span>
-            <span style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--color-text)', display: 'block', lineHeight: 1.2 }}>LGS · TYT · AYT · ÖZEL</span>
-            <span style={{ fontSize: '0.72rem', color: '#fbbf24', fontWeight: 700 }}>Özel şablon destekli</span>
-          </div>
-        </div>
-
-        <div className="exam-kpi-card" style={{ border: '1.5px solid var(--color-card-border)' }}>
-          <div className="exam-kpi-icon" style={{ background: 'rgba(124,58,237,0.15)', color: '#a78bfa', border: '1px solid rgba(124,58,237,0.3)' }}>
-            <CheckCircle2 size={24} />
-          </div>
-          <div>
-            <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block' }}>Ödev & Optik Sync</span>
-            <span style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--color-text)', display: 'block', lineHeight: 1.2 }}>1-Tıkla Atama</span>
-            <span style={{ fontSize: '0.72rem', color: '#a78bfa', fontWeight: 700 }}>Öğrenci & Sınıf</span>
-          </div>
-        </div>
-      </div>
 
       {/* ══════════ VIEW MODE 1: KAYITLI DENEMELER HAVUZU ══════════ */}
       {!showAddForm && (
@@ -3183,6 +3125,7 @@ export default function ExamManager() {
         );
       })()}
 
-    </div>
+      </div>
+    </PageShell>
   );
 }

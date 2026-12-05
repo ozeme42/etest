@@ -26,6 +26,7 @@ import { computeStudentAnalyticsData, isHomeworkForStudent, isStandardOrMixedBoo
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import PeriodicQuestionAnalytics from '../components/PeriodicQuestionAnalytics';
 import StudentResultsPage from './StudentResultsPage';
+import { PageHeader, PageShell } from '../components/v2';
 import './StatisticsDashboard.css';
 
 /* ── AVATAR STYLES ──────────────────────────────────────────────────────────── */
@@ -682,7 +683,7 @@ export default function StatisticsDashboard() {
   // Eğer Bireysel Öğrenci Karnesi Seçilmişse:
   if (activeView === 'student' && selectedStudentId) {
     return (
-      <div className="stats-dashboard-page" style={{ padding: '1rem', maxWidth: 1440, margin: '0 auto' }}>
+      <PageShell maxWidth="max-w-7xl">
         <StudentResultsPage
           studentId={selectedStudentId}
           embedded={true}
@@ -691,84 +692,30 @@ export default function StatisticsDashboard() {
             setSearchParams({});
           }}
         />
-      </div>
+      </PageShell>
     );
   }
 
   return (
-    <div className="stats-dashboard-page">
+    <PageShell maxWidth="max-w-7xl">
+      <div className="stats-dashboard-page space-y-5" style={{ padding: 0, maxWidth: '100%' }}>
       
-      {/* ─── 1. EXECUTIVE HEADER & CONTROLS (MOBILE APP NATIVE STYLE) ─── */}
-      <header className="stats-glass-card" style={{
-        padding: isMobile ? '0.85rem 0.85rem' : '1.25rem 1.75rem',
-        display: 'flex',
-        flexDirection: isMobile ? 'column' : 'row',
-        justifyContent: 'space-between',
-        alignItems: isMobile ? 'stretch' : 'center',
-        gap: isMobile ? '0.75rem' : '1rem',
-        background: 'var(--color-surface, #ffffff)',
-        borderRadius: isMobile ? '1.25rem' : '1.5rem'
-      }}>
-        {/* Top bar with back button and title */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: isMobile ? '100%' : 'auto', gap: '0.65rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
-            <button
-              onClick={() => {
-                if (window.history.length > 1) navigate(-1);
-                else navigate(currentUser?.role === 'admin' ? '/admin' : '/teacher');
-              }}
-              style={{
-                background: 'var(--color-surface, #ffffff)',
-                border: '1.5px solid var(--color-border-input, #cbd5e1)',
-                borderRadius: '0.75rem',
-                padding: isMobile ? '0.45rem 0.65rem' : '0.55rem 0.9rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                fontWeight: 800,
-                fontSize: isMobile ? '0.75rem' : '0.82rem',
-                color: 'var(--color-text, #334155)',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-                flexShrink: 0
-              }}
-            >
-              <ArrowLeft size={isMobile ? 15 : 16} /> {!isMobile && 'Geri Dön'}
-            </button>
-
-            <div style={{ minWidth: 0 }}>
-              {!isMobile && (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '0.25rem 0.75rem', borderRadius: 99, background: 'rgba(99, 102, 241, 0.12)', border: '1px solid rgba(165, 180, 252, 0.3)', color: '#818cf8', fontSize: '0.7rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>
-                  <Sparkles size={13} /> LMS 360° Akıllı Analitik & Performans Masası
-                </div>
-              )}
-              <h1 style={{ margin: 0, fontSize: isMobile ? '1.1rem' : '1.45rem', fontWeight: 900, color: 'var(--color-text, #0f172a)', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                İstatistikler & Başarı Analizi 📊
-              </h1>
-              {!isMobile && (
-                <p style={{ margin: '3px 0 0', fontSize: '0.8rem', color: 'var(--color-text-muted, #64748b)' }}>
-                  Ödevler, Kitap Takibi, Deneme Netleri, Yol Haritası ve Periyodik Gelişim Eğrileri.
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Sınıf / Öğrenci Sayısı Rozeti */}
-          <div style={{
-            fontSize: isMobile ? '0.65rem' : '0.75rem',
-            fontWeight: 900,
-            padding: isMobile ? '0.3rem 0.6rem' : '0.35rem 0.75rem',
-            borderRadius: 99,
-            background: 'rgba(99, 102, 241, 0.12)',
-            color: '#6366f1',
-            border: '1px solid rgba(165, 180, 252, 0.3)',
-            whiteSpace: 'nowrap',
-            flexShrink: 0
-          }}>
+      <PageHeader
+        title="İstatistikler & Başarı Analizi"
+        subtitle="Ödevler, kitap takibi, deneme netleri, yol haritası ve periyodik gelişim eğrileri"
+        icon="📊"
+        iconGradient="from-indigo-500 via-violet-500 to-sky-500"
+        backTo={currentUser?.role === 'admin' ? '/admin' : '/teacher'}
+        backLabel={currentUser?.role === 'admin' ? 'Yönetim Paneli' : 'Öğretmen Paneli'}
+        actions={
+          <span className="px-3.5 py-1.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30 text-xs font-black">
             👥 {filteredStudents.length} Öğrenci
-          </div>
-        </div>
+          </span>
+        }
+      />
 
+      {/* Filter & Quick Student Switcher Card */}
+      <div className="rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900/90 p-3.5 shadow-sm">
         {/* Header Right Filters & Student Selector */}
         <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: isMobile ? 'stretch' : 'center', gap: isMobile ? '0.65rem' : '0.75rem', width: isMobile ? '100%' : 'auto', flexWrap: 'wrap' }}>
           {/* Hızlı Öğrenci Seçici Dropdown */}
@@ -908,7 +855,7 @@ export default function StatisticsDashboard() {
             })}
           </div>
         </div>
-      </header>
+      </div>
 
       {/* ─── 2. SEKMELER (NAV TABS - MOBILE APP SEGMENTED BAR) ─── */}
       <div className="sd-hide-scrollbar" style={{
@@ -1877,6 +1824,7 @@ export default function StatisticsDashboard() {
         </section>
       )}
 
-    </div>
+      </div>
+    </PageShell>
   );
 }

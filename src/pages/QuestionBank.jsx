@@ -23,6 +23,7 @@ import { JSON_TEMPLATE, subjectThemes, gradeThemes } from '../features/question-
 import { getEmbeddablePdfUrl as getEmbeddableUrl } from '../utils/pdfUtils';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { PageHeader, PageShell, StatCard } from '../components/v2';
 
 export function normalizeAnswerKey(rawKey) {
   if (!rawKey) return [];
@@ -1907,186 +1908,69 @@ export default function QuestionBank() {
   );
 
   return (
-    <div className="qbank-page">
-      
-      {/* ═════════════════════════════════════════════════════════════════════
-          SCREEN A: MAIN PORTAL OVERVIEW (activeSubjectId === null && activeGradeId === null)
-      ═════════════════════════════════════════════════════════════════════ */}
-      {!activeSubjectId && !activeGradeId ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%' }}>
-          
-          {/* Top Sticky Header */}
-          <header className="qbank-hero-header" style={{
-            background: 'var(--color-surface)',
-            border: '1.5px solid var(--color-border)',
-            borderRadius: '1.5rem',
-            padding: '1.25rem 1.75rem',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '1rem',
-            boxShadow: '0 4px 20px -2px rgba(0,0,0,0.03)'
-          }}>
-            <div className="header-left-group" style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-              <button
-                onClick={() => {
-                  if (window.history.length > 1) navigate(-1);
-                  else navigate(currentUser?.role === 'admin' ? '/admin' : '/teacher');
-                }}
-                style={{
-                  background: 'var(--color-surface-hover)',
-                  border: '1.5px solid var(--color-border-input)',
-                  borderRadius: '0.75rem',
-                  padding: '0.55rem 0.9rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  fontWeight: 800,
-                  color: 'var(--color-text)',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
-                }}
-              >
-                <ArrowLeft size={16} /> Geri Dön
-              </button>
-
-              <div>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '0.25rem 0.75rem', borderRadius: 99, background: 'rgba(99, 102, 241, 0.15)', border: '1px solid rgba(99, 102, 241, 0.3)', color: '#6366f1', fontSize: '0.7rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>
-                  <Sparkles size={13} /> LMS Akıllı Soru Havuzu & Test Merkezi
+    <PageShell maxWidth="max-w-7xl">
+      <div className="qbank-page space-y-5" style={{ padding: 0, maxWidth: '100%' }}>
+        {/* SCREEN A: MAIN PORTAL OVERVIEW */}
+        {!activeSubjectId && !activeGradeId ? (
+          <div className="space-y-5 w-full">
+            <PageHeader
+              title="Soru Bankası & Ders Portalı"
+              subtitle="Soruları görüntülemek, yönetmek ve yeni içerik eklemek için bir ders veya sınıf kartına giriş yapın"
+              icon="📚"
+              iconGradient="from-indigo-500 via-violet-500 to-fuchsia-500"
+              backTo={currentUser?.role === 'admin' ? '/admin' : '/teacher'}
+              backLabel={currentUser?.role === 'admin' ? 'Yönetim Paneli' : 'Öğretmen Paneli'}
+              actions={
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsAiModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-violet-500 to-pink-500 text-white text-xs sm:text-sm font-black shadow-md shadow-violet-500/20 hover:opacity-95 cursor-pointer"
+                  >
+                    <Sparkles size={15} /> 🤖 AI ile Soru Üret
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { resetForm(); setShowModal(true); }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs sm:text-sm font-black shadow-md shadow-indigo-500/20 hover:opacity-95 cursor-pointer"
+                  >
+                    <Plus size={15} /> Yeni Soru Ekle
+                  </button>
                 </div>
-                <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 900, color: 'var(--color-text)', lineHeight: 1.2 }}>
-                  Soru Bankası &amp; Ders Portalı 📚
-                </h1>
-                <p style={{ margin: '3px 0 0', fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-                  Soruları görüntülemek, yönetmek ve yeni içerik eklemek için bir ders veya sınıf kartına giriş yapın.
-                </p>
-              </div>
+              }
+            />
+
+            {/* 4 V2 KPI HERO METRIC CARDS */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <StatCard
+                label="Toplam İçerik"
+                value={`${questions.length} Soru / Test`}
+                subtext="Aktif soru havuzu"
+                icon="📚"
+                tone="indigo"
+              />
+              <StatCard
+                label="Sınıf Seviyeleri"
+                value={`${curData.grades.length} Kademe`}
+                subtext="5, 6, 7, 8 & LGS"
+                icon="🎓"
+                tone="emerald"
+              />
+              <StatCard
+                label="Müfredat Dersleri"
+                value={`${curData.subjects.length} Branş`}
+                subtext="Tüm ünite & konular"
+                icon="🗂️"
+                tone="amber"
+              />
+              <StatCard
+                label="Format Desteği"
+                value="5 Farklı Tür"
+                subtext="Görsel, PDF, HTML, Metin"
+                icon="✨"
+                tone="fuchsia"
+              />
             </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => setIsAiModalOpen(true)}
-                style={{
-                  background: 'linear-gradient(135deg, #8b5cf6, #ec4899)',
-                  border: 'none',
-                  color: '#ffffff',
-                  padding: '0.55rem 1.15rem',
-                  borderRadius: '0.75rem',
-                  fontWeight: 900,
-                  fontSize: '0.84rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  boxShadow: '0 4px 14px rgba(139,92,246,0.35)'
-                }}
-              >
-                <Sparkles size={16} />
-                <span>🤖 AI ile Soru Üret</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => { resetForm(); setShowModal(true); }}
-                style={{
-                  background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-                  border: 'none',
-                  color: '#ffffff',
-                  padding: '0.55rem 1.15rem',
-                  borderRadius: '0.75rem',
-                  fontWeight: 900,
-                  fontSize: '0.84rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  boxShadow: '0 4px 14px rgba(99,102,241,0.35)'
-                }}
-              >
-                <Plus size={16} />
-                <span>Yeni Soru Ekle</span>
-              </button>
-
-              {currentUser?.role === 'teacher' && (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', background: 'rgba(99, 102, 241, 0.15)', border: '1px solid rgba(99, 102, 241, 0.3)', color: '#6366f1', padding: '0.4rem 0.9rem', borderRadius: '99px', fontSize: '0.75rem', fontWeight: 800 }}>
-                  <span>🔒 Öğretmen Özel Bankası</span>
-                </div>
-              )}
-            </div>
-          </header>
-
-          {/* 4 LIVE KPI HERO METRIC CARDS */}
-          <div className="qbank-kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem' }}>
-            <div className="qbank-kpi-card" style={{
-              background: 'var(--color-surface)',
-              border: '1.5px solid var(--color-border)',
-              borderRadius: '1.25rem', padding: '1rem 1.25rem',
-              display: 'flex', alignItems: 'center', gap: '1rem',
-              boxShadow: '0 4px 16px -2px rgba(0,0,0,0.03)'
-            }}>
-              <div className="qbank-kpi-icon" style={{ width: 48, height: 48, borderRadius: '0.85rem', background: 'rgba(99, 102, 241, 0.15)', color: '#6366f1', border: '1px solid rgba(99, 102, 241, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <BookOpen size={24} />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block' }}>Toplam İçerik</span>
-                <span style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--color-text)', display: 'block', lineHeight: 1.2 }}>{questions.length} Soru / Test</span>
-                <span style={{ fontSize: '0.72rem', color: '#6366f1', fontWeight: 700 }}>Aktif soru havuzu</span>
-              </div>
-            </div>
-
-            <div className="qbank-kpi-card" style={{
-              background: 'var(--color-surface)',
-              border: '1.5px solid var(--color-border)',
-              borderRadius: '1.25rem', padding: '1rem 1.25rem',
-              display: 'flex', alignItems: 'center', gap: '1rem',
-              boxShadow: '0 4px 16px -2px rgba(0,0,0,0.03)'
-            }}>
-              <div className="qbank-kpi-icon" style={{ width: 48, height: 48, borderRadius: '0.85rem', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', border: '1px solid rgba(16, 185, 129, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <GraduationCap size={24} />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block' }}>Sınıf Seviyeleri</span>
-                <span style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--color-text)', display: 'block', lineHeight: 1.2 }}>{curData.grades.length} Kademe</span>
-                <span style={{ fontSize: '0.72rem', color: '#10b981', fontWeight: 700 }}>5, 6, 7, 8 & LGS</span>
-              </div>
-            </div>
-
-            <div className="qbank-kpi-card" style={{
-              background: 'var(--color-surface)',
-              border: '1.5px solid var(--color-border)',
-              borderRadius: '1.25rem', padding: '1rem 1.25rem',
-              display: 'flex', alignItems: 'center', gap: '1rem',
-              boxShadow: '0 4px 16px -2px rgba(0,0,0,0.03)'
-            }}>
-              <div className="qbank-kpi-icon" style={{ width: 48, height: 48, borderRadius: '0.85rem', background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b', border: '1px solid rgba(245, 158, 11, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <FolderTree size={24} />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block' }}>Müfredat Dersleri</span>
-                <span style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--color-text)', display: 'block', lineHeight: 1.2 }}>{curData.subjects.length} Branş</span>
-                <span style={{ fontSize: '0.72rem', color: '#f59e0b', fontWeight: 700 }}>Tüm ünite & konular</span>
-              </div>
-            </div>
-
-            <div className="qbank-kpi-card" style={{
-              background: 'var(--color-surface)',
-              border: '1.5px solid var(--color-border)',
-              borderRadius: '1.25rem', padding: '1rem 1.25rem',
-              display: 'flex', alignItems: 'center', gap: '1rem',
-              boxShadow: '0 4px 16px -2px rgba(0,0,0,0.03)'
-            }}>
-              <div className="qbank-kpi-icon" style={{ width: 48, height: 48, borderRadius: '0.85rem', background: 'rgba(236, 72, 153, 0.15)', color: '#ec4899', border: '1px solid rgba(236, 72, 153, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <Layers size={24} />
-              </div>
-              <div>
-                <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block' }}>Format Desteği</span>
-                <span style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--color-text)', display: 'block', lineHeight: 1.2 }}>5 Farklı Tür</span>
-                <span style={{ fontSize: '0.72rem', color: '#ec4899', fontWeight: 700 }}>Görsel, PDF, HTML, Metin</span>
-              </div>
-            </div>
-          </div>
 
           {/* SEARCH BAR ON MAIN PORTAL */}
           <div style={{
@@ -5200,6 +5084,7 @@ export default function QuestionBank() {
         </div>
       )}
 
-    </div>
+      </div>
+    </PageShell>
   );
 }
