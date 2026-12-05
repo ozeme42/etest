@@ -20,6 +20,7 @@ import { extractImageUrls, isValidImageUrl, normalizeImageUrl } from '../compone
 import { getEmbeddablePdfUrl as getEmbeddableUrl } from '../utils/pdfUtils';
 import PdfViewerWithControls from '../components/PdfViewerWithControls';
 import HtmlViewerWithControls from '../components/HtmlViewerWithControls';
+import { PageHeader, PageShell } from '../components/v2';
 import './HomeworkManager.css';
 
 export function normalizeAnswerKey(rawKey) {
@@ -1146,91 +1147,42 @@ export default function HomeworkManager() {
     };
 
     return (
-      <div className="hw-page-container">
-        <Toast msg={toast} />
+      <PageShell maxWidth="max-w-7xl">
+        <div className="hw-page-container" style={{ padding: 0, maxWidth: '100%' }}>
+          <Toast msg={toast} />
 
-        {/* ══════════ STICKY TOP CONTROL HEADER ══════════ */}
-        <header style={{
-          background: 'var(--color-surface)',
-          border: '1.5px solid var(--color-border)',
-          borderRadius: '1.5rem',
-          padding: '1.15rem 1.5rem',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '0.85rem',
-          boxShadow: '0 4px 20px -2px rgba(0,0,0,0.03)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <button
-              onClick={() => {
-                if (window.history.length > 1) navigate(-1);
-                else navigate(currentUser?.role === 'admin' ? '/admin' : '/teacher');
-              }}
-              style={{
-                background: 'var(--color-surface-hover)',
-                border: '1.5px solid var(--color-border-input)',
-                borderRadius: '0.75rem',
-                padding: '0.5rem 0.85rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                fontWeight: 800,
-                fontSize: '0.8rem',
-                color: 'var(--color-text)',
-                boxShadow: '0 2px 6px rgba(0,0,0,0.03)'
-              }}
-            >
-              <ArrowLeft size={15} /> Geri
-            </button>
-
-            <div>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '0.2rem 0.65rem', borderRadius: 99, background: 'rgba(37,99,235,0.12)', border: '1px solid #3b82f6', color: '#60a5fa', fontSize: '0.68rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 2 }}>
-                <Sparkles size={12} /> LMS Ödev Masası
+          <PageHeader
+            title="Ödev & Test Yönetim Merkezi"
+            subtitle="Ödev havuzu takibi, öğrenci bazlı karne incelemesi ve canlı sınav değerlendirmesi"
+            icon="📝"
+            iconGradient="from-indigo-500 via-blue-500 to-sky-500"
+            backTo={currentUser?.role === 'admin' ? '/admin' : '/teacher'}
+            backLabel={currentUser?.role === 'admin' ? 'Yönetim Paneli' : 'Öğretmen Paneli'}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                {currentUser?.role === 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm('Tüm ödevleri silmek istediğinize emin misiniz?')) {
+                        if (typeof deleteAllHomeworks === 'function') deleteAllHomeworks();
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-500 text-xs font-extrabold cursor-pointer"
+                  >
+                    <Trash2 size={13} /> <span className="hw-desktop-only">Tümünü Sil</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { resetForm(); setViewMode('create'); }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs sm:text-sm font-black shadow-md shadow-indigo-500/20 hover:opacity-95 cursor-pointer"
+                >
+                  <Sparkles size={15} /> Yeni Ödev
+                </button>
               </div>
-              <h1 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 900, color: 'var(--color-text)', lineHeight: 1.2 }}>
-                Ödev &amp; Test Yönetim Merkezi 📝
-              </h1>
-              <p className="hw-desktop-only" style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
-                Ödev havuzu takibi, öğrenci bazlı karne incelemesi ve canlı sınav değerlendirmesi.
-              </p>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            {currentUser?.role === 'admin' && (
-              <button
-                onClick={() => {
-                  if (window.confirm('Tüm ödevleri silmek istediğinize emin misiniz?')) {
-                    if (typeof deleteAllHomeworks === 'function') deleteAllHomeworks();
-                  }
-                }}
-                style={{
-                  padding: '0.5rem 0.85rem', borderRadius: '0.75rem',
-                  background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.3)',
-                  color: '#f87171', fontWeight: 800, fontSize: '0.76rem',
-                  cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem'
-                }}
-              >
-                <Trash2 size={13} /> <span className="hw-desktop-only">Tümünü Sil</span>
-              </button>
-            )}
-            <button
-              onClick={() => { resetForm(); setViewMode('create'); }}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 6,
-                padding: '0.55rem 1.15rem', borderRadius: '0.75rem',
-                background: 'linear-gradient(135deg,#4f46e5,#6366f1)',
-                border: 'none', color: 'white', fontWeight: 900, fontSize: '0.8rem',
-                cursor: 'pointer', boxShadow: '0 4px 14px rgba(99,102,241,0.3)'
-              }}
-            >
-              <Sparkles size={15} /> + Yeni Ödev
-            </button>
-          </div>
-        </header>
+            }
+          />
 
         {/* ══════════ VIEW SELECTOR TABS (ÖDEV BAZLI vs ÖĞRENCİ BAZLI) ══════════ */}
         <div style={{
@@ -2419,7 +2371,8 @@ export default function HomeworkManager() {
             </div>
           </div>
         )}
-      </div>
+        </div>
+      </PageShell>
     );
   }
 
@@ -2433,63 +2386,27 @@ export default function HomeworkManager() {
   const selTopics = curData.topics.filter(t => selUnit !== 'all' ? t.unitId === selUnit : selUnits.map(u => u.id).includes(t.unitId));
 
   return (
-    <div className="hw-page-container">
-      <Toast msg={toast} />
+    <PageShell maxWidth="max-w-7xl">
+      <div className="hw-page-container" style={{ padding: 0, maxWidth: '100%' }}>
+        <Toast msg={toast} />
 
-      {/* ── STICKY WIZARD HEADER ── */}
-      <header style={{
-        background: 'var(--color-surface)',
-        border: '1.5px solid var(--color-border)',
-        borderRadius: '1.5rem',
-        padding: '1.15rem 1.5rem',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '0.85rem',
-        boxShadow: '0 4px 20px -2px rgba(0,0,0,0.03)'
-      }}>
-        <button
-          onClick={resetForm}
-          style={{
-            background: 'var(--color-surface-hover)',
-            border: '1.5px solid var(--color-border-input)',
-            borderRadius: '0.75rem',
-            padding: '0.5rem 0.85rem',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.35rem',
-            fontWeight: 800,
-            fontSize: '0.8rem',
-            color: 'var(--color-text)'
-          }}
-        >
-          <ArrowLeft size={15} /> Geri
-        </button>
-
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontWeight: 900, fontSize: '1.05rem', color: 'var(--color-text)' }}>
-            {editingHwId ? 'Ödevi Düzenle' : 'Yeni Ödev Sihirbazı ✨'}
-          </div>
-          <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)' }}>
-            Adım {step}/3 · {STEPS_DEF[step-1]?.desc}
-          </div>
-        </div>
-
-        <button
-          onClick={handleSave}
-          style={{
-            display: 'flex', alignItems: 'center', gap: 6,
-            padding: '0.55rem 1.2rem', borderRadius: '0.75rem',
-            background: 'linear-gradient(135deg,#059669,#10b981)',
-            border: 'none', color: 'white', fontWeight: 900, fontSize: '0.8rem',
-            cursor: 'pointer', boxShadow: '0 4px 14px rgba(16,185,129,0.3)'
-          }}
-        >
-          <CheckCheck size={15} /> <span className="hw-desktop-only">Ödevi</span> Yayınla
-        </button>
-      </header>
+        <PageHeader
+          title={editingHwId ? 'Ödevi Düzenle' : 'Yeni Ödev Sihirbazı'}
+          subtitle={`Adım ${step}/3 · ${STEPS_DEF[step - 1]?.desc || ''}`}
+          icon="✨"
+          iconGradient="from-emerald-500 via-teal-500 to-sky-500"
+          onBack={resetForm}
+          backLabel="Ödev Listesine Dön"
+          actions={
+            <button
+              type="button"
+              onClick={handleSave}
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs sm:text-sm font-black shadow-lg shadow-emerald-500/25 hover:opacity-95 cursor-pointer"
+            >
+              <CheckCheck size={16} /> <span className="hw-desktop-only">Ödevi</span> Yayınla
+            </button>
+          }
+        />
 
       {/* ── WIZARD STEP NAVIGATION BAR ── */}
       <div style={{
@@ -3354,6 +3271,7 @@ export default function HomeworkManager() {
         );
       })()}
 
-    </div>
+      </div>
+    </PageShell>
   );
 }

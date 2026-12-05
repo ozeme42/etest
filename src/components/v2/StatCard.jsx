@@ -48,13 +48,29 @@ export default function StatCard({
   badge,
   icon,
   tone = 'indigo',
-  progressPct = null
+  progressPct = null,
+  onClick = null,
 }) {
   const styles = TONE_CLASSES[tone] || TONE_CLASSES.indigo;
 
   return (
     <div
-      className={`rounded-3xl border bg-gradient-to-br to-[var(--color-surface)] p-4 shadow-xs backdrop-blur-md ${styles.card}`}
+      onClick={onClick || undefined}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+      className={`rounded-3xl border bg-gradient-to-br to-[var(--color-surface)] p-4 shadow-xs backdrop-blur-md ${styles.card} ${
+        onClick ? 'cursor-pointer transition-transform hover:-translate-y-0.5' : ''
+      }`}
     >
       <div className="flex items-center justify-between gap-2">
         {icon && (

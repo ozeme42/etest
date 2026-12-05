@@ -28,6 +28,7 @@ import BookDistributorWizardModal from '../components/program/BookDistributorWiz
 import { DAYS, normalizeWeeklyProgram, TASK_TYPES, checkHasItemBeenAttempted } from '../components/ProgramCenter';
 import { isHomeworkForStudent, isSubmissionMatchingBookTest } from '../utils/testResolver';
 import { getSubmissionScorePct } from '../utils/scoreHelpers';
+import { PageHeader, PageShell, StatCard } from '../components/v2';
 import './TeacherDashboard.css';
 
 export { getSubmissionScorePct };
@@ -1073,58 +1074,49 @@ export default function TeacherDashboard() {
 
   return (
     <SmartPullToRefresh>
-      <div className="teacher-container">
-        <div className="teacher-wrapper">
-
-          {/* ═══════════════════════════════════════════════════
-              1. HEADER (SADE BAŞLIK & EYLEM ÇUBUĞU)
-              ═══════════════════════════════════════════════════ */}
-          <header className="teacher-header">
-            <div className="teacher-header-profile">
-              <div className="teacher-header-icon">
-                <Users size={22} />
+      <PageShell maxWidth="max-w-7xl">
+        <div className="space-y-5">
+          {/* 1. HEADER */}
+          <PageHeader
+            title="Öğretmen Paneli"
+            subtitle={`Hoş geldiniz, ${currentUser?.name || 'Öğretmenim'} • ${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}`}
+            icon="🧑‍🏫"
+            iconGradient="from-indigo-500 via-violet-500 to-fuchsia-500"
+            backTo={null}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddStudentModal(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs sm:text-sm font-black shadow-md shadow-indigo-500/20 hover:opacity-95 cursor-pointer"
+                >
+                  <UserPlus size={15} />
+                  <span>Yeni Öğrenci Ekle</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/homeworks')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-extrabold hover:border-indigo-400 cursor-pointer"
+                >
+                  <BookOpen size={15} />
+                  <span>Yeni Ödev Ver</span>
+                </button>
               </div>
-              <div className="teacher-header-text">
-                <h1>Öğretmen Paneli</h1>
-                <p className="teacher-header-sub">
-                  Hoş geldiniz, {currentUser?.name || 'Öğretmenim'} • {new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}
-                </p>
-              </div>
-            </div>
+            }
+          />
 
-            <div className="teacher-header-actions">
-              <button
-                onClick={() => setShowAddStudentModal(true)}
-                className="btn-primary-action"
-              >
-                <UserPlus size={15} />
-                <span>+ Yeni Öğrenci Ekle</span>
-              </button>
-
-              <button
-                onClick={() => navigate('/homeworks')}
-                className="btn-secondary-action"
-              >
-                <BookOpen size={15} />
-                <span>+ Yeni Ödev Ver</span>
-              </button>
-            </div>
-          </header>
-
-          {/* ═══════════════════════════════════════════════════
-              2. BEKLEYEN İŞLEMLER BİLDİRİMİ (VARSA)
-              ═══════════════════════════════════════════════════ */}
+          {/* 2. BEKLEYEN İŞLEMLER BİLDİRİMİ */}
           {totalPendingActionCount > 0 && (
-            <div className="teacher-pending-banner">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <AlertCircle size={17} />
-                </div>
+            <div className="rounded-2xl border border-rose-300/60 dark:border-rose-700/60 bg-gradient-to-r from-rose-500/10 via-amber-500/10 to-orange-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-full bg-rose-500/15 text-rose-500 flex items-center justify-center shrink-0">
+                  <AlertCircle size={18} />
+                </span>
                 <div>
-                  <strong style={{ fontSize: '0.85rem', color: '#b91c1c' }}>
+                  <div className="text-sm font-black text-rose-600 dark:text-rose-400">
                     {totalPendingActionCount} adet onay / değerlendirme bekleyen işlem var.
-                  </strong>
-                  <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                  </div>
+                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                     {pendingManualApprovals.length > 0 && `${pendingManualApprovals.length} manuel sınav onayı`}
                     {pendingManualApprovals.length > 0 && pendingEvaluations.length > 0 && ' · '}
                     {pendingEvaluations.length > 0 && `${pendingEvaluations.length} açık uçlu test kağıdı`}
@@ -1132,171 +1124,111 @@ export default function TeacherDashboard() {
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => navigate('/approvals')}
-                className="btn-primary-action"
-                style={{ background: '#dc2626' }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 text-white text-xs font-black shadow-md shadow-rose-500/20 cursor-pointer"
               >
                 Onay Merkezine Git <ArrowRight size={13} />
               </button>
             </div>
           )}
 
-          {/* ═══════════════════════════════════════════════════
-              3. DÖRT TEMEL DURUM KARTI (NET & SADE)
-              ═══════════════════════════════════════════════════ */}
-          <div className="teacher-kpi-grid">
-            {/* Toplam Öğrenci */}
-            <div className="teacher-kpi-card" onClick={() => setActiveTab('students')} style={{ cursor: 'pointer' }}>
-              <div className="teacher-kpi-icon" style={{ background: 'rgba(14, 165, 233, 0.12)', color: '#0ea5e9' }}>
-                <Users size={22} />
-              </div>
-              <div className="teacher-kpi-info">
-                <span className="teacher-kpi-label">Kayıtlı Öğrenciler</span>
-                <span className="teacher-kpi-value">{students.length}</span>
-                <span className="teacher-kpi-sub">{coachedIds.length} öğrenci koçlukta</span>
-              </div>
-            </div>
-
-            {/* Aktif Ödevler */}
-            <div className="teacher-kpi-card" onClick={() => setActiveTab('homeworks')} style={{ cursor: 'pointer' }}>
-              <div className="teacher-kpi-icon" style={{ background: 'rgba(245, 158, 11, 0.12)', color: '#f59e0b' }}>
-                <BookOpen size={22} />
-              </div>
-              <div className="teacher-kpi-info">
-                <span className="teacher-kpi-label">Verilen Ödevler</span>
-                <span className="teacher-kpi-value">{teacherHomeworks.length}</span>
-                <span className="teacher-kpi-sub">Sınıfa atanan görevler</span>
-              </div>
-            </div>
-
-            {/* Çözülen Sınavlar */}
-            <div className="teacher-kpi-card" onClick={() => setActiveTab('submissions')} style={{ cursor: 'pointer' }}>
-              <div className="teacher-kpi-icon" style={{ background: 'rgba(16, 185, 129, 0.12)', color: '#10b981' }}>
-                <ClipboardCheck size={22} />
-              </div>
-              <div className="teacher-kpi-info">
-                <span className="teacher-kpi-label">Çözülen Sınavlar</span>
-                <span className="teacher-kpi-value">{teacherSubmissions.length}</span>
-                <span className="teacher-kpi-sub">{executiveMetrics.totalQuestions} soru tamamlandı</span>
-              </div>
-            </div>
-
-            {/* Sınıf Başarısı */}
-            <div className="teacher-kpi-card" onClick={() => setActiveTab('analytics')} style={{ cursor: 'pointer' }}>
-              <div className="teacher-kpi-icon" style={{ background: 'rgba(99, 102, 241, 0.12)', color: '#6366f1' }}>
-                <TrendingUp size={22} />
-              </div>
-              <div className="teacher-kpi-info">
-                <span className="teacher-kpi-label">Sınıf Başarısı</span>
-                <span className="teacher-kpi-value">%{executiveMetrics.avgSuccess}</span>
-                <span className="teacher-kpi-sub">Genel net ortalaması</span>
-              </div>
-            </div>
-          </div>
-
-          {/* ═══════════════════════════════════════════════════
-              4. ALTI HIZLI VE NET EYLEM BUTONU
-              ═══════════════════════════════════════════════════ */}
-          <div className="teacher-quick-actions-grid">
-            <button onClick={() => navigate('/homeworks')} className="teacher-action-card">
-              <div className="teacher-action-icon" style={{ background: 'rgba(245, 158, 11, 0.12)', color: '#f59e0b' }}>
-                <BookOpen size={20} />
-              </div>
-              <div className="teacher-action-content">
-                <h4>Ödev Ver &amp; Dağıt</h4>
-                <p>Sınıfa veya öğrenciye test ödevi ata</p>
-              </div>
-            </button>
-
-            <button onClick={() => navigate('/books')} className="teacher-action-card">
-              <div className="teacher-action-icon" style={{ background: 'rgba(99, 102, 241, 0.12)', color: '#6366f1' }}>
-                <Layers size={20} />
-              </div>
-              <div className="teacher-action-content">
-                <h4>Kitaplar &amp; Soru Bankaları</h4>
-                <p>Bumerang ve takip kitaplarını yönet</p>
-              </div>
-            </button>
-
-            <button onClick={() => navigate('/questions')} className="teacher-action-card">
-              <div className="teacher-action-icon" style={{ background: 'rgba(59, 130, 246, 0.12)', color: '#3b82f6' }}>
-                <CheckSquare size={20} />
-              </div>
-              <div className="teacher-action-content">
-                <h4>Soru Bankası Havuzu</h4>
-                <p>Merkezi soru havuzu ve soru arşivi</p>
-              </div>
-            </button>
-
-            <button onClick={() => setIsAiModalOpen(true)} className="teacher-action-card">
-              <div className="teacher-action-icon" style={{ background: 'rgba(139, 92, 246, 0.12)', color: '#8b5cf6' }}>
-                <Sparkles size={20} />
-              </div>
-              <div className="teacher-action-content">
-                <h4>Yapay Zeka Soru Üret</h4>
-                <p>Müfredata uygun yeni nesil soru türet</p>
-              </div>
-            </button>
-
-            <button onClick={() => navigate('/pdf-slicer')} className="teacher-action-card">
-              <div className="teacher-action-icon" style={{ background: 'rgba(14, 165, 233, 0.12)', color: '#0ea5e9' }}>
-                <Scissors size={20} />
-              </div>
-              <div className="teacher-action-content">
-                <h4>PDF Soru Kırpıcı</h4>
-                <p>Kitap veya denemeden soru kırpıp ekle</p>
-              </div>
-            </button>
-
-            <button onClick={() => navigate('/approvals')} className="teacher-action-card">
-              <div className="teacher-action-icon" style={{ background: 'rgba(16, 185, 129, 0.12)', color: '#10b981' }}>
-                <ClipboardCheck size={20} />
-              </div>
-              <div className="teacher-action-content">
-                <h4>Onay &amp; Değerlendirme</h4>
-                <p>Manuel sınavları ve kağıtları onayla</p>
-              </div>
-            </button>
-          </div>
-
-          {/* ═══════════════════════════════════════════════════
-              5. SADE VE ANLAŞILIR SEKME ÇUBUĞU
-              ═══════════════════════════════════════════════════ */}
-          <nav className="teacher-tabs-nav">
-            <button
+          {/* 3. DÖRT TEMEL DURUM KARTI (v2 StatCard) */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <StatCard
+              label="Kayıtlı Öğrenciler"
+              value={students.length}
+              subtext={`${coachedIds.length} öğrenci koçlukta`}
+              icon="👥"
+              tone="sky"
               onClick={() => setActiveTab('students')}
-              className={`teacher-tab-btn ${activeTab === 'students' ? 'active' : ''}`}
-            >
-              <Users size={16} />
-              <span>Öğrencilerim</span>
-              <span className="teacher-tab-badge">{students.length}</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('submissions')}
-              className={`teacher-tab-btn ${activeTab === 'submissions' ? 'active' : ''}`}
-            >
-              <CheckCircle2 size={16} />
-              <span>Son Çözülen Sınavlar</span>
-              <span className="teacher-tab-badge">{teacherSubmissions.length}</span>
-            </button>
-
-            <button
+            />
+            <StatCard
+              label="Verilen Ödevler"
+              value={teacherHomeworks.length}
+              subtext="Sınıfa atanan görevler"
+              icon="📚"
+              tone="amber"
               onClick={() => setActiveTab('homeworks')}
-              className={`teacher-tab-btn ${activeTab === 'homeworks' ? 'active' : ''}`}
-            >
-              <BookOpen size={16} />
-              <span>Verilen Ödevler</span>
-              <span className="teacher-tab-badge">{teacherHomeworks.length}</span>
-            </button>
-
-            <button
+            />
+            <StatCard
+              label="Çözülen Sınavlar"
+              value={teacherSubmissions.length}
+              subtext={`${executiveMetrics.totalQuestions} soru tamamlandı`}
+              icon="✅"
+              tone="emerald"
+              onClick={() => setActiveTab('submissions')}
+            />
+            <StatCard
+              label="Sınıf Başarısı"
+              value={`%${executiveMetrics.avgSuccess}`}
+              subtext="Genel net ortalaması"
+              icon="📈"
+              tone="indigo"
               onClick={() => setActiveTab('analytics')}
-              className={`teacher-tab-btn ${activeTab === 'analytics' ? 'active' : ''}`}
-            >
-              <BarChart3 size={16} />
-              <span>Sınıf Analizi &amp; Grafikler</span>
-            </button>
+            />
+          </div>
+
+          {/* 4. HIZLI EYLEM KARTLARI */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {[
+              { title: 'Ödev Ver & Dağıt', desc: 'Sınıfa veya öğrenciye test ödevi ata', emoji: '📚', tone: 'from-amber-400 to-orange-500', onClick: () => navigate('/homeworks') },
+              { title: 'Kitaplar & Soru Bankaları', desc: 'Bumerang ve takip kitaplarını yönet', emoji: '🗂️', tone: 'from-indigo-500 to-violet-600', onClick: () => navigate('/books') },
+              { title: 'Soru Bankası Havuzu', desc: 'Merkezi soru havuzu ve soru arşivi', emoji: '📝', tone: 'from-sky-500 to-blue-600', onClick: () => navigate('/questions') },
+              { title: 'Yapay Zeka Soru Üret', desc: 'Müfredata uygun yeni nesil soru türet', emoji: '✨', tone: 'from-violet-500 to-fuchsia-600', onClick: () => setIsAiModalOpen(true) },
+              { title: 'PDF Soru Kırpıcı', desc: 'Kitap veya denemeden soru kırpıp ekle', emoji: '✂️', tone: 'from-cyan-500 to-sky-600', onClick: () => navigate('/pdf-slicer') },
+              { title: 'Onay & Değerlendirme', desc: 'Manuel sınavları ve kağıtları onayla', emoji: '🛡️', tone: 'from-emerald-500 to-teal-600', onClick: () => navigate('/approvals') },
+            ].map((act) => (
+              <button
+                key={act.title}
+                type="button"
+                onClick={act.onClick}
+                className="group flex items-center gap-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900/90 p-3.5 text-left shadow-sm hover:-translate-y-0.5 hover:border-indigo-400 dark:hover:border-indigo-500 transition-all cursor-pointer"
+              >
+                <span className={`w-11 h-11 rounded-xl bg-gradient-to-br ${act.tone} text-white flex items-center justify-center text-lg shadow-sm shrink-0`}>
+                  {act.emoji}
+                </span>
+                <div className="min-w-0">
+                  <div className="text-sm font-black text-slate-800 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate">
+                    {act.title}
+                  </div>
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                    {act.desc}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {/* 5. V2 SEKME ÇUBUĞU */}
+          <nav className="rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900/90 p-2 shadow-sm flex flex-wrap gap-1.5">
+            {[
+              { id: 'students', label: 'Öğrencilerim', icon: '👥', badge: students.length },
+              { id: 'submissions', label: 'Son Çözülen Sınavlar', icon: '✅', badge: teacherSubmissions.length },
+              { id: 'homeworks', label: 'Verilen Ödevler', icon: '📚', badge: teacherHomeworks.length },
+              { id: 'analytics', label: 'Sınıf Analizi & Grafikler', icon: '📊', badge: null },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                  activeTab === t.id
+                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/20'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                <span>{t.icon}</span>
+                <span>{t.label}</span>
+                {t.badge !== null && (
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
+                    activeTab === t.id ? 'bg-white/25 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}>
+                    {t.badge}
+                  </span>
+                )}
+              </button>
+            ))}
           </nav>
 
           {/* ═══════════════════════════════════════════════════
@@ -3139,7 +3071,7 @@ export default function TeacherDashboard() {
           />
         )}
 
-      </div>
+      </PageShell>
     </SmartPullToRefresh>
   );
 }

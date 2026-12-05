@@ -12,6 +12,7 @@ import './BookManager.css';
 import { isStandardOrMixedBook } from '../utils/testResolver';
 import { toUUID } from '../services/supabaseService';
 import { parseAnswerKeyString } from '../features/book-management/constants/bookHelpers';
+import { EmptyState, PageHeader, PageShell, StatCard } from '../components/v2';
 
 export default function BookManager() {
   const navigate = useNavigate();
@@ -622,120 +623,64 @@ export default function BookManager() {
     setTimeout(() => setCopiedFormat(null), 2000);
   };
 
+  const totalD = enrichedBooks.reduce((sum, b) => sum + (b.totalCorrectAnswers || 0), 0);
+  const totalY = enrichedBooks.reduce((sum, b) => sum + (b.totalIncorrectAnswers || 0), 0);
+  const totalAnswers = totalD + totalY;
+  const accuracyText = totalAnswers > 0 ? `%${Math.round((totalD / totalAnswers) * 100)}` : '—';
+
   return (
-    <div className="books-page-container">
-      
-      {/* ── TOP HERO HEADER BAR ── */}
-      {/* ── HEADER ── */}
-      <div className="books-glass-card books-header-card">
-        <div className="books-header-left">
-          <button 
-            className="btn btn-outline" 
-            onClick={() => navigate(currentUser?.role === 'admin' ? '/admin' : '/teacher')} 
-            style={{ padding: '0.6rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface)', borderRadius: '0.75rem', color: 'var(--color-text)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            title="Geri Dön"
-          >
-            <ArrowLeft size={20} />
-          </button>
+    <PageShell maxWidth="max-w-7xl">
+      <div className="books-page-container space-y-5" style={{ padding: 0, maxWidth: '100%' }}>
+        <PageHeader
+          title="Kitap & Kütüphane Takip Sistemi"
+          subtitle="Fiziksel soru bankaları, ünite dağılımları ve toplu test anahtarlarını yönetin"
+          icon="📚"
+          iconGradient="from-indigo-500 via-blue-500 to-sky-500"
+          backTo={currentUser?.role === 'admin' ? '/admin' : '/teacher'}
+          backLabel={currentUser?.role === 'admin' ? 'Yönetim Paneli' : 'Öğretmen Paneli'}
+          actions={
+            <button
+              type="button"
+              onClick={() => openDialog(null)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs sm:text-sm font-black shadow-lg shadow-indigo-500/20 hover:opacity-95 cursor-pointer"
+            >
+              <Plus size={17} /> Yeni Kitap Ekle
+            </button>
+          }
+        />
 
-          <div className="books-header-icon">
-            <BookMarked size={28} />
-          </div>
-
-          <div className="books-header-titles">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.06em', background: 'rgba(37,99,235,0.12)', color: '#60a5fa', padding: '0.2rem 0.65rem', borderRadius: '6px', border: '1px solid #3b82f6' }}>
-                📚 FİZİKİ KİTAP &amp; SORU BANKASI MERKEZİ
-              </span>
-            </div>
-            <h1>
-              Kitap &amp; Kütüphane Takip Sistemi
-            </h1>
-          </div>
+        {/* ── 4 V2 KPI CARDS ── */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <StatCard label="Toplam Kitap" value={enrichedBooks.length} icon="📚" tone="indigo" />
+          <StatCard
+            label="Mevcut Test Sayısı"
+            value={`${enrichedBooks.reduce((sum, b) => sum + (b.testCount || 0), 0)} Test`}
+            icon="📄"
+            tone="sky"
+          />
+          <StatCard
+            label="Çözülen Testler"
+            value={`${enrichedBooks.reduce((sum, b) => sum + (b.solvedTestCount || 0), 0)} Test`}
+            icon="✅"
+            tone="emerald"
+          />
+          <StatCard label="Doğru / Yanlış Oranı" value={accuracyText} icon="🎯" tone="rose" />
         </div>
 
-        <button 
-          onClick={() => openDialog(null)}
-          className="books-btn-add-main"
-        >
-          <Plus size={20} /> Yeni Kitap Ekle
-        </button>
-      </div>
-
-      {/* ── 4 LIVE KPI CARDS (2x2 ON MOBILE) ── */}
-      <div className="books-kpi-grid">
-        <div className="books-kpi-card">
-          <div style={{ width: 48, height: 48, borderRadius: '1rem', background: 'rgba(99, 102, 241, 0.15)', color: '#6366f1', border: '1px solid rgba(99, 102, 241, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Library size={24} />
+        {/* ── MAIN BOOK LIST CONTENT ── */}
+        {isLoading ? (
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-12 text-center font-extrabold text-slate-600 dark:text-slate-300">
+            Kitaplar yükleniyor...
           </div>
-          <div>
-            <div className="books-kpi-label">Toplam Kitap</div>
-            <div className="books-kpi-val">{enrichedBooks.length}</div>
-          </div>
-        </div>
-
-        <div className="books-kpi-card">
-          <div style={{ width: 48, height: 48, borderRadius: '1rem', background: 'rgba(2, 132, 199, 0.15)', color: '#0284c7', border: '1px solid rgba(2, 132, 199, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <FileText size={24} />
-          </div>
-          <div>
-            <div className="books-kpi-label">Mevcut Test Sayısı</div>
-            <div className="books-kpi-val" style={{ color: '#0284c7' }}>
-              {enrichedBooks.reduce((sum, b) => sum + (b.testCount || 0), 0)} Test
-            </div>
-          </div>
-        </div>
-
-        <div className="books-kpi-card">
-          <div style={{ width: 48, height: 48, borderRadius: '1rem', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', border: '1px solid rgba(16, 185, 129, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <CheckCircle size={24} />
-          </div>
-          <div>
-            <div className="books-kpi-label">Çözülen Testler</div>
-            <div className="books-kpi-val" style={{ color: '#10b981' }}>
-              {enrichedBooks.reduce((sum, b) => sum + (b.solvedTestCount || 0), 0)} Test
-            </div>
-          </div>
-        </div>
-
-        <div className="books-kpi-card">
-          <div style={{ width: 48, height: 48, borderRadius: '1rem', background: 'rgba(219, 39, 119, 0.15)', color: '#db2777', border: '1px solid rgba(219, 39, 119, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <HelpCircle size={24} />
-          </div>
-          <div>
-            <div className="books-kpi-label">Doğru / Yanlış Oranı</div>
-            <div className="books-kpi-val" style={{ color: '#db2777' }}>
-              {(() => {
-                const totalD = enrichedBooks.reduce((sum, b) => sum + (b.totalCorrectAnswers || 0), 0);
-                const totalY = enrichedBooks.reduce((sum, b) => sum + (b.totalIncorrectAnswers || 0), 0);
-                const total = totalD + totalY;
-                return total > 0 ? `%${Math.round((totalD / total) * 100)}` : '—';
-              })()}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── MAIN BOOK LIST CONTENT ── */}
-      {isLoading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '4rem', color: 'var(--color-text)', fontWeight: 800 }}>
-          Yükleniyor...
-        </div>
-      ) : enrichedBooks.length === 0 ? (
-        <div className="books-glass-card" style={{ textAlign: 'center', padding: '4.5rem 2rem' }}>
-          <BookMarked size={64} style={{ color: 'var(--color-text-muted)', margin: '0 auto 1.25rem auto' }} />
-          <h3 style={{ fontSize: '1.4rem', fontWeight: 900, color: 'var(--color-text)', margin: '0 0 0.5rem 0' }}>Henüz Kitap Eklenmemiş</h3>
-          <p style={{ color: 'var(--color-text-muted)', marginBottom: '1.75rem', fontSize: '0.95rem' }}>
-            Takip edilecek fiziksel soru bankalarınızı ve ödev kitaplarınızı buradan ekleyebilirsiniz.
-          </p>
-          <button 
-            onClick={() => openDialog(null)}
-            style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', color: 'white', border: 'none', padding: '0.85rem 1.75rem', borderRadius: '0.75rem', fontWeight: 900, cursor: 'pointer', boxShadow: '0 4px 14px rgba(99,102,241,0.3)' }}
-          >
-            İlk Kitabı Ekle
-          </button>
-        </div>
-      ) : (
+        ) : enrichedBooks.length === 0 ? (
+          <EmptyState
+            icon="📚"
+            title="Henüz Kitap Eklenmemiş"
+            description="Takip edilecek fiziksel soru bankalarınızı ve ödev kitaplarınızı buradan ekleyebilirsiniz."
+            actionLabel="İlk Kitabı Ekle"
+            onAction={() => openDialog(null)}
+          />
+        ) : (
         <div className="book-grid">
           {enrichedBooks.map((book) => (
             <div key={book.id} className="book-card">
@@ -1135,6 +1080,7 @@ export default function BookManager() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </PageShell>
   );
 }

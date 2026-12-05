@@ -4,6 +4,7 @@ import { useCurriculum } from '../context/CurriculumContext';
 import { useSummaries } from '../context/SummaryContext';
 import { useAuth } from '../context/AuthContext';
 import SummaryHtmlViewer from '../components/summary/SummaryHtmlViewer';
+import { EmptyState, PageHeader, PageShell } from '../components/v2';
 import { 
   BookOpen, Plus, Save, Trash2, CheckCircle2, AlertCircle, 
   Code, Eye, FileText, Sparkles, Layers, ChevronRight, 
@@ -348,33 +349,16 @@ export default function SummaryManagerPage() {
   const isTargetSaved = selectedTarget ? hasSummary(selectedTarget.type, selectedTarget.id) : false;
 
   return (
-    <div className="summary-manager-page custom-scrollbar">
-      
-      {/* ══════════ TOP BAR: HEADER & CONTROLS ══════════ */}
-      <header className="summary-top-header">
-        <div className="header-left">
-          <button 
-            className="btn-back-link"
-            onClick={() => {
-              if (window.history.length > 1) navigate(-1);
-              else navigate(currentUser?.role === 'admin' ? '/admin' : '/teacher');
-            }}
-          >
-            <ArrowLeft size={16} /> Geri Dön
-          </button>
-          
-          <div className="title-box">
-            <h1>Müfredat Özet Modülü Editörü 📝</h1>
-            <p>Sınıf, ders, ünite ve konu seçimini yukarıdan yaparak zengin konu özetleri hazırlayın</p>
-          </div>
-        </div>
-
-        {currentUser?.role === 'teacher' && (
-          <div className="teacher-badge-pill">
-            <span>🔒 Öğretmen Paneli</span>
-          </div>
-        )}
-      </header>
+    <PageShell maxWidth="max-w-7xl">
+      <div className="summary-manager-page custom-scrollbar space-y-4" style={{ padding: 0, maxWidth: '100%' }}>
+        <PageHeader
+          title="Müfredat Özet Modülü Editörü"
+          subtitle="Sınıf, ders, ünite ve konu seçimini yaparak zengin konu özetleri hazırlayın"
+          icon="📝"
+          iconGradient="from-emerald-500 via-teal-500 to-cyan-600"
+          backTo={currentUser?.role === 'admin' ? '/admin' : '/teacher'}
+          backLabel={currentUser?.role === 'admin' ? 'Yönetim Paneli' : 'Öğretmen Paneli'}
+        />
 
       {/* ══════════ TOP 4-SELECTOR BAR: SINIF, DERS, ÜNİTE, KONU ══════════ */}
       <div className="top-selectors-ribbon">
@@ -666,14 +650,15 @@ export default function SummaryManagerPage() {
             </div>
           </>
         ) : (
-          <div className="no-target-selected">
-            <BookOpen size={48} style={{ opacity: 0.3 }} />
-            <h3>Düzenlemek İçin Yukarıdan Bir Ünite veya Konu Seçin</h3>
-            <p>Yukarıdaki açılır menülerden sınıf, ders, ünite ve konu seçimi yaptığınızda editör burada açılacaktır.</p>
-          </div>
+          <EmptyState
+            icon="📝"
+            title="Düzenlemek İçin Yukarıdan Bir Ünite veya Konu Seçin"
+            description="Açılır menülerden sınıf, ders, ünite ve konu seçimi yaptığınızda editör burada açılacaktır."
+          />
         )}
       </main>
 
-    </div>
+      </div>
+    </PageShell>
   );
 }

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { STANDARD_SUBJECTS, getSubjectTheme } from './StudyPlanDetail';
+import { PageHeader, PageShell, StatCard } from '../components/v2';
 import './StudyPlanManager.css';
 
 // Curated Ready-Made Templates for Teachers
@@ -419,129 +420,47 @@ export default function StudyPlanManager() {
   };
 
   return (
-    <div className="study-plans-page-container custom-scrollbar">
-      
-      {/* Toast Alert */}
-      {toast && (
-        <div style={{
-          position: 'fixed',
-          top: '24px',
-          right: '24px',
-          zIndex: 999999,
-          background: toast.type === 'error' 
-            ? 'linear-gradient(135deg, #ef4444, #b91c1c)' 
-            : 'linear-gradient(135deg, #10b981, #059669)',
-          color: '#ffffff',
-          padding: '1rem 1.5rem',
-          borderRadius: '1rem',
-          boxShadow: '0 12px 30px rgba(0,0,0,0.2)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.75rem',
-          fontWeight: 800,
-          fontSize: '0.95rem',
-          border: '1px solid rgba(255,255,255,0.2)',
-          animation: 'fadeIn 0.3s ease-out'
-        }}>
-          {toast.type === 'error' ? <X size={20} /> : <CheckCircle size={20} />}
-          {toast.message}
-        </div>
-      )}
-
-      {/* ── TOP HERO HEADER ── */}
-      <div className="study-header-card">
-        <div className="study-header-left">
-          <button 
-            onClick={() => navigate(-1)}
-            style={{
-              padding: isMobile ? '0.5rem' : '0.7rem',
-              borderRadius: isMobile ? '0.75rem' : '1rem',
-              background: 'var(--color-surface-hover, #f1f5f9)',
-              border: '1.5px solid var(--color-border, #cbd5e1)',
-              color: 'var(--color-text, #0f172a)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-              transition: 'all 0.2s',
-              flexShrink: 0
-            }}
-            title="Geri Dön"
+    <PageShell maxWidth="max-w-7xl">
+      <div className="study-plans-page-container custom-scrollbar space-y-5" style={{ padding: 0, maxWidth: '100%' }}>
+        {/* Toast Alert */}
+        {toast && (
+          <div
+            className={`fixed top-5 right-5 z-[999999] px-5 py-3.5 rounded-2xl text-white font-black text-sm shadow-2xl flex items-center gap-2.5 ${
+              toast.type === 'error'
+                ? 'bg-gradient-to-r from-rose-500 to-red-600'
+                : 'bg-gradient-to-r from-emerald-500 to-teal-600'
+            }`}
           >
-            <ArrowLeft size={isMobile ? 18 : 20} />
-          </button>
-          
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <h1 style={{ margin: 0, fontSize: isMobile ? '1.15rem' : '1.85rem', fontWeight: 900, letterSpacing: '-0.02em', color: 'var(--color-text, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Target size={isMobile ? 22 : 30} style={{ color: '#6366f1' }} /> Yol Haritaları
-              </h1>
-              <span style={{ fontSize: isMobile ? '0.62rem' : '0.75rem', fontWeight: 900, background: 'rgba(99,102,241,0.12)', color: '#818cf8', border: '1px solid rgba(165,180,252,0.3)', padding: '0.15rem 0.6rem', borderRadius: '1rem', letterSpacing: '0.04em' }}>
-                PRO KOÇLUK
-              </span>
-            </div>
-            {!isMobile && (
-              <p style={{ margin: '0.35rem 0 0 0', color: 'var(--color-text-muted, #64748b)', fontSize: '0.92rem', fontWeight: 600 }}>
-                Öğrencileriniz için adım adım konu anlatımı, soru çözme ve çalışma takvimi yol haritaları tasarlayın.
-              </p>
-            )}
+            {toast.type === 'error' ? <X size={18} /> : <CheckCircle size={18} />}
+            <span>{toast.message}</span>
           </div>
-        </div>
+        )}
 
-        {/* Top Action Buttons */}
-        <div className="study-header-actions">
-          <button
-            onClick={() => setIsAddModalOpen(true)}
-            className="study-btn-add-main"
-          >
-            <Plus size={18} /> Yeni Yol Haritası Ekle
-          </button>
-        </div>
-      </div>
+        <PageHeader
+          title="Yol Haritaları"
+          subtitle="Öğrencileriniz için adım adım konu anlatımı, soru çözme ve çalışma takvimi yol haritaları tasarlayın"
+          icon="🧭"
+          iconGradient="from-indigo-500 via-violet-500 to-purple-600"
+          backTo={currentUser?.role === 'admin' ? '/admin' : '/teacher'}
+          backLabel={currentUser?.role === 'admin' ? 'Yönetim Paneli' : 'Öğretmen Paneli'}
+          actions={
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs sm:text-sm font-black shadow-lg shadow-indigo-500/20 hover:opacity-95 cursor-pointer"
+            >
+              <Plus size={17} /> Yeni Yol Haritası Ekle
+            </button>
+          }
+        />
 
-      {/* ── 4 LIVE KPI HERO CARDS (2x2 ON MOBILE) ── */}
-      <div className="study-kpi-grid">
-        <div className="study-kpi-card">
-          <div className="study-kpi-icon" style={{ background: 'rgba(99,102,241,0.12)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.25)' }}>
-            <Compass size={isMobile ? 18 : 26} />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div className="study-kpi-val">{totalPlansCount}</div>
-            <div className="study-kpi-lbl">Yol Haritası</div>
-          </div>
+        {/* ── 4 V2 KPI CARDS ── */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <StatCard label="Yol Haritası" value={totalPlansCount} icon="🧭" tone="indigo" />
+          <StatCard label="Ünite & Bölüm" value={totalUnitsCount} icon="📚" tone="sky" />
+          <StatCard label="Konu Adımı" value={totalTopicsCount} icon="📌" tone="emerald" />
+          <StatCard label="Öğrenci Görevi" value={totalAssignedCount} icon="👥" tone="rose" />
         </div>
-
-        <div className="study-kpi-card">
-          <div className="study-kpi-icon" style={{ background: 'rgba(2,132,199,0.12)', color: '#0284c7', border: '1px solid rgba(2,132,199,0.25)' }}>
-            <Layers size={isMobile ? 18 : 26} />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div className="study-kpi-val">{totalUnitsCount}</div>
-            <div className="study-kpi-lbl">Ünite &amp; Bölüm</div>
-          </div>
-        </div>
-
-        <div className="study-kpi-card">
-          <div className="study-kpi-icon" style={{ background: 'rgba(22,163,74,0.12)', color: '#16a34a', border: '1px solid rgba(22,163,74,0.25)' }}>
-            <BookmarkCheck size={isMobile ? 18 : 26} />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div className="study-kpi-val">{totalTopicsCount}</div>
-            <div className="study-kpi-lbl">Konu Adımı</div>
-          </div>
-        </div>
-
-        <div className="study-kpi-card">
-          <div className="study-kpi-icon" style={{ background: 'rgba(219,39,119,0.12)', color: '#db2777', border: '1px solid rgba(219,39,119,0.25)' }}>
-            <Users size={isMobile ? 18 : 26} />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div className="study-kpi-val">{totalAssignedCount}</div>
-            <div className="study-kpi-lbl">Öğrenci Görevi</div>
-          </div>
-        </div>
-      </div>
 
       {/* ── SEARCH & READY PRESETS BAR ── */}
       <div className="study-glass-card study-search-presets-bar">
@@ -1206,7 +1125,7 @@ export default function StudyPlanManager() {
           </div>
         </div>
       )}
-
-    </div>
+      </div>
+    </PageShell>
   );
 }
