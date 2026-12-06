@@ -564,13 +564,51 @@ export function buildAssignedBooksSummary({
     }
   });
 
-  // Index completed submissions for fast test lookup
+  // Pre-index completed submissions & book tests once in O(S + T) instead of O(Books * Tests * Subs)
   const solvedByComposite = new Map();
+  const solvedById = new Map();
+  const addIdMatch = (rawId, s) => {
+    if (!rawId) return;
+    const str = String(rawId);
+    const clean = str.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
+    if (!solvedById.has(str)) solvedById.set(str, s);
+    if (clean && !solvedById.has(clean)) solvedById.set(clean, s);
+    const u = toUUID(clean || str);
+    if (u && !solvedById.has(u)) solvedById.set(u, s);
+  };
+
   studentSubmissions.forEach((s) => {
     if (!s || s.status === 'in_progress' || s.status === 'draft') return;
     const compKey = getSubmissionCompositeKey(s);
     if (compKey && !solvedByComposite.has(compKey)) {
       solvedByComposite.set(compKey, s);
+    }
+    [s.testId, s.test_id, s.bookTestId, s.realTestId, s.metadata?.testId, s.metadata?.bookTestId, s.metadata?.realTestId].forEach((id) => addIdMatch(id, s));
+    if (Array.isArray(s.bookTestIds)) {
+      s.bookTestIds.forEach((id) => addIdMatch(id, s));
+    }
+  });
+
+  const testsByBookId = new Map();
+  const globalTestIdToBookId = new Map();
+  (bookTests || []).forEach((bt) => {
+    if (!bt) return;
+    const btBId = String(bt.bookId || bt.book_id || '');
+    if (!btBId) return;
+    const btBUuid = toUUID(btBId);
+    if (!testsByBookId.has(btBId)) testsByBookId.set(btBId, []);
+    testsByBookId.get(btBId).push(bt);
+    if (btBUuid && btBUuid !== btBId) {
+      if (!testsByBookId.has(btBUuid)) testsByBookId.set(btBUuid, []);
+      testsByBookId.get(btBUuid).push(bt);
+    }
+    const tid = String(bt.id || '');
+    if (tid) {
+      const clean = tid.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
+      globalTestIdToBookId.set(tid, btBId);
+      if (clean) globalTestIdToBookId.set(clean, btBId);
+      const u = toUUID(tid);
+      if (u) globalTestIdToBookId.set(u, btBId);
     }
   });
 
@@ -578,24 +616,46 @@ export function buildAssignedBooksSummary({
     .map((book) => {
       const bId = String(book.id);
       const bUuid = toUUID(bId);
-      const testsInBook = (bookTests || []).filter((bt) => {
-        const btBId = String(bt.bookId || bt.book_id || '');
-        return btBId === bId || (bUuid && (btBId === bUuid || toUUID(btBId) === bUuid));
+      const testsInBook = testsByBookId.get(bId) || (bUuid ? testsByBookId.get(bUuid) : null) || [];
+
+      const bookTestIdsSet = new Set();
+      testsInBook.forEach((t) => {
+        const tid = String(t.id || '');
+        if (!tid) return;
+        bookTestIdsSet.add(tid);
+        bookTestIdsSet.add(tid.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, ''));
+        const u = toUUID(tid);
+        if (u) bookTestIdsSet.add(u);
       });
 
-      const bookSubs = studentSubmissions.filter((s) => {
+      const unmatchedBookSubs = studentSubmissions.filter((s) => {
+        if (!s || s.status === 'in_progress' || s.status === 'draft') return false;
         const sBId = String(s.bookId || s.metadata?.bookId || '');
-        return !sBId || sBId === bId || (bUuid && toUUID(sBId) === bUuid);
+        if (sBId) return sBId === bId || (bUuid && toUUID(sBId) === bUuid);
+        const sTid = String(s.testId || s.test_id || s.bookTestId || s.realTestId || '');
+        const sClean = sTid.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
+        if (sTid && (bookTestIdsSet.has(sTid) || bookTestIdsSet.has(sClean))) return false; // already handled via O(1) solvedById
+        const ownerBook = (sTid && globalTestIdToBookId.get(sTid)) || (sClean && globalTestIdToBookId.get(sClean));
+        if (ownerBook && ownerBook !== bId && (!bUuid || toUUID(ownerBook) !== bUuid)) return false;
+        const sTitle = String(s.bookTitle || s.metadata?.bookTitle || '').trim().toLowerCase();
+        return !sTitle || String(book.title || '').toLowerCase().includes(sTitle);
       });
 
       let solvedTests = 0;
       let nextTest = null;
 
       testsInBook.forEach((t) => {
+        const tIdStr = String(t.id || '');
+        const tClean = tIdStr.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
+        const tUuid = toUUID(tIdStr);
+        const directSub = solvedById.get(tIdStr) || (tClean && solvedById.get(tClean)) || (tUuid && solvedById.get(tUuid));
         const compKey = createCompositeTestKey(book.title, t.subject || t.subjectName || '', t.unit || t.unitName || '', t.name || t.title);
-        const matched =
-          (compKey && solvedByComposite.has(compKey)) ||
-          bookSubs.some((sub) => isSubmissionMatchingBookTest(sub, { ...t, bookId: book.id, bookTitle: book.title }, testsInBook, books));
+        let matched = Boolean(directSub || (compKey && solvedByComposite.has(compKey)));
+
+        if (!matched && unmatchedBookSubs.length > 0) {
+          const ctxTest = { ...t, bookId: book.id, bookTitle: book.title, _resolvedEnriched: true };
+          matched = unmatchedBookSubs.some((sub) => isSubmissionMatchingBookTest(sub, ctxTest, testsInBook, books));
+        }
 
         if (matched) {
           solvedTests++;

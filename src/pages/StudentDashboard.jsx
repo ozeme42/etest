@@ -30,7 +30,7 @@ import { checkIsAnswerCorrect, normalizeAnswerIndex } from '../utils/answerEvalu
 import { isSectionOpenEnded, isQuestionOpenEnded } from '../components/quiz/utils/quizTypeDetector';
 import { toUUID, isValidUUID } from '../services/supabaseService';
 import { getTurkeyYMD, getTurkeyToday, getTurkeyWeekRange, getTurkeyMonthRange } from '../utils/dateHelpers';
-import { checkHasItemBeenAttempted, normalizeWeeklyProgram, getDersNameForRoadmap } from '../components/ProgramCenter';
+import { checkHasItemBeenAttempted, normalizeWeeklyProgram, getDersNameForRoadmap } from '../utils/programHelpers';
 import AddTaskModal from '../components/program/AddTaskModal';
 import ManualTestModal from '../components/ManualTestModal';
 import Modal from '../components/ui/Modal';
@@ -1328,12 +1328,10 @@ export default function StudentDashboard() {
       const rawSubjects = (book.subjects && book.subjects.length > 0) ? book.subjects : (book.raw_data?.subjects || []);
       const subjects = rawSubjects.filter(s => s && s.name);
 
-      // Deduplicate tests in book
+      // Deduplicate tests in book using pre-indexed map
       const deduplicatedMap = new Map();
-      (bookTests || []).filter(bt => {
-        const btBId = String(bt.bookId || bt.book_id || '');
-        return btBId === bId || (bUuid && btBId === bUuid) || (toUUID(btBId) && toUUID(btBId) === bUuid);
-      }).forEach(t => {
+      const preIndexedTests = bookTestsByBookIdMap.get(bId) || (bUuid ? bookTestsByBookIdMap.get(bUuid) : null) || [];
+      preIndexedTests.forEach(t => {
         const nameKey = String(t.name || t.title || '').trim().toLowerCase();
         const topKey = String(t.topicId || t.topic_id || 'direct').trim().toLowerCase();
         const sId = String(t.subjectId || t.subject_id || 'direct').trim().toLowerCase();
@@ -1346,11 +1344,25 @@ export default function StudentDashboard() {
 
       const totalBookTests = testsInBook.length > 0 ? testsInBook.length : (book.totalTests || 1);
 
-      // Pre-filter submissions for this book for massive speedup
-      const bookSubs = (submissions || []).filter(s => {
+      // Filter strictly against THIS student's submissions (not global submissions) and skip mismatched books
+      const bookTestIdSet = new Set();
+      testsInBook.forEach(t => {
+        const idStr = String(t.id || '');
+        if (!idStr) return;
+        bookTestIdSet.add(idStr);
+        bookTestIdSet.add(idStr.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, ''));
+        const u = toUUID(idStr);
+        if (u) bookTestIdSet.add(u);
+      });
+      const bookSubs = allMatchingSubs.filter(s => {
         const sBId = String(s.bookId || s.metadata?.bookId || '');
-        if (!sBId) return true;
-        return sBId === bId || (bUuid && toUUID(sBId) === bUuid);
+        if (sBId) return sBId === bId || (bUuid && toUUID(sBId) === bUuid);
+        const sTid = String(s.testId || s.test_id || s.bookTestId || s.realTestId || '');
+        const sClean = sTid.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
+        if (sTid && (bookTestIdSet.has(sTid) || bookTestIdSet.has(sClean))) return true;
+        const sBookTitle = String(s.bookTitle || s.metadata?.bookTitle || '').trim().toLowerCase();
+        if (sBookTitle) return bTitle.includes(sBookTitle);
+        return false;
       });
       const unmatchedSubs = new Set(bookSubs);
 
@@ -2357,7 +2369,7 @@ export default function StudentDashboard() {
             const itemComp = createCompositeTestKey(item.bookTitle, item.subject || item.subjectName, item.unitTopic || item.topicName || item.unit, item.testName || item.name || item.title);
             if (itemComp && scheduleSubsByTestId.has(itemComp)) {
               matchingSubs = scheduleSubsByTestId.get(itemComp);
-            } else {
+            } else if (isSolved || isAttempted) {
               matchingSubs = validScheduleSubs.filter(s => isSubmissionMatchingBookTest(s, item, bookTests, books));
             }
           }

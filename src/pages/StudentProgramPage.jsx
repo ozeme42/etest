@@ -31,7 +31,8 @@ import ProgramTemplatesModal from '../components/program/ProgramTemplatesModal';
 import BookDistributorWizardModal from '../components/program/BookDistributorWizardModal';
 import CurriculumRoadmapView from '../components/roadmap/CurriculumRoadmapView';
 import PrintableWeeklyDocument from '../components/program/PrintableWeeklyDocument';
-import { MonthlyListPanel, normalizeWeeklyProgram } from '../components/ProgramCenter';
+import { MonthlyListPanel } from '../components/ProgramCenter';
+import { normalizeWeeklyProgram } from '../utils/programHelpers';
 
 function getWeekDateRange() {
   const d = new Date();

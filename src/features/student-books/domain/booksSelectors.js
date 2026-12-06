@@ -238,17 +238,26 @@ export function buildAssignedBooksWithStats({
     });
   });
 
-  // Pre-index bookTests by bookId
+  // Pre-index bookTests by bookId AND build global testId -> bookId map in O(T)
   const bookTestsByBookId = new Map();
+  const globalTestIdToBookId = new Map();
   bookTests.forEach((bt) => {
     const bId = String(bt.bookId || bt.book_id || '');
     if (!bId) return;
+    const bUuid = toUUID(bId);
     if (!bookTestsByBookId.has(bId)) bookTestsByBookId.set(bId, []);
     bookTestsByBookId.get(bId).push(bt);
-    const u = toUUID(bId);
-    if (u && u !== bId) {
-      if (!bookTestsByBookId.has(u)) bookTestsByBookId.set(u, []);
-      bookTestsByBookId.get(u).push(bt);
+    if (bUuid && bUuid !== bId) {
+      if (!bookTestsByBookId.has(bUuid)) bookTestsByBookId.set(bUuid, []);
+      bookTestsByBookId.get(bUuid).push(bt);
+    }
+    const btIdStr = String(bt.id || '');
+    if (btIdStr) {
+      const btClean = btIdStr.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
+      globalTestIdToBookId.set(btIdStr, bId);
+      if (btClean) globalTestIdToBookId.set(btClean, bId);
+      const btU = toUUID(btIdStr);
+      if (btU) globalTestIdToBookId.set(btU, bId);
     }
   });
 
@@ -283,8 +292,13 @@ export function buildAssignedBooksWithStats({
       const sTestId = String(s.testId || s.test_id || s.bookTestId || s.realTestId || s.metadata?.testId || '');
       const sClean = sTestId.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
       if (sTestId && (bookTestIdsSet.has(sTestId) || bookTestIdsSet.has(sClean))) return true;
+      // Never leak a submission whose testId explicitly belongs to a different tracked book
+      const knownOwnerBookId = (sTestId && globalTestIdToBookId.get(sTestId)) || (sClean && globalTestIdToBookId.get(sClean));
+      if (knownOwnerBookId && knownOwnerBookId !== bId && (!bUuid || toUUID(knownOwnerBookId) !== bUuid)) {
+        return false;
+      }
       const sBookTitle = normClean(s.bookTitle || s.metadata?.bookTitle || '');
-      if (sBookTitle && normClean(b.title).includes(sBookTitle)) return true;
+      if (sBookTitle) return normClean(b.title).includes(sBookTitle);
       const sSubj = normClean(s.subject || s.subjectName || s.metadata?.subject || s.metadata?.subjectName || s.lesson || '');
       return Boolean(sSubj && bookSubjectNamesSet.has(sSubj));
     });

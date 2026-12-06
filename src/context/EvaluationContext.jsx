@@ -9,6 +9,7 @@ import { initOfflineSyncListeners, saveOfflineSubmission, isDeviceOnline } from 
 import { safeSetItem } from '../utils/storageUtils';
 
 const EvaluationContext = createContext();
+let _inflightEvalSync = null;
 
 export function useEvaluation() {
   const context = useContext(EvaluationContext);
@@ -167,117 +168,129 @@ export function EvaluationProvider({ children }) {
     return [];
   });
 
-  const [isSyncing, setIsSyncing] = useState(true);
+  const [isSyncing, setIsSyncing] = useState(() => submissions.length === 0);
 
   const syncFromSupabase = async (showLoading = false, force = false) => {
-    // 1. Zero-bandwidth freshness check: uses HEAD request (~50 bytes) to see if local cache matches DB
-    if (!force && (submissions || []).length > 0) {
-      try {
-        const localCount = (submissions || []).length;
-        const localLatestAt = (submissions || [])
-          .map(s => s.createdAt || s.created_at || s.submittedAt || s.date)
-          .filter(Boolean)
-          .sort()
-          .pop() || null;
-
-        const freshness = await dbCheckSubmissionsFreshness(localCount, localLatestAt);
-        if (freshness.isFresh) {
-          touchCache('submissions');
-          if (showLoading) setIsSyncing(false);
-          return; // Zero bytes downloaded! Cache verified 100% up-to-date!
-        }
-      } catch {
-        // Fallback to time-based cache if network is offline
-        if (isCacheValid('submissions', 10)) {
-          if (showLoading) setIsSyncing(false);
-          return;
-        }
-      }
+    if (!force && (submissions || []).length > 0 && isCacheValid('submissions', 3)) {
+      if (showLoading) setIsSyncing(false);
+      return;
     }
 
-    if (showLoading) setIsSyncing(true);
+    if (!force && _inflightEvalSync) {
+      return _inflightEvalSync;
+    }
 
-    try {
-      const [dbSubsList, dbDeletedItems] = await Promise.all([
-        dbGetSubmissions(),
-        dbGetDeletedItems()
-      ]);
+    const run = async () => {
+      // 1. Zero-bandwidth freshness check: uses HEAD request (~50 bytes) to see if local cache matches DB
+      if (!force && (submissions || []).length > 0) {
+        try {
+          const localCount = (submissions || []).length;
+          const localLatestAt = (submissions || [])
+            .map(s => s.createdAt || s.created_at || s.submittedAt || s.date)
+            .filter(Boolean)
+            .sort()
+            .pop() || null;
 
-      if (dbDeletedItems && Array.isArray(dbDeletedItems) && dbDeletedItems.length > 0) {
-        markIdsAsDeleted(dbDeletedItems);
+          const freshness = await dbCheckSubmissionsFreshness(localCount, localLatestAt);
+          if (freshness.isFresh) {
+            touchCache('submissions');
+            if (showLoading) setIsSyncing(false);
+            return; // Zero bytes downloaded! Cache verified 100% up-to-date!
+          }
+        } catch {
+          // Fallback to time-based cache if network is offline
+          if (isCacheValid('submissions', 10)) {
+            if (showLoading) setIsSyncing(false);
+            return;
+          }
+        }
       }
 
-      if (dbSubsList && Array.isArray(dbSubsList)) {
-        touchCache('submissions');
+      if (showLoading) setIsSyncing(true);
 
-        const currentDeletedIds = getDeletedIds();
-        const validDbSubs = dbSubsList.filter(s => {
-          if (!s) return false;
-          const sId = String(s.id || '');
-          const suId = String(s.supabaseId || '');
+      try {
+        const [dbSubsList, dbDeletedItems] = await Promise.all([
+          dbGetSubmissions(),
+          dbGetDeletedItems()
+        ]);
 
-          if (currentDeletedIds.has(sId) || (suId && currentDeletedIds.has(suId))) return false;
+        if (dbDeletedItems && Array.isArray(dbDeletedItems) && dbDeletedItems.length > 0) {
+          markIdsAsDeleted(dbDeletedItems);
+        }
 
-          const meta = (Array.isArray(s.answers) ? s.answers : []).find(a => a?.type === 'metadata') || {};
-          const realId = String(meta.realId || s.realId || '');
-          if (s.status === 'in_progress' || s.status === 'draft' || meta.status === 'in_progress') return false;
-          if (sId.startsWith('draft_') || sId.startsWith('64726166') || suId.startsWith('64726166') || realId.startsWith('draft_')) {
-            const hasAnswers = (Array.isArray(s.answers) ? s.answers : []).some(a => a?.type !== 'metadata' && a?.userAnswer !== null && a?.userAnswer !== undefined);
-            const hasCounts = (Number(s.correctCount ?? s.correct_count ?? s.correct ?? 0) + Number(s.wrongCount ?? s.wrong_count ?? s.wrong ?? 0)) > 0;
-            if (!hasAnswers && !hasCounts) return false;
-          }
+        if (dbSubsList && Array.isArray(dbSubsList)) {
+          touchCache('submissions');
 
-          return true;
-        });
+          const currentDeletedIds = getDeletedIds();
+          const validDbSubs = dbSubsList.filter(s => {
+            if (!s) return false;
+            const sId = String(s.id || '');
+            const suId = String(s.supabaseId || '');
 
-        const updatedSubs = validDbSubs;
+            if (currentDeletedIds.has(sId) || (suId && currentDeletedIds.has(suId))) return false;
 
-        setSubmissions(prev => {
-          const dbIds = new Set();
-          (updatedSubs || []).forEach(s => {
-            if (s?.id) dbIds.add(String(s.id));
-            if (s?.supabaseId) dbIds.add(String(s.supabaseId));
-          });
+            const meta = (Array.isArray(s.answers) ? s.answers : []).find(a => a?.type === 'metadata') || {};
+            const realId = String(meta.realId || s.realId || '');
+            if (s.status === 'in_progress' || s.status === 'draft' || meta.status === 'in_progress') return false;
+            if (sId.startsWith('draft_') || sId.startsWith('64726166') || suId.startsWith('64726166') || realId.startsWith('draft_')) {
+              const hasAnswers = (Array.isArray(s.answers) ? s.answers : []).some(a => a?.type !== 'metadata' && a?.userAnswer !== null && a?.userAnswer !== undefined);
+              const hasCounts = (Number(s.correctCount ?? s.correct_count ?? s.correct ?? 0) + Number(s.wrongCount ?? s.wrong_count ?? s.wrong ?? 0)) > 0;
+              if (!hasAnswers && !hasCounts) return false;
+            }
 
-          // Detect any completed submissions that existed locally on tablet but are now deleted from Supabase (by PC)
-          const prevCompletedMissingFromDb = (prev || []).filter(s => {
-            const sid = String(s?.id || '');
-            const suid = String(s?.supabaseId || '');
-            const isCompleted = s.status !== 'in_progress' && s.status !== 'draft';
-            return isCompleted && !dbIds.has(sid) && (!suid || !dbIds.has(suid));
-          });
-
-          // Purge local cache for all tests that were deleted on another device (PC)
-          prevCompletedMissingFromDb.forEach(s => {
-            purgeTestCache(s.testId, s.studentId);
-            purgeTestCache(s.bookTestId, s.studentId);
-            purgeTestCache(s.id, s.studentId);
-          });
-
-          // Only keep purely unsubmitted local drafts that are in progress
-          const localDraftsOnly = (prev || []).filter(localSub => {
-            const isDraft = localSub.status === 'in_progress' || localSub.status === 'draft';
-            const lId = String(localSub?.id || '');
-            const lSuId = String(localSub?.supabaseId || '');
-            if (!isDraft || (!lId && !lSuId)) return false;
-            if (currentDeletedIds.has(lId) || (lSuId && currentDeletedIds.has(lSuId))) return false;
-            if (dbIds.has(lId) || (lSuId && dbIds.has(lSuId))) return false;
             return true;
           });
 
-          const mergedList = deduplicateSubmissions([...updatedSubs, ...localDraftsOnly]);
-          safeSetItem('eTestSubmissions', JSON.stringify(mergedList));
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('etest-submissions-updated', { detail: { count: mergedList.length } }));
-          }
-          return mergedList;
-        });
+          const updatedSubs = validDbSubs;
+
+          setSubmissions(prev => {
+            const dbIds = new Set();
+            (updatedSubs || []).forEach(s => {
+              if (s?.id) dbIds.add(String(s.id));
+              if (s?.supabaseId) dbIds.add(String(s.supabaseId));
+            });
+
+            const prevCompletedMissingFromDb = (prev || []).filter(s => {
+              const sid = String(s?.id || '');
+              const suid = String(s?.supabaseId || '');
+              const isCompleted = s.status !== 'in_progress' && s.status !== 'draft';
+              return isCompleted && !dbIds.has(sid) && (!suid || !dbIds.has(suid));
+            });
+
+            prevCompletedMissingFromDb.forEach(s => {
+              purgeTestCache(s.testId, s.studentId);
+              purgeTestCache(s.bookTestId, s.studentId);
+              purgeTestCache(s.id, s.studentId);
+            });
+
+            const localDraftsOnly = (prev || []).filter(localSub => {
+              const isDraft = localSub.status === 'in_progress' || localSub.status === 'draft';
+              const lId = String(localSub?.id || '');
+              const lSuId = String(localSub?.supabaseId || '');
+              if (!isDraft || (!lId && !lSuId)) return false;
+              if (currentDeletedIds.has(lId) || (lSuId && currentDeletedIds.has(lSuId))) return false;
+              if (dbIds.has(lId) || (lSuId && dbIds.has(lSuId))) return false;
+              return true;
+            });
+
+            const mergedList = deduplicateSubmissions([...updatedSubs, ...localDraftsOnly]);
+            safeSetItem('eTestSubmissions', JSON.stringify(mergedList));
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('etest-submissions-updated', { detail: { count: mergedList.length } }));
+            }
+            return mergedList;
+          });
+        }
+      } catch (err) {
+        console.warn('[Supabase] Submission sync error:', err);
+      } finally {
+        setIsSyncing(false);
+        _inflightEvalSync = null;
       }
-    } catch (err) {
-      console.warn('[Supabase] Submission sync error:', err);
-    } finally {
-      if (showLoading) setIsSyncing(false);
-    }
+    };
+
+    _inflightEvalSync = run();
+    return _inflightEvalSync;
   };
 
   useEffect(() => {

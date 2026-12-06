@@ -117,10 +117,11 @@ const preloadRolePages = (role) => {
     setTimeout(() => { try { import('./pages/AdminDashboard'); } catch {} }, 350);
     setTimeout(() => { try { import('./pages/TeacherDashboard'); } catch {} }, 700);
   } else {
-    setTimeout(() => { try { import('./pages/StudentDashboard'); } catch {} }, 250);
-    setTimeout(() => { try { import('./pages/ReadingTrackerPage'); } catch {} }, 450);
-    setTimeout(() => { try { import('./pages/StudentBooksPage'); } catch {} }, 600);
-    setTimeout(() => { try { import('./pages/StudentHomeworksPage'); } catch {} }, 1000);
+    setTimeout(() => { try { import('./features/student-home/StudentHomePage'); } catch {} }, 150);
+    setTimeout(() => { try { import('./pages/StudentBooksPage'); } catch {} }, 400);
+    setTimeout(() => { try { import('./pages/StudentBookDetailsPage'); } catch {} }, 650);
+    setTimeout(() => { try { import('./pages/StudentDashboard'); } catch {} }, 900);
+    setTimeout(() => { try { import('./pages/StudentHomeworksPage'); } catch {} }, 1200);
   }
 };
 

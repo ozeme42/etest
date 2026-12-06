@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { BookOpen, Plus, BarChart2, Brain, CheckCircle2, Trophy, Target, Edit3, Eye } from 'lucide-react';
 import { PageShell, PageHeader, StatCard } from '../components/v2';
 import ManualTestModal from '../components/ManualTestModal';
 import { useStudentBooks } from '../features/student-books/hooks/useStudentBooks';
 import BooksHeroBanner from '../features/student-books/components/BooksHeroBanner';
 import BooksGridView from '../features/student-books/components/BooksGridView';
-import BooksChartsView from '../features/student-books/components/BooksChartsView';
-import BooksMistakeView from '../features/student-books/components/BooksMistakeView';
 import AddBookModal from '../features/student-books/components/AddBookModal';
+
+const BooksChartsView = lazy(() => import('../features/student-books/components/BooksChartsView'));
+const BooksMistakeView = lazy(() => import('../features/student-books/components/BooksMistakeView'));
 
 /**
  * StudentBooksPage (v2)
@@ -161,13 +162,19 @@ export default function StudentBooksPage() {
       )}
 
       {vm.activeTab === 'grafikler' && (
-        <BooksChartsView
-          bookChartData={vm.chartsData.bookChartData}
-          subjectChartData={vm.chartsData.subjectChartData}
-        />
+        <Suspense fallback={<div className="py-12 text-center text-xs font-bold text-[var(--color-text-muted)]">Grafikler yükleniyor...</div>}>
+          <BooksChartsView
+            bookChartData={vm.chartsData.bookChartData}
+            subjectChartData={vm.chartsData.subjectChartData}
+          />
+        </Suspense>
       )}
 
-      {vm.activeTab === 'analiz' && <BooksMistakeView mistakeStats={vm.mistakeStats} />}
+      {vm.activeTab === 'analiz' && (
+        <Suspense fallback={<div className="py-12 text-center text-xs font-bold text-[var(--color-text-muted)]">Hata analizi yükleniyor...</div>}>
+          <BooksMistakeView mistakeStats={vm.mistakeStats} />
+        </Suspense>
+      )}
 
       <AddBookModal
         isOpen={isAddModalOpen}

@@ -17,7 +17,7 @@ import {
   isExamBook,
   sortItemsByBookOrder
 } from '../../../utils/testResolver';
-import { normalizeWeeklyProgram, checkIsTaskSolved } from '../../../components/ProgramCenter';
+import { normalizeWeeklyProgram, checkIsTaskSolved, buildSolvedIndex } from '../../../utils/programHelpers';
 
 export const SUBJECT_ROW_THEMES = {
   'matematik':       { bg: '#f0f7ff', border: '#bfdbfe', accent: '#3b82f6', text: '#1d4ed8', badgeBg: '#dbeafe' },
@@ -341,25 +341,45 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
     return cache;
   }, [bookTests, books, booksByIdMap]);
 
-  // Solved sets
-  const studentSolvedSet = useMemo(() => {
-    const set = new Set();
+  // Pre-filter submissions ONCE for this student & precompute fast O(1) lookup maps
+  const studentSubmissions = useMemo(() => {
     const studentIdStr = String(studentId || '');
     const studentUuidStr = String(sUuid || '');
-
-    (submissions || []).forEach(s => {
-      if (!s || s.status === 'in_progress' || s.status === 'draft') return;
+    return (submissions || []).filter(s => {
+      if (!s || s.status === 'in_progress' || s.status === 'draft') return false;
       const sId = String(s.studentId ?? s.userId ?? s.student_id ?? '');
-      if (studentIdStr && sId !== studentIdStr && sId !== studentUuidStr) return;
-
-      if (s.testId) set.add(String(s.testId));
-      if (s.bookTestId) set.add(String(s.bookTestId));
-      if (s.realTestId) set.add(String(s.realTestId));
-      if (s.homeworkId) set.add(String(s.homeworkId));
-      if (s.hwId) set.add(String(s.hwId));
+      return !studentIdStr || sId === studentIdStr || (studentUuidStr && (sId === studentUuidStr || toUUID(sId) === studentUuidStr));
     });
-    return set;
   }, [submissions, studentId, sUuid]);
+
+  const studentSolvedIndex = useMemo(
+    () => buildSolvedIndex(studentId, studentSubmissions, homeworks),
+    [studentId, studentSubmissions, homeworks]
+  );
+
+  const studentSubByIdMap = useMemo(() => {
+    const map = new Map();
+    const indexKey = (k, s) => {
+      if (!k) return;
+      const str = String(k);
+      const clean = str.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
+      if (!map.has(str)) map.set(str, s);
+      if (clean && !map.has(clean)) map.set(clean, s);
+      const u = toUUID(clean || str);
+      if (u && !map.has(u)) map.set(u, s);
+    };
+    studentSubmissions.forEach(s => {
+      indexKey(s.testId, s);
+      indexKey(s.bookTestId, s);
+      indexKey(s.realTestId, s);
+      if (Array.isArray(s.bookTestIds)) s.bookTestIds.forEach(id => indexKey(id, s));
+      if (!s.testId && !s.bookTestId && !s.realTestId && (s.hwId || s.homeworkId)) {
+        const hwKey = `hw_${String(s.hwId || s.homeworkId)}`;
+        if (!map.has(hwKey)) map.set(hwKey, s);
+      }
+    });
+    return map;
+  }, [studentSubmissions]);
 
   // Full processed week map (tasks grouped by day)
   const fullProcessedWeekMap = useMemo(() => {
@@ -560,7 +580,7 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
           if (seenIds.has(itemKey)) return;
           seenIds.add(itemKey);
 
-          const isSolved = checkIsTaskSolved(item, studentId, submissions, homeworks, studyAssignments, studentSolvedSet, bookTests, books);
+          const isSolved = checkIsTaskSolved(item, studentId, studentSubmissions, homeworks, studyAssignments, studentSolvedIndex, bookTests, books);
 
           const rawSubj = typeof item.subject === 'object' ? (item.subject?.name || item.subject?.title || 'Ders') : (item.subject || 'Ders');
           const cleanSubj = String(rawSubj).trim();
@@ -577,30 +597,28 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
           const rawBook = typeof item.bookTitle === 'object' ? (item.bookTitle?.title || item.bookTitle?.name || '') : (item.bookTitle || '');
           const cleanBookTitle = String(rawBook).trim();
 
-          // Find matching submission if solved
+          // O(1) lookup first; only scan studentSubmissions (not global submissions) if unresolved
           let matchedSub = null;
-          if (submissions && submissions.length > 0) {
+          if (studentSubmissions.length > 0) {
             const targetTid = String(item.testId || item.bookTestId || item.realTestId || '');
-            const cleanTid = targetTid.replace(/^bt_/, '').replace(/^q_/, '');
-            matchedSub = submissions.find(s => {
-              if (!s || s.status === 'in_progress' || s.status === 'draft') return false;
-              const sTid = String(s.testId || s.bookTestId || s.realTestId || '');
-              const sClean = sTid.replace(/^bt_/, '').replace(/^q_/, '');
-              if (cleanTid && (sTid === targetTid || sClean === cleanTid)) return true;
-              return isSubmissionMatchingBookTest(s, item, bookTests, books);
-            }) || null;
+            const cleanTid = targetTid.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
+            const uuidTid = targetTid ? toUUID(cleanTid || targetTid) : '';
+            matchedSub =
+              (targetTid && studentSubByIdMap.get(targetTid)) ||
+              (cleanTid && studentSubByIdMap.get(cleanTid)) ||
+              (uuidTid && studentSubByIdMap.get(uuidTid)) ||
+              null;
 
-            // Only fallback to hwId if item is a generic homework task without specific test
+            if (!matchedSub && isSolved) {
+              matchedSub = studentSubmissions.find(s => isSubmissionMatchingBookTest(s, item, bookTests, books)) || null;
+            }
+
             const isSpecificTestItem = Boolean(
               item.testId || item.bookTestId || item.realTestId || item.testName ||
               (item.title && /etkinlik|test|deneme|soru|kazanım|bumerang|kavratan/i.test(item.title))
             );
             if (!matchedSub && item.hwId && !isSpecificTestItem) {
-              matchedSub = submissions.find(s => {
-                if (!s || s.status === 'in_progress' || s.status === 'draft') return false;
-                if (s.testId || s.bookTestId || s.realTestId) return false;
-                return String(s.hwId || s.homeworkId) === String(item.hwId);
-              }) || null;
+              matchedSub = studentSubByIdMap.get(`hw_${String(item.hwId)}`) || null;
             }
           }
 
@@ -679,7 +697,7 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
       console.error('Error computing fullProcessedWeekMap:', err);
       return {};
     }
-  }, [activeProfile, curData, homeworks, effectiveStudent, studentId, sUuid, weekInfo, booksByIdMap, bookTests, bookTestInfoCache, studyAssignments, studyPlans, books, submissions, studentSolvedSet, todayDayKey, weekOffset]);
+  }, [activeProfile, curData, homeworks, effectiveStudent, studentId, sUuid, weekInfo, booksByIdMap, bookTests, bookTestInfoCache, studyAssignments, studyPlans, books, studentSubmissions, studentSolvedIndex, studentSubByIdMap, todayDayKey, weekOffset]);
 
   // Current active day info
   const dayProgramInfo = useMemo(() => {

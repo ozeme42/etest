@@ -1,13 +1,18 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 
+const _toUuidCache = new Map();
+
 export function toUUID(id) {
   if (!id) return '00000000-0000-4000-8000-000000000000';
   const str = String(id);
-  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  if (uuidRegex.test(str)) return str;
+  const cached = _toUuidCache.get(str);
+  if (cached !== undefined) return cached;
 
-  // If 16 chars or less, maintain legacy hex representation
-  if (str.length <= 16) {
+  let res;
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (uuidRegex.test(str)) {
+    res = str;
+  } else if (str.length <= 16) {
     let hex = '';
     for (let i = 0; i < str.length; i++) {
       const h = str.charCodeAt(i).toString(16);
@@ -17,23 +22,25 @@ export function toUUID(id) {
       hex += '0';
     }
     hex = hex.substring(0, 32);
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`.toLowerCase();
+    res = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`.toLowerCase();
+  } else {
+    const bytes = new Uint8Array(16);
+    for (let i = 0; i < str.length; i++) {
+      const code = str.charCodeAt(i);
+      const targetIdx = i % 16;
+      bytes[targetIdx] = (bytes[targetIdx] * 31 + code + (i * 7)) & 0xff;
+    }
+    let hex = '';
+    for (let i = 0; i < 16; i++) {
+      const h = bytes[i].toString(16);
+      hex += (h.length === 1 ? '0' + h : h);
+    }
+    res = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`.toLowerCase();
   }
 
-  // If > 16 chars: fold/mix every character into 16 bytes (32 hex characters)
-  // so that EVERY character contributes to the final UUID and prevents prefix collisions
-  const bytes = new Uint8Array(16);
-  for (let i = 0; i < str.length; i++) {
-    const code = str.charCodeAt(i);
-    const targetIdx = i % 16;
-    bytes[targetIdx] = (bytes[targetIdx] * 31 + code + (i * 7)) & 0xff;
-  }
-  let hex = '';
-  for (let i = 0; i < 16; i++) {
-    const h = bytes[i].toString(16);
-    hex += (h.length === 1 ? '0' + h : h);
-  }
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`.toLowerCase();
+  if (_toUuidCache.size > 8000) _toUuidCache.clear();
+  _toUuidCache.set(str, res);
+  return res;
 }
 
 export function legacyHexUUID(id) {

@@ -4,6 +4,7 @@ import { idbSetPayload, idbGetPayload } from '../services/indexedDbService';
 import { isCacheValid, touchCache } from '../utils/cacheManager';
 
 const SummaryContext = createContext();
+let _inflightSummariesSync = null;
 
 export function useSummaries() {
   const context = useContext(SummaryContext);
@@ -59,7 +60,12 @@ export function SummaryProvider({ children }) {
       }
 
       try {
-        const remote = await dbGetSummaries();
+        if (!_inflightSummariesSync) {
+          _inflightSummariesSync = dbGetSummaries().finally(() => {
+            _inflightSummariesSync = null;
+          });
+        }
+        const remote = await _inflightSummariesSync;
         if (remote && isMounted) {
           touchCache('summaries');
           setSummaries(prev => {

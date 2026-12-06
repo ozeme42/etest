@@ -15,6 +15,7 @@ import { safeSetItem } from '../utils/storageUtils';
 import { isCacheValid, touchCache, invalidateCache } from '../utils/cacheManager';
 
 const TrackedBookContext = createContext();
+let _inflightBooksSync = null;
 
 export function useTrackedBooks() {
   return useContext(TrackedBookContext);
@@ -106,7 +107,7 @@ export function TrackedBookProvider({ children }) {
     return parsed.filter(t => t && !t.isDeleted && !t.deleted && !t.deleted_at && !deletedIds.has(String(t.bookId)) && !(toUUID(t.bookId) && deletedIds.has(String(toUUID(t.bookId)))));
   });
 
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => books.length === 0);
 
   const refreshTrackedBooks = async (force = false) => {
     if (!isSupabaseConfigured()) {
@@ -119,42 +120,52 @@ export function TrackedBookProvider({ children }) {
       return { books, bookTests };
     }
 
-    setIsLoading(true);
-    try {
-      const res = await dbGetTrackedBooks();
-      if (res) {
-        touchCache('tracked_books');
-        if (res.books) {
-          const deletedIds = getDeletedBookIds();
-          const cleanBooks = res.books.map(b => {
-            const localMatch = (books || []).find(lb => 
-              String(lb.id) === String(b.id) || (toUUID(lb.id) && toUUID(lb.id) === toUUID(b.id))
-            );
-            const titleVal = (b.title && String(b.title).trim() !== '') ? b.title : (localMatch?.title || 'Kitap');
-            const pubVal = (b.publisher && String(b.publisher).trim() !== '') ? b.publisher : (localMatch?.publisher || '');
-            return {
-              ...b,
-              title: titleVal,
-              publisher: pubVal,
-              bookType: b.bookType || b.book_type || b.raw_data?.bookType || (b.isExam || b.isExamBook || b.isPhysicalExam ? 'exam' : 'standard')
-            };
-          }).filter(b => b && !b.isDeleted && !b.deleted && !b.deleted_at && !deletedIds.has(String(b.id)) && !(toUUID(b.id) && deletedIds.has(String(toUUID(b.id)))));
-          const deduped = deduplicateBooks(cleanBooks);
-          setBooks(deduped);
-          safeSetItem('eTestTrackedBooks', JSON.stringify(deduped));
-        }
-        if (res.bookTests) {
-          const deletedIds = getDeletedBookIds();
-          const filteredTests = (res.bookTests || []).filter(t => t && !t.isDeleted && !t.deleted && !t.deleted_at && !deletedIds.has(String(t.bookId)) && !(toUUID(t.bookId) && deletedIds.has(String(toUUID(t.bookId)))));
-          const dedupedTests = deduplicateTests(filteredTests);
-          setBookTests(dedupedTests);
-          safeSetItem('eTestTrackedBookTests', JSON.stringify(dedupedTests));
-        }
-      }
-      return res;
-    } finally {
-      setIsLoading(false);
+    if (!force && _inflightBooksSync) {
+      return _inflightBooksSync;
     }
+
+    if (books.length === 0) setIsLoading(true);
+    const run = async () => {
+      try {
+        const res = await dbGetTrackedBooks();
+        if (res) {
+          touchCache('tracked_books');
+          if (res.books) {
+            const deletedIds = getDeletedBookIds();
+            const cleanBooks = res.books.map(b => {
+              const localMatch = (books || []).find(lb => 
+                String(lb.id) === String(b.id) || (toUUID(lb.id) && toUUID(lb.id) === toUUID(b.id))
+              );
+              const titleVal = (b.title && String(b.title).trim() !== '') ? b.title : (localMatch?.title || 'Kitap');
+              const pubVal = (b.publisher && String(b.publisher).trim() !== '') ? b.publisher : (localMatch?.publisher || '');
+              return {
+                ...b,
+                title: titleVal,
+                publisher: pubVal,
+                bookType: b.bookType || b.book_type || b.raw_data?.bookType || (b.isExam || b.isExamBook || b.isPhysicalExam ? 'exam' : 'standard')
+              };
+            }).filter(b => b && !b.isDeleted && !b.deleted && !b.deleted_at && !deletedIds.has(String(b.id)) && !(toUUID(b.id) && deletedIds.has(String(toUUID(b.id)))));
+            const deduped = deduplicateBooks(cleanBooks);
+            setBooks(deduped);
+            safeSetItem('eTestTrackedBooks', JSON.stringify(deduped));
+          }
+          if (res.bookTests) {
+            const deletedIds = getDeletedBookIds();
+            const filteredTests = (res.bookTests || []).filter(t => t && !t.isDeleted && !t.deleted && !t.deleted_at && !deletedIds.has(String(t.bookId)) && !(toUUID(t.bookId) && deletedIds.has(String(toUUID(t.bookId)))));
+            const dedupedTests = deduplicateTests(filteredTests);
+            setBookTests(dedupedTests);
+            safeSetItem('eTestTrackedBookTests', JSON.stringify(dedupedTests));
+          }
+        }
+        return res;
+      } finally {
+        setIsLoading(false);
+        _inflightBooksSync = null;
+      }
+    };
+
+    _inflightBooksSync = run();
+    return _inflightBooksSync;
   };
 
   useEffect(() => {

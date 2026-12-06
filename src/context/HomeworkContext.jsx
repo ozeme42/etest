@@ -6,6 +6,7 @@ import { idbSetPayload, idbGetPayload, idbDeletePayload } from '../services/inde
 import { isCacheValid, touchCache, invalidateCache } from '../utils/cacheManager';
 
 const HomeworkContext = createContext();
+let _inflightHwSync = null;
 
 export function useHomework() {
   return useContext(HomeworkContext);
@@ -82,7 +83,7 @@ export function HomeworkProvider({ children }) {
       return [];
     }
   });
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => homeworks.length === 0);
 
   const refreshHomeworks = async (force = false) => {
     if (!isSupabaseConfigured()) {
@@ -95,28 +96,38 @@ export function HomeworkProvider({ children }) {
       return homeworks;
     }
 
-    setIsLoading(true);
-    try {
-      const dbHws = await dbGetHomeworks();
-      if (dbHws && Array.isArray(dbHws)) {
-        touchCache('homeworks');
-        const deletedIds = getDeletedHomeworkIds();
-        const cleanDbHws = dbHws.filter(h => {
-          if (!h || h.id === 'global_ai_config' || h.subject === 'SYSTEM' || String(h.title || '').includes('GLOBAL_AI_CONFIG')) return false;
-          return !isHomeworkDeleted(h, deletedIds);
-        });
-        
-        // The database is the source of truth; set cleanDbHws directly
-        setHomeworks(cleanDbHws);
-        try {
-          localStorage.setItem('eTestHomeworks', JSON.stringify(cleanDbHws));
-        } catch {}
-        return cleanDbHws;
-      }
-      return dbHws;
-    } finally {
-      setIsLoading(false);
+    if (!force && _inflightHwSync) {
+      return _inflightHwSync;
     }
+
+    if (homeworks.length === 0) setIsLoading(true);
+    const run = async () => {
+      try {
+        const dbHws = await dbGetHomeworks();
+        if (dbHws && Array.isArray(dbHws)) {
+          touchCache('homeworks');
+          const deletedIds = getDeletedHomeworkIds();
+          const cleanDbHws = dbHws.filter(h => {
+            if (!h || h.id === 'global_ai_config' || h.subject === 'SYSTEM' || String(h.title || '').includes('GLOBAL_AI_CONFIG')) return false;
+            return !isHomeworkDeleted(h, deletedIds);
+          });
+          
+          // The database is the source of truth; set cleanDbHws directly
+          setHomeworks(cleanDbHws);
+          try {
+            localStorage.setItem('eTestHomeworks', JSON.stringify(cleanDbHws));
+          } catch {}
+          return cleanDbHws;
+        }
+        return dbHws;
+      } finally {
+        setIsLoading(false);
+        _inflightHwSync = null;
+      }
+    };
+
+    _inflightHwSync = run();
+    return _inflightHwSync;
   };
 
   useEffect(() => {

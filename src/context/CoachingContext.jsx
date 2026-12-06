@@ -17,6 +17,7 @@ import {
 import { isCacheValid, touchCache } from '../utils/cacheManager';
 
 const CoachingContext = createContext();
+let _inflightCoachingSync = null;
 
 export function useCoaching() {
   return useContext(CoachingContext);
@@ -53,39 +54,51 @@ export function CoachingProvider({ children }) {
     if (!force && isCacheValid('coaching', 15) && coachingProfiles.length > 0) {
       return;
     }
-    try {
-      const res = await dbGetCoachingData();
-      if (res) {
-        if (res.links) setCoachingLinks(res.links);
-        if (res.notes) setCoachingNotes(res.notes);
-      }
-      const dbExams = await dbGetMockExams();
-      if (dbExams && Array.isArray(dbExams)) {
-        setMockExams(dbExams);
-        safeSetItem('eTestMockExams', JSON.stringify(dbExams));
-      }
-
-      const dbMeetings = await dbGetCoachingMeetings();
-      if (dbMeetings && Array.isArray(dbMeetings)) {
-        setCoachingMeetings(dbMeetings);
-        safeSetItem('eTestCoachingMeetings', JSON.stringify(dbMeetings));
-      }
-
-      const dbProfiles = await dbGetCoachingProfiles();
-      if (dbProfiles && Array.isArray(dbProfiles)) {
-        setCoachingProfiles(dbProfiles);
-        safeSetItem('eTestCoachingProfiles', JSON.stringify(dbProfiles));
-        safeSetItem('etest_coaching_profiles', JSON.stringify(dbProfiles));
-      }
-      touchCache('coaching');
-    } catch (err) {
-      console.warn('refreshCoaching error:', err);
+    if (!force && _inflightCoachingSync) {
+      return _inflightCoachingSync;
     }
+
+    const run = async () => {
+      try {
+        const [res, dbExams, dbMeetings, dbProfiles] = await Promise.all([
+          dbGetCoachingData(),
+          dbGetMockExams(),
+          dbGetCoachingMeetings(),
+          dbGetCoachingProfiles()
+        ]);
+        if (res) {
+          if (res.links) setCoachingLinks(res.links);
+          if (res.notes) setCoachingNotes(res.notes);
+        }
+        if (dbExams && Array.isArray(dbExams)) {
+          setMockExams(dbExams);
+          safeSetItem('eTestMockExams', JSON.stringify(dbExams));
+        }
+        if (dbMeetings && Array.isArray(dbMeetings)) {
+          setCoachingMeetings(dbMeetings);
+          safeSetItem('eTestCoachingMeetings', JSON.stringify(dbMeetings));
+        }
+        if (dbProfiles && Array.isArray(dbProfiles)) {
+          setCoachingProfiles(dbProfiles);
+          safeSetItem('eTestCoachingProfiles', JSON.stringify(dbProfiles));
+          safeSetItem('etest_coaching_profiles', JSON.stringify(dbProfiles));
+        }
+        touchCache('coaching');
+      } catch (err) {
+        console.warn('refreshCoaching error:', err);
+      } finally {
+        _inflightCoachingSync = null;
+      }
+    };
+
+    _inflightCoachingSync = run();
+    return _inflightCoachingSync;
   }, [coachingProfiles.length]);
 
   useEffect(() => {
     refreshCoaching(false);
-  }, [refreshCoaching]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     safeSetItem('eTestCoachingLinks', JSON.stringify(coachingLinks));
