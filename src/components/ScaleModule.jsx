@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import { useScale } from '../context/ScaleContext';
 import { useCurriculum } from '../context/CurriculumContext';
+import { PageHeader, PageShell } from './v2';
+import Modal from './ui/Modal';
 import '../pages/Scale.css';
 
 /* ─────────────── E-TEST EĞİTİM & KOÇLUK ÖLÇEK ŞABLONLARI ─────────────── */
@@ -709,11 +711,7 @@ export default function ScaleModule({ students = [], teacherId }) {
   }, [scaleStudents, rawScales, calculateStudentAvg, getStudentGradeName, studentSearchTerm]);
 
   return (
-    <div className="etest-scales-root">
-      
-      {/* Background Soft Glows */}
-      <div className="etest-bg-glow-1 print-hide" />
-      <div className="etest-bg-glow-2 print-hide" />
+    <PageShell maxWidth="max-w-7xl" className="etest-scales-root">
 
       {/* Toast Notification */}
       {toast && (
@@ -741,54 +739,34 @@ export default function ScaleModule({ students = [], teacherId }) {
           VIEW 1: ANA HUB (ÖLÇEK LİSTESİ & SINIF BAŞARI LİGİ)
       ══════════════════════════════════════════════════════════ */}
       {currentView === 'hub' && (
-        <div style={{ maxWidth: '1280px', margin: '0 auto', position: 'relative', zIndex: 10 }}>
-          
-          {/* Header Bar */}
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            borderBottom: '1.5px solid var(--color-border)',
-            paddingBottom: '1.5rem',
-            marginBottom: '2rem',
-            flexWrap: 'wrap',
-            gap: '1rem'
-          }}>
-            <div>
-              <h1 style={{
-                margin: 0,
-                fontSize: '2rem',
-                fontWeight: 900,
-                color: 'var(--color-text)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.75rem',
-                letterSpacing: '-0.02em'
-              }}>
-                <ScaleIcon size={32} style={{ color: 'var(--color-primary, #6366f1)' }} />
-                Gözlem & Değerlendirme Ölçekleri
-              </h1>
-              <p style={{ margin: '0.35rem 0 0 0', color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>
-                MEB ders içi performans, sınav kaygısı, rutin soru çetelesi ve kazanım takibi.
-              </p>
-            </div>
+        <div className="flex flex-col gap-5 relative z-10">
+          <PageHeader
+            title="Gözlem & Değerlendirme Ölçekleri"
+            subtitle="MEB ders içi performans, sınav kaygısı, rutin soru çetelesi ve kazanım takibi."
+            icon={ScaleIcon}
+            iconGradient="from-indigo-500 to-violet-600"
+            backTo="/teacher"
+            backLabel="Öğretmen Paneli"
+            actions={(
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCurrentView('students')}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-extrabold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                >
+                  <Trophy size={15} className="text-amber-500" /> Öğrenci Başarı Analizi
+                </button>
 
-            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <button
-                onClick={() => setCurrentView('students')}
-                className="etest-btn-secondary"
-              >
-                <Trophy size={16} style={{ color: '#f59e0b' }} /> Öğrenci Başarı Analizi
-              </button>
-
-              <button
-                onClick={() => setIsCreateAccordionOpen(o => !o)}
-                className="etest-btn-primary"
-              >
-                <PlusCircle size={17} /> Yeni Ölçek Oluştur
-              </button>
-            </div>
-          </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCreateAccordionOpen(o => !o)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs sm:text-sm font-black text-white shadow-md shadow-indigo-500/20 transition hover:brightness-105"
+                >
+                  <PlusCircle size={16} /> Yeni Ölçek Oluştur
+                </button>
+              </div>
+            )}
+          />
 
           {/* 2-Column Main Layout (Left: Filters & Create & Leaderboard / Right: Scale Cards) */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '2rem', alignItems: 'start' }}>
@@ -1194,73 +1172,53 @@ export default function ScaleModule({ students = [], teacherId }) {
           VIEW 2: ÖLÇEK DEĞERLENDİRME EKRANI (MATRİS PUANLAMA)
       ══════════════════════════════════════════════════════════ */}
       {currentView === 'eval' && activeScale && (
-        <div style={{ maxWidth: '98%', margin: '0 auto', position: 'relative', zIndex: 10 }}>
+        <div className="flex flex-col gap-4 relative z-10">
           
           {/* Yazdırmada Gizlenecek Üst Navigasyon Barı */}
-          <div className="print-hide" style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            borderBottom: '1.5px solid var(--color-border)',
-            paddingBottom: '1rem',
-            marginBottom: '1.25rem',
-            flexWrap: 'wrap',
-            gap: '1rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <button
-                onClick={() => setCurrentView('hub')}
-                className="etest-btn-secondary"
-              >
-                <ArrowLeft size={16} /> Ölçeklere Dön
-              </button>
+          <div className="print-hide">
+            <PageHeader
+              title={activeScale.name.split(' (')[0]}
+              subtitle={activeScale.name.includes('(') ? activeScale.name.substring(activeScale.name.indexOf('(')) : 'Ölçek değerlendirme çizelgesi'}
+              icon={ClipboardList}
+              iconGradient="from-indigo-500 to-blue-600"
+              onBack={() => setCurrentView('hub')}
+              backLabel="Ölçeklere Dön"
+              actions={(
+                <div className="flex flex-wrap items-center gap-2">
+                  {classOverallAverage !== null && (
+                    <span className={`px-3 py-1.5 rounded-xl text-white font-black text-xs ${
+                      classOverallAverage >= 85 ? 'bg-emerald-700' : classOverallAverage >= 70 ? 'bg-amber-600' : 'bg-rose-700'
+                    }`}>
+                      Sınıf Ortalaması: %{classOverallAverage}
+                    </span>
+                  )}
 
-              <div>
-                <h2 style={{ margin: 0, fontWeight: 900, fontSize: '1.35rem', color: 'var(--color-text)' }}>
-                  {activeScale.name.split(' (')[0]}
-                </h2>
-                <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', marginTop: '0.15rem' }}>
-                  {activeScale.name.includes('(') ? activeScale.name.substring(activeScale.name.indexOf('(')) : ''}
-                </div>
-              </div>
-            </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsColumnEditorOpen(true)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-extrabold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <Settings size={14} /> Sütunları Düzenle
+                  </button>
 
-            {/* Sınıf Başarı Ortalaması & Aksiyonlar */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-              {classOverallAverage !== null && (
-                <div style={{
-                  padding: '0.45rem 0.85rem',
-                  borderRadius: '0.65rem',
-                  background: classOverallAverage >= 85 ? '#065f46' : classOverallAverage >= 70 ? '#854d0e' : '#991b1b',
-                  color: '#ffffff',
-                  fontWeight: 900,
-                  fontSize: '0.85rem'
-                }}>
-                  Sınıf Ortalaması: %{classOverallAverage}
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-extrabold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <Printer size={14} /> Yazdır / Çizelge
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => showToast('Değerlendirmeler kaydedildi! 💾')}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs font-black text-white shadow-md shadow-indigo-500/20 transition hover:brightness-105"
+                  >
+                    <Save size={14} /> Kaydet
+                  </button>
                 </div>
               )}
-
-              <button
-                onClick={() => setIsColumnEditorOpen(true)}
-                className="etest-btn-secondary"
-              >
-                <Settings size={15} /> Sütunları Düzenle
-              </button>
-
-              <button
-                onClick={() => window.print()}
-                className="etest-btn-secondary"
-              >
-                <Printer size={15} /> Yazdır / Çizelge
-              </button>
-
-              <button
-                onClick={() => showToast('Değerlendirmeler kaydedildi! 💾')}
-                className="etest-btn-primary"
-              >
-                <Save size={16} /> Kaydet
-              </button>
-            </div>
+            />
           </div>
 
           {/* Seans / Tarih Seçici Barı (Print-Hide) */}
@@ -1544,22 +1502,15 @@ export default function ScaleModule({ students = [], teacherId }) {
           VIEW 3: ÖĞRENCİ BAŞARI ANALİZİ (ÖĞRENCİ LİDERLİK TABLOSU)
       ══════════════════════════════════════════════════════════ */}
       {currentView === 'students' && (
-        <div style={{ maxWidth: '1100px', margin: '0 auto', position: 'relative', zIndex: 10 }}>
-          
-          {/* Header */}
-          <div style={{ borderBottom: '1.5px solid var(--color-border)', paddingBottom: '1.25rem', marginBottom: '1.5rem' }}>
-            <button
-              onClick={() => setCurrentView('hub')}
-              className="etest-btn-secondary"
-              style={{ marginBottom: '0.75rem', padding: '0.45rem 0.85rem' }}
-            >
-              <ArrowLeft size={16} /> Ölçeklere Dön
-            </button>
-            <h1 style={{ margin: 0, fontSize: '1.85rem', fontWeight: 900, color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <Trophy size={30} style={{ color: 'var(--color-success, #10b981)' }} />
-              Öğrenci Çok Yönlü Başarı Analizi
-            </h1>
-          </div>
+        <div className="flex flex-col gap-5 relative z-10">
+          <PageHeader
+            title="Öğrenci Çok Yönlü Başarı Analizi"
+            subtitle="Sınıf, şube ve ölçek bazlı öğrenci başarı sıralaması"
+            icon={Trophy}
+            iconGradient="from-emerald-500 to-teal-600"
+            onBack={() => setCurrentView('hub')}
+            backLabel="Ölçeklere Dön"
+          />
 
           {/* Filtre ve Arama Kartı */}
           <div className="etest-card" style={{ padding: '1.25rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
@@ -1688,79 +1639,59 @@ export default function ScaleModule({ students = [], teacherId }) {
       {/* ══════════════════════════════════════════════════════════
           MODAL: TEMPLATE MANAGER DIALOG (ŞABLON YÖNETİMİ)
       ══════════════════════════════════════════════════════════ */}
-      {isTemplateManagerOpen && (
-        <div className="etest-dialog-overlay">
-          <div className="etest-dialog-box" style={{ height: '80vh' }}>
-            
-            {/* Modal Header */}
-            <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1.5px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <h3 style={{ margin: 0, fontWeight: 900, fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.6rem', color: 'var(--color-text)' }}>
-                  <Settings size={22} style={{ color: 'var(--color-primary, #6366f1)' }} /> Şablon Yönetimi
-                </h3>
-                <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginTop: '0.2rem' }}>
-                  Hazır ölçek listesini buradan düzenleyebilir veya yeni şablonlar ekleyebilirsiniz.
-                </div>
-              </div>
+      <Modal
+        isOpen={isTemplateManagerOpen}
+        onClose={() => setIsTemplateManagerOpen(false)}
+        title="Şablon Yönetimi"
+        subtitle="Hazır ölçek listesini buradan düzenleyebilir veya yeni şablonlar ekleyebilirsiniz."
+        icon={Settings}
+        iconGradient="from-indigo-500 to-violet-600"
+        maxWidth="max-w-4xl"
+      >
+        <div className="flex flex-col sm:flex-row min-h-[55vh] rounded-2xl border border-[var(--color-border)] overflow-hidden">
+          {/* Sol Liste */}
+          <div className="w-full sm:w-64 border-b sm:border-b-0 sm:border-r border-[var(--color-border)] flex flex-col bg-[var(--color-surface-hover)] shrink-0">
+            <div className="px-4 py-3 border-b border-[var(--color-border)] flex items-center justify-between">
+              <span className="text-[11px] font-black text-[var(--color-text-muted)] uppercase">Kayıtlı Şablonlar</span>
               <button
-                onClick={() => setIsTemplateManagerOpen(false)}
-                style={{ background: 'transparent', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer' }}
+                type="button"
+                onClick={() => {
+                  const newT = {
+                    id: `temp_${Date.now()}`,
+                    name: 'Yeni Şablon',
+                    description: 'Açıklama...',
+                    type: 'checklist',
+                    columns: [{ id: `col_${Date.now()}`, name: 'Kriter 1', type: 'status' }]
+                  };
+                  saveTemplates([...templates, newT]);
+                }}
+                className="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-500 flex items-center justify-center cursor-pointer hover:bg-indigo-500/25"
               >
-                <X size={20} />
+                <Plus size={15} />
               </button>
             </div>
 
-            {/* Modal Body (Left: Templates List / Right: Editor) */}
-            <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
-              
-              {/* Sol Liste */}
-              <div style={{ width: '280px', borderRight: '1.5px solid var(--color-border)', display: 'flex', flexDirection: 'column', background: 'var(--color-surface-hover)' }}>
-                <div style={{ padding: '0.75rem 1rem', borderBottom: '1.5px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.72rem', fontWeight: 900, color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Kayıtlı Şablonlar</span>
-                  <button
-                    onClick={() => {
-                      const newT = {
-                        id: `temp_${Date.now()}`,
-                        name: 'Yeni Şablon',
-                        description: 'Açıklama...',
-                        type: 'checklist',
-                        columns: [{ id: `col_${Date.now()}`, name: 'Kriter 1', type: 'status' }]
-                      };
-                      saveTemplates([...templates, newT]);
-                    }}
-                    style={{ background: 'rgba(99, 102, 241, 0.15)', border: 'none', color: 'var(--color-primary, #6366f1)', width: '26px', height: '26px', borderRadius: '0.4rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                  >
-                    <Plus size={15} />
-                  </button>
-                </div>
+            <div className="flex-1 overflow-y-auto p-2">
+              {templates.map(t => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setFormTemplateId(t.id)}
+                  className={`w-full text-left p-2.5 rounded-xl border mb-1 cursor-pointer transition ${
+                    formTemplateId === t.id
+                      ? 'border-indigo-500 bg-indigo-500/15 text-indigo-500'
+                      : 'border-transparent text-[var(--color-text)] hover:bg-[var(--color-surface)]'
+                  }`}
+                >
+                  <div className="font-extrabold text-xs">{t.name}</div>
+                  <div className="text-[10px] opacity-70 uppercase mt-0.5">{t.type}</div>
+                </button>
+              ))}
+            </div>
+          </div>
 
-                <div style={{ flex: 1, overflowY: 'auto', padding: '0.5rem' }}>
-                  {templates.map(t => (
-                    <button
-                      key={t.id}
-                      onClick={() => setFormTemplateId(t.id)}
-                      style={{
-                        width: '100%',
-                        textAlign: 'left',
-                        padding: '0.75rem',
-                        borderRadius: '0.65rem',
-                        border: '1.5px solid',
-                        borderColor: formTemplateId === t.id ? 'var(--color-primary, #6366f1)' : 'transparent',
-                        background: formTemplateId === t.id ? 'rgba(99, 102, 241, 0.12)' : 'transparent',
-                        color: formTemplateId === t.id ? 'var(--color-primary, #6366f1)' : 'var(--color-text)',
-                        cursor: 'pointer',
-                        marginBottom: '0.25rem'
-                      }}
-                    >
-                      <div style={{ fontWeight: 800, fontSize: '0.85rem' }}>{t.name}</div>
-                      <div style={{ fontSize: '0.7rem', opacity: 0.7, textTransform: 'uppercase', marginTop: '0.15rem' }}>{t.type}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Sağ Editör Paneli */}
-              <div style={{ flex: 1, padding: '1.5rem', overflowY: 'auto', background: 'var(--color-surface)' }}>
+          {/* Sağ Editör Paneli */}
+          <div className="flex-1 p-5 overflow-y-auto bg-[var(--color-surface)]">
                 {(() => {
                   const sel = templates.find(t => t.id === formTemplateId) || templates[0];
                   if (!sel) return <div>Şablon seçiniz.</div>;
@@ -1875,90 +1806,72 @@ export default function ScaleModule({ students = [], teacherId }) {
                     </div>
                   );
                 })()}
-              </div>
-
-            </div>
-
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* ══════════════════════════════════════════════════════════
           MODAL: COLUMN EDITOR DIALOG (SÜTUNLARI DÜZENLE)
       ══════════════════════════════════════════════════════════ */}
-      {isColumnEditorOpen && activeScale && (
-        <div className="etest-dialog-overlay">
-          <div className="etest-dialog-box" style={{ maxWidth: '520px' }}>
-            <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1.5px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontWeight: 900, fontSize: '1.2rem', color: 'var(--color-text)' }}>Sütunları / Kriterleri Düzenle</h3>
-              <button onClick={() => setIsColumnEditorOpen(false)} style={{ background: 'transparent', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer' }}>
-                <X size={18} />
-              </button>
-            </div>
+      <Modal
+        isOpen={Boolean(isColumnEditorOpen && activeScale)}
+        onClose={() => setIsColumnEditorOpen(false)}
+        title="Sütunları / Kriterleri Düzenle"
+        icon={Settings}
+        iconGradient="from-indigo-500 to-blue-600"
+        maxWidth="max-w-lg"
+        footer={(
+          <button
+            type="button"
+            onClick={() => setIsColumnEditorOpen(false)}
+            className="px-5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs sm:text-sm font-black shadow-md shadow-indigo-500/20 cursor-pointer"
+          >
+            Tamamla
+          </button>
+        )}
+      >
+        {activeScale && (
+          <div className="flex flex-col gap-2.5 max-h-[50vh] overflow-y-auto">
+            {activeScale.columns?.map((col, idx) => (
+              <div key={col.id} className="flex items-center gap-2.5 bg-[var(--color-surface-hover)] px-3 py-2 rounded-xl border border-[var(--color-border)]">
+                <span className="text-xs font-black text-[var(--color-text-muted)] w-5 text-center">{idx + 1}</span>
+                <input
+                  type="text"
+                  value={col.name}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const updated = activeScale.columns.map(c => c.id === col.id ? { ...c, name: val } : c);
+                    handleSaveColumns(updated);
+                  }}
+                  className="flex-1 bg-transparent border-none text-[var(--color-text)] text-sm font-bold outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const updated = activeScale.columns.filter(c => c.id !== col.id);
+                    handleSaveColumns(updated);
+                  }}
+                  className="text-rose-500 hover:text-rose-400 p-1 cursor-pointer"
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            ))}
 
-            <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.65rem', maxHeight: '50vh', overflowY: 'auto' }}>
-              {activeScale.columns?.map((col, idx) => (
-                <div key={col.id} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--color-surface-hover)', padding: '0.5rem 0.75rem', borderRadius: '0.65rem', border: '1px solid var(--color-border)' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 900, color: 'var(--color-text-muted)' }}>{idx + 1}</span>
-                  <input
-                    type="text"
-                    value={col.name}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const updated = activeScale.columns.map(c => c.id === col.id ? { ...c, name: val } : c);
-                      handleSaveColumns(updated);
-                    }}
-                    style={{ flex: 1, background: 'transparent', border: 'none', color: 'var(--color-text)', fontSize: '0.85rem', outline: 'none' }}
-                  />
-                  <button
-                    onClick={() => {
-                      const updated = activeScale.columns.filter(c => c.id !== col.id);
-                      handleSaveColumns(updated);
-                    }}
-                    style={{ background: 'transparent', border: 'none', color: 'var(--color-error, #ef4444)', cursor: 'pointer' }}
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
-              ))}
-
-              <button
-                onClick={() => {
-                  const newCols = [...(activeScale.columns || []), { id: `col_${Date.now()}`, name: 'Yeni Başlık', type: activeScale.type === 'points' ? 'number' : 'status' }];
-                  handleSaveColumns(newCols);
-                }}
-                style={{
-                  padding: '0.6rem',
-                  borderRadius: '0.65rem',
-                  border: '1.5px dashed var(--color-primary, #6366f1)',
-                  background: 'rgba(99, 102, 241, 0.08)',
-                  color: 'var(--color-primary, #6366f1)',
-                  fontWeight: 800,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.4rem',
-                  marginTop: '0.5rem'
-                }}
-              >
-                <Plus size={15} /> Yeni Sütun Ekle
-              </button>
-            </div>
-
-            <div style={{ padding: '1rem 1.5rem', borderTop: '1.5px solid var(--color-border)', display: 'flex', justifyContent: 'flex-end' }}>
-              <button
-                onClick={() => setIsColumnEditorOpen(false)}
-                className="etest-btn-primary"
-              >
-                Tamamla
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const newCols = [...(activeScale.columns || []), { id: `col_${Date.now()}`, name: 'Yeni Başlık', type: activeScale.type === 'points' ? 'number' : 'status' }];
+                handleSaveColumns(newCols);
+              }}
+              className="mt-1 py-2.5 rounded-xl border border-dashed border-indigo-500 bg-indigo-500/10 text-indigo-500 font-extrabold text-xs cursor-pointer flex items-center justify-center gap-1.5 hover:bg-indigo-500/15"
+            >
+              <Plus size={15} /> Yeni Sütun Ekle
+            </button>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
-    </div>
+    </PageShell>
   );
 }
