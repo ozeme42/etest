@@ -20,6 +20,7 @@ import { useHomework } from '../context/HomeworkContext';
 import { useCurriculum } from '../context/CurriculumContext';
 import { useAuth } from '../context/AuthContext';
 import { PageHeader, PageShell, StatCard } from '../components/v2';
+import Modal from '../components/ui/Modal';
 
 const PIE_COLORS = ['#10b981', '#ef4444', '#94a3b8', '#6366f1', '#f59e0b', '#ec4899', '#06b6d4'];
 
@@ -1479,8 +1480,21 @@ export default function ExamAnalysisPage() {
       </div>
 
       {/* ── MODAL: ÖĞRENCİ BİREYSEL KARNESİ & GELİŞMİŞ GELİŞİM ANALİZİ ── */}
-      {selectedStudent && (() => {
-        // Compute detailed metrics for student modal
+      {(() => {
+        if (!selectedStudent) {
+          return (
+            <Modal
+              isOpen={false}
+              onClose={() => setSelectedStudent(null)}
+              title=""
+              icon={User}
+              maxWidth="max-w-5xl"
+            >
+              {null}
+            </Modal>
+          );
+        }
+
         const subEntries = Object.entries(selectedStudent.combinedSubjectStats || {});
         const studentSubjData = subEntries.map(([sName, sObj]) => {
           const qCount = sObj.count || 15;
@@ -1532,45 +1546,32 @@ export default function ExamAnalysisPage() {
         ].filter(p => p.value > 0);
 
         return (
-          <div style={{ position: 'fixed', inset: 0, zIndex: 99999, background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-            <div style={{ width: '96vw', maxWidth: '960px', maxHeight: '92vh', borderRadius: '1.5rem', background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.25)', color: 'var(--color-text)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-              
-              {/* Header */}
-              <div style={{ padding: '1.25rem 1.6rem', borderBottom: '1px solid var(--color-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', background: 'var(--color-surface-hover)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                  <div style={{ width: '46px', height: '46px', borderRadius: '50%', background: 'linear-gradient(135deg, #6366f1, #4f46e5)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, boxShadow: '0 4px 12px rgba(99,102,241,0.3)' }}>
-                    <User size={24} />
-                  </div>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 900, color: 'var(--color-text)' }}>
-                        {selectedStudent.studentName}
-                      </h3>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#3b82f6', background: 'rgba(59,130,246,0.12)', border: '1px solid rgba(59,130,246,0.3)', padding: '0.15rem 0.5rem', borderRadius: 99 }}>
-                        {selectedStudent.classId}
-                      </span>
-                    </div>
-                    <p style={{ margin: '0.2rem 0 0 0', color: 'var(--color-text-muted)', fontSize: '0.8rem', fontWeight: 700 }}>
-                      {isAllExams ? 'Tüm Denemeler Detaylı Gelişim Karnesi & Analiz Raporu' : `${resolvedExam?.title} Bireysel Performans Karnesi`}
-                    </p>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <button
-                    onClick={() => window.print()}
-                    style={{ padding: '0.5rem 1rem', borderRadius: '0.65rem', background: 'rgba(2,132,199,0.12)', border: '1px solid #0284c7', color: '#38bdf8', fontWeight: 800, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
-                  >
-                    <Printer size={14} /> Karne Yazdır
-                  </button>
-                  <button onClick={() => setSelectedStudent(null)} style={{ background: 'none', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer', padding: 4 }}>
-                    <X size={22} />
-                  </button>
-                </div>
+          <Modal
+            isOpen={true}
+            onClose={() => setSelectedStudent(null)}
+            title={`${selectedStudent.studentName} (${selectedStudent.classId})`}
+            subtitle={isAllExams ? 'Tüm Denemeler Detaylı Gelişim Karnesi & Analiz Raporu' : `${resolvedExam?.title} Bireysel Performans Karnesi`}
+            icon={User}
+            iconGradient="from-indigo-500 to-violet-600"
+            maxWidth="max-w-5xl"
+            footer={(
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: '0.65rem' }}>
+                <button
+                  onClick={() => window.print()}
+                  style={{ padding: '0.6rem 1.15rem', borderRadius: '0.65rem', background: 'rgba(2,132,199,0.12)', border: '1px solid #0284c7', color: '#0284c7', fontWeight: 800, fontSize: '0.82rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+                >
+                  <Printer size={15} /> Karne Yazdır
+                </button>
+                <button
+                  onClick={() => setSelectedStudent(null)}
+                  style={{ padding: '0.6rem 1.25rem', borderRadius: '0.65rem', background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', color: 'var(--color-text)', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
+                >
+                  Kapat
+                </button>
               </div>
-
-              {/* Body */}
-              <div style={{ padding: '1.4rem 1.6rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
+            )}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
                 
                 {/* 1. Summary KPI Cards */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.65rem' }}>
@@ -1844,20 +1845,8 @@ export default function ExamAnalysisPage() {
                   </div>
                 )}
 
-              </div>
-
-              {/* Footer */}
-              <div style={{ padding: '1.15rem 1.6rem', borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', background: 'var(--color-surface-hover)' }}>
-                <button
-                  onClick={() => setSelectedStudent(null)}
-                  style={{ padding: '0.6rem 1.25rem', borderRadius: '0.65rem', background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', color: 'var(--color-text)', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
-                >
-                  Kapat
-                </button>
-              </div>
-
             </div>
-          </div>
+          </Modal>
         );
       })()}
 

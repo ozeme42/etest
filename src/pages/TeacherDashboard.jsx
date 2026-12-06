@@ -29,6 +29,7 @@ import { DAYS, normalizeWeeklyProgram, TASK_TYPES, checkHasItemBeenAttempted } f
 import { isHomeworkForStudent, isSubmissionMatchingBookTest } from '../utils/testResolver';
 import { getSubmissionScorePct } from '../utils/scoreHelpers';
 import { PageHeader, PageShell, StatCard } from '../components/v2';
+import Modal from '../components/ui/Modal';
 import './TeacherDashboard.css';
 
 export { getSubmissionScorePct };
@@ -2655,17 +2656,16 @@ export default function TeacherDashboard() {
         </div>
 
         {/* ══════════ MODAL: YENİ ÖĞRENCİ EKLE ══════════ */}
-        {showAddStudentModal && (
-          <div className="teacher-modal-overlay" onClick={() => setShowAddStudentModal(false)}>
-            <div className="teacher-modal-card" onClick={e => e.stopPropagation()}>
-              <div className="teacher-modal-header">
-                <h3><UserPlus size={18} color="#4f46e5" /> Yeni Öğrenci Kaydı</h3>
-                <button onClick={() => setShowAddStudentModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
-                  <X size={18} />
-                </button>
-              </div>
-
-              <form onSubmit={handleAddStudent} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+        <Modal
+          isOpen={showAddStudentModal}
+          onClose={() => setShowAddStudentModal(false)}
+          title="Yeni Öğrenci Kaydı"
+          subtitle="Sınıfına hızlıca öğrenci ekle ve otomatik giriş bilgisi tanımla."
+          icon={UserPlus}
+          iconGradient="from-indigo-500 to-violet-600"
+          maxWidth="max-w-md"
+        >
+          <form onSubmit={handleAddStudent} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                 <div className="teacher-form-group">
                   <label className="teacher-form-label">Ad Soyad *</label>
                   <input
@@ -2729,23 +2729,21 @@ export default function TeacherDashboard() {
                     Öğrenciyi Kaydet
                   </button>
                 </div>
-              </form>
-            </div>
-          </div>
-        )}
+          </form>
+        </Modal>
 
         {/* ══════════ MODAL: ÖĞRENCİ DÜZENLE ══════════ */}
-        {editingStudent && (
-          <div className="teacher-modal-overlay" onClick={() => setEditingStudent(null)}>
-            <div className="teacher-modal-card" onClick={e => e.stopPropagation()}>
-              <div className="teacher-modal-header">
-                <h3><Edit2 size={18} color="#4f46e5" /> Öğrenciyi Düzenle</h3>
-                <button onClick={() => setEditingStudent(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
-                  <X size={18} />
-                </button>
-              </div>
-
-              <form onSubmit={handleUpdateStudent} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+        <Modal
+          isOpen={Boolean(editingStudent)}
+          onClose={() => setEditingStudent(null)}
+          title="Öğrenciyi Düzenle"
+          subtitle={editingStudent?.name || ''}
+          icon={Edit2}
+          iconGradient="from-indigo-500 to-blue-600"
+          maxWidth="max-w-md"
+        >
+          {editingStudent && (
+            <form onSubmit={handleUpdateStudent} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                 <div className="teacher-form-group">
                   <label className="teacher-form-label">Ad Soyad</label>
                   <input
@@ -2806,10 +2804,9 @@ export default function TeacherDashboard() {
                     Değişiklikleri Kaydet
                   </button>
                 </div>
-              </form>
-            </div>
-          </div>
-        )}
+            </form>
+          )}
+        </Modal>
 
         {/* ══════════ MODAL: HIZLI KARNE & VELİ RAPORU ══════════ */}
         {selectedReportStudent && (
@@ -2845,17 +2842,16 @@ export default function TeacherDashboard() {
         )}
 
         {/* ══════════ MODAL: TEST OLUŞTUR / DÜZENLE ══════════ */}
-        {showTestModal && (
-          <div className="teacher-modal-overlay" onClick={() => setShowTestModal(false)}>
-            <div className="teacher-modal-card" style={{ maxWidth: 560 }} onClick={e => e.stopPropagation()}>
-              <div className="teacher-modal-header">
-                <h3><Plus size={18} color="#4f46e5" /> {editingTestId ? 'Testi Düzenle' : 'Yeni Test Oluştur'}</h3>
-                <button onClick={() => setShowTestModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
-                  <X size={18} />
-                </button>
-              </div>
-
-              <form onSubmit={handleSaveTest} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+        <Modal
+          isOpen={showTestModal}
+          onClose={() => setShowTestModal(false)}
+          title={editingTestId ? 'Testi Düzenle' : 'Yeni Test Oluştur'}
+          subtitle="Müfredat kazanımlarına göre soru seçip hızlıca test oluşturun."
+          icon={Plus}
+          iconGradient="from-indigo-500 to-violet-600"
+          maxWidth="max-w-xl"
+        >
+          <form onSubmit={handleSaveTest} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                 <div className="teacher-form-group">
                   <label className="teacher-form-label">Test Başlığı *</label>
                   <input
@@ -3028,9 +3024,7 @@ export default function TeacherDashboard() {
                   </button>
                 </div>
               </form>
-            </div>
-          </div>
-        )}
+        </Modal>
 
         {/* Haftalık Program Şablonları & Klonlama Modalı */}
         {activeProgramStudent && (
