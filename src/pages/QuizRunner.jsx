@@ -12,6 +12,7 @@ import { idbGetPayload, idbSetPayload } from '../services/indexedDbService';
 import { dbGetQuestionPayload } from '../services/supabaseService';
 import PdfViewerWithControls from '../components/PdfViewerWithControls';
 import HtmlViewerWithControls from '../components/HtmlViewerWithControls';
+import Modal from '../components/ui/Modal';
 import { compareOpenEndedAnswers } from '../utils/answerEvaluation';
 import './QuizRunner.css';
 
@@ -1457,6 +1458,28 @@ export default function QuizRunner({ reviewSubmission = null, isReviewMode = fal
     );
   }
 
+  const finishTestModal = (
+    <Modal
+      isOpen={showFinishModal}
+      onClose={() => setShowFinishModal(false)}
+      title="Testi Bitir"
+      subtitle="Tüm seçimleriniz kaydedilecek ve değerlendirilecektir."
+      icon={CheckCircle}
+      iconGradient="from-emerald-500 to-teal-600"
+      maxWidth="max-w-sm"
+      footer={(
+        <div style={{ display: 'flex', gap: '0.75rem', width: '100%' }}>
+          <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowFinishModal(false)}>İptal</button>
+          <button className="btn btn-primary" style={{ flex: 1, background: '#10b981', borderColor: '#10b981' }} onClick={() => handleFinishTest(true)}>Evet, Bitir</button>
+        </div>
+      )}
+    >
+      <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--color-text-muted)', textAlign: 'center' }}>
+        Testi bitirmek istediğinize emin misiniz?
+      </p>
+    </Modal>
+  );
+
   // --- DEDICATED MOBILE TEST SOLVER VIEW ---
   if (isMobile) {
     const bundleAns = studentAnswers[currentQuestion?.id] || {};
@@ -1466,18 +1489,7 @@ export default function QuizRunner({ reviewSubmission = null, isReviewMode = fal
     return (
       <div className="mobile-quiz-runner">
         {/* Modals */}
-        {showFinishModal && (
-          <div className="modal-overlay" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(15, 23, 42, 0.7)', backdropFilter: 'blur(4px)' }}>
-            <div className="modal-content card glass-dark animate-fade-in" style={{ width: '90%', maxWidth: '380px', textAlign: 'center', padding: '1.5rem', background: '#ffffff', borderRadius: '1rem', boxShadow: '0 10px 30px rgba(0,0,0,0.3)' }}>
-              <h3 style={{ marginBottom: '0.75rem', color: 'var(--color-text)', fontWeight: 900 }}>Testi Bitir</h3>
-              <p style={{ marginBottom: '1.5rem', fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>Testi bitirmek istediğinize emin misiniz? <br/><br/>Seçimleriniz kaydedilecek ve değerlendirilecektir.</p>
-              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
-                <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowFinishModal(false)}>İptal</button>
-                <button className="btn btn-primary" style={{ flex: 1, background: '#10b981', borderColor: '#10b981' }} onClick={() => handleFinishTest(true)}>Evet, Bitir</button>
-              </div>
-            </div>
-          </div>
-        )}
+        {finishTestModal}
 
         {/* 1. Mobile Top Header */}
         <div className="mobile-top-bar">
@@ -1775,18 +1787,7 @@ export default function QuizRunner({ reviewSubmission = null, isReviewMode = fal
     return (
       <>
         {/* Modals */}
-        {showFinishModal && (
-          <div className="modal-overlay" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0, 0, 0, 0.5)', backdropFilter: 'blur(4px)' }}>
-            <div className="modal-content card glass-dark animate-fade-in" style={{ width: '90%', maxWidth: '400px', textAlign: 'center', padding: '2rem', background: 'rgba(255,255,255,0.05)', borderRadius: 'var(--border-radius-lg)', boxShadow: 'var(--shadow-lg)' }}>
-              <h3 style={{ marginBottom: '1rem', color: 'var(--color-primary)' }}>Testi Bitir</h3>
-              <p style={{ marginBottom: '2rem' }}>Testi bitirmek istediğinize emin misiniz? <br/><br/>Tüm seçimleriniz kaydedilecek ve değerlendirilecektir.</p>
-              <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
-                <button className="btn btn-secondary" onClick={() => setShowFinishModal(false)}>İptal</button>
-                <button className="btn btn-primary" onClick={() => handleFinishTest(true)}>Evet, Bitir</button>
-              </div>
-            </div>
-          </div>
-        )}
+        {finishTestModal}
 
         <div className={`container quiz-container animate-fade-in ${isFullscreen ? 'fullscreen-mode' : ''}`}>
 
@@ -1957,18 +1958,7 @@ export default function QuizRunner({ reviewSubmission = null, isReviewMode = fal
   return (
     <>
       {/* Modals */}
-      {showFinishModal && (
-        <div className="modal-overlay" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0, 0, 0, 0.5)', backdropFilter: 'blur(4px)' }}>
-          <div className="modal-content card glass-dark animate-fade-in" style={{ width: '90%', maxWidth: '400px', textAlign: 'center', padding: '2rem', background: 'rgba(255,255,255,0.05)', borderRadius: 'var(--border-radius-lg)', boxShadow: 'var(--shadow-lg)' }}>
-            <h3 style={{ marginBottom: '1rem', color: 'var(--color-primary)' }}>Testi Bitir</h3>
-            <p style={{ marginBottom: '2rem' }}>Testi bitirmek istediğinize emin misiniz? <br/><br/>Tüm seçimleriniz kaydedilecek ve değerlendirilecektir.</p>
-            <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
-              <button className="btn btn-secondary" onClick={() => setShowFinishModal(false)}>İptal</button>
-              <button className="btn btn-primary" onClick={() => handleFinishTest(true)}>Evet, Bitir</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {finishTestModal}
 
       <div className={`container quiz-container animate-fade-in ${isFullscreen ? 'fullscreen-mode' : ''}`} style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
 

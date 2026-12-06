@@ -9,6 +9,7 @@ import {
   FileText, ChevronDown, ChevronUp, ExternalLink, PanelLeftClose, PanelLeftOpen
 } from 'lucide-react';
 import PdfViewerPanel from '../components/PdfViewerPanel';
+import Modal from '../components/ui/Modal';
 import { compareOpenEndedAnswers } from '../utils/answerEvaluation';
 
 export default function BookQuizRunner() {
@@ -605,30 +606,33 @@ export default function BookQuizRunner() {
       </div>
 
       {/* FINISH MODAL */}
-      {showFinishModal && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', padding: '1rem' }}>
-          <div className="card glass animate-fade-in" style={{ width: '100%', maxWidth: '420px', textAlign: 'center', padding: '2rem' }}>
-            <AlertCircle size={48} style={{ color: 'var(--color-secondary)', margin: '0 auto 1rem auto' }} />
-            <h3 style={{ margin: '0 0 0.75rem 0', color: 'var(--color-primary)', fontSize: '1.2rem', fontWeight: 900 }}>Sınavı Bitiriyorsunuz</h3>
-            <p className="text-muted" style={{ marginBottom: '0.75rem', fontSize: '0.9rem' }}>
-              Tüm cevaplarınızı optik forma doğru geçirdiğinizden emin misiniz?
-            </p>
-            <div style={{ background: '#f1f5f9', borderRadius: '0.6rem', padding: '0.75rem', marginBottom: '1.5rem', fontSize: '0.9rem', fontWeight: 800 }}>
-              ✅ {answeredCount} işaretlendi | ⬜ {qCount - answeredCount} boş
-            </div>
-            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
-              <button className="btn btn-outline" onClick={() => setShowFinishModal(false)}>Kontrol Et</button>
-              <button
-                className="btn btn-primary"
-                onClick={handleSubmit}
-                style={{ background: 'var(--color-secondary)', borderColor: 'var(--color-secondary)' }}
-              >
-                Evet, Teslim Et
-              </button>
-            </div>
+      <Modal
+        isOpen={showFinishModal}
+        onClose={() => setShowFinishModal(false)}
+        title="Sınavı Bitiriyorsunuz"
+        subtitle="Tüm cevaplarınızı optik forma doğru geçirdiğinizden emin misiniz?"
+        icon={AlertCircle}
+        iconGradient="from-amber-500 to-orange-600"
+        maxWidth="max-w-md"
+        footer={(
+          <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', width: '100%' }}>
+            <button className="btn btn-outline" onClick={() => setShowFinishModal(false)}>Kontrol Et</button>
+            <button
+              className="btn btn-primary"
+              onClick={handleSubmit}
+              style={{ background: 'var(--color-secondary)', borderColor: 'var(--color-secondary)' }}
+            >
+              Evet, Teslim Et
+            </button>
+          </div>
+        )}
+      >
+        <div style={{ textAlign: 'center', padding: '0.25rem 0' }}>
+          <div style={{ background: 'var(--color-surface-hover, #f1f5f9)', borderRadius: '0.75rem', padding: '0.9rem', fontSize: '0.95rem', fontWeight: 800, color: 'var(--color-text)' }}>
+            ✅ {answeredCount} işaretlendi &nbsp;|&nbsp; ⬜ {qCount - answeredCount} boş
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* Responsive: hide PDF on very small screens by default */}
       <style>{`
