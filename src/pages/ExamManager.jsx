@@ -18,6 +18,7 @@ import { toUUID } from '../services/supabaseService';
 import { sortSubjectsByTeacherOrder } from '../utils/answerEvaluation';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader, PageShell, StatCard } from '../components/v2';
+import Modal from '../components/ui/Modal';
 import './ExamManager.css';
 
 const EXAM_PRESETS = {
@@ -2470,129 +2471,129 @@ export default function ExamManager() {
       )}
 
       {/* ══════════ MODAL: TOPLU CEVAP YAPIŞTIR ══════════ */}
-      {showBulkModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div style={{
-            background: 'var(--color-surface)',
-            borderRadius: '1.5rem', width: '100%', maxWidth: 480, padding: '1.75rem',
-            border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.15)',
-            display: 'flex', flexDirection: 'column', gap: '1rem', color: 'var(--color-text)'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#fbbf24', fontWeight: 900, fontSize: '1rem' }}>
-                <Key size={18} /> {subjects[activeSubjectIndex]?.name} — Cevap Anahtarı Yapıştır
-              </div>
-              <button onClick={() => setShowBulkModal(false)} style={{ background: 'var(--color-surface-hover)', border: '1px solid var(--color-border-input)', borderRadius: '50%', width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
-                <X size={15} />
-              </button>
-            </div>
-
-            <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
-              Cevapları yapıştırın (Örn: <code style={{ background: 'rgba(245,158,11,0.15)', color: '#fbbf24', padding: '0.1rem 0.4rem', borderRadius: 4, border: '1px solid rgba(245,158,11,0.3)' }}>ABCDABCD</code> veya <code style={{ background: 'rgba(245,158,11,0.15)', color: '#fbbf24', padding: '0.1rem 0.4rem', borderRadius: 4, border: '1px solid rgba(245,158,11,0.3)' }}>A, B, C, D</code>).
-              <br/><strong style={{ color: '#fbbf24' }}>✨ Kaç soru girerseniz o kadarı sırayla uygulanır.</strong>
-            </p>
-
-            <form onSubmit={handleApplyBulkInput} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+      <Modal
+        isOpen={showBulkModal}
+        onClose={() => setShowBulkModal(false)}
+        title={`${subjects[activeSubjectIndex]?.name || ''} — Cevap Anahtarı Yapıştır`}
+        subtitle="Cevapları yapıştırın (Örn: ABCDABCD veya A, B, C, D). Kaç soru girerseniz o kadarı sırayla uygulanır."
+        icon={Key}
+        iconGradient="from-amber-500 to-orange-600"
+        maxWidth="max-w-lg"
+      >
+            <form onSubmit={handleApplyBulkInput} className="flex flex-col gap-3.5">
               <textarea
                 rows={4}
                 placeholder="Örn: A B C D A B C D A B C D A B C D A B C D"
                 value={bulkInputText}
                 onChange={e => setBulkInputText(e.target.value)}
-                style={{ width: '100%', padding: '0.75rem', borderRadius: '0.75rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface-hover)', color: 'var(--color-text)', fontSize: '0.85rem', fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box', letterSpacing: '0.1em' }}
+                className="w-full p-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text)] text-xs sm:text-sm font-mono outline-none tracking-wider focus:border-amber-500"
               />
 
               {parsedBulkInput.length > 0 && (
-                <div style={{ padding: '0.75rem', borderRadius: '0.75rem', background: 'rgba(37,99,235,0.12)', border: '1px solid #3b82f6', fontSize: '0.78rem', color: '#60a5fa', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <CheckCircle2 size={14} color="#34d399" />
+                <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/35 text-xs text-sky-400 flex flex-col gap-1">
+                  <div className="font-extrabold flex items-center gap-1.5">
+                    <CheckCircle2 size={14} className="text-emerald-400" />
                     {parsedBulkInput.length} Soru Cevabı Algılandı (1 - {Math.min(parsedBulkInput.length, subjects[activeSubjectIndex]?.count || 20)}):
                   </div>
-                  <div style={{ fontFamily: 'monospace', fontSize: '0.75rem', fontWeight: 900, color: 'var(--color-text)', wordBreak: 'break-all' }}>
+                  <div className="font-mono text-xs font-black text-[var(--color-text)] break-all">
                     {parsedBulkInput.slice(0, subjects[activeSubjectIndex]?.count || 20).join(' - ')}
                   </div>
                 </div>
               )}
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', paddingTop: '0.5rem' }}>
-                <button type="button" onClick={() => setShowBulkModal(false)} style={{ padding: '0.55rem 1rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover)', border: '1.5px solid var(--color-border-input)', color: 'var(--color-text)', fontSize: '0.8rem', fontWeight: 800, cursor: 'pointer' }}>
+              <div className="flex justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowBulkModal(false)}
+                  className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text)] text-xs font-extrabold cursor-pointer"
+                >
                   İptal
                 </button>
                 <button
                   type="submit"
                   disabled={parsedBulkInput.length === 0}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 6,
-                    padding: '0.55rem 1.25rem', borderRadius: '0.65rem',
-                    background: 'linear-gradient(135deg,#d97706,#f59e0b)',
-                    border: 'none', color: 'white', fontSize: '0.8rem', fontWeight: 900,
-                    cursor: parsedBulkInput.length === 0 ? 'not-allowed' : 'pointer',
-                    opacity: parsedBulkInput.length === 0 ? 0.5 : 1,
-                    boxShadow: '0 4px 14px rgba(245,158,11,0.25)'
-                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-white text-xs font-black shadow-md shadow-amber-500/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Sparkles size={14} /> Cevap Anahtarını Uygula
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       {/* ══════════ MODAL: DENEME DETAYLARI & CEVAP ANAHTARI ══════════ */}
-      {viewingExamDetails && (
-        <div style={{ position: 'fixed', inset: 0, background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div style={{
-            background: 'var(--color-surface)',
-            borderRadius: '1.5rem', width: '100%', maxWidth: 640, padding: '1.75rem',
-            border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.15)',
-            maxHeight: '90vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem', color: 'var(--color-text)'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
-              <div style={{ flex: 1, marginRight: '1rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                  {isEditingExam ? (
-                    <select
-                      value={editingExamMeta.publisher}
-                      onChange={(e) => setEditingExamMeta(p => ({ ...p, publisher: e.target.value }))}
-                      style={{ padding: '0.25rem 0.5rem', borderRadius: '0.45rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface-hover)', color: 'var(--color-text)', fontSize: '0.72rem', fontWeight: 900, outline: 'none' }}
-                    >
-                      {['LGS', 'TYT', 'AYT', 'Özdebir', 'Töder', 'Sinan Kuzucu', 'Nartest', 'Okyanus', 'Özel'].map(p => (
-                        <option key={p} value={p}>{p}</option>
-                      ))}
-                    </select>
-                  ) : (
-                    <span style={{ fontSize: '0.65rem', fontWeight: 900, padding: '0.2rem 0.55rem', borderRadius: 99, background: 'rgba(37,99,235,0.12)', color: '#60a5fa', border: '1px solid #3b82f6', textTransform: 'uppercase' }}>
-                      {viewingExamDetails.publisher || 'LGS'} Sınav Önizlemesi
-                    </span>
-                  )}
-                  <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', fontWeight: 700 }}>
-                    {viewingExamDetails.examDate ? new Date(viewingExamDetails.examDate).toLocaleDateString('tr-TR') : viewingExamDetails.date ? new Date(viewingExamDetails.date).toLocaleDateString('tr-TR') : (viewingExamDetails.createdAt ? new Date(viewingExamDetails.createdAt).toLocaleDateString('tr-TR') : '—')}
-                  </span>
-                </div>
-                {isEditingExam ? (
-                  <input
-                    type="text"
-                    value={editingExamMeta.title}
-                    onChange={(e) => setEditingExamMeta(p => ({ ...p, title: e.target.value }))}
-                    style={{ width: '100%', padding: '0.45rem 0.65rem', borderRadius: '0.6rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface-hover)', color: 'var(--color-text)', fontSize: '1rem', fontWeight: 900, outline: 'none', boxSizing: 'border-box' }}
-                  />
-                ) : (
-                  <h3 style={{ margin: 0, fontWeight: 900, fontSize: '1.15rem', color: 'var(--color-text)', lineHeight: 1.2 }}>{viewingExamDetails.title}</h3>
-                )}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                {!isEditingExam ? (
-                  <button onClick={() => setIsEditingExam(true)} style={{ background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: '0.6rem', padding: '0.4rem 0.75rem', color: '#fbbf24', fontSize: '0.75rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <Edit3 size={13} /> Düzenle
-                  </button>
-                ) : (
-                  <span style={{ fontSize: '0.72rem', fontWeight: 900, color: '#fbbf24', animation: 'pulse 1.5s infinite' }}>Düzenleme Modu</span>
-                )}
-                <button onClick={() => setViewingExamDetails(null)} style={{ background: 'var(--color-surface-hover)', border: '1px solid var(--color-border-input)', borderRadius: '50%', width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
-                  <X size={15} />
+      <Modal
+        isOpen={Boolean(viewingExamDetails)}
+        onClose={() => setViewingExamDetails(null)}
+        title={viewingExamDetails ? (isEditingExam ? editingExamMeta.title : viewingExamDetails.title) : ''}
+        subtitle={viewingExamDetails ? `${viewingExamDetails.publisher || 'LGS'} Sınav Önizlemesi` : ''}
+        icon={ClipboardCheck}
+        iconGradient="from-indigo-500 to-blue-600"
+        maxWidth="max-w-2xl"
+        footer={viewingExamDetails && (
+          <div className="flex w-full items-center justify-between gap-2 flex-wrap">
+            {!isEditingExam ? (
+              <div className="flex w-full items-center justify-between gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setIsEditingExam(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-500 text-xs font-extrabold cursor-pointer"
+                >
+                  <Edit3 size={13} /> Düzenle
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const e = viewingExamDetails;
+                    setViewingExamDetails(null);
+                    setAssignModalExam(e);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black text-xs sm:text-sm shadow-md shadow-emerald-500/25 cursor-pointer"
+                >
+                  <Send size={14} /> Bu Denemeyi Öğrencilere Ata
                 </button>
               </div>
-            </div>
+            ) : (
+              <div className="flex gap-2 w-full justify-end">
+                <button
+                  type="button"
+                  onClick={() => setIsEditingExam(false)}
+                  className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] text-xs font-extrabold cursor-pointer"
+                >
+                  Vazgeç
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveExamEdits}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-black shadow-md shadow-emerald-500/25 cursor-pointer"
+                >
+                  <Save size={14} /> Değişiklikleri Kaydet
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      >
+        {viewingExamDetails && (
+          <div className="flex flex-col gap-4">
+            {isEditingExam && (
+              <div className="flex flex-col sm:flex-row gap-2.5 p-3 rounded-xl bg-[var(--color-surface-hover)] border border-[var(--color-border)]">
+                <select
+                  value={editingExamMeta.publisher}
+                  onChange={(e) => setEditingExamMeta(p => ({ ...p, publisher: e.target.value }))}
+                  className="px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] text-xs font-extrabold outline-none"
+                >
+                  {['LGS', 'TYT', 'AYT', 'Özdebir', 'Töder', 'Sinan Kuzucu', 'Nartest', 'Okyanus', 'Özel'].map(p => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={editingExamMeta.title}
+                  onChange={(e) => setEditingExamMeta(p => ({ ...p, title: e.target.value }))}
+                  className="flex-1 px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] text-sm font-black outline-none"
+                />
+              </div>
+            )}
 
             {/* QUICK SPECS */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.55rem', textAlign: 'center' }}>
@@ -2816,56 +2817,20 @@ export default function ExamManager() {
                 })}
               </div>
             </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.75rem', borderTop: '1px solid var(--color-border)' }}>
-              {!isEditingExam ? (
-                <button
-                  onClick={() => {
-                    const e = viewingExamDetails;
-                    setViewingExamDetails(null);
-                    setAssignModalExam(e);
-                  }}
-                  style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0.6rem 1.25rem', borderRadius: '0.75rem', background: 'linear-gradient(135deg,#059669,#10b981)', border: 'none', color: 'white', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 4px 14px rgba(16,185,129,0.25)' }}
-                >
-                  <Send size={15} /> Bu Denemeyi Öğrencilere Ata
-                </button>
-              ) : (
-                <div style={{ display: 'flex', gap: '0.5rem', width: '100%', justifyContent: 'flex-end' }}>
-                  <button onClick={() => setIsEditingExam(false)} style={{ padding: '0.55rem 1rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover)', border: '1.5px solid var(--color-border-input)', color: 'var(--color-text)', fontSize: '0.8rem', fontWeight: 800, cursor: 'pointer' }}>
-                    Vazgeç
-                  </button>
-                  <button onClick={handleSaveExamEdits} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0.55rem 1.25rem', borderRadius: '0.65rem', background: 'linear-gradient(135deg,#059669,#10b981)', border: 'none', color: 'white', fontSize: '0.8rem', fontWeight: 900, cursor: 'pointer', boxShadow: '0 4px 14px rgba(16,185,129,0.25)' }}>
-                    <Save size={14} /> Değişiklikleri Kaydet
-                  </button>
-                </div>
-              )}
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
       {/* ══════════ MODAL: DERS & SORU SAYISI DÜZENLEME ══════════ */}
-      {showSettingsModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div style={{
-            background: 'var(--color-surface)',
-            borderRadius: '1.5rem', width: '100%', maxWidth: 500, padding: '1.75rem',
-            border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.15)',
-            display: 'flex', flexDirection: 'column', gap: '1rem', maxHeight: '90vh', overflowY: 'auto', color: 'var(--color-text)'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#818cf8', fontWeight: 900, fontSize: '1rem' }}>
-                <Settings2 size={18} /> Ders Soru Sayıları & Özel Ders Ekle
-                {subjects.length > 0 && (
-                  <span style={{ fontSize: '0.7rem', background: 'rgba(99,102,241,0.15)', color: '#818cf8', padding: '0.15rem 0.55rem', borderRadius: 99, fontWeight: 900 }}>
-                    {subjects.length} Ders
-                  </span>
-                )}
-              </div>
-              <button onClick={() => setShowSettingsModal(false)} title="Pencereyi Kapat" style={{ background: 'var(--color-surface-hover)', border: '1px solid var(--color-border-input)', borderRadius: '50%', width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
-                <X size={15} />
-              </button>
-            </div>
+      <Modal
+        isOpen={showSettingsModal}
+        onClose={() => setShowSettingsModal(false)}
+        title={`Ders Soru Sayıları & Özel Ders Ekle (${subjects.length} Ders)`}
+        icon={Settings2}
+        iconGradient="from-indigo-500 to-violet-600"
+        maxWidth="max-w-lg"
+      >
+        <div className="flex flex-col gap-4">
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: 220, overflowY: 'auto', paddingRight: 4 }}>
               {subjects.length === 0 ? (
@@ -2932,31 +2897,20 @@ export default function ExamManager() {
                 </button>
               </div>
             </form>
-          </div>
         </div>
-      )}
+      </Modal>
 
       {/* ══════════ MODAL: TOPLU JSON AKTARIMI ══════════ */}
-      {showJsonModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div style={{
-            background: 'var(--color-surface)',
-            borderRadius: '1.5rem', width: '100%', maxWidth: 560, padding: '1.75rem',
-            border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.15)',
-            display: 'flex', flexDirection: 'column', gap: '1rem', color: 'var(--color-text)'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#34d399', fontWeight: 900, fontSize: '1rem' }}>
-                <FileCode2 size={18} /> Toplu JSON ile Deneme Aktarımı
-              </div>
-              <button onClick={() => setShowJsonModal(false)} style={{ background: 'var(--color-surface-hover)', border: '1px solid var(--color-border-input)', borderRadius: '50%', width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
-                <X size={15} />
-              </button>
-            </div>
-
-            <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
-              Tüm deneme soru ve cevap anahtarlarını JSON formatında yapıştırarak optik formu tek tıkla saniyeler içinde doldurabilirsiniz.
-            </p>
+      <Modal
+        isOpen={showJsonModal}
+        onClose={() => setShowJsonModal(false)}
+        title="Toplu JSON ile Deneme Aktarımı"
+        subtitle="Tüm deneme soru ve cevap anahtarlarını JSON formatında yapıştırarak optik formu saniyeler içinde doldurun."
+        icon={FileCode2}
+        iconGradient="from-emerald-500 to-teal-600"
+        maxWidth="max-w-xl"
+      >
+        <div className="flex flex-col gap-3.5">
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(37,99,235,0.12)', padding: '0.75rem 1rem', borderRadius: '0.85rem', border: '1px solid #3b82f6' }}>
               <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#60a5fa' }}>📋 Örnek JSON Şablon Yapısı</span>
@@ -3002,36 +2956,48 @@ export default function ExamManager() {
                 </button>
               </div>
             </form>
-          </div>
         </div>
-      )}
+      </Modal>
 
       {/* ══════════ MODAL: HIZLI ÖDEV ATA ══════════ */}
-      {assignModalExam && (() => {
-        const existingAssignedList = examAssignmentsMap.get(assignModalExam.id) || (toUUID(assignModalExam.id) && examAssignmentsMap.get(toUUID(assignModalExam.id))) || [];
+      {(() => {
+        const existingAssignedList = assignModalExam
+          ? (examAssignmentsMap.get(assignModalExam.id) || (toUUID(assignModalExam.id) && examAssignmentsMap.get(toUUID(assignModalExam.id))) || [])
+          : [];
         const assignedStudentMap = new Map();
         existingAssignedList.forEach(a => {
           assignedStudentMap.set(String(a.student.id), a);
         });
 
         return (
-          <div style={{ position: 'fixed', inset: 0, background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-            <div style={{
-              background: 'var(--color-surface)',
-              borderRadius: '1.5rem', width: '100%', maxWidth: 520, padding: '1.75rem',
-              border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.15)',
-              display: 'flex', flexDirection: 'column', gap: '1rem', color: 'var(--color-text)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#34d399', fontWeight: 900, fontSize: '1rem' }}>
-                  <CheckCircle2 size={18} /> "{assignModalExam.title}" Ödev Olarak Ata
-                </div>
-                <button onClick={() => setAssignModalExam(null)} style={{ background: 'var(--color-surface-hover)', border: '1px solid var(--color-border-input)', borderRadius: '50%', width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
-                  <X size={15} />
+          <Modal
+            isOpen={Boolean(assignModalExam)}
+            onClose={() => setAssignModalExam(null)}
+            title={assignModalExam ? `"${assignModalExam.title}" Ödev Olarak Ata` : ''}
+            icon={CheckCircle2}
+            iconGradient="from-emerald-500 to-teal-600"
+            maxWidth="max-w-lg"
+            footer={(
+              <>
+                <button
+                  type="button"
+                  onClick={() => setAssignModalExam(null)}
+                  className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] text-xs font-extrabold cursor-pointer"
+                >
+                  İptal
                 </button>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                <button
+                  type="button"
+                  onClick={handleQuickAssign}
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-black shadow-md shadow-emerald-500/25 cursor-pointer"
+                >
+                  Ödevi Yayınla
+                </button>
+              </>
+            )}
+          >
+            {assignModalExam && (
+              <div className="flex flex-col gap-3.5">
                 <div>
                   <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 800, color: 'var(--color-text)', textTransform: 'uppercase', marginBottom: 4 }}>📅 Son Teslim Tarihi *</label>
                   <input
@@ -3111,17 +3077,8 @@ export default function ExamManager() {
                   )}
                 </div>
               </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', paddingTop: '0.5rem', borderTop: '1px solid var(--color-border)' }}>
-                <button type="button" onClick={() => setAssignModalExam(null)} style={{ padding: '0.55rem 1rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover)', border: '1.5px solid var(--color-border-input)', color: 'var(--color-text)', fontSize: '0.8rem', fontWeight: 800, cursor: 'pointer' }}>
-                  İptal
-                </button>
-                <button onClick={handleQuickAssign} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0.55rem 1.25rem', borderRadius: '0.65rem', background: 'linear-gradient(135deg,#059669,#10b981)', border: 'none', color: 'white', fontSize: '0.8rem', fontWeight: 900, cursor: 'pointer', boxShadow: '0 4px 14px rgba(16,185,129,0.25)' }}>
-                  Ödevi Yayınla
-                </button>
-              </div>
-            </div>
-          </div>
+            )}
+          </Modal>
         );
       })()}
 

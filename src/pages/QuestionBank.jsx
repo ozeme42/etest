@@ -24,6 +24,7 @@ import { getEmbeddablePdfUrl as getEmbeddableUrl } from '../utils/pdfUtils';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { PageHeader, PageShell, StatCard } from '../components/v2';
+import Modal from '../components/ui/Modal';
 
 export function normalizeAnswerKey(rawKey) {
   if (!rawKey) return [];
@@ -3195,31 +3196,26 @@ export default function QuestionBank() {
       {/* ═════════════════════════════════════════════════════════════════════
           1. ULTRA WIDE & CENTERED EDIT / CREATE MODAL WINDOW
       ═════════════════════════════════════════════════════════════════════ */}
-      {showModal && (
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(8px)', padding: '1.25rem' }}>
-          <div className="modal-content" style={{ width: '96vw', maxWidth: '1200px', maxHeight: '92vh', overflowY: 'auto', borderRadius: '1.75rem', padding: '2.25rem', background: isDark ? '#0f172a' : '#ffffff', border: isDark ? '1.5px solid rgba(255,255,255,0.12)' : '1.5px solid #e2e8f0', boxShadow: isDark ? '0 25px 60px rgba(0,0,0,0.6)' : '0 25px 60px rgba(0,0,0,0.15)', color: isDark ? '#f8fafc' : '#0f172a' }}>
-            
-            {/* Modal Header */}
-            <div className="modal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #e2e8f0', paddingBottom: '1.25rem', marginBottom: '1.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                {creationStep === 2 && !editingQuestionId && (
-                  <button
-                    type="button"
-                    onClick={() => setCreationStep(1)}
-                    style={{ background: isDark ? 'rgba(255,255,255,0.08)' : '#f8fafc', border: isDark ? '1.5px solid rgba(255,255,255,0.15)' : '1.5px solid #cbd5e1', padding: '0.45rem 0.85rem', borderRadius: '0.65rem', fontSize: '0.85rem', fontWeight: 800, color: isDark ? '#cbd5e1' : '#475569', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
-                  >
-                    <ArrowLeft size={16} /> Tür Seçimine Dön
-                  </button>
-                )}
-                <h3 style={{ fontSize: '1.4rem', fontWeight: 900, color: isDark ? '#ffffff' : '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  {editingQuestionId ? '✏️ İçeriği / Testi Düzenle' : (creationStep === 1 ? '✨ İçerik Türü Seçiniz' : '➕ Soru / Test Detaylarını Giriniz')}
-                </h3>
-              </div>
-
-              <button className="btn-icon" onClick={() => { setShowModal(false); resetForm(); }} style={{ borderRadius: '50%', padding: '0.6rem', background: isDark ? 'rgba(255,255,255,0.08)' : '#f8fafc', border: isDark ? '1px solid rgba(255,255,255,0.15)' : '1px solid #cbd5e1', color: isDark ? '#cbd5e1' : '#475569', cursor: 'pointer' }}>
-                <X size={22} />
+      <Modal
+        isOpen={showModal}
+        onClose={() => { setShowModal(false); resetForm(); }}
+        title={editingQuestionId ? 'İçeriği / Testi Düzenle' : (creationStep === 1 ? 'İçerik Türü Seçiniz' : 'Soru / Test Detaylarını Giriniz')}
+        icon={editingQuestionId ? Edit2 : Plus}
+        iconGradient="from-indigo-500 to-violet-600"
+        maxWidth="max-w-6xl"
+      >
+        <div>
+          {creationStep === 2 && !editingQuestionId && (
+            <div className="mb-4">
+              <button
+                type="button"
+                onClick={() => setCreationStep(1)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)] cursor-pointer hover:brightness-95"
+              >
+                <ArrowLeft size={14} /> Tür Seçimine Dön
               </button>
             </div>
+          )}
             
             {/* STEP 1: TYPE SELECTION WIZARD */}
             {creationStep === 1 && !editingQuestionId ? (
@@ -4559,53 +4555,38 @@ export default function QuestionBank() {
 
               </form>
             )}
-
-          </div>
         </div>
-      )}
+      </Modal>
 
       {/* 2. RICH FULL QUESTION & TEST PREVIEW MODAL (HATA KONTROLÜ) */}
-      {previewQuestion && (() => {
+      {(() => {
         const q = previewQuestion;
-        const topicObj = curData.topics.find(t => t.id === q.topicId);
+        const topicObj = q ? curData.topics.find(t => t.id === q.topicId) : null;
         const unitObj = topicObj ? curData.units.find(u => u.id === topicObj.unitId) : null;
         const subjectObj = unitObj ? curData.subjects.find(s => s.id === unitObj.subjectId) : null;
         const gradeObj = subjectObj ? curData.grades.find(g => g.id === subjectObj.gradeId) : null;
 
         return (
-          <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(8px)', padding: '1.25rem' }}>
-            <div className="modal-content" style={{ width: '96vw', maxWidth: '1150px', maxHeight: '92vh', overflowY: 'auto', padding: '2.25rem', borderRadius: '1.75rem', background: isDark ? '#0f172a' : '#ffffff', border: isDark ? '1.5px solid rgba(255,255,255,0.12)' : '1.5px solid #e2e8f0', boxShadow: isDark ? '0 25px 60px rgba(0,0,0,0.6)' : '0 25px 60px rgba(0,0,0,0.15)', color: isDark ? '#f8fafc' : '#0f172a' }}>
-              
-              {/* Header */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #e2e8f0', paddingBottom: '1.25rem', marginBottom: '1.5rem' }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
-                    {(q.title || q.name) && (
-                      <span style={{ fontSize: '0.85rem', fontWeight: 900, padding: '0.25rem 0.75rem', borderRadius: '8px', background: isDark ? 'rgba(59,130,246,0.2)' : '#eff6ff', color: isDark ? '#93c5fd' : '#1d4ed8', border: isDark ? '1px solid rgba(59,130,246,0.3)' : '1px solid #bfdbfe' }}>
-                        🏷️ {q.title || q.name}
-                      </span>
-                    )}
-                    <span style={{ fontSize: '0.75rem', fontWeight: 800, padding: '0.25rem 0.65rem', borderRadius: '8px', background: isDark ? 'rgba(99,102,241,0.2)' : '#eff6ff', color: isDark ? '#a5b4fc' : '#4f46e5', border: isDark ? '1px solid rgba(99,102,241,0.3)' : '1px solid #bfdbfe' }}>
-                      {getTypeLabel(q)}
-                    </span>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 800, padding: '0.25rem 0.65rem', borderRadius: '8px', background: q.type === 'coktan_secmeli' ? (isDark ? 'rgba(16,185,129,0.15)' : '#f0fdf4') : (isDark ? 'rgba(245,158,11,0.15)' : '#fffbeb'), color: q.type === 'coktan_secmeli' ? (isDark ? '#34d399' : '#16a34a') : (isDark ? '#fbbf24' : '#d97706'), border: `1px solid ${q.type === 'coktan_secmeli' ? (isDark ? 'rgba(52,211,153,0.3)' : '#bbf7d0') : (isDark ? 'rgba(251,191,36,0.3)' : '#fde68a')}` }}>
-                      {q.type === 'coktan_secmeli' ? '🔘 Optikli / Çoktan Seçmeli' : '📝 Açık Uçlu (Yazılı)'}
-                    </span>
-                  </div>
-
-                  <div style={{ fontSize: '0.85rem', color: isDark ? '#94a3b8' : '#64748b', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <span>{gradeObj?.name || 'Genel'}</span> ➔ 
-                    <span>{subjectObj?.name || 'Genel'}</span> ➔ 
-                    <span>{unitObj?.name || 'Genel'}</span> ➔ 
-                    <span style={{ color: isDark ? '#818cf8' : '#4f46e5' }}>{topicObj?.name || 'Genel'}</span>
-                  </div>
-                </div>
-
-                <button className="btn-icon" onClick={() => setPreviewQuestion(null)} style={{ borderRadius: '50%', padding: '0.5rem', background: isDark ? 'rgba(255,255,255,0.08)' : '#f8fafc', border: isDark ? '1px solid rgba(255,255,255,0.15)' : '1px solid #cbd5e1', color: isDark ? '#cbd5e1' : '#475569', cursor: 'pointer' }}>
-                  <X size={22} />
-                </button>
-              </div>
-
+          <Modal
+            isOpen={Boolean(q)}
+            onClose={() => setPreviewQuestion(null)}
+            title={q ? (q.title || q.name || 'Soru Önizleme') : ''}
+            subtitle={q ? `${getTypeLabel(q)} · ${q.type === 'coktan_secmeli' ? '🔘 Optikli / Çoktan Seçmeli' : '📝 Açık Uçlu (Yazılı)'} · ${gradeObj?.name || 'Genel'} ➔ ${subjectObj?.name || 'Genel'} ➔ ${unitObj?.name || 'Genel'} ➔ ${topicObj?.name || 'Genel'}` : ''}
+            icon={Eye}
+            iconGradient="from-indigo-500 to-blue-600"
+            maxWidth="max-w-5xl"
+            footer={(
+              <button
+                type="button"
+                onClick={() => setPreviewQuestion(null)}
+                className="px-5 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] font-extrabold text-xs sm:text-sm cursor-pointer"
+              >
+                Kapat
+              </button>
+            )}
+          >
+            {q && (
+              <div>
               {/* Status Banner */}
               <div style={{ background: isDark ? 'rgba(16,185,129,0.15)' : '#f0fdf4', border: isDark ? '1px solid rgba(52,211,153,0.3)' : '1px solid #bbf7d0', borderRadius: '1rem', padding: '0.85rem 1.25rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: isDark ? '#34d399' : '#16a34a', fontSize: '0.95rem', fontWeight: 800 }}>
@@ -5026,16 +5007,9 @@ export default function QuestionBank() {
                 })()}
 
               </div>
-
-              {/* Modal Footer */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>
-                <button className="btn btn-outline" onClick={() => setPreviewQuestion(null)} style={{ padding: '0.75rem 1.5rem', fontWeight: 800, color: isDark ? '#ffffff' : '#1e293b', borderColor: isDark ? 'rgba(255,255,255,0.2)' : '#cbd5e1', background: isDark ? 'rgba(255,255,255,0.06)' : '#f1f5f9' }}>
-                  Kapat
-                </button>
-              </div>
-
             </div>
-          </div>
+            )}
+          </Modal>
         );
       })()}
 
