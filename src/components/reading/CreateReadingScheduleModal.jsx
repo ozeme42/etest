@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   X, Calendar, BookOpen, Check, ArrowUp, ArrowDown, 
@@ -319,61 +319,37 @@ export default function CreateReadingScheduleModal({
     }
   };
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      background: 'rgba(15, 23, 42, 0.75)',
-      backdropFilter: 'blur(8px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 9999,
-      padding: isMobile ? '0.5rem' : '1.5rem',
-      animation: 'fadeIn 0.2s ease-out'
-    }}>
-      <div style={{
-        background: isDark ? 'linear-gradient(145deg, #181824 0%, #10131f 100%)' : '#ffffff',
-        border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #e2e8f0',
-        borderRadius: '1.5rem',
-        width: '100%',
-        maxWidth: 780,
-        maxHeight: '92vh',
-        display: 'flex',
-        flexDirection: 'column',
-        boxShadow: isDark ? '0 25px 60px rgba(0,0,0,0.7)' : '0 25px 60px rgba(0,0,0,0.15)',
-        overflow: 'hidden'
-      }}>
+    <div
+      className="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-md"
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-[780px] max-h-[92vh] rounded-t-3xl sm:rounded-3xl bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] shadow-2xl flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Modal Header */}
-        <div style={{
-          padding: '1.25rem 1.5rem',
-          borderBottom: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1f5f9',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          background: isDark ? 'rgba(255,255,255,0.02)' : '#fafafa'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{
-              width: 42,
-              height: 42,
-              borderRadius: 12,
-              background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'white',
-              boxShadow: '0 4px 12px rgba(99,102,241,0.35)'
-            }}>
-              <CalendarDays size={22} />
+        <div className="px-5 py-4 border-b border-[var(--color-border)] bg-[var(--color-surface-hover)] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/25 shrink-0">
+              <CalendarDays size={20} />
             </div>
-            <div>
-              <h2 style={{ fontSize: '1.2rem', fontWeight: 900, margin: 0, color: isDark ? '#f8fafc' : '#0f172a' }}>
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-black m-0 truncate">
                 Otomatik Okuma Çalışma Planı
               </h2>
-              <p style={{ fontSize: '0.78rem', color: isDark ? '#94a3b8' : '#64748b', margin: 0 }}>
+              <p className="text-xs text-[var(--color-text-muted)] m-0 mt-0.5 truncate">
                 Kitapları ve sayfa sayılarını baştan sona otomatik günlere dağıtın
               </p>
             </div>
@@ -381,20 +357,10 @@ export default function CreateReadingScheduleModal({
           <button
             type="button"
             onClick={onClose}
-            style={{
-              background: isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9',
-              border: 'none',
-              borderRadius: '50%',
-              width: 36,
-              height: 36,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: isDark ? '#cbd5e1' : '#64748b',
-              cursor: 'pointer'
-            }}
+            aria-label="Kapat"
+            className="w-8 h-8 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] flex items-center justify-center cursor-pointer transition shrink-0"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 

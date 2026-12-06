@@ -367,54 +367,31 @@ export default function AddTaskModal({
     { num: 3, label: 'Hedef & Önizleme', icon: '⚡' }
   ];
 
+  useEffect(() => {
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [onClose]);
+
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      background: isDark ? 'rgba(3, 7, 18, 0.86)' : 'rgba(15, 23, 42, 0.68)',
-      backdropFilter: 'blur(12px)',
-      WebkitBackdropFilter: 'blur(12px)',
-      zIndex: 99999,
-      display: 'flex',
-      alignItems: isMobile ? 'flex-end' : 'center',
-      justifyContent: 'center',
-      padding: isMobile ? 0 : '1rem'
-    }}>
-      <div style={{
-        background: isDark ? 'linear-gradient(180deg, #131728 0%, #0d101d 100%)' : '#ffffff',
-        borderRadius: isMobile ? '1.85rem 1.85rem 0 0' : '1.75rem',
-        width: '100%',
-        maxWidth: isMobile ? '100%' : 640,
-        boxShadow: isDark
-          ? `0 25px 70px -10px rgba(0,0,0,0.85), 0 0 45px ${auraGlow}, 0 0 0 1px rgba(255,255,255,0.12)`
-          : `0 25px 70px -10px rgba(0,0,0,0.25), 0 0 35px ${auraGlow}, 0 0 0 1px rgba(0,0,0,0.06)`,
-        border: isDark ? `1.5px solid ${primaryAura}50` : '1.5px solid #e2e8f0',
-        color: isDark ? '#f8fafc' : '#0f172a',
-        animation: isMobile ? 'sheetSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1)' : 'modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
-        maxHeight: isMobile ? '94vh' : '92vh',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        position: 'relative'
-      }}>
+    <div
+      className="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-md"
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-[640px] max-h-[94vh] sm:max-h-[92vh] rounded-t-3xl sm:rounded-3xl bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] shadow-2xl flex flex-col overflow-hidden relative"
+        onClick={(e) => e.stopPropagation()}
+      >
         
         {/* Dynamic Neon Beam along top border */}
-        <div style={{
-          width: '100%',
-          height: 3.5,
-          background: `linear-gradient(90deg, ${primaryAura}, #a855f7, #3b82f6)`,
-          transition: 'background 0.3s ease'
-        }} />
+        <div
+          className="w-full h-1 transition-colors duration-300"
+          style={{ background: `linear-gradient(90deg, ${primaryAura}, #a855f7, #3b82f6)` }}
+        />
 
         <style>{`
-          @keyframes sheetSlideUp {
-            from { transform: translateY(100%); opacity: 0.8; }
-            to { transform: translateY(0); opacity: 1; }
-          }
-          @keyframes modalPop {
-            from { transform: scale(0.95) translateY(12px); opacity: 0; }
-            to { transform: scale(1) translateY(0); opacity: 1; }
-          }
           @keyframes stepFade {
             from { opacity: 0; transform: translateX(8px); }
             to { opacity: 1; transform: translateX(0); }
@@ -436,67 +413,42 @@ export default function AddTaskModal({
 
         {/* Mobile Drag Indicator Bar */}
         {isMobile && (
-          <div style={{ width: '100%', display: 'flex', justifyContent: 'center', paddingTop: 10, paddingBottom: 3 }}>
-            <div style={{ width: 42, height: 4.5, borderRadius: 99, background: isDark ? 'rgba(255,255,255,0.25)' : '#cbd5e1' }} />
+          <div className="w-full flex justify-center pt-2.5 pb-1 bg-[var(--color-surface-hover)]">
+            <div className="w-10 h-1 rounded-full bg-slate-400/40" />
           </div>
         )}
 
         {/* Modal Header */}
-        <div style={{
-          padding: isMobile ? '0.75rem 1.15rem 0.65rem' : '1.1rem 1.6rem 0.85rem',
-          borderBottom: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1f5f9',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexShrink: 0
-        }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <div style={{
-                width: 38,
-                height: 38,
-                borderRadius: 12,
+        <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-[var(--color-border)] bg-[var(--color-surface-hover)] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-xl text-white shrink-0 shadow-md"
+              style={{
                 background: `linear-gradient(135deg, ${primaryAura}, ${primaryAura}cc)`,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '1.25rem',
-                color: '#fff',
                 boxShadow: `0 4px 14px ${auraGlow}`
-              }}>
-                {selectedType.icon}
-              </div>
-              <div>
-                <h3 style={{ fontSize: isMobile ? '1.05rem' : '1.25rem', fontWeight: 900, margin: 0, color: 'var(--color-text)', fontFamily: "'Outfit', sans-serif", letterSpacing: '-0.01em' }}>
-                  {initialItem?.id ? 'Görevi Düzenle' : 'Akıllı Görev Sihirbazı'}
-                </h3>
-                <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', fontWeight: 650, marginTop: 1, display: 'block' }}>
-                  {currentStep === 1 && 'Adım 1/3: Hedef gününü ve görev türünü belirle'}
-                  {currentStep === 2 && 'Adım 2/3: Dersi veya kütüphanedeki kaynağı seç'}
-                  {currentStep === 3 && 'Adım 3/3: Soru ve çalışma süreni belirle, anında onayla!'}
-                </span>
-              </div>
+              }}
+            >
+              {selectedType.icon}
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-base sm:text-lg font-black m-0 text-[var(--color-text)] truncate">
+                {initialItem?.id ? 'Görevi Düzenle' : 'Akıllı Görev Sihirbazı'}
+              </h3>
+              <span className="text-xs text-[var(--color-text-muted)] font-semibold block truncate mt-0.5">
+                {currentStep === 1 && 'Adım 1/3: Hedef gününü ve görev türünü belirle'}
+                {currentStep === 2 && 'Adım 2/3: Dersi veya kütüphanedeki kaynağı seç'}
+                {currentStep === 3 && 'Adım 3/3: Soru ve çalışma süreni belirle, anında onayla!'}
+              </span>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
             aria-label="Kapat"
-            style={{
-              background: isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9',
-              border: 'none',
-              borderRadius: '50%',
-              width: 36,
-              height: 36,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: isDark ? 'rgba(255,255,255,0.8)' : '#64748b',
-              transition: 'background 0.15s ease'
-            }}
+            className="w-8 h-8 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] flex items-center justify-center cursor-pointer transition shrink-0"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 

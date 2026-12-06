@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { X, Plus, Trash2, BookOpen, Layers, Check, Sparkles, ClipboardList, Table, HelpCircle } from 'lucide-react';
 import { READING_CATEGORIES, BOOK_COLORS } from '../../context/ReadingContext';
 
@@ -170,64 +170,37 @@ Küçük Prens, Antoine de Saint-Exupéry, 112`
     );
   };
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      background: isDark ? 'rgba(3, 7, 18, 0.85)' : 'rgba(15, 23, 42, 0.65)',
-      backdropFilter: 'blur(8px)',
-      WebkitBackdropFilter: 'blur(8px)',
-      zIndex: 99999,
-      display: 'flex',
-      alignItems: isMobile ? 'flex-end' : 'center',
-      justifyContent: 'center',
-      padding: isMobile ? 0 : '1rem'
-    }}>
-      <div style={{
-        background: isDark ? 'linear-gradient(180deg, #131722 0%, #0d111d 100%)' : '#ffffff',
-        borderRadius: isMobile ? '1.75rem 1.75rem 0 0' : '1.5rem',
-        width: '100%',
-        maxWidth: isMobile ? '100%' : 760,
-        boxShadow: isDark ? '0 25px 60px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.08)' : '0 25px 60px rgba(0,0,0,0.25)',
-        border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid #e2e8f0',
-        color: isDark ? '#f8fafc' : '#0f172a',
-        maxHeight: isMobile ? '92vh' : '90vh',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        animation: isMobile ? 'sheetSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1)' : 'modalPop 0.2s ease-out'
-      }}>
+    <div
+      className="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-md"
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-[760px] max-h-[92vh] sm:max-h-[90vh] rounded-t-3xl sm:rounded-3xl bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] shadow-2xl flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* ── HEADER ── */}
-        <div style={{
-          padding: isMobile ? '1.1rem 1.25rem 0.85rem' : '1.25rem 1.5rem 1rem',
-          borderBottom: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid #e2e8f0',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexShrink: 0
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{
-              width: 40,
-              height: 40,
-              borderRadius: '0.85rem',
-              background: 'linear-gradient(135deg, #ec4899, #f43f5e)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#ffffff',
-              fontSize: '1.25rem',
-              boxShadow: '0 4px 14px rgba(236,72,153,0.35)'
-            }}>
+        <div className="px-5 py-4 border-b border-[var(--color-border)] bg-[var(--color-surface-hover)] flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-pink-500 to-rose-600 text-white flex items-center justify-center text-lg shadow-md shadow-pink-500/25 shrink-0">
               📚
             </div>
-            <div>
-              <h2 style={{ fontSize: isMobile ? '1.15rem' : '1.25rem', fontWeight: 900, margin: 0 }}>
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-black m-0 truncate">
                 Toplu Kitap Ekle
               </h2>
-              <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: isDark ? '#94a3b8' : '#64748b', fontWeight: 600 }}>
+              <p className="m-0 mt-0.5 text-xs text-[var(--color-text-muted)] font-medium truncate">
                 Birden fazla kitabı tek seferde okuma veya istek listenize ekleyin
               </p>
             </div>
@@ -236,20 +209,10 @@ Küçük Prens, Antoine de Saint-Exupéry, 112`
           <button
             type="button"
             onClick={onClose}
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: '50%',
-              border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #e2e8f0',
-              background: isDark ? 'rgba(255,255,255,0.06)' : '#f8fafc',
-              color: isDark ? '#cbd5e1' : '#64748b',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer'
-            }}
+            aria-label="Kapat"
+            className="w-8 h-8 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] flex items-center justify-center cursor-pointer transition shrink-0"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 

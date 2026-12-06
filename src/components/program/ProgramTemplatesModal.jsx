@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
   Sparkles,
@@ -250,6 +250,15 @@ export default function ProgramTemplatesModal({
     }).sort((a, b) => b.taskCount - a.taskCount);
   }, [users, studentId, getCoachingProfileForStudent]);
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const cloneProgramItemsFresh = (sourceProg) => {
@@ -345,63 +354,29 @@ export default function ProgramTemplatesModal({
   const subColor = isDark ? '#94a3b8' : '#64748b';
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      background: isDark ? 'rgba(3, 7, 18, 0.85)' : 'rgba(15, 23, 42, 0.68)',
-      backdropFilter: 'blur(10px)',
-      WebkitBackdropFilter: 'blur(10px)',
-      zIndex: 99999,
-      display: 'flex',
-      alignItems: isMobile ? 'flex-end' : 'center',
-      justifyContent: 'center',
-      padding: isMobile ? 0 : '1rem'
-    }}>
-      <div style={{
-        background: isDark ? 'linear-gradient(180deg, #131728 0%, #0d101d 100%)' : '#ffffff',
-        borderRadius: isMobile ? '1.75rem 1.75rem 0 0' : '1.65rem',
-        width: '100%',
-        maxWidth: isMobile ? '100%' : 760,
-        maxHeight: isMobile ? '93vh' : '90vh',
-        border: isDark ? '1.5px solid rgba(168, 85, 247, 0.35)' : '1.5px solid #e2e8f0',
-        boxShadow: '0 25px 70px rgba(0, 0, 0, 0.55)',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        color: textColor
-      }}>
+    <div
+      className="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-md"
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-[760px] max-h-[93vh] sm:max-h-[90vh] rounded-t-3xl sm:rounded-3xl bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] shadow-2xl flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Top Neon Hairline */}
-        <div style={{ width: '100%', height: 3.5, background: 'linear-gradient(90deg, #6366f1, #a855f7, #ec4899)' }} />
+        <div className="w-full h-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 shrink-0" />
 
         {/* Header */}
-        <div style={{
-          padding: isMobile ? '0.9rem 1.15rem' : '1.2rem 1.6rem',
-          borderBottom: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1f5f9',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{
-              width: 40,
-              height: 40,
-              borderRadius: 13,
-              background: 'linear-gradient(135deg, #6366f1, #a855f7)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#fff',
-              boxShadow: '0 4px 14px rgba(168, 85, 247, 0.35)'
-            }}>
+        <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-[var(--color-border)] bg-[var(--color-surface-hover)] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/25 shrink-0">
               <Layers size={20} />
             </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: isMobile ? '1.05rem' : '1.22rem', fontWeight: 900, fontFamily: "'Outfit', sans-serif" }}>
+            <div className="min-w-0">
+              <h3 className="m-0 text-base sm:text-lg font-black truncate">
                 Haftalık Program Şablonları &amp; Klonlama
               </h3>
-              <span style={{ fontSize: '0.74rem', color: subColor, fontWeight: 650 }}>
-                <strong>{studentName}</strong> için 1 tıkla hazır program uygula veya şablon kaydet
+              <span className="text-xs text-[var(--color-text-muted)] font-semibold block truncate">
+                <strong className="text-[var(--color-text)]">{studentName}</strong> için 1 tıkla hazır program uygula veya şablon kaydet
               </span>
             </div>
           </div>
@@ -409,20 +384,10 @@ export default function ProgramTemplatesModal({
           <button
             type="button"
             onClick={onClose}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 99,
-              border: 'none',
-              background: isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9',
-              color: subColor,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
+            aria-label="Kapat"
+            className="w-8 h-8 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] flex items-center justify-center cursor-pointer transition shrink-0"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
