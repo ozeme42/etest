@@ -21,6 +21,7 @@ import { getEmbeddablePdfUrl as getEmbeddableUrl } from '../utils/pdfUtils';
 import PdfViewerWithControls from '../components/PdfViewerWithControls';
 import HtmlViewerWithControls from '../components/HtmlViewerWithControls';
 import { PageHeader, PageShell } from '../components/v2';
+import Modal from '../components/ui/Modal';
 import './HomeworkManager.css';
 
 export function normalizeAnswerKey(rawKey) {
@@ -1991,48 +1992,39 @@ export default function HomeworkManager() {
         )}
 
         {/* ══════════ REPORT / STATS MODAL (HOMEWORK-CENTRIC) ══════════ */}
-        {showStatsModal && activeHomework && (() => {
-          const stats = getHomeworkStats(activeHomework);
-          const isPast = new Date(activeHomework.dueDate) < now;
+        {(() => {
+          const stats = showStatsModal && activeHomework ? getHomeworkStats(activeHomework) : null;
+          const isPast = activeHomework ? new Date(activeHomework.dueDate) < now : false;
           return (
-            <div style={{ position: 'fixed', inset: 0, background: 'var(--color-modal-overlay)', backdropFilter: 'blur(4px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-              <div style={{
-                background: 'var(--color-surface)',
-                borderRadius: '1.5rem', width: '100%', maxWidth: 680, maxHeight: '90vh', overflowY: 'auto',
-                padding: '1.75rem', border: '1.5px solid var(--color-border)',
-                boxShadow: '0 25px 60px rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', gap: '1rem', color: 'var(--color-text)'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', paddingBottom: '0.75rem', borderBottom: '1px solid var(--color-border)' }}>
-                  <div>
-                    <div style={{ fontWeight: 900, fontSize: '1.15rem', color: 'var(--color-text)' }}>{activeHomework.title}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: 2, display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <span>Son Tarih: {new Date(activeHomework.dueDate).toLocaleDateString('tr-TR')} · {isPast ? '⚠️ Süresi Doldu' : '✅ Devam Ediyor'}</span>
-                      {stats.isMultiTest && <span style={{ color: '#818cf8', fontWeight: 800 }}>• 📚 Toplam {stats.totalTestsPerStudent} Alt Test</span>}
+            <Modal
+              isOpen={Boolean(showStatsModal && activeHomework)}
+              onClose={() => setShowStatsModal(false)}
+              title={activeHomework?.title || ''}
+              subtitle={activeHomework ? `Son Tarih: ${new Date(activeHomework.dueDate).toLocaleDateString('tr-TR')} · ${isPast ? '⚠️ Süresi Doldu' : '✅ Devam Ediyor'}${stats?.isMultiTest ? ` • 📚 Toplam ${stats.totalTestsPerStudent} Alt Test` : ''}` : ''}
+              icon={BarChart2}
+              iconGradient="from-indigo-500 to-violet-600"
+              maxWidth="max-w-2xl"
+            >
+              {stats && (
+                <div className="flex flex-col gap-4">
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="bg-sky-500/10 border border-sky-500/25 rounded-2xl p-3.5 text-center">
+                      <div className="text-xl font-black text-sky-500">{stats.total}</div>
+                      <div className="text-[11px] font-extrabold text-sky-500 uppercase mt-0.5">Atanan Öğrenci</div>
+                    </div>
+                    <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-2xl p-3.5 text-center">
+                      <div className="text-xl font-black text-emerald-500">
+                        {stats.isMultiTest ? `${stats.totalCompletedTests} / ${stats.totalPossibleTests}` : `${stats.completed}`}
+                      </div>
+                      <div className="text-[11px] font-extrabold text-emerald-500 uppercase mt-0.5">
+                        {stats.isMultiTest ? 'Çözülen Test' : 'Tamamlayan'}
+                      </div>
+                    </div>
+                    <div className="bg-amber-500/10 border border-amber-500/25 rounded-2xl p-3.5 text-center">
+                      <div className="text-xl font-black text-amber-500">%{stats.rate}</div>
+                      <div className="text-[11px] font-extrabold text-amber-500 uppercase mt-0.5">Katılım Oranı</div>
                     </div>
                   </div>
-                  <button onClick={() => setShowStatsModal(false)} style={{ background: 'var(--color-surface-hover)', border: 'none', borderRadius: '50%', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
-                    <X size={16} />
-                  </button>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
-                  <div style={{ background: 'rgba(2,132,199,0.12)', border: '1px solid rgba(2,132,199,0.25)', borderRadius: '0.85rem', padding: '0.85rem', textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#38bdf8' }}>{stats.total}</div>
-                    <div style={{ fontSize: '0.68rem', fontWeight: 900, color: '#38bdf8', textTransform: 'uppercase', marginTop: 2 }}>Atanan Öğrenci</div>
-                  </div>
-                  <div style={{ background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.25)', borderRadius: '0.85rem', padding: '0.85rem', textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#34d399' }}>
-                      {stats.isMultiTest ? `${stats.totalCompletedTests} / ${stats.totalPossibleTests}` : `${stats.completed}`}
-                    </div>
-                    <div style={{ fontSize: '0.68rem', fontWeight: 900, color: '#34d399', textTransform: 'uppercase', marginTop: 2 }}>
-                      {stats.isMultiTest ? 'Çözülen Test' : 'Tamamlayan'}
-                    </div>
-                  </div>
-                  <div style={{ background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: '0.85rem', padding: '0.85rem', textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#fbbf24' }}>%{stats.rate}</div>
-                    <div style={{ fontSize: '0.68rem', fontWeight: 900, color: '#fbbf24', textTransform: 'uppercase', marginTop: 2 }}>Katılım Oranı</div>
-                  </div>
-                </div>
 
                 <div style={{ display: 'flex', gap: '0.35rem', background: 'var(--color-surface-hover)', borderRadius: '0.75rem', padding: '0.35rem', border: '1px solid var(--color-border)' }}>
                   {[
@@ -2145,86 +2137,42 @@ export default function HomeworkManager() {
                   }).filter(Boolean)}
                 </div>
               </div>
-            </div>
+              )}
+            </Modal>
           );
         })()}
 
         {/* ══════════ STUDENT DETAIL MODAL (ÖĞRENCİ BAZLI DETAY & ÖDEV LİSTESİ) ══════════ */}
-        {selectedStudentForDetail && (
-          <div style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'var(--color-modal-overlay)',
-            backdropFilter: 'blur(6px)',
-            zIndex: 9999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem'
-          }}>
-            <div style={{
-              background: 'var(--color-surface)',
-              borderRadius: '1.5rem',
-              width: '100%',
-              maxWidth: 780,
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              padding: '1.75rem',
-              border: '1.5px solid var(--color-border)',
-              boxShadow: '0 25px 60px rgba(0,0,0,0.25)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '1.25rem',
-              color: 'var(--color-text)'
-            }}>
-              {/* Header */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', paddingBottom: '1rem', borderBottom: '1.5px solid var(--color-border)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                  <div style={{ width: 50, height: 50, borderRadius: '50%', background: 'linear-gradient(135deg,#4f46e5,#7c3aed)', color: '#fff', fontWeight: 900, fontSize: '1.2rem', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid rgba(255,255,255,0.2)' }}>
-                    {(selectedStudentForDetail.student.name || 'Ö').charAt(0).toUpperCase()}
-                  </div>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <h2 style={{ margin: 0, fontWeight: 900, fontSize: '1.25rem', color: 'var(--color-text)' }}>
-                        {selectedStudentForDetail.student.name}
-                      </h2>
-                      <span style={{ background: 'rgba(37,99,235,0.12)', color: '#60a5fa', border: '1px solid #3b82f6', fontWeight: 800, fontSize: '0.72rem', padding: '0.2rem 0.55rem', borderRadius: 99 }}>
-                        {selectedStudentForDetail.gradeName}
-                      </span>
-                    </div>
-                    <p style={{ margin: '3px 0 0', fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
-                      {selectedStudentForDetail.student.email || selectedStudentForDetail.student.username || 'Öğrenci Ödev Takip Karnesi'}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => setSelectedStudentForDetail(null)}
-                  style={{ background: 'var(--color-surface-hover)', border: 'none', borderRadius: '50%', width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--color-text-muted)' }}
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
+        <Modal
+          isOpen={Boolean(selectedStudentForDetail)}
+          onClose={() => setSelectedStudentForDetail(null)}
+          title={selectedStudentForDetail?.student?.name || ''}
+          subtitle={selectedStudentForDetail ? `${selectedStudentForDetail.gradeName} • ${selectedStudentForDetail.student.email || selectedStudentForDetail.student.username || 'Öğrenci Ödev Takip Karnesi'}` : ''}
+          icon={User}
+          iconGradient="from-indigo-500 to-violet-600"
+          maxWidth="max-w-3xl"
+        >
+          {selectedStudentForDetail && (
+            <div className="flex flex-col gap-5">
               {/* Mini Stat Cards for this student */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.65rem' }}>
-                <div style={{ background: 'rgba(37,99,235,0.1)', border: '1px solid rgba(37,99,235,0.25)', borderRadius: '0.85rem', padding: '0.75rem', textAlign: 'center' }}>
-                  <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#60a5fa' }}>{selectedStudentForDetail.total}</div>
-                  <div style={{ fontSize: '0.65rem', fontWeight: 800, color: '#60a5fa', textTransform: 'uppercase', marginTop: 2 }}>Toplam Ödev</div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="bg-sky-500/10 border border-sky-500/25 rounded-2xl p-3 text-center">
+                  <div className="text-lg font-black text-sky-500">{selectedStudentForDetail.total}</div>
+                  <div className="text-[10px] font-extrabold text-sky-500 uppercase mt-0.5">Toplam Ödev</div>
                 </div>
-                <div style={{ background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.25)', borderRadius: '0.85rem', padding: '0.75rem', textAlign: 'center' }}>
-                  <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#34d399' }}>{selectedStudentForDetail.completed}</div>
-                  <div style={{ fontSize: '0.65rem', fontWeight: 800, color: '#34d399', textTransform: 'uppercase', marginTop: 2 }}>Tamamlanan</div>
+                <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-2xl p-3 text-center">
+                  <div className="text-lg font-black text-emerald-500">{selectedStudentForDetail.completed}</div>
+                  <div className="text-[10px] font-extrabold text-emerald-500 uppercase mt-0.5">Tamamlanan</div>
                 </div>
-                <div style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: '0.85rem', padding: '0.75rem', textAlign: 'center' }}>
-                  <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#fbbf24' }}>{selectedStudentForDetail.pending}</div>
-                  <div style={{ fontSize: '0.65rem', fontWeight: 800, color: '#fbbf24', textTransform: 'uppercase', marginTop: 2 }}>Bekleyen</div>
+                <div className="bg-amber-500/10 border border-amber-500/25 rounded-2xl p-3 text-center">
+                  <div className="text-lg font-black text-amber-500">{selectedStudentForDetail.pending}</div>
+                  <div className="text-[10px] font-extrabold text-amber-500 uppercase mt-0.5">Bekleyen</div>
                 </div>
-                <div style={{ background: 'rgba(99,102,241,0.1)', border: '1px solid rgba(99,102,241,0.25)', borderRadius: '0.85rem', padding: '0.75rem', textAlign: 'center' }}>
-                  <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#818cf8' }}>
+                <div className="bg-indigo-500/10 border border-indigo-500/25 rounded-2xl p-3 text-center">
+                  <div className="text-lg font-black text-indigo-500">
                     {selectedStudentForDetail.avgScore !== null ? `%${selectedStudentForDetail.avgScore}` : `%${selectedStudentForDetail.rate}`}
                   </div>
-                  <div style={{ fontSize: '0.65rem', fontWeight: 800, color: '#818cf8', textTransform: 'uppercase', marginTop: 2 }}>
+                  <div className="text-[10px] font-extrabold text-indigo-500 uppercase mt-0.5">
                     {selectedStudentForDetail.avgScore !== null ? 'Ort. Başarı' : 'Tamamlama'}
                   </div>
                 </div>
@@ -2369,8 +2317,8 @@ export default function HomeworkManager() {
                 )}
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </Modal>
         </div>
       </PageShell>
     );
@@ -3082,45 +3030,33 @@ export default function HomeworkManager() {
       )}
 
       {/* ── RICH FULL QUESTION & TEST PREVIEW MODAL ── */}
-      {previewQuestion && (() => {
+      {(() => {
         const q = previewQuestion;
-        const cfg = contentConfig[q.contentType] || contentConfig.text;
-        const hierarchyBadge = getQuestionHierarchyBadge(q, curData);
-        const isQSelected = selectedQuestionIds.includes(q.id);
+        const cfg = q ? (contentConfig[q.contentType] || contentConfig.text) : null;
+        const hierarchyBadge = q ? getQuestionHierarchyBadge(q, curData) : null;
+        const isQSelected = q ? selectedQuestionIds.includes(q.id) : false;
 
         return (
-          <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(8px)', padding: '1.25rem' }}>
-            <div className="modal-content" style={{ width: '96vw', maxWidth: '1150px', maxHeight: '92vh', overflowY: 'auto', padding: '2.25rem', borderRadius: '1.75rem', background: isDark ? '#0f172a' : '#ffffff', border: isDark ? '1.5px solid rgba(255,255,255,0.12)' : '1.5px solid #e2e8f0', boxShadow: isDark ? '0 25px 60px rgba(0,0,0,0.6)' : '0 25px 60px rgba(0,0,0,0.15)', color: isDark ? '#f8fafc' : '#0f172a' }}>
-              
-              {/* Header */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #e2e8f0', paddingBottom: '1.25rem', marginBottom: '1.5rem' }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
-                    {(q.title || q.name) && (
-                      <span style={{ fontSize: '0.85rem', fontWeight: 900, padding: '0.25rem 0.75rem', borderRadius: '8px', background: isDark ? 'rgba(59,130,246,0.2)' : '#eff6ff', color: isDark ? '#93c5fd' : '#1d4ed8', border: isDark ? '1px solid rgba(59,130,246,0.3)' : '1px solid #bfdbfe' }}>
-                        🏷️ {q.title || q.name}
-                      </span>
-                    )}
-                    <span style={{ fontSize: '0.75rem', fontWeight: 800, padding: '0.25rem 0.65rem', borderRadius: '8px', background: isDark ? 'rgba(99,102,241,0.2)' : '#eff6ff', color: isDark ? '#a5b4fc' : '#4f46e5', border: isDark ? '1px solid rgba(99,102,241,0.3)' : '1px solid #bfdbfe' }}>
-                      {cfg.label}
-                    </span>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 800, padding: '0.25rem 0.65rem', borderRadius: '8px', background: q.type === 'coktan_secmeli' ? (isDark ? 'rgba(16,185,129,0.15)' : '#f0fdf4') : (isDark ? 'rgba(245,158,11,0.15)' : '#fffbeb'), color: q.type === 'coktan_secmeli' ? (isDark ? '#34d399' : '#16a34a') : (isDark ? '#fbbf24' : '#d97706'), border: `1px solid ${q.type === 'coktan_secmeli' ? (isDark ? 'rgba(52,211,153,0.3)' : '#bbf7d0') : (isDark ? 'rgba(251,191,36,0.3)' : '#fde68a')}` }}>
-                      {q.type === 'coktan_secmeli' ? '🔘 Optikli / Çoktan Seçmeli' : '📝 Açık Uçlu (Yazılı)'}
-                    </span>
-                  </div>
-
-                  {hierarchyBadge && (
-                    <div style={{ fontSize: '0.85rem', color: isDark ? '#94a3b8' : '#64748b', fontWeight: 700 }}>
-                      {hierarchyBadge}
-                    </div>
-                  )}
-                </div>
-
-                <button onClick={() => setPreviewQuestion(null)} style={{ borderRadius: '50%', padding: '0.5rem', background: isDark ? 'rgba(255,255,255,0.08)' : '#f8fafc', border: isDark ? '1px solid rgba(255,255,255,0.15)' : '1px solid #cbd5e1', color: isDark ? '#cbd5e1' : '#475569', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <X size={20} />
-                </button>
-              </div>
-
+          <Modal
+            isOpen={Boolean(q)}
+            onClose={() => setPreviewQuestion(null)}
+            title={q ? (q.title || q.name || 'Soru Önizleme') : ''}
+            subtitle={q ? `${cfg?.label || ''} · ${q.type === 'coktan_secmeli' ? '🔘 Optikli / Çoktan Seçmeli' : '📝 Açık Uçlu (Yazılı)'}${hierarchyBadge ? ` · ${hierarchyBadge}` : ''}` : ''}
+            icon={Eye}
+            iconGradient="from-emerald-500 to-teal-600"
+            maxWidth="max-w-5xl"
+            footer={(
+              <button
+                type="button"
+                onClick={() => setPreviewQuestion(null)}
+                className="px-5 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] font-extrabold text-xs sm:text-sm cursor-pointer"
+              >
+                Kapat
+              </button>
+            )}
+          >
+            {q && (
+              <div>
               {/* Status & Action Banner */}
               <div style={{ background: isDark ? 'rgba(16,185,129,0.15)' : '#f0fdf4', border: isDark ? '1px solid rgba(52,211,153,0.3)' : '1px solid #bbf7d0', borderRadius: '1rem', padding: '0.85rem 1.25rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: isDark ? '#34d399' : '#16a34a', fontSize: '0.95rem', fontWeight: 800 }}>
@@ -3255,19 +3191,9 @@ export default function HomeworkManager() {
                 </div>
               )}
 
-              {/* Modal Footer */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', paddingTop: '1rem', borderTop: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #e2e8f0' }}>
-                <button
-                  type="button"
-                  onClick={() => setPreviewQuestion(null)}
-                  style={{ padding: '0.6rem 1.4rem', borderRadius: '0.75rem', background: isDark ? 'rgba(255,255,255,0.1)' : '#f1f5f9', border: isDark ? '1px solid rgba(255,255,255,0.15)' : '1px solid #cbd5e1', color: isDark ? '#f8fafc' : '#334155', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
-                >
-                  Kapat
-                </button>
               </div>
-
-            </div>
-          </div>
+            )}
+          </Modal>
         );
       })()}
 
