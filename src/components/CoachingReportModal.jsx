@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useEffect } from 'react';
 import { 
   X, Printer, Share2, Award, Target, CheckCircle2, 
   BookOpen, FileText, Sparkles
@@ -22,6 +22,15 @@ export default function CoachingReportModal({
 }) {
   const reportRef = useRef(null);
   const isMobile = useMediaQuery('(max-width: 768px)');
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -181,17 +190,10 @@ export default function CoachingReportModal({
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      zIndex: 99999,
-      background: 'rgba(15, 23, 42, 0.8)',
-      backdropFilter: 'blur(8px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: isMobile ? '0.5rem' : '1rem'
-    }} onClick={onClose}>
+    <div
+      className="fixed inset-0 z-[99999] bg-slate-950/75 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
+      onClick={onClose}
+    >
       
       {/* Dynamic Print CSS Fallback */}
       <style>{`
@@ -227,103 +229,46 @@ export default function CoachingReportModal({
         }
       `}</style>
 
-      <div 
-        style={{
-          background: 'var(--color-surface, #ffffff)',
-          color: 'var(--color-text, #0f172a)',
-          border: '1.5px solid var(--color-border, #e2e8f0)',
-          borderRadius: isMobile ? '1.1rem' : '1.5rem',
-          maxWidth: '880px',
-          width: '100%',
-          maxHeight: '92vh',
-          display: 'flex',
-          flexDirection: 'column',
-          boxShadow: '0 25px 60px rgba(0,0,0,0.25)',
-          overflow: 'hidden',
-          boxSizing: 'border-box'
-        }}
+      <div
+        className="w-full sm:max-w-[880px] max-h-[92vh] rounded-t-3xl sm:rounded-3xl bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] flex flex-col shadow-2xl overflow-hidden"
         onClick={e => e.stopPropagation()}
       >
         {/* Modal Top Header (Actions) */}
-        <div className="no-print" style={{
-          padding: isMobile ? '0.75rem 0.85rem' : '1rem 1.5rem',
-          background: 'var(--color-surface, #ffffff)',
-          borderBottom: '1px solid var(--color-border, #e2e8f0)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '0.6rem'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{ width: isMobile ? 32 : 38, height: isMobile ? 32 : 38, borderRadius: 8, background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <FileText size={isMobile ? 16 : 20} color="#6366f1" />
+        <div className="no-print px-4 py-3 sm:px-6 sm:py-4 bg-[var(--color-surface-hover)] border-b border-[var(--color-border)] flex items-center justify-between flex-wrap gap-2.5 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/25 shrink-0">
+              <FileText size={19} />
             </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: isMobile ? '0.95rem' : '1.1rem', fontWeight: 900, color: 'var(--color-text, #0f172a)' }}>
-                Haftalık Koçluk & Veli Karnesi
+            <div className="min-w-0">
+              <h3 className="m-0 text-sm sm:text-base font-black text-[var(--color-text)] truncate">
+                Haftalık Koçluk &amp; Veli Karnesi
               </h3>
-              <p style={{ margin: 0, fontSize: isMobile ? '0.68rem' : '0.75rem', color: 'var(--color-text-muted, #64748b)', fontWeight: 600 }}>
+              <p className="m-0 text-[11px] sm:text-xs text-[var(--color-text-muted)] font-medium truncate">
                 Öğrencinin çözdüğü tüm test ve denemelerin resmi karne dökümü
               </p>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <div className="flex items-center gap-2 flex-wrap">
             <button
+              type="button"
               onClick={handleShareWhatsApp}
-              style={{
-                padding: isMobile ? '0.4rem 0.75rem' : '0.5rem 1rem',
-                borderRadius: '0.65rem',
-                background: '#25D366',
-                border: 'none',
-                color: 'white',
-                fontWeight: 900,
-                fontSize: isMobile ? '0.74rem' : '0.82rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-                boxShadow: '0 4px 12px rgba(37, 211, 102, 0.25)',
-                whiteSpace: 'nowrap'
-              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#25D366] text-white font-black text-xs shadow-sm cursor-pointer hover:brightness-105 transition whitespace-nowrap"
             >
               <Share2 size={14} /> WhatsApp
             </button>
             <button
+              type="button"
               onClick={handlePrint}
-              style={{
-                padding: isMobile ? '0.4rem 0.75rem' : '0.5rem 1.15rem',
-                borderRadius: '0.65rem',
-                background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-                border: 'none',
-                color: 'white',
-                fontWeight: 900,
-                fontSize: isMobile ? '0.74rem' : '0.82rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-                boxShadow: '0 4px 14px rgba(99, 102, 241, 0.25)',
-                whiteSpace: 'nowrap'
-              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-black text-xs shadow-sm shadow-indigo-500/25 cursor-pointer hover:brightness-105 transition whitespace-nowrap"
             >
               <Printer size={14} /> {isMobile ? 'Yazdır' : 'Yazdır / PDF İndir'}
             </button>
             <button
+              type="button"
               onClick={onClose}
-              style={{
-                background: 'var(--color-surface-hover, #f8fafc)',
-                border: '1.5px solid #cbd5e1',
-                borderRadius: '50%',
-                width: 30,
-                height: 30,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                color: '#475569'
-              }}
+              aria-label="Kapat"
+              className="w-8 h-8 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] flex items-center justify-center cursor-pointer transition shrink-0"
             >
               <X size={16} />
             </button>

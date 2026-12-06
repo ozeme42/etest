@@ -174,6 +174,15 @@ export default function AiQuestionGeneratorModal({
     return allTopics.filter(t => t.unitId === selectedUnitId);
   }, [selectedUnitId, allTopics]);
 
+  useEffect(() => {
+    if (!isOpen || !onClose) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleSaveApiKey = async (key) => {
@@ -410,83 +419,42 @@ export default function AiQuestionGeneratorModal({
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      background: 'rgba(0,0,0,0.7)',
-      backdropFilter: 'blur(6px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 99999,
-      padding: '1rem'
-    }}>
-      <div style={{
-        background: isDark ? 'var(--color-surface, #1e293b)' : '#ffffff',
-        color: 'var(--color-text, #0f172a)',
-        borderRadius: '1.25rem',
-        border: '1.5px solid var(--color-border)',
-        boxShadow: '0 20px 50px rgba(0,0,0,0.3)',
-        width: '100%',
-        maxWidth: step === 1 ? '780px' : '1050px',
-        maxHeight: '92vh',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        transition: 'max-width 0.3s ease'
-      }}>
+    <div
+      className="fixed inset-0 z-[99999] bg-slate-950/75 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className={`w-full ${step === 1 ? 'sm:max-w-[780px]' : 'sm:max-w-[1050px]'} max-h-[92vh] rounded-t-3xl sm:rounded-3xl bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] shadow-2xl flex flex-col overflow-hidden transition-[max-width] duration-300`}
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* MODAL HEADER */}
-        <div style={{
-          padding: '1rem 1.4rem',
-          borderBottom: '1.5px solid var(--color-border)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          background: isDark ? 'rgba(30, 41, 59, 0.7)' : '#f8fafc'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <div style={{
-              width: 38,
-              height: 38,
-              borderRadius: '0.75rem',
-              background: 'linear-gradient(135deg, #8b5cf6, #ec4899)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#ffffff',
-              boxShadow: '0 4px 12px rgba(139,92,246,0.35)'
-            }}>
-              <Sparkles size={20} />
+        <div className="px-5 py-4 border-b border-[var(--color-border)] bg-[var(--color-surface-hover)] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-pink-600 text-white flex items-center justify-center shadow-md shadow-violet-500/25 shrink-0">
+              <Sparkles size={19} />
             </div>
-            <div>
-              <h2 style={{ fontSize: '1.1rem', fontWeight: 900, margin: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
-                Yapay Zeka ile Soru Paketi Üretici
-                <span style={{ fontSize: '0.68rem', padding: '2px 8px', borderRadius: 99, background: 'rgba(139,92,246,0.15)', color: '#8b5cf6', fontWeight: 800 }}>
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-black m-0 flex items-center gap-2 flex-wrap">
+                <span>Yapay Zeka ile Soru Paketi Üretici</span>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-500 font-extrabold">
                   Google Gemini ⚡
                 </span>
               </h2>
-              <span style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>
+              <span className="text-xs text-[var(--color-text-muted)] font-semibold block truncate">
                 {step === 1 ? 'Konu metni veya PDF analiz ederek MEB / ÖSYM formatında sorular üretin' : 'Üretilen soru paketini inceleyin, düzenleyin veya yeni sorular ekleyin'}
               </span>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div className="flex items-center gap-2 shrink-0">
             <button
+              type="button"
               onClick={() => setShowKeyInput(!showKeyInput)}
-              style={{
-                padding: '0.35rem 0.65rem',
-                borderRadius: '0.6rem',
-                border: '1px solid var(--color-border)',
-                background: apiKey ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)',
-                color: apiKey ? '#10b981' : '#ef4444',
-                fontSize: '0.72rem',
-                fontWeight: 800,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4
-              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-extrabold cursor-pointer transition ${
+                apiKey
+                  ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-500'
+                  : 'border-rose-500/30 bg-rose-500/15 text-rose-500'
+              }`}
               title="Google Gemini API Anahtarını Yönet"
             >
               <Key size={13} />
@@ -494,20 +462,12 @@ export default function AiQuestionGeneratorModal({
             </button>
 
             <button
+              type="button"
               onClick={onClose}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: 'var(--color-text-muted)',
-                cursor: 'pointer',
-                padding: '0.35rem',
-                borderRadius: '0.5rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
+              aria-label="Kapat"
+              className="w-8 h-8 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] flex items-center justify-center cursor-pointer transition"
             >
-              <X size={20} />
+              <X size={16} />
             </button>
           </div>
         </div>

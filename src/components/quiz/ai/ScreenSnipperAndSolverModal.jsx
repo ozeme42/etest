@@ -831,79 +831,35 @@ export default function ScreenSnipperAndSolverModal({
       {/* ── MAIN AI SOLUTION MODAL (Hidden during snipping so background document is fully visible) ── */}
       {!isSnipping && (
         <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 10000,
-            background: 'rgba(0, 0, 0, 0.7)',
-            backdropFilter: 'blur(6px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem'
-          }}
+          className="fixed inset-0 z-[99999] bg-slate-950/75 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
           onClick={onClose}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            style={{
-              background: 'var(--color-surface)',
-              color: 'var(--color-text)',
-              borderRadius: isMobile ? '1rem' : '1.5rem',
-              border: '1.5px solid var(--color-border)',
-              boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.4)',
-              maxWidth: isMobile ? '96vw' : '1400px',
-              width: isMobile ? '96vw' : '94vw',
-              height: isMobile ? '92vh' : '90vh',
-              maxHeight: '92vh',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden'
-            }}
+            className="w-full sm:w-[94vw] max-w-[1400px] h-[92vh] sm:h-[90vh] max-h-[92vh] rounded-t-3xl sm:rounded-3xl bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] shadow-2xl flex flex-col overflow-hidden"
           >
             {/* Header */}
-            <div style={{
-              padding: '1.1rem 1.5rem',
-              background: 'linear-gradient(135deg, #7c3aed, #4f46e5)',
-              color: 'white',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexShrink: 0
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div style={{ width: 38, height: 38, borderRadius: '0.75rem', background: 'rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div className="px-5 py-4 bg-gradient-to-r from-violet-600 to-indigo-600 text-white flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-white/20 border border-white/25 flex items-center justify-center shrink-0">
                   <Sparkles size={20} />
                 </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 900 }}>
+                <div className="min-w-0">
+                  <h3 className="m-0 text-base sm:text-lg font-black truncate">
                     Soru {questionNo} — Yapay Zeka Çözüm Asistanı
                   </h3>
-                  <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.78rem', opacity: 0.9 }}>
+                  <p className="m-0 mt-0.5 text-xs text-white/85 truncate">
                     {subject} {topic ? `• ${topic}` : ''} {mistakeReason ? `(Hata: ${mistakeReason})` : ''}
                   </p>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+              <div className="flex items-center gap-2 shrink-0">
                 <button
+                  type="button"
                   onClick={handleReSolve}
                   disabled={loading}
-                  style={{
-                    padding: '0.45rem 0.85rem',
-                    borderRadius: '0.6rem',
-                    background: 'rgba(255, 255, 255, 0.18)',
-                    border: '1px solid rgba(255, 255, 255, 0.35)',
-                    color: '#ffffff',
-                    fontWeight: 800,
-                    fontSize: '0.78rem',
-                    cursor: loading ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    opacity: loading ? 0.6 : 1,
-                    backdropFilter: 'blur(4px)'
-                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white font-extrabold text-xs cursor-pointer transition disabled:opacity-60 disabled:cursor-not-allowed backdrop-blur-sm"
                   title="Soruyu mevcut görselle sıfırdan yeniden çöz"
                 >
                   <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
@@ -911,21 +867,12 @@ export default function ScreenSnipperAndSolverModal({
                 </button>
 
                 <button
+                  type="button"
                   onClick={onClose}
-                  style={{
-                    background: 'rgba(255,255,255,0.2)',
-                    border: 'none',
-                    color: 'white',
-                    width: 34,
-                    height: 34,
-                    borderRadius: '50%',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
+                  aria-label="Kapat"
+                  className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-white flex items-center justify-center cursor-pointer transition"
                 >
-                  <X size={18} />
+                  <X size={16} />
                 </button>
               </div>
             </div>

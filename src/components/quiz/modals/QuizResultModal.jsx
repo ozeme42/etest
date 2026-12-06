@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Award, CheckCircle2, XCircle, Clock, Eye, X, Layers, Trophy, Sparkles, Flame, HelpCircle, ArrowRight, RotateCcw, Target } from 'lucide-react';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { useTheme } from '../../../context/ThemeContext';
@@ -24,11 +24,19 @@ export default function QuizResultModal({
 }) {
   const isMobile = useMediaQuery('(max-width: 768px)');
   const { isDark } = useTheme();
-
-  if (!isOpen) return null;
-
   const handleClose = onConfirmClose || onClose;
   const handleReview = onConfirmReview || onReview;
+
+  useEffect(() => {
+    if (!isOpen || !handleClose) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') handleClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, handleClose]);
+
+  if (!isOpen) return null;
 
   const isMultiSection = Array.isArray(sectionBreakdown) && sectionBreakdown.length > 1;
 
@@ -99,54 +107,23 @@ export default function QuizResultModal({
   );
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      background: 'rgba(10, 15, 30, 0.78)',
-      backdropFilter: 'blur(12px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 99999,
-      padding: isMobile ? '0.75rem' : '1.25rem',
-      animation: 'fadeIn 0.2s ease-out'
-    }}>
-      <div style={{
-        background: isDark ? 'linear-gradient(180deg, #18181b 0%, #121215 100%)' : 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)',
-        borderRadius: isMobile ? '1.5rem' : '1.75rem',
-        maxWidth: isMultiSection ? '580px' : '500px',
-        width: '100%',
-        maxHeight: '92vh',
-        overflowY: 'auto',
-        padding: isMobile ? '1.5rem 1.15rem' : '2.25rem 2rem',
-        boxShadow: isDark
-          ? '0 25px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08)'
-          : '0 25px 60px rgba(15,23,42,0.18), 0 0 0 1px rgba(0,0,0,0.06)',
-        textAlign: 'center',
-        position: 'relative'
-      }}>
+    <div
+      className="fixed inset-0 z-[99999] bg-slate-950/75 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
+      onClick={handleClose}
+    >
+      <div
+        className={`w-full ${isMultiSection ? 'sm:max-w-[580px]' : 'sm:max-w-[500px]'} max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] p-6 sm:p-8 shadow-2xl text-center relative`}
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Close Button */}
         <button
+          type="button"
           onClick={handleClose}
-          style={{
-            position: 'absolute',
-            top: '1.1rem',
-            right: '1.1rem',
-            background: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
-            border: 'none',
-            borderRadius: '50%',
-            width: '34px',
-            height: '34px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            color: 'var(--color-text-secondary)',
-            transition: 'all 0.15s ease'
-          }}
           title="Kapat"
+          aria-label="Kapat"
+          className="absolute top-4 right-4 w-8 h-8 rounded-full bg-[var(--color-surface-hover)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] flex items-center justify-center cursor-pointer transition"
         >
-          <X size={18} />
+          <X size={16} />
         </button>
 
         {/* Hero Top Icon with Halo Glow */}

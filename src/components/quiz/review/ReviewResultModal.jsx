@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { CheckCircle2, Award, ArrowLeft, Trophy, FileText, Check, X, Circle } from 'lucide-react';
 
 export default function ReviewResultModal({
@@ -17,6 +17,15 @@ export default function ReviewResultModal({
   isTeacher = false,
   isPending = false
 }) {
+  useEffect(() => {
+    if (!isOpen || !onClose) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const isPendingEvaluation = isPending || (score === null && correctCount === 0 && wrongCount === 0);
@@ -34,34 +43,22 @@ export default function ReviewResultModal({
   const status = getStatus(scorePct);
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      background: 'rgba(15, 23, 42, 0.82)',
-      backdropFilter: 'blur(10px)',
-      zIndex: 999999,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '1.25rem',
-      overflowY: 'auto',
-      fontFamily: "'Inter', sans-serif"
-    }}>
-      <div style={{
-        background: 'var(--color-surface, #ffffff)',
-        border: '1.5px solid var(--color-border, #e2e8f0)',
-        borderRadius: '1.5rem',
-        width: '100%',
-        maxWidth: '680px',
-        color: 'var(--color-text, #0f172a)',
-        padding: '2rem',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '1.25rem',
-        boxShadow: '0 25px 60px rgba(0,0,0,0.35)',
-        margin: 'auto',
-        position: 'relative'
-      }}>
+    <div
+      className="fixed inset-0 z-[999999] bg-slate-950/75 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4 overflow-y-auto"
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-[680px] rounded-t-3xl sm:rounded-3xl bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] p-6 sm:p-8 flex flex-col gap-5 shadow-2xl relative"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Kapat"
+          className="absolute top-4 right-4 w-8 h-8 rounded-full bg-[var(--color-surface-hover)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] flex items-center justify-center cursor-pointer transition"
+        >
+          <X size={16} />
+        </button>
         {/* TOP HEADER */}
         <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem' }}>
           <div style={{

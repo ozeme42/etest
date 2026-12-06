@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useEffect } from 'react';
 import { Printer, X, Award, BarChart2 } from 'lucide-react';
 
 export default function StudentPerformanceReportModal({
@@ -8,6 +8,15 @@ export default function StudentPerformanceReportModal({
   submissions = []
 }) {
   const reportRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -49,86 +58,41 @@ export default function StudentPerformanceReportModal({
   const netScore = Math.max(0, totalCorrect - (totalWrong * 0.25)).toFixed(2);
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      background: 'rgba(15, 23, 42, 0.75)',
-      backdropFilter: 'blur(6px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 9999,
-      padding: '1rem',
-      overflowY: 'auto'
-    }}>
-      <div style={{
-        background: '#ffffff',
-        borderRadius: '1.25rem',
-        maxWidth: '850px',
-        width: '100%',
-        maxHeight: '92vh',
-        display: 'flex',
-        flexDirection: 'column',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-        overflow: 'hidden'
-      }}>
+    <div
+      className="fixed inset-0 z-[99999] bg-slate-950/75 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4 overflow-y-auto"
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-[850px] max-h-[92vh] rounded-t-3xl sm:rounded-3xl bg-white border border-slate-200 shadow-2xl flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Modal Header */}
-        <div className="no-print" style={{
-          padding: '1rem 1.5rem',
-          borderBottom: '1px solid #e2e8f0',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          background: '#f8fafc'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <Award size={20} color="#4f46e5" />
-            <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 900, color: '#0f172a' }}>
-              Öğrenci Gelişim & Performans Karnesi
+        <div className="no-print px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-sm shrink-0">
+              <Award size={18} />
+            </div>
+            <h3 className="m-0 text-sm sm:text-base font-black text-slate-900 truncate">
+              Öğrenci Gelişim &amp; Performans Karnesi
             </h3>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={handlePrint}
-              style={{
-                background: 'linear-gradient(135deg, #4f46e5, #6366f1)',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '0.6rem',
-                padding: '0.45rem 1rem',
-                fontSize: '0.82rem',
-                fontWeight: 900,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                boxShadow: '0 3px 10px rgba(79, 70, 229, 0.3)'
-              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-black text-xs shadow-sm shadow-indigo-500/25 cursor-pointer hover:brightness-105 transition"
             >
-              <Printer size={15} /> Yazdır / PDF İndir
+              <Printer size={14} /> Yazdır / PDF İndir
             </button>
 
             <button
               type="button"
               onClick={onClose}
-              style={{
-                background: '#ffffff',
-                border: '1px solid #cbd5e1',
-                borderRadius: '0.6rem',
-                padding: '0.45rem',
-                color: '#64748b',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
+              aria-label="Kapat"
+              className="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-slate-900 flex items-center justify-center cursor-pointer transition"
             >
-              <X size={18} />
+              <X size={16} />
             </button>
           </div>
         </div>

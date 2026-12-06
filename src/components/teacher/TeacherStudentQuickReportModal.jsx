@@ -316,21 +316,22 @@ ${stats.strongTopics.length > 0 ? `━━━━━━━━━━━━━━━
     }
   };
 
+  useEffect(() => {
+    if (!student) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [student, onClose]);
+
   if (!student) return null;
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      background: 'rgba(0, 0, 0, 0.8)',
-      backdropFilter: 'blur(10px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 9999,
-      padding: '1rem',
-      boxSizing: 'border-box'
-    }}>
+    <div
+      className="fixed inset-0 z-[99999] bg-slate-950/75 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
+      onClick={onClose}
+    >
       <style>{
         `@media print {
           body * {
@@ -365,18 +366,8 @@ ${stats.strongTopics.length > 0 ? `━━━━━━━━━━━━━━━
 
       <div
         id="official-student-report-card"
-        style={{
-          background: 'var(--color-surface)',
-          border: '1.5px solid var(--color-border)',
-          borderRadius: '1.5rem',
-          width: '100%',
-          maxWidth: 900,
-          maxHeight: '94vh',
-          display: 'flex',
-          flexDirection: 'column',
-          boxShadow: '0 24px 60px -12px rgba(0, 0, 0, 0.4)',
-          overflow: 'hidden'
-        }}
+        className="w-full sm:max-w-[900px] max-h-[94vh] rounded-t-3xl sm:rounded-3xl bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] flex flex-col shadow-2xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
       >
         
         {/* ── 1. MODAL TOP BAR & ACTIONS (NO PRINT) ── */}

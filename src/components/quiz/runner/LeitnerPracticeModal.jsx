@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Award, ChevronRight, CheckCircle2, XCircle, ZoomIn } from 'lucide-react';
 import { recordLeitnerResult } from '../../../services/spacedRepetitionService';
 
@@ -16,6 +16,18 @@ export default function LeitnerPracticeModal({
   const [isFinished, setIsFinished] = useState(false);
   const [lastResultInfo, setLastResultInfo] = useState(null);
   const [zoomImage, setZoomImage] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen || !onClose) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        if (zoomImage) setZoomImage(null);
+        else onClose();
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, zoomImage, onClose]);
 
   if (!isOpen || questions.length === 0) return null;
 
@@ -69,48 +81,25 @@ export default function LeitnerPracticeModal({
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      background: 'rgba(15, 23, 42, 0.8)',
-      backdropFilter: 'blur(8px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 9999,
-      padding: '1rem'
-    }}>
-      <div style={{
-        background: '#ffffff',
-        borderRadius: '1.25rem',
-        maxWidth: '680px',
-        width: '100%',
-        maxHeight: '90vh',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
-        overflow: 'hidden',
-        display: 'flex',
-        flexDirection: 'column'
-      }}>
+    <div
+      className="fixed inset-0 z-[99999] bg-slate-950/75 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-[680px] max-h-[92vh] rounded-t-3xl sm:rounded-3xl bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] shadow-2xl overflow-hidden flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
-        <div style={{
-          padding: '0.9rem 1.25rem',
-          background: 'linear-gradient(135deg, #4f46e5, #7c3aed)',
-          color: '#ffffff',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexShrink: 0
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <Award size={20} />
-            <div>
-              <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 900 }}>
+        <div className="px-5 py-4 bg-gradient-to-r from-indigo-600 to-violet-600 text-white flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/25 flex items-center justify-center shrink-0">
+              <Award size={18} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="m-0 text-sm sm:text-base font-black truncate">
                 🧠 Aralıklı Tekrar (Leitner) Telafi Pratiği
               </h3>
-              <div style={{ fontSize: '0.7rem', opacity: 0.85, fontWeight: 700 }}>
+              <div className="text-[11px] opacity-85 font-bold truncate">
                 Hafızada kalıcı hale getirene kadar adımlı tekrar
               </div>
             </div>
@@ -119,16 +108,10 @@ export default function LeitnerPracticeModal({
           <button
             type="button"
             onClick={onClose}
-            style={{
-              background: 'rgba(255, 255, 255, 0.2)',
-              border: 'none',
-              borderRadius: '0.5rem',
-              padding: '0.35rem',
-              color: '#ffffff',
-              cursor: 'pointer'
-            }}
+            aria-label="Kapat"
+            className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-white flex items-center justify-center cursor-pointer transition shrink-0"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
