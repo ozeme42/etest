@@ -1,5 +1,6 @@
 import React from 'react';
 import { BookOpen, Home } from 'lucide-react';
+import { renderV2Icon } from '../../../components/v2/iconUtils';
 
 export function QuizLoadingState({ message = 'Sınav Yükleniyor...' }) {
   return (
@@ -30,7 +31,7 @@ export function QuizNotFoundState({
     <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-6">
       <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 shadow-xl text-center max-w-md w-full space-y-4">
         <div className="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-900 flex items-center justify-center text-3xl mx-auto">
-          {icon}
+          {renderV2Icon(icon, 28)}
         </div>
         <h2 className="text-xl font-black text-slate-800 dark:text-slate-100">{title}</h2>
         <p className="text-sm font-medium text-slate-500 dark:text-slate-400 leading-relaxed">

@@ -1,4 +1,5 @@
 import React from 'react';
+import { renderV2Icon } from './iconUtils';
 
 const TONE_CLASSES = {
   indigo: {
@@ -77,7 +78,7 @@ export default function StatCard({
           <span
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm ${styles.icon}`}
           >
-            {icon}
+            {renderV2Icon(icon, 18)}
           </span>
         )}
         {badge && (

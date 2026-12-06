@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Check, PlayCircle, Eye } from 'lucide-react';
+import { Check, PlayCircle, Eye, RotateCcw } from 'lucide-react';
 
 export default memo(function DashboardTodayTasks({
   isMobile = false,

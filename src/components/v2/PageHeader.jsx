@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { renderV2Icon } from './iconUtils';
 
 /**
  * Shared v2 page header with back button, gradient icon badge, title, subtitle, and actions slot.
@@ -43,7 +44,7 @@ export default function PageHeader({
           <div
             className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-md ${iconGradient}`}
           >
-            {icon}
+            {renderV2Icon(icon, 20)}
           </div>
         )}
 

@@ -259,16 +259,16 @@ export default function StudentCoachingPage() {
     coachNotes: ''
   });
   const [quoteIdx, setQuoteIdx] = useState(0);
+  const [selectedQuoteCategory, setSelectedQuoteCategory] = useState('Tümü');
   const [chartMetric, setChartMetric] = useState('Toplam Net');
   const [expandedExams, setExpandedExams] = useState({});
+  const [dailyQuestDone, setDailyQuestDone] = useState(() => {
+    return localStorage.getItem('dailyQuestDone_' + today()) === 'true';
+  });
 
   const toggleExamExpand = (id) => {
     setExpandedExams(prev => ({ ...prev, [id]: !prev[id] }));
   };
-
-  const dailyQuestDone = (() => {
-    return localStorage.getItem('dailyQuestDone_' + today()) === 'true';
-  })();
 
   const handleGroupProgressSubmit = (unitKey, amountVal) => {
     const amount = parseFloat(amountVal) || 0;
@@ -637,8 +637,6 @@ export default function StudentCoachingPage() {
         })
       };
     }));
-
-    setAssigningTopicKey(null);
   };
 
   const loadTemplate = (tplKey) => {

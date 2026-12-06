@@ -1,4 +1,5 @@
 import React, { useMemo, useEffect } from 'react';
+import { Eye, CheckCircle2 } from 'lucide-react';
 import { isSectionOpenEnded, isQuestionOE, checkIsOE, unwrapUserAnswer } from './quizFormatHelpers';
 import { triggerCelebrationConfetti } from '../../../services/feedbackService';
 import { compareOpenEndedAnswers } from '../../../utils/answerEvaluation';

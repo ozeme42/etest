@@ -6,7 +6,7 @@ import { useUser } from '../context/UserContext';
 import { useEvaluation } from '../context/EvaluationContext';
 import { 
   ArrowLeft, CheckCircle, Clock, AlertCircle, Send, Check,
-  FileText, ChevronDown, ChevronUp, ExternalLink, PanelLeftClose, PanelLeftOpen
+  FileText, ChevronDown, ChevronUp, ExternalLink, PanelLeftClose, PanelLeftOpen, X
 } from 'lucide-react';
 import PdfViewerPanel from '../components/PdfViewerPanel';
 import Modal from '../components/ui/Modal';
@@ -375,7 +375,7 @@ export default function BookQuizRunner() {
             <PdfViewerPanel
               pdfUrl={rawPdfUrl}
               title={book.title}
-              testName={test?.name || ''}
+              testName={testDef?.name || ''}
               maxPage={book.maxPage || null}
               hideAnswerKey={book.hideAnswerKey !== false}
               defaultOpen={true}

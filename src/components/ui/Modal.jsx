@@ -2,6 +2,7 @@ import React, { useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { triggerHaptic } from '../../services/feedbackService';
+import { renderV2Icon } from '../v2/iconUtils';
 
 export default function Modal({
   isOpen,
@@ -71,7 +72,7 @@ export default function Modal({
                 <div className="flex items-center gap-3 min-w-0">
                   {Icon && (
                     <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${iconGradient} text-white flex items-center justify-center shadow-md shadow-indigo-500/20 shrink-0`}>
-                      <Icon className="w-5 h-5" />
+                      {renderV2Icon(Icon, 20, 'w-5 h-5')}
                     </div>
                   )}
                   <div className="min-w-0">

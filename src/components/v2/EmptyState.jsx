@@ -1,4 +1,5 @@
 import React from 'react';
+import { renderV2Icon } from './iconUtils';
 
 /**
  * Shared v2 calm empty-state card.
@@ -18,7 +19,7 @@ export default function EmptyState({
   return (
     <div className="rounded-3xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)]/85 px-6 py-12 text-center shadow-xs backdrop-blur-md">
       <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500/15 to-fuchsia-500/15 text-2xl">
-        {icon}
+        {renderV2Icon(icon, 24)}
       </div>
       <h3 className="mt-3.5 text-base font-black text-[var(--color-text)]">{title}</h3>
       {description && (

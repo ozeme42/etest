@@ -15,7 +15,7 @@ import { QuizNotFoundState } from '../features/quiz-session/components/QuizState
 import PhysicalExamIntroScreen from '../features/quiz-session/components/PhysicalExamIntroScreen';
 import Modal from '../components/ui/Modal';
 import { 
-  ArrowLeft, CheckCircle2, Clock, 
+  ArrowLeft, CheckCircle2, Clock, Cloud,
   X as XIcon, Trophy, 
   PanelLeft, PanelTop, Maximize2,
   EyeOff, Eye, Pencil, FileSpreadsheet, Flag, Sparkles, Check, Save

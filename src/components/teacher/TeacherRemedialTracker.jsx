@@ -2624,6 +2624,7 @@ export default function TeacherRemedialTracker({ isDark: propIsDark, targetStude
       }
 
       // 4. Clean up from all coaching profiles
+      const normTitle = (testTitle || '').toLowerCase().trim();
       if (saveCoachingProfile && Array.isArray(coachingProfiles)) {
         for (const prof of coachingProfiles) {
           if (prof && Array.isArray(prof.weeklyProgram)) {
