@@ -1,5 +1,5 @@
-import React from 'react';
-import { BarChart2, ChevronLeft, Zap } from 'lucide-react';
+import React, { useState } from 'react';
+import { BarChart2, ChevronLeft, Zap, X } from 'lucide-react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -27,6 +27,8 @@ export function BookAnalyticsTabView({
   bookMistakeStats,
   onOpenMistakeModal
 }) {
+  const [reasonFilter, setReasonFilter] = useState('all');
+
   const {
     reasonDefs = {},
     totalWrongInBook = 0,
@@ -34,6 +36,13 @@ export function BookAnalyticsTabView({
     unclassifiedCount = 0,
     testsWithMistakesList = []
   } = bookMistakeStats || {};
+
+  const filteredMistakeTests =
+    reasonFilter === 'all'
+      ? testsWithMistakesList
+      : testsWithMistakesList.filter((tItem) =>
+          (tItem.wrongQuestions || []).some((wq) => wq.reason === reasonFilter)
+        );
 
   return (
     <div className="flex flex-col gap-5">
@@ -152,7 +161,16 @@ export function BookAnalyticsTabView({
                   axisLine={false}
                   tickLine={false}
                 />
-                <Tooltip />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--color-surface)',
+                    borderColor: 'var(--color-border)',
+                    borderRadius: '0.85rem',
+                    color: 'var(--color-text)',
+                    fontSize: '12px',
+                    fontWeight: 700
+                  }}
+                />
                 <Legend />
                 {bookChartMetric === 'grouped' ? (
                   <>
@@ -199,19 +217,36 @@ export function BookAnalyticsTabView({
               </h3>
               <p className="m-0 text-xs font-semibold text-[var(--color-text-muted)]">
                 Toplam {totalWrongInBook} yanlış · {totalClassified} etiketli · {unclassifiedCount}{' '}
-                bekleyen
+                bekleyen · Kartlara tıklayarak filtreleyebilirsiniz
               </p>
             </div>
           </div>
+
+          {reasonFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setReasonFilter('all')}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-500/12 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400 text-xs font-extrabold cursor-pointer"
+            >
+              <X size={13} /> Filtre: {reasonFilter} (Temizle)
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
           {BOOK_REASON_DEFS.map((def) => {
             const count = reasonDefs[def.key]?.count || 0;
+            const isSelected = reasonFilter === def.key;
             return (
-              <div
+              <button
                 key={def.key}
-                className="bg-[var(--color-surface-hover)] border border-[var(--color-border)] rounded-xl p-3 flex flex-col gap-1"
+                type="button"
+                onClick={() => setReasonFilter((prev) => (prev === def.key ? 'all' : def.key))}
+                className={`text-left border rounded-xl p-3 flex flex-col gap-1 cursor-pointer transition-all ${
+                  isSelected
+                    ? 'bg-indigo-500/12 border-indigo-500 ring-2 ring-indigo-500/20'
+                    : 'bg-[var(--color-surface-hover)] border-[var(--color-border)] hover:border-indigo-400/50'
+                }`}
               >
                 <span className="text-[11px] font-extrabold text-[var(--color-text)] truncate">
                   {def.key}
@@ -219,20 +254,28 @@ export function BookAnalyticsTabView({
                 <span className="text-lg font-black" style={{ color: def.color }}>
                   {count}
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>
 
-        {testsWithMistakesList.length === 0 ? (
+        {filteredMistakeTests.length === 0 ? (
           <EmptyState
             icon="✨"
-            title="Bu Kitapta Yanlış Kaydı Bulunmuyor"
-            description="Çözdüğünüz testlerde yanlış çıktığında buradan soru bazlı hata nedeni etiketleyebilirsiniz."
+            title={
+              reasonFilter !== 'all'
+                ? `"${reasonFilter}" Sebebine Ait Test Yok`
+                : 'Bu Kitapta Yanlış Kaydı Bulunmuyor'
+            }
+            description={
+              reasonFilter !== 'all'
+                ? 'Filtreyi temizleyerek diğer yanlış kayıtlarını görüntüleyebilirsiniz.'
+                : 'Çözdüğünüz testlerde yanlış çıktığında buradan soru bazlı hata nedeni etiketleyebilirsiniz.'
+            }
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {testsWithMistakesList.map((tItem) => (
+            {filteredMistakeTests.map((tItem) => (
               <div
                 key={tItem.testId}
                 onClick={() => onOpenMistakeModal(tItem)}

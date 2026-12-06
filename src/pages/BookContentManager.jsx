@@ -11,7 +11,7 @@ import {
   ChevronDown, ChevronRight, ChevronUp, Plus, Edit, Trash2, 
   ListX, Send, XCircle, X, FileOutput, Filter, AlertTriangle, FileJson, CheckSquare, Zap,
   Users, GraduationCap, Clock, Calendar, Award, BarChart2, Check, BookOpen, Settings, RotateCcw, RefreshCw,
-  Search, Eye, Copy, AlertCircle
+  Search, Eye, Copy, AlertCircle, Compass
 } from 'lucide-react';
 import './BookManager.css';
 import ManualTestModal from '../components/ManualTestModal';
@@ -527,6 +527,9 @@ export default function BookContentManager() {
   const [studentTestFilter, setStudentTestFilter] = useState({});
   const [contentSearch, setContentSearch] = useState('');
   const [contentTypeFilter, setContentTypeFilter] = useState('all'); // 'all' | 'mc' | 'oe'
+  const [quickTestDrafts, setQuickTestDrafts] = useState({});
+  const [isQuickAddingKey, setIsQuickAddingKey] = useState(null);
+  const [hwStatusFilter, setHwStatusFilter] = useState('all'); // 'all' | 'active' | 'expired'
 
   // Modal States
   const [isSubjectDialogOpen, setIsSubjectDialogOpen] = useState(false);
@@ -1418,7 +1421,104 @@ export default function BookContentManager() {
   const toggleSubject = (subjId) => setCollapsedSubjects(p => ({ ...p, [subjId]: p[subjId] === true ? false : true }));
   const toggleTopic = (topicId) => setCollapsedTopics(p => ({ ...p, [topicId]: p[topicId] === true ? false : true }));
   const toggleTestSelection = (testId) => setSelectedTests(p => p.includes(testId) ? p.filter(id => id !== testId) : [...p, testId]);
+  const toggleGroupSelection = (groupIds = []) => {
+    const validIds = groupIds.filter(Boolean);
+    if (validIds.length === 0) return;
+    setSelectedTests(prev => {
+      const allSelected = validIds.every(tid => prev.includes(tid));
+      if (allSelected) {
+        return prev.filter(tid => !validIds.includes(tid));
+      }
+      const nextSet = new Set(prev);
+      validIds.forEach(tid => nextSet.add(tid));
+      return Array.from(nextSet);
+    });
+  };
   const toggleHwDetails = (hwId) => setExpandedHomeworkDetails(p => ({ ...p, [hwId]: !p[hwId] }));
+
+  const getNextAutoTestName = (existingTests = []) => {
+    const count = existingTests.length;
+    if (count > 0) {
+      const lastName = String(existingTests[count - 1]?.name || '').trim();
+      const match = lastName.match(/^(.*?)(\d+)\s*$/);
+      if (match) {
+        return `${match[1]}${Number(match[2]) + 1}`;
+      }
+    }
+    return `Test ${count + 1}`;
+  };
+
+  const handleJumpToManageTopic = (subjId, topicId) => {
+    setCollapsedSubjects(prev => ({ ...prev, [subjId]: false }));
+    if (topicId) {
+      setCollapsedTopics(prev => ({ ...prev, [topicId]: false }));
+    }
+    setTimeout(() => {
+      const el = document.getElementById(topicId ? `manage-topic-${topicId}` : `manage-subj-${subjId}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
+  const handleQuickInlineAddTest = async (subject, topic, customName, customQCount) => {
+    if (!book || !subject) return;
+    const draftKey = topic ? `topic_${topic.id}` : `direct_${subject.id}`;
+    const existingList = topic ? resolveTopicTests(topic) : resolveSubjectDirectTests(subject);
+    const finalName = String(customName || '').trim() || getNextAutoTestName(existingList);
+    const finalQCount = Math.max(1, Math.min(200, Number(customQCount) || 20));
+    const isOe = book.bookType === 'open_ended';
+    const qType = isOe ? 'acik_uclu' : 'coktan_secmeli';
+    const nowIso = new Date().toISOString();
+
+    const testPayload = {
+      bookId: String(book.id),
+      subjectId: String(subject.id),
+      topicId: topic ? String(topic.id) : null,
+      name: finalName,
+      questionCount: finalQCount,
+      startQuestionNumber: 1,
+      start_question_number: 1,
+      pdfUrl: '',
+      isOpenEnded: isOe,
+      is_open_ended: isOe,
+      questionType: qType,
+      question_type: qType,
+      answerKey: { __meta: { isOpenEnded: isOe, questionType: qType, startQuestionNumber: 1 } },
+      answer_key: { __meta: { isOpenEnded: isOe, questionType: qType, startQuestionNumber: 1 } },
+      updatedAt: nowIso
+    };
+
+    setIsQuickAddingKey(draftKey);
+    try {
+      const addedTest = await addTrackedBookTest(book.id, testPayload);
+      const createdObj = addedTest || { ...testPayload, id: `test_${Date.now()}` };
+      setLocalLiveTests(prev => [...(prev || []), createdObj]);
+
+      const updatedSubjects = (book.subjects || []).map(s => {
+        if (String(s.id) !== String(subject.id)) return s;
+        if (!topic) {
+          return { ...s, tests: [...(s.tests || []), createdObj] };
+        }
+        return {
+          ...s,
+          topics: (s.topics || []).map(tp =>
+            String(tp.id) === String(topic.id)
+              ? { ...tp, tests: [...(tp.tests || []), createdObj] }
+              : tp
+          )
+        };
+      });
+      setLocalLiveBook(prev => (prev ? { ...prev, subjects: updatedSubjects } : prev));
+      await updateTrackedBook(book.id, { subjects: updatedSubjects });
+
+      setQuickTestDrafts(prev => ({ ...prev, [draftKey]: { name: '', qCount: finalQCount } }));
+      showToast(`"${finalName}" (${finalQCount} soru) hızlı eklendi.`, 'success');
+    } catch (err) {
+      console.error('[handleQuickInlineAddTest Error]', err);
+      showToast('Hızlı test eklenirken hata oluştu.', 'error');
+    } finally {
+      setIsQuickAddingKey(null);
+    }
+  };
 
   const handleSubjectSave = async () => {
     if (!book || !newSubjectName.trim()) return;
@@ -3105,6 +3205,42 @@ export default function BookContentManager() {
                 </div>
               </div>
 
+              {/* Sticky Topic / Section Quick Jump Strip */}
+              {(() => {
+                const jumpItems = [];
+                (book.subjects || []).forEach((s) => {
+                  if ((s.topics || []).length > 0) {
+                    s.topics.forEach((tp) => {
+                      const tpCount = resolveTopicTests(tp).length;
+                      jumpItems.push({ subjId: s.id, topicId: tp.id, label: tp.name, count: tpCount });
+                    });
+                  } else {
+                    jumpItems.push({ subjId: s.id, topicId: null, label: s.name, count: resolveSubjectDirectTests(s).length });
+                  }
+                });
+                if (jumpItems.length < 2) return null;
+                return (
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-black text-[var(--color-text-muted)] shrink-0 pr-1">
+                      <Compass size={13} className="text-indigo-500" /> Hızlı Git:
+                    </span>
+                    {jumpItems.map((ji) => (
+                      <button
+                        key={`${ji.subjId}_${ji.topicId || 'direct'}`}
+                        type="button"
+                        onClick={() => handleJumpToManageTopic(ji.subjId, ji.topicId)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--color-text)] whitespace-nowrap transition hover:border-indigo-400 hover:text-indigo-500"
+                      >
+                        <span className="max-w-[170px] truncate">{ji.label}</span>
+                        <span className="rounded-md bg-[var(--color-surface-hover)] px-1.5 py-0.5 text-[10px] text-[var(--color-text-muted)]">
+                          {ji.count}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()}
+
               {book.subjects.map(subject => {
                 const topicsList = subject.topics || [];
                 const directTests = resolveSubjectDirectTests(subject).filter((t) => matchesTestFilters(t, subject.name, ''));
@@ -3124,7 +3260,7 @@ export default function BookContentManager() {
                 const isExpanded = collapsedSubjects[subject.id] !== true;
 
                 return (
-                  <div key={subject.id} className="overflow-hidden rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xs transition hover:border-indigo-500/35">
+                  <div id={`manage-subj-${subject.id}`} key={subject.id} className="overflow-hidden rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xs transition hover:border-indigo-500/35 scroll-mt-4">
                     
                     {/* Subject Header */}
                     <div className="flex flex-wrap items-center justify-between gap-3 bg-[var(--color-surface-hover)]/80 px-5 py-3.5" style={{ borderBottom: isExpanded ? '1px solid var(--color-border)' : 'none' }}>
@@ -3169,9 +3305,19 @@ export default function BookContentManager() {
                         {/* Direct Tests (when Ders > Test structure) */}
                         {directTests.length > 0 && (
                           <div className="mb-5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-hover)]/60 p-4">
-                            <h4 className="m-0 mb-3 flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-sky-500">
-                              <FileText size={14} /> Direkt Testler ({directTests.length})
-                            </h4>
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                              <h4 className="m-0 flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-sky-500">
+                                <FileText size={14} /> Direkt Testler ({directTests.length})
+                              </h4>
+                              <button
+                                type="button"
+                                onClick={() => toggleGroupSelection(directTests.map(dt => dt.id))}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--color-text-muted)] hover:border-indigo-400 hover:text-indigo-500"
+                              >
+                                <CheckSquare size={12} />
+                                {directTests.every(dt => selectedTests.includes(dt.id)) ? 'Seçimi Kaldır' : 'Tümünü Seç'}
+                              </button>
+                            </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
                               {directTests.map(test => {
                                 const isChecked = selectedTests.includes(test.id);
@@ -3234,8 +3380,12 @@ export default function BookContentManager() {
                           }
                           const isTopicExpanded = collapsedTopics[topic.id] !== true;
 
+                          const topicDraftKey = `topic_${topic.id}`;
+                          const topicDraft = quickTestDrafts[topicDraftKey] || { name: '', qCount: 20 };
+                          const isAllTopicSelected = topicTests.length > 0 && topicTests.every(tt => selectedTests.includes(tt.id));
+
                           return (
-                            <div key={topic.id} className="my-2 ml-1 border-l-4 border-indigo-500 pl-4 pb-3">
+                            <div id={`manage-topic-${topic.id}`} key={topic.id} className="my-2 ml-1 border-l-4 border-indigo-500 pl-4 pb-3 scroll-mt-4">
                               <div className="mb-2.5 flex flex-wrap items-center gap-2">
                                 <div 
                                   onClick={() => toggleTopic(topic.id)}
@@ -3250,6 +3400,20 @@ export default function BookContentManager() {
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-1.5">
+                                  {topicTests.length > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleGroupSelection(topicTests.map(tt => tt.id))}
+                                      className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-extrabold transition ${
+                                        isAllTopicSelected
+                                          ? 'border-indigo-500 bg-indigo-500/12 text-indigo-500'
+                                          : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-indigo-400 hover:text-indigo-500'
+                                      }`}
+                                      title="Bu konudaki tüm testleri seç/bırak"
+                                    >
+                                      <CheckSquare size={12} /> {isAllTopicSelected ? 'Seçildi' : 'Tümünü Seç'}
+                                    </button>
+                                  )}
                                   <button onClick={() => handleAssignTopic(topic)} className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-xs font-extrabold text-sky-500 transition hover:bg-sky-500/20" title="Bu Konudaki Testlere Bitirme Tarihi / Ödev Ata">
                                     <Calendar size={12} /> Ata
                                   </button>
@@ -3318,13 +3482,58 @@ export default function BookContentManager() {
                                       </div>
                                     )}
                                   </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => { setCurrentSubject(subject); setCurrentTopic(topic); setCurrentTest(null); setTestFormData({ name: "", questionCount: 20, startQuestionNumber: 1, answerKey: {}, pdfUrl: '' }); setIsTestDialogOpen(true); }}
-                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)] transition hover:border-indigo-400 hover:text-indigo-500"
-                                  >
-                                    <Plus size={14} /> Konuya Test Ekle
-                                  </button>
+                                  <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-hover)]/60 p-2.5">
+                                    <input
+                                      type="text"
+                                      value={topicDraft.name}
+                                      onChange={(e) => setQuickTestDrafts(p => ({ ...p, [topicDraftKey]: { ...topicDraft, name: e.target.value } }))}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                          e.preventDefault();
+                                          handleQuickInlineAddTest(subject, topic, topicDraft.name, topicDraft.qCount);
+                                        }
+                                      }}
+                                      placeholder={`Hızlı test adı (ör. ${getNextAutoTestName(topicTests)})`}
+                                      className="min-w-[180px] flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
+                                    />
+                                    <div className="flex items-center gap-1.5">
+                                      <input
+                                        type="number"
+                                        min="1"
+                                        max="200"
+                                        value={topicDraft.qCount}
+                                        onChange={(e) => setQuickTestDrafts(p => ({ ...p, [topicDraftKey]: { ...topicDraft, qCount: Number(e.target.value) } }))}
+                                        title="Soru sayısı"
+                                        className="w-16 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-center text-xs font-extrabold text-[var(--color-text)] outline-none focus:border-indigo-500"
+                                      />
+                                      <span className="text-[11px] font-bold text-[var(--color-text-muted)]">soru</span>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      disabled={isQuickAddingKey === topicDraftKey}
+                                      onClick={() => handleQuickInlineAddTest(subject, topic, topicDraft.name, topicDraft.qCount)}
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-extrabold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+                                    >
+                                      <Plus size={13} /> Hızlı Ekle
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isQuickAddingKey === topicDraftKey}
+                                      onClick={() => handleQuickInlineAddTest(subject, topic, getNextAutoTestName(topicTests), topicDraft.qCount)}
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3 py-1.5 text-xs font-extrabold text-emerald-600 dark:text-emerald-400 transition hover:bg-emerald-500/20 disabled:opacity-50"
+                                      title="Sonraki test numarasını tek tıkla ekle"
+                                    >
+                                      <Zap size={12} /> +1 Oto ({getNextAutoTestName(topicTests)})
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => { setCurrentSubject(subject); setCurrentTopic(topic); setCurrentTest(null); setTestFormData({ name: "", questionCount: 20, startQuestionNumber: 1, answerKey: {}, pdfUrl: '' }); setIsTestDialogOpen(true); }}
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-extrabold text-[var(--color-text-muted)] transition hover:border-indigo-400 hover:text-indigo-500"
+                                      title="Cevap anahtarı / PDF linki ile detaylı ekle"
+                                    >
+                                      Detaylı Form
+                                    </button>
+                                  </div>
                                 </div>
                               )}
                             </div>
@@ -3399,9 +3608,31 @@ export default function BookContentManager() {
           {/* HOMEWORKS LIST CARD */}
           <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-5 sm:p-6 shadow-sm backdrop-blur-md">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-              <h3 className="m-0 flex items-center gap-2 text-base sm:text-lg font-black text-[var(--color-text)]">
-                <CheckSquare size={20} className="text-indigo-500" /> Bu Kitaptan Atanan Ödevler &amp; Öğrenci İlerlemeleri
-              </h3>
+              <div className="flex flex-wrap items-center gap-3">
+                <h3 className="m-0 flex items-center gap-2 text-base sm:text-lg font-black text-[var(--color-text)]">
+                  <CheckSquare size={20} className="text-indigo-500" /> Bu Kitaptan Atanan Ödevler &amp; Öğrenci İlerlemeleri
+                </h3>
+                <div className="inline-flex rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-1">
+                  {[
+                    { id: 'all', label: 'Tümü' },
+                    { id: 'active', label: 'Aktif' },
+                    { id: 'expired', label: 'Süresi Biten' }
+                  ].map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setHwStatusFilter(st.id)}
+                      className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                        hwStatusFilter === st.id
+                          ? 'bg-indigo-600 text-white'
+                          : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <button
                 onClick={async () => {
                   if (typeof refreshSubmissions === 'function') {
@@ -3420,7 +3651,14 @@ export default function BookContentManager() {
 
             {bookHomeworks.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                {bookHomeworks.map(hw => {
+                {bookHomeworks
+                  .filter((hw) => {
+                    const expired = new Date(hw.dueDate) < new Date();
+                    if (hwStatusFilter === 'active') return !expired;
+                    if (hwStatusFilter === 'expired') return expired;
+                    return true;
+                  })
+                  .map(hw => {
                   let targetStudents = [];
                   if (hw.targetType === 'grade' || hw.targetType === 'class') {
                     targetStudents = students.filter(s => (hw.targetIds || []).some(tid => String(s.gradeId) === String(tid) || String(s.grade) === String(tid) || String(s.className) === String(tid)));

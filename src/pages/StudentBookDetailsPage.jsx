@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   BookOpen,
   ArrowLeft,
@@ -11,7 +11,12 @@ import {
   Settings,
   CheckCircle2,
   Award,
-  Clock
+  Clock,
+  Play,
+  PlayCircle,
+  Columns2,
+  Maximize2,
+  X
 } from 'lucide-react';
 import { PageShell, PageHeader, StatCard } from '../components/v2';
 import PdfViewerPanel from '../components/PdfViewerPanel';
@@ -99,6 +104,31 @@ export default function StudentBookDetailsPage() {
     handleAssignMistakeInModal,
     handleResetTestResult
   } = bd;
+
+  const [isPdfSplitView, setIsPdfSplitView] = useState(true);
+
+  const mistakesByTestMap = useMemo(() => {
+    const map = {};
+    (bookMistakeStats?.testsWithMistakesList || []).forEach((item) => {
+      if (item?.testId) map[String(item.testId)] = item;
+    });
+    return map;
+  }, [bookMistakeStats]);
+
+  const handleJumpToTopic = (subjId, topicId) => {
+    if (openSubjects[subjId] === false) {
+      toggleSubject(subjId);
+    }
+    if (topicId && !openTopics[topicId]) {
+      toggleTopic(topicId);
+    }
+    setTimeout(() => {
+      const targetEl = document.getElementById(topicId ? `book-topic-${topicId}` : `book-subj-${subjId}`);
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 60);
+  };
 
   if (!book) {
     if (isDataLoading) {
@@ -258,94 +288,203 @@ export default function StudentBookDetailsPage() {
           />
         </div>
 
-        {/* 2-Tab Bar */}
-        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 shadow-sm">
-          <button
-            type="button"
-            onClick={() => setActiveBookTab('tests')}
-            className={`inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer transition-all ${
-              activeBookTab === 'tests'
-                ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
-                : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-            }`}
-          >
-            <BookOpen size={15} /> Testler &amp; Üniteler
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveBookTab('analytics')}
-            className={`inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer transition-all ${
-              activeBookTab === 'analytics'
-                ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
-                : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-            }`}
-          >
-            <BarChart2 size={15} /> Analiz &amp; Hata Teşhisi
-          </button>
-        </div>
+        {/* Optional Sticky Split Workspace when PDF is open */}
+        <div
+          className={
+            showBookPdf && book.pdfUrl && isPdfSplitView
+              ? 'grid grid-cols-1 xl:grid-cols-12 gap-5 items-start'
+              : 'flex flex-col gap-5'
+          }
+        >
+          {showBookPdf && book.pdfUrl && (
+            <div
+              className={
+                isPdfSplitView
+                  ? 'xl:col-span-6 xl:sticky xl:top-4 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl overflow-hidden shadow-md'
+                  : 'bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl overflow-hidden shadow-sm'
+              }
+            >
+              <div className="px-4 py-2.5 border-b border-[var(--color-border)] bg-[var(--color-surface-hover)] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--color-text)] truncate">
+                  <FileText size={14} className="text-indigo-500 shrink-0" />
+                  <span className="truncate">E-Kitap Çalışma Alanı</span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsPdfSplitView((v) => !v)}
+                    className="hidden xl:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[11px] font-extrabold text-[var(--color-text)] cursor-pointer hover:border-indigo-400"
+                    title={isPdfSplitView ? 'Tam Genişliğe Geç' : 'Yan Yana Bölünmüş Görünüme Geç'}
+                  >
+                    {isPdfSplitView ? <Maximize2 size={12} /> : <Columns2 size={12} />}
+                    {isPdfSplitView ? 'Tam Genişlik' : 'Yan Yana'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowBookPdf(false)}
+                    className="p-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-rose-500 cursor-pointer"
+                    title="PDF Panelini Kapat"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              </div>
+              <PdfViewerPanel pdfUrl={book.pdfUrl} title={book.title} defaultOpen={true} />
+            </div>
+          )}
 
-        {/* Optional PDF Drawer */}
-        {showBookPdf && book.pdfUrl && (
-          <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl overflow-hidden shadow-sm">
-            <PdfViewerPanel pdfUrl={book.pdfUrl} title={book.title} defaultOpen={true} />
+          <div className={showBookPdf && book.pdfUrl && isPdfSplitView ? 'xl:col-span-6 flex flex-col gap-5 min-w-0' : 'flex flex-col gap-5 min-w-0'}>
+            {/* Quick Continue / Next Up Card (Always available on Tests tab when not in Focus Mode) */}
+            {activeBookTab === 'tests' && !isFocusMode && nextIncompleteTest && (
+              <div className="rounded-2xl border border-indigo-500/25 bg-gradient-to-r from-indigo-600/12 via-violet-600/10 to-fuchsia-600/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-sm">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <PlayCircle size={20} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-600 text-white">
+                        Kaldığın Yer · Sıradaki Test
+                      </span>
+                      <span className="text-[11px] font-bold text-[var(--color-text-muted)] truncate">
+                        {nextIncompleteTest.subject?.name}
+                        {nextIncompleteTest.topic?.name ? ` › ${nextIncompleteTest.topic.name}` : ''}
+                      </span>
+                    </div>
+                    <h3 className="m-0 mt-1 text-sm sm:text-base font-black text-[var(--color-text)] truncate">
+                      {nextIncompleteTest.test?.name}
+                    </h3>
+                    <p className="m-0 text-[11px] font-bold text-[var(--color-text-muted)]">
+                      {nextIncompleteTest.test?.questionCount || 20} Soru · Kitapta kalan{' '}
+                      {Math.max(0, (totals.overallTotal || 0) - (totals.overallCompleted || 0))} test
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleOpenManualTest(
+                        nextIncompleteTest.test,
+                        nextIncompleteTest.subject?.name,
+                        nextIncompleteTest.topic?.name
+                      )
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] text-xs font-extrabold cursor-pointer hover:border-indigo-400"
+                  >
+                    <ClipboardList size={13} /> Optik Gir
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleStartInStudyRoom(
+                        nextIncompleteTest.test,
+                        nextIncompleteTest.subject?.name,
+                        nextIncompleteTest.topic?.name
+                      )
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-amber-500 text-white text-xs font-extrabold cursor-pointer shadow-xs hover:brightness-105"
+                  >
+                    <Play size={12} fill="currentColor" /> Çalışma Odası
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/book-quiz/${nextIncompleteTest.test.id}?studentId=${studentId}`)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-extrabold cursor-pointer shadow-sm hover:brightness-105"
+                  >
+                    <PlayCircle size={14} /> Hemen Çöz
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* 2-Tab Bar */}
+            <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 shadow-sm">
+              <button
+                type="button"
+                onClick={() => setActiveBookTab('tests')}
+                className={`inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer transition-all ${
+                  activeBookTab === 'tests'
+                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
+                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                }`}
+              >
+                <BookOpen size={15} /> Testler &amp; Üniteler
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveBookTab('analytics')}
+                className={`inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer transition-all ${
+                  activeBookTab === 'analytics'
+                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
+                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                }`}
+              >
+                <BarChart2 size={15} /> Analiz &amp; Hata Teşhisi
+              </button>
+            </div>
+
+            {/* Tab Views */}
+            {activeBookTab === 'tests' ? (
+              isFocusMode ? (
+                <BookFocusQueueView
+                  focusTestFilter={focusTestFilter}
+                  setFocusTestFilter={setFocusTestFilter}
+                  pendingFocusCount={pendingFocusCount}
+                  completedFocusCount={completedFocusCount}
+                  allFocusedCount={allFocusedTests.length}
+                  filteredFocusedTests={filteredFocusedTests}
+                  nextIncompleteTest={nextIncompleteTest}
+                  studentId={studentId}
+                  onStartQuiz={(testId) => navigate(`/book-quiz/${testId}?studentId=${studentId}`)}
+                  onStartStudyRoom={handleStartInStudyRoom}
+                  onOpenManualTest={handleOpenManualTest}
+                  onReviewTest={handleReviewTest}
+                />
+              ) : (
+                <BookTestsAccordionView
+                  filteredSubjectProgress={filteredSubjectProgress}
+                  testSearchQuery={testSearchQuery}
+                  setTestSearchQuery={setTestSearchQuery}
+                  testStatusFilter={testStatusFilter}
+                  setTestStatusFilter={setTestStatusFilter}
+                  openSubjects={openSubjects}
+                  openTopics={openTopics}
+                  onToggleSubject={toggleSubject}
+                  onToggleTopic={toggleTopic}
+                  onExpandAll={expandAllSubjects}
+                  onCollapseAll={collapseAllSubjects}
+                  onJumpToTopic={handleJumpToTopic}
+                  mistakesByTestMap={mistakesByTestMap}
+                  onOpenMistakeModal={setMistakeModalTest}
+                  isTeacherViewing={isTeacherViewing}
+                  onStartStudyRoom={handleStartInStudyRoom}
+                  onStartQuiz={(testId) => navigate(`/book-quiz/${testId}?studentId=${studentId}`)}
+                  onOpenManualTest={handleOpenManualTest}
+                  onReviewTest={handleReviewTest}
+                  onOpenEditTest={handleOpenEditTest}
+                  onResetTestResult={handleResetTestResult}
+                />
+              )
+            ) : (
+              <BookAnalyticsTabView
+                subjectProgress={subjectProgress}
+                subjectChartData={subjectChartData}
+                selectedChartSubject={selectedChartSubject}
+                setSelectedChartSubject={setSelectedChartSubject}
+                selectedChartTopic={selectedChartTopic}
+                setSelectedChartTopic={setSelectedChartTopic}
+                currentChartSubjectObj={currentChartSubjectObj}
+                currentChartTopicObj={currentChartTopicObj}
+                bookChartMetric={bookChartMetric}
+                setBookChartMetric={setBookChartMetric}
+                bookMistakeStats={bookMistakeStats}
+                onOpenMistakeModal={setMistakeModalTest}
+              />
+            )}
           </div>
-        )}
-
-        {/* Tab Views */}
-        {activeBookTab === 'tests' ? (
-          isFocusMode ? (
-            <BookFocusQueueView
-              focusTestFilter={focusTestFilter}
-              setFocusTestFilter={setFocusTestFilter}
-              pendingFocusCount={pendingFocusCount}
-              completedFocusCount={completedFocusCount}
-              allFocusedCount={allFocusedTests.length}
-              filteredFocusedTests={filteredFocusedTests}
-              nextIncompleteTest={nextIncompleteTest}
-              studentId={studentId}
-              onStartQuiz={(testId) => navigate(`/book-quiz/${testId}?studentId=${studentId}`)}
-              onStartStudyRoom={handleStartInStudyRoom}
-              onOpenManualTest={handleOpenManualTest}
-              onReviewTest={handleReviewTest}
-            />
-          ) : (
-            <BookTestsAccordionView
-              filteredSubjectProgress={filteredSubjectProgress}
-              testSearchQuery={testSearchQuery}
-              setTestSearchQuery={setTestSearchQuery}
-              testStatusFilter={testStatusFilter}
-              setTestStatusFilter={setTestStatusFilter}
-              openSubjects={openSubjects}
-              openTopics={openTopics}
-              onToggleSubject={toggleSubject}
-              onToggleTopic={toggleTopic}
-              onExpandAll={expandAllSubjects}
-              onCollapseAll={collapseAllSubjects}
-              isTeacherViewing={isTeacherViewing}
-              onStartStudyRoom={handleStartInStudyRoom}
-              onStartQuiz={(testId) => navigate(`/book-quiz/${testId}?studentId=${studentId}`)}
-              onOpenManualTest={handleOpenManualTest}
-              onReviewTest={handleReviewTest}
-              onOpenEditTest={handleOpenEditTest}
-              onResetTestResult={handleResetTestResult}
-            />
-          )
-        ) : (
-          <BookAnalyticsTabView
-            subjectProgress={subjectProgress}
-            subjectChartData={subjectChartData}
-            selectedChartSubject={selectedChartSubject}
-            setSelectedChartSubject={setSelectedChartSubject}
-            selectedChartTopic={selectedChartTopic}
-            setSelectedChartTopic={setSelectedChartTopic}
-            currentChartSubjectObj={currentChartSubjectObj}
-            currentChartTopicObj={currentChartTopicObj}
-            bookChartMetric={bookChartMetric}
-            setBookChartMetric={setBookChartMetric}
-            bookMistakeStats={bookMistakeStats}
-            onOpenMistakeModal={setMistakeModalTest}
-          />
-        )}
+        </div>
       </div>
 
       <BulkSettingsModal

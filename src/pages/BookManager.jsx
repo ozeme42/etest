@@ -26,7 +26,10 @@ import {
   LayoutGrid,
   List,
   BookOpen,
-  AlertTriangle
+  AlertTriangle,
+  Eye,
+  GraduationCap,
+  ChevronRight
 } from 'lucide-react';
 import './BookManager.css';
 import { isStandardOrMixedBook } from '../utils/testResolver';
@@ -59,6 +62,17 @@ const BOOK_TYPE_META = {
     iconBg: 'from-cyan-500 to-teal-600'
   }
 };
+
+function detectBookLevel(book) {
+  if (book?.grade) return `${book.grade}. Sınıf`;
+  const title = String(book?.title || '');
+  const gradeMatch = title.match(/\b([5-9]|1[0-2])\.\s*sınıf/i);
+  if (gradeMatch) return `${gradeMatch[1]}. Sınıf`;
+  if (/\bLGS\b/i.test(title)) return 'LGS';
+  if (/\bTYT\b/i.test(title)) return 'TYT';
+  if (/\bAYT\b/i.test(title)) return 'AYT';
+  return 'Diğer';
+}
 
 function detectPdfPlatform(url = '') {
   const lower = String(url).toLowerCase();
@@ -240,9 +254,11 @@ export default function BookManager() {
   const { submissions } = useEvaluation();
 
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'standard' | 'open_ended' | 'mixed' | 'ebook'
+  const [gradeFilter, setGradeFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('default'); // 'default' | 'tests_desc' | 'solved_desc' | 'alpha'
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
+  const [previewBook, setPreviewBook] = useState(null);
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingBook, setEditingBook] = useState(null);
@@ -360,6 +376,7 @@ export default function BookManager() {
 
       return {
         ...book,
+        detectedLevel: detectBookLevel(book),
         subjectCount,
         topicCount,
         testCount,
@@ -389,6 +406,17 @@ export default function BookManager() {
     return counts;
   }, [enrichedBooks]);
 
+  const levelOptions = useMemo(() => {
+    const counts = {};
+    enrichedBooks.forEach((b) => {
+      const lvl = b.detectedLevel || 'Diğer';
+      counts[lvl] = (counts[lvl] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .sort(([a], [b]) => a.localeCompare(b, 'tr', { numeric: true }))
+      .map(([label, count]) => ({ label, count }));
+  }, [enrichedBooks]);
+
   const visibleBooks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = enrichedBooks.filter((b) => {
@@ -396,6 +424,7 @@ export default function BookManager() {
       if (activeTab === 'open_ended' && b.bookType !== 'open_ended') return false;
       if (activeTab === 'mixed' && b.bookType !== 'mixed') return false;
       if (activeTab === 'ebook' && !(b.pdfUrl && String(b.pdfUrl).trim())) return false;
+      if (gradeFilter !== 'all' && b.detectedLevel !== gradeFilter) return false;
 
       if (q) {
         const matchTitle = String(b.title || '').toLowerCase().includes(q);
@@ -415,7 +444,7 @@ export default function BookManager() {
       return [...list].sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'tr'));
     }
     return list;
-  }, [enrichedBooks, activeTab, searchQuery, sortBy]);
+  }, [enrichedBooks, activeTab, gradeFilter, searchQuery, sortBy]);
 
   const jsonPreview = useMemo(() => inspectJsonDraft(jsonInput), [jsonInput]);
 
@@ -928,11 +957,43 @@ export default function BookManager() {
             ]}
           />
 
-          <div className="flex items-center justify-between px-1">
-            <p className="m-0 text-xs font-bold text-[var(--color-text-muted)]">
-              <span className="font-black text-[var(--color-text)]">{visibleBooks.length}</span> kitap listeleniyor
-              {searchQuery && ` ("${searchQuery}" araması)`}
-            </p>
+          {/* Quick Grade / Level Pills + Count & View Mode Row */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="m-0 text-xs font-bold text-[var(--color-text-muted)]">
+                <span className="font-black text-[var(--color-text)]">{visibleBooks.length}</span> kitap
+                {searchQuery && ` ("${searchQuery}")`}
+              </p>
+              {levelOptions.length > 1 && (
+                <div className="flex flex-wrap items-center gap-1 border-l border-[var(--color-border)] pl-2">
+                  <button
+                    type="button"
+                    onClick={() => setGradeFilter('all')}
+                    className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold transition ${
+                      gradeFilter === 'all'
+                        ? 'border-indigo-500 bg-indigo-500/15 text-indigo-500'
+                        : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                    }`}
+                  >
+                    Tüm Seviyeler
+                  </button>
+                  {levelOptions.map((opt) => (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => setGradeFilter((prev) => (prev === opt.label ? 'all' : opt.label))}
+                      className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold transition ${
+                        gradeFilter === opt.label
+                          ? 'border-indigo-500 bg-indigo-500/15 text-indigo-500'
+                          : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                      }`}
+                    >
+                      {opt.label} ({opt.count})
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-xs">
               <button
                 type="button"
@@ -963,18 +1024,19 @@ export default function BookManager() {
         {/* ── MAIN BOOK COLLECTION ── */}
         {visibleBooks.length === 0 ? (
           <EmptyState
-            icon={searchQuery || activeTab !== 'all' ? '🔍' : '📚'}
-            title={searchQuery || activeTab !== 'all' ? 'Eşleşen Kitap Bulunamadı' : 'Henüz Kitap Eklenmemiş'}
+            icon={searchQuery || activeTab !== 'all' || gradeFilter !== 'all' ? '🔍' : '📚'}
+            title={searchQuery || activeTab !== 'all' || gradeFilter !== 'all' ? 'Eşleşen Kitap Bulunamadı' : 'Henüz Kitap Eklenmemiş'}
             description={
-              searchQuery || activeTab !== 'all'
+              searchQuery || activeTab !== 'all' || gradeFilter !== 'all'
                 ? 'Arama veya filtre kriterlerini temizleyip yeniden deneyin.'
                 : 'Takip edilecek fiziksel soru bankalarını, e-kitap linklerini ve toplu cevap anahtarlarını buradan ekleyin.'
             }
-            actionLabel={searchQuery || activeTab !== 'all' ? 'Filtreleri Temizle' : 'İlk Kitabı Ekle'}
+            actionLabel={searchQuery || activeTab !== 'all' || gradeFilter !== 'all' ? 'Filtreleri Temizle' : 'İlk Kitabı Ekle'}
             onAction={() => {
-              if (searchQuery || activeTab !== 'all') {
+              if (searchQuery || activeTab !== 'all' || gradeFilter !== 'all') {
                 setSearchQuery('');
                 setActiveTab('all');
+                setGradeFilter('all');
               } else {
                 openDialog(null);
               }
@@ -1142,13 +1204,29 @@ export default function BookManager() {
                     )}
 
                     {/* Action Dock */}
-                    <div className="mt-auto pt-4 flex items-center gap-2">
+                    <div className="mt-auto pt-4 flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => navigate(`/books/${book.id}`)}
-                        className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-xs sm:text-sm font-black text-white shadow-md shadow-indigo-500/20 transition hover:brightness-110 active:scale-95"
+                        className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2.5 text-xs sm:text-sm font-black text-white shadow-md shadow-indigo-500/20 transition hover:brightness-110 active:scale-95"
                       >
-                        İçeriği &amp; Ödevleri Yönet <ArrowRight size={15} />
+                        İçerik Yönet <ArrowRight size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewBook(book)}
+                        title="İçindekileri Hızlı Önizle"
+                        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text)] transition hover:border-indigo-400 hover:text-indigo-500 active:scale-95"
+                      >
+                        <Eye size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/student/books/${book.id}?fromTeacher=true`)}
+                        title="Öğrenci Görünümü & Çözüm Ekranı"
+                        className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-500 transition hover:bg-emerald-500/20 active:scale-95"
+                      >
+                        <GraduationCap size={16} />
                       </button>
                       <button
                         type="button"
@@ -1159,7 +1237,7 @@ export default function BookManager() {
                         title="JSON İle Toplu İçerik Ekle"
                         className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text)] transition hover:border-indigo-400 hover:text-indigo-500 active:scale-95"
                       >
-                        <FileJson size={17} />
+                        <FileJson size={16} />
                       </button>
                     </div>
                   </div>
@@ -1224,6 +1302,22 @@ export default function BookManager() {
                             className="cursor-pointer rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-black text-white transition hover:bg-indigo-500"
                           >
                             Yönet →
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPreviewBook(book)}
+                            title="İçindekileri Hızlı Önizle"
+                            className="cursor-pointer rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 text-[var(--color-text-muted)] hover:text-indigo-500"
+                          >
+                            <Eye size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/student/books/${book.id}?fromTeacher=true`)}
+                            title="Öğrenci Görünümü"
+                            className="cursor-pointer rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-1.5 text-emerald-500 hover:bg-emerald-500/20"
+                          >
+                            <GraduationCap size={15} />
                           </button>
                           <button
                             type="button"
@@ -1548,6 +1642,96 @@ export default function BookManager() {
               />
             </div>
           </div>
+        </Modal>
+
+        {/* ── QUICK OUTLINE PREVIEW MODAL ── */}
+        <Modal
+          isOpen={Boolean(previewBook)}
+          onClose={() => setPreviewBook(null)}
+          title={previewBook?.title || 'Kitap Önizleme'}
+          subtitle={`${previewBook?.publisher || 'Yayınevi'} • ${previewBook?.subjectCount || 0} Ders • ${previewBook?.topicCount || 0} Konu • ${previewBook?.testCount || 0} Test`}
+          icon={Eye}
+          iconGradient="from-sky-500 to-indigo-600"
+          maxWidth="max-w-2xl"
+          footer={previewBook && (
+            <div className="flex flex-wrap items-center justify-end gap-2 w-full">
+              <button
+                type="button"
+                onClick={() => setPreviewBook(null)}
+                className="cursor-pointer rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-xs font-bold text-[var(--color-text)]"
+              >
+                Kapat
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const targetId = previewBook.id;
+                  setPreviewBook(null);
+                  navigate(`/student/books/${targetId}?fromTeacher=true`);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-4 py-2 text-xs font-black text-emerald-600 dark:text-emerald-300"
+              >
+                <GraduationCap size={14} /> Öğrenci Görünümü
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const targetId = previewBook.id;
+                  setPreviewBook(null);
+                  navigate(`/books/${targetId}`);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-xs font-black text-white shadow-sm"
+              >
+                İçerik Stüdyosunda Aç <ArrowRight size={14} />
+              </button>
+            </div>
+          )}
+        >
+          {previewBook && (
+            <div className="flex flex-col gap-3">
+              {(previewBook.subjects || []).filter((s) => s && s.id !== '__book_meta__').length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[var(--color-border)] p-6 text-center text-xs font-semibold text-[var(--color-text-muted)]">
+                  Bu kitaba henüz ders/konu yapısı eklenmemiş.
+                </div>
+              ) : (
+                (previewBook.subjects || [])
+                  .filter((s) => s && s.id !== '__book_meta__')
+                  .map((subj) => {
+                    const topics = Array.isArray(subj.topics) ? subj.topics : [];
+                    const directCount = Array.isArray(subj.tests) ? subj.tests.length : 0;
+                    return (
+                      <div
+                        key={subj.id}
+                        className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-hover)]/60 p-3.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-black text-[var(--color-text)]">{subj.name}</span>
+                          <span className="rounded-full bg-indigo-500/12 px-2.5 py-0.5 text-[11px] font-extrabold text-indigo-500">
+                            {topics.length > 0 ? `${topics.length} Konu` : `${directCount} Direkt Test`}
+                          </span>
+                        </div>
+                        {topics.length > 0 && (
+                          <div className="mt-2.5 flex flex-wrap gap-1.5">
+                            {topics.map((tp) => (
+                              <span
+                                key={tp.id}
+                                className="inline-flex items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--color-text)]"
+                              >
+                                <ChevronRight size={11} className="text-indigo-500" />
+                                {tp.name}
+                                {Array.isArray(tp.tests) && tp.tests.length > 0 && (
+                                  <span className="text-[10px] text-[var(--color-text-muted)]">({tp.tests.length})</span>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+              )}
+            </div>
+          )}
         </Modal>
 
         {/* ── DELETE CONFIRMATION MODAL ── */}
