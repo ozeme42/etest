@@ -21,6 +21,7 @@ const StudentResultsPage = lazy(() => import('./StudentResultsPage'));
 import AdminAiSettingsTab from '../components/admin/AdminAiSettingsTab';
 import SmartPullToRefresh from '../components/common/SmartPullToRefresh';
 import { PageHeader, PageShell, StatCard } from '../components/v2';
+import Modal from '../components/ui/Modal';
 import { Award } from 'lucide-react';
 import './AdminDashboard.css';
 
@@ -343,18 +344,7 @@ export default function AdminDashboard() {
         </div>
 
         {/* HIGH-TECH GLASS TAB NAVIGATION BAR */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem',
-          background: 'var(--color-surface)',
-          padding: '0.45rem',
-          borderRadius: '1.25rem',
-          border: '1.5px solid var(--color-border)',
-          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.02)',
-          overflowX: 'auto',
-          scrollbarWidth: 'none'
-        }}>
+        <div className="flex items-center gap-1.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-sm overflow-x-auto scrollbar-none">
           {[
             { id: 'curriculum', label: 'Müfredat Hiyerarşisi', icon: FolderTree, count: `${totalGrades} Sınıf` },
             { id: 'users', label: 'Kullanıcılar & Onaylar', icon: Users, count: `${users.length}`, alert: pendingTeachers.length },
@@ -370,47 +360,25 @@ export default function AdminDashboard() {
             return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setActiveTab(tab.id)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.55rem',
-                  padding: '0.65rem 1.15rem',
-                  borderRadius: '0.9rem',
-                  border: active ? '1.5px solid rgba(99, 102, 241, 0.4)' : '1.5px solid transparent',
-                  background: active ? 'rgba(99, 102, 241, 0.15)' : 'transparent',
-                  color: active ? 'var(--color-primary)' : 'var(--color-text-muted)',
-                  fontWeight: 800,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                  boxShadow: active ? '0 2px 8px rgba(99,102,241,0.15)' : 'none',
-                  transition: 'all 0.15s'
-                }}
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition ${
+                  active
+                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/20'
+                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]'
+                }`}
               >
-                <Icon size={16} color={active ? 'var(--color-primary)' : 'var(--color-text-muted)'} />
+                <Icon size={15} />
                 <span>{tab.label}</span>
                 {tab.count && (
-                  <span style={{
-                    fontSize: '0.68rem',
-                    fontWeight: 900,
-                    padding: '0.15rem 0.5rem',
-                    borderRadius: 99,
-                    background: active ? 'rgba(99, 102, 241, 0.25)' : 'var(--color-surface-hover)',
-                    color: active ? 'var(--color-primary)' : 'var(--color-text-secondary)'
-                  }}>
+                  <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${
+                    active ? 'bg-white/20 text-white' : 'bg-[var(--color-surface-hover)] text-[var(--color-text-secondary)]'
+                  }`}>
                     {tab.count}
                   </span>
                 )}
                 {Boolean(tab.alert) && (
-                  <span style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: '50%',
-                    background: '#f59e0b',
-                    boxShadow: '0 0 8px #f59e0b'
-                  }} />
+                  <span className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b]" />
                 )}
               </button>
             );
@@ -465,73 +433,46 @@ export default function AdminDashboard() {
 
 
         
-        {/* ══════════ RESTORE RESULT MODAL ══════════ */}
-        {/* PASTE JSON MODAL */}
-      {showPasteModal && (
-        <div id="paste-json-modal" style={{
-          position: 'fixed',
-          top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0, 0, 0, 0.75)',
-          backdropFilter: 'blur(8px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 10000,
-          padding: '1rem'
-        }}>
-          <div style={{
-            background: 'var(--color-surface)',
-            border: '2px solid #0ea5e9',
-            borderRadius: '1.5rem',
-            width: '100%',
-            maxWidth: '650px',
-            padding: '2rem',
-            boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1.25rem'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div style={{ width: 44, height: 44, borderRadius: '1rem', background: 'rgba(14, 165, 233, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <ClipboardCheck size={24} color="#0ea5e9" />
-                </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 900, color: 'var(--color-text)' }}>
-                    JSON Metnini Yapıştırarak Geri Yükle
-                  </h3>
-                  <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
-                    Supabase'den veya başka bir kaynaktan kopyaladığınız JSON metnini buraya yapıştırın.
-                  </p>
-                </div>
-              </div>
+        {/* ══════════ PASTE JSON & RESTORE / MIGRATION MODALS ══════════ */}
+        <Modal
+          isOpen={showPasteModal}
+          onClose={() => setShowPasteModal(false)}
+          title="JSON Metnini Yapıştırarak Geri Yükle"
+          subtitle="Supabase'den veya başka bir kaynaktan kopyaladığınız JSON metnini buraya yapıştırın."
+          icon={ClipboardCheck}
+          iconGradient="from-sky-500 to-blue-600"
+          maxWidth="max-w-2xl"
+          footer={(
+            <>
               <button
+                type="button"
                 onClick={() => setShowPasteModal(false)}
-                style={{ background: 'none', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer', padding: 4 }}
+                className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] text-xs sm:text-sm font-bold cursor-pointer hover:brightness-95"
               >
-                <X size={20} />
+                İptal
               </button>
-            </div>
-
+              <button
+                type="button"
+                onClick={handleRestoreFromPastedText}
+                disabled={isPastingRestore || !pastedJsonText.trim()}
+                className="px-5 py-2 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-600 text-white text-xs sm:text-sm font-black shadow-md shadow-sky-500/25 cursor-pointer hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isPastingRestore ? 'Yükleniyor...' : '📥 Verileri Yükle & Uygula'}
+              </button>
+            </>
+          )}
+        >
+          <div className="flex flex-col gap-4">
             {restoreError && (
-              <div style={{ padding: '0.85rem', borderRadius: '0.75rem', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#ef4444', fontSize: '0.85rem', fontWeight: 700 }}>
+              <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-500 text-xs sm:text-sm font-bold">
                 ⚠️ {restoreError}
               </div>
             )}
 
-            {/* 💡 Supabase SQL Generator Helper */}
-            <div style={{
-              background: 'rgba(14, 165, 233, 0.07)',
-              border: '1px solid rgba(14, 165, 233, 0.28)',
-              borderRadius: '1rem',
-              padding: '0.85rem 1rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.6rem'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0284c7', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  ⚡ Supabase'den Tüm Verileri Tek Tıkla Çekme SQL Kodu:
+            <div className="rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3.5 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <span className="text-xs font-extrabold text-sky-600 dark:text-sky-400">
+                  ⚡ Supabase&apos;den Tüm Verileri Tek Tıkla Çekme SQL Kodu:
                 </span>
                 <button
                   type="button"
@@ -540,289 +481,139 @@ export default function AdminDashboard() {
                     setSqlCopied(true);
                     setTimeout(() => setSqlCopied(false), 2500);
                   }}
-                  style={{
-                    background: sqlCopied ? '#059669' : 'linear-gradient(135deg, #0284c7, #0ea5e9)',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: '0.55rem',
-                    padding: '0.35rem 0.75rem',
-                    fontSize: '0.74rem',
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    boxShadow: '0 2px 6px rgba(2, 132, 199, 0.25)',
-                    transition: 'all 0.15s ease'
-                  }}
+                  className={`px-3 py-1.5 rounded-lg text-white text-xs font-extrabold cursor-pointer transition ${
+                    sqlCopied ? 'bg-emerald-600' : 'bg-gradient-to-r from-sky-600 to-cyan-500'
+                  }`}
                 >
                   {sqlCopied ? '✅ SQL Kopyalandı!' : '📋 SQL Kodunu Kopyala'}
                 </button>
               </div>
 
-              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', lineHeight: 1.45 }}>
-                <strong>Adımlar:</strong> Supabase ➔ <strong>SQL Editor</strong>'e girin, bu kodu yapıştırıp <strong>Run</strong> deyin. Çıkan sonuç hücresine tıklayıp kopyalayın ve aşağıdaki kutucuğa yapıştırıp <strong>Geri Yükle</strong>'ye basın.
-              </div>
+              <p className="m-0 text-xs text-[var(--color-text-muted)] leading-relaxed">
+                <strong>Adımlar:</strong> Supabase ➔ <strong>SQL Editor</strong>&apos;e girin, bu kodu yapıştırıp <strong>Run</strong> deyin. Çıkan sonuç hücresine tıklayıp kopyalayın ve aşağıdaki kutucuğa yapıştırıp <strong>Verileri Yükle</strong>&apos;ye basın.
+              </p>
 
-              <pre style={{
-                margin: 0,
-                padding: '0.65rem 0.85rem',
-                borderRadius: '0.6rem',
-                background: 'rgba(0, 0, 0, 0.55)',
-                color: '#7dd3fc',
-                fontFamily: 'monospace',
-                fontSize: '0.68rem',
-                maxHeight: '110px',
-                overflowY: 'auto',
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-                border: '1px solid rgba(255, 255, 255, 0.08)'
-              }}>
+              <pre className="m-0 p-3 rounded-xl bg-slate-950/90 text-sky-300 font-mono text-[11px] max-h-28 overflow-y-auto whitespace-pre-wrap break-words border border-white/10">
                 {SUPABASE_FULL_BACKUP_SQL}
               </pre>
             </div>
 
             <textarea
-              placeholder='Kopyaladığınız JSON metnini buraya yapıştırın (Ctrl + V)...'
+              placeholder="Kopyaladığınız JSON metnini buraya yapıştırın (Ctrl + V)..."
               value={pastedJsonText}
               onChange={(e) => setPastedJsonText(e.target.value)}
-              rows={10}
-              style={{
-                width: '100%',
-                padding: '1rem',
-                borderRadius: '0.85rem',
-                border: '1.5px solid var(--color-border)',
-                background: 'var(--color-bg)',
-                color: 'var(--color-text)',
-                fontFamily: 'monospace',
-                fontSize: '0.82rem',
-                resize: 'vertical',
-                boxSizing: 'border-box',
-                outline: 'none'
-              }}
+              rows={9}
+              className="w-full p-3.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] font-mono text-xs resize-y outline-none focus:border-sky-500"
             />
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-              <button
-                onClick={() => setShowPasteModal(false)}
-                style={{
-                  padding: '0.65rem 1.25rem',
-                  borderRadius: '0.75rem',
-                  background: 'var(--color-surface-hover)',
-                  border: '1px solid var(--color-border)',
-                  color: 'var(--color-text)',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
-                }}
-              >
-                İptal
-              </button>
-              <button
-                onClick={handleRestoreFromPastedText}
-                disabled={isPastingRestore || !pastedJsonText.trim()}
-                style={{
-                  padding: '0.65rem 1.5rem',
-                  borderRadius: '0.75rem',
-                  background: 'linear-gradient(135deg, #0284c7, #0369a1)',
-                  color: '#fff',
-                  border: 'none',
-                  fontWeight: 900,
-                  fontSize: '0.88rem',
-                  cursor: (isPastingRestore || !pastedJsonText.trim()) ? 'not-allowed' : 'pointer',
-                  boxShadow: '0 4px 14px rgba(2, 132, 199, 0.35)'
-                }}
-              >
-                {isPastingRestore ? 'Yükleniyor...' : '📥 Verileri Yükle & Uygula'}
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        </Modal>
 
-      {restoreModalInfo && (
-          <div style={{
-            position: 'fixed', inset: 0, zIndex: 9999,
-            background: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(4px)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem'
-          }}>
-            <div style={{
-              background: 'var(--color-surface, #ffffff)',
-              border: '1.5px solid var(--color-border, #e2e8f0)',
-              borderRadius: '1.5rem', width: '100%', maxWidth: '520px',
-              padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1.25rem',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div style={{
-                  width: 44, height: 44, borderRadius: '1rem',
-                  background: 'rgba(16, 185, 129, 0.15)', color: '#10b981',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
-                }}>
-                  <CheckCheck size={26} />
-                </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 900, color: 'var(--color-text)' }}>
-                    Yedek Başarıyla Geri Yüklendi!
-                  </h3>
-                  <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
-                    Dosya: <strong>{restoreModalInfo.fileName}</strong>
-                  </p>
-                </div>
+        <Modal
+          isOpen={Boolean(restoreModalInfo)}
+          onClose={() => setRestoreModalInfo(null)}
+          title="Yedek Başarıyla Geri Yüklendi!"
+          subtitle={restoreModalInfo ? `Dosya: ${restoreModalInfo.fileName}` : ''}
+          icon={CheckCheck}
+          iconGradient="from-emerald-500 to-teal-600"
+          maxWidth="max-w-lg"
+          footer={(
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs sm:text-sm font-black shadow-md shadow-emerald-500/25 cursor-pointer hover:brightness-105"
+            >
+              🔄 Sayfayı Yenile &amp; Verileri Gör
+            </button>
+          )}
+        >
+          {restoreModalInfo && (
+            <div className="grid grid-cols-2 gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] p-3.5">
+              <div className="p-3 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
+                <span className="text-[11px] text-[var(--color-text-muted)] block">Sınav &amp; Testler</span>
+                <strong className="text-lg text-emerald-500">{restoreModalInfo.stats.submissionCount} Adet</strong>
               </div>
-
-              <div style={{
-                background: 'var(--color-surface-hover, #f8fafc)',
-                border: '1px solid var(--color-border, #e2e8f0)',
-                borderRadius: '1rem', padding: '1rem',
-                display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem'
-              }}>
-                <div style={{ padding: '0.5rem', background: 'var(--color-surface)', borderRadius: '0.6rem', border: '1px solid var(--color-border)' }}>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', display: 'block' }}>Sınav & Testler</span>
-                  <strong style={{ fontSize: '1.1rem', color: '#10b981' }}>{restoreModalInfo.stats.submissionCount} Adet</strong>
-                </div>
-                <div style={{ padding: '0.5rem', background: 'var(--color-surface)', borderRadius: '0.6rem', border: '1px solid var(--color-border)' }}>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', display: 'block' }}>Kullanıcı Hesapları</span>
-                  <strong style={{ fontSize: '1.1rem', color: '#3b82f6' }}>{restoreModalInfo.stats.userCount} Kişi</strong>
-                </div>
-                <div style={{ padding: '0.5rem', background: 'var(--color-surface)', borderRadius: '0.6rem', border: '1px solid var(--color-border)' }}>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', display: 'block' }}>Soru Bankası</span>
-                  <strong style={{ fontSize: '1.1rem', color: '#8b5cf6' }}>{restoreModalInfo.stats.questionCount} Soru</strong>
-                </div>
-                <div style={{ padding: '0.5rem', background: 'var(--color-surface)', borderRadius: '0.6rem', border: '1px solid var(--color-border)' }}>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', display: 'block' }}>Ödevler & Kitaplar</span>
-                  <strong style={{ fontSize: '1.1rem', color: '#f59e0b' }}>{restoreModalInfo.stats.homeworkCount + restoreModalInfo.stats.bookCount} Adet</strong>
-                </div>
+              <div className="p-3 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
+                <span className="text-[11px] text-[var(--color-text-muted)] block">Kullanıcı Hesapları</span>
+                <strong className="text-lg text-sky-500">{restoreModalInfo.stats.userCount} Kişi</strong>
               </div>
+              <div className="p-3 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
+                <span className="text-[11px] text-[var(--color-text-muted)] block">Soru Bankası</span>
+                <strong className="text-lg text-violet-500">{restoreModalInfo.stats.questionCount} Soru</strong>
+              </div>
+              <div className="p-3 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
+                <span className="text-[11px] text-[var(--color-text-muted)] block">Ödevler &amp; Kitaplar</span>
+                <strong className="text-lg text-amber-500">{restoreModalInfo.stats.homeworkCount + restoreModalInfo.stats.bookCount} Adet</strong>
+              </div>
+            </div>
+          )}
+        </Modal>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+        <Modal
+          isOpen={Boolean(restoreError && !showPasteModal)}
+          onClose={() => setRestoreError(null)}
+          title="Geri Yükleme Hatası"
+          icon={AlertCircle}
+          iconGradient="from-rose-500 to-red-600"
+          maxWidth="max-w-md"
+          footer={(
+            <button
+              type="button"
+              onClick={() => setRestoreError(null)}
+              className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs sm:text-sm font-extrabold cursor-pointer hover:bg-rose-500"
+            >
+              Kapat
+            </button>
+          )}
+        >
+          <p className="m-0 text-sm text-[var(--color-text)] leading-relaxed">{restoreError}</p>
+        </Modal>
+
+        <Modal
+          isOpen={showMigrationModal}
+          onClose={() => { if (!isMigrating) setShowMigrationModal(false); }}
+          closeOnEsc={!isMigrating}
+          closeOnBackdrop={!isMigrating}
+          title={migrationStatus === 'success' ? 'Aktarım Başarıyla Tamamlandı!' : 'Yeni Supabase’e Veri Aktarımı'}
+          subtitle="Tarayıcınızdaki yerel veriler yeni veritabanına eşitleniyor"
+          icon={migrationStatus === 'success' ? CheckCircle : UploadCloud}
+          iconGradient={migrationStatus === 'success' ? 'from-emerald-500 to-teal-600' : 'from-indigo-500 to-violet-600'}
+          maxWidth="max-w-xl"
+          footer={(
+            <>
+              {migrationStatus === 'error' && (
                 <button
-                  onClick={() => window.location.reload()}
-                  style={{
-                    padding: '0.65rem 1.35rem', borderRadius: '0.75rem',
-                    background: 'linear-gradient(135deg, #10b981, #059669)', color: '#fff',
-                    border: 'none', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer',
-                    boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)'
-                  }}
+                  type="button"
+                  onClick={handleStartMigration}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 text-white text-xs sm:text-sm font-black cursor-pointer"
                 >
-                  🔄 Sayfayı Yenile & Verileri Gör
+                  Tekrar Dene
                 </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {restoreError && (
-          <div style={{
-            position: 'fixed', inset: 0, zIndex: 9999,
-            background: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(4px)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem'
-          }}>
-            <div style={{
-              background: 'var(--color-surface, #ffffff)',
-              border: '1.5px solid #ef4444', borderRadius: '1.5rem',
-              width: '100%', maxWidth: '450px', padding: '1.5rem',
-              display: 'flex', flexDirection: 'column', gap: '1rem'
-            }}>
-              <h3 style={{ margin: 0, color: '#ef4444', fontWeight: 900 }}>Geri Yükleme Hatası</h3>
-              <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--color-text)' }}>{restoreError}</p>
-              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                <button onClick={() => setRestoreError(null)} style={{ padding: '0.5rem 1rem', borderRadius: '0.5rem', background: '#ef4444', color: '#fff', border: 'none', fontWeight: 800, cursor: 'pointer' }}>
+              )}
+              {!isMigrating && (
+                <button
+                  type="button"
+                  onClick={() => setShowMigrationModal(false)}
+                  className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] text-xs sm:text-sm font-extrabold cursor-pointer"
+                >
                   Kapat
                 </button>
+              )}
+            </>
+          )}
+        >
+          <div className="bg-slate-950 rounded-2xl p-4 max-h-64 overflow-y-auto font-mono text-xs text-slate-100 flex flex-col gap-1.5 border border-white/10">
+            {migrationLogs.map((l, i) => (
+              <div key={i} className={l.includes('❌') ? 'text-rose-400' : l.includes('✅') ? 'text-emerald-400' : l.includes('⚠️') ? 'text-amber-400' : 'text-slate-400'}>
+                {l}
               </div>
-            </div>
+            ))}
+            {isMigrating && (
+              <div className="text-indigo-400 flex items-center gap-1.5">
+                <RefreshCw size={13} className="animate-spin" /> İşleniyor, lütfen bekleyin...
+              </div>
+            )}
           </div>
-        )}
-
-        {/* ══════════ MIGRATION PROGRESS MODAL ══════════ */}
-        {showMigrationModal && (
-          <div style={{
-            position: 'fixed', inset: 0, zIndex: 9999,
-            background: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(4px)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem'
-          }}>
-            <div style={{
-              background: 'var(--color-surface, #ffffff)',
-              border: '1.5px solid var(--color-border, #e2e8f0)',
-              borderRadius: '1.5rem', width: '100%', maxWidth: '600px',
-              padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                  <div style={{
-                    width: 38, height: 38, borderRadius: '0.75rem',
-                    background: migrationStatus === 'success' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(99, 102, 241, 0.15)',
-                    color: migrationStatus === 'success' ? '#10b981' : '#6366f1',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center'
-                  }}>
-                    {migrationStatus === 'success' ? <CheckCircle size={22} /> : <UploadCloud size={22} />}
-                  </div>
-                  <div>
-                    <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 900, color: 'var(--color-text)' }}>
-                      {migrationStatus === 'success' ? 'Aktarım Başarıyla Tamamlandı!' : 'Yeni Supabase’e Veri Aktarımı'}
-                    </h3>
-                    <p style={{ margin: '2px 0 0', fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
-                      Tarayıcınızdaki yerel veriler yeni veritabanına eşitleniyor
-                    </p>
-                  </div>
-                </div>
-                {!isMigrating && (
-                  <button onClick={() => setShowMigrationModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
-                    <X size={20} />
-                  </button>
-                )}
-              </div>
-
-              {/* Progress Console */}
-              <div style={{
-                background: '#0f172a', borderRadius: '1rem', padding: '1rem',
-                maxHeight: '260px', overflowY: 'auto', fontFamily: 'monospace', fontSize: '0.78rem',
-                color: '#f8fafc', display: 'flex', flexDirection: 'column', gap: '0.4rem'
-              }}>
-                {migrationLogs.map((l, i) => (
-                  <div key={i} style={{ color: l.includes('❌') ? '#f87171' : l.includes('✅') ? '#4ade80' : l.includes('⚠️') ? '#fbbf24' : '#94a3b8' }}>
-                    {l}
-                  </div>
-                ))}
-                {isMigrating && (
-                  <div style={{ color: '#818cf8', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <RefreshCw size={13} className="spin" /> İşleniyor, lütfen bekleyin...
-                  </div>
-                )}
-              </div>
-
-              {/* Modal footer */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '0.5rem' }}>
-                {migrationStatus === 'error' && (
-                  <button
-                    onClick={handleStartMigration}
-                    style={{
-                      padding: '0.6rem 1.25rem', borderRadius: '0.75rem',
-                      background: 'linear-gradient(135deg, #ef4444, #dc2626)', color: '#fff',
-                      border: 'none', fontWeight: 900, fontSize: '0.82rem', cursor: 'pointer'
-                    }}
-                  >
-                    Tekrar Dene
-                  </button>
-                )}
-                {!isMigrating && (
-                  <button
-                    onClick={() => setShowMigrationModal(false)}
-                    style={{
-                      padding: '0.6rem 1.25rem', borderRadius: '0.75rem',
-                      background: 'var(--color-surface-hover, #f1f5f9)', color: 'var(--color-text)',
-                      border: '1px solid var(--color-border)', fontWeight: 800, fontSize: '0.82rem', cursor: 'pointer'
-                    }}
-                  >
-                    Kapat
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
+        </Modal>
 
       </PageShell>
     </SmartPullToRefresh>
@@ -1458,125 +1249,104 @@ function CurriculumManager() {
       </div>
 
       {/* MODAL: MÜFREDAT ELEMANINI DÜZENLE */}
-      {editModal.open && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)' }}>
-          <div style={{
-            background: 'var(--color-surface)',
-            borderRadius: '1.5rem',
-            padding: '1.5rem',
-            width: '100%',
-            maxWidth: 420,
-            border: '1.5px solid var(--color-border)',
-            boxShadow: '0 25px 60px rgba(0,0,0,0.3)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Edit size={20} color="var(--color-primary)" />
-                <h3 style={{ margin: 0, fontWeight: 900, color: 'var(--color-text)', fontSize: '1.1rem' }}>
-                  {editModal.typeLabel} Düzenle
-                </h3>
-              </div>
-              <button onClick={() => setEditModal({ open: false, type: '', typeLabel: '', id: '', name: '' })} style={{ background: 'var(--color-surface-hover)', border: 'none', borderRadius: '50%', width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-muted)', cursor: 'pointer' }}>
-                <X size={15} />
-              </button>
-            </div>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!editModal.name.trim()) return;
-                await updateItem(editModal.type, editModal.id, editModal.name.trim());
-                setEditModal({ open: false, type: '', typeLabel: '', id: '', name: '' });
-              }}
-              style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
-            >
-              <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 800, color: 'var(--color-text-secondary)', textTransform: 'uppercase', marginBottom: 6 }}>
-                  {editModal.typeLabel} Adı
-                </label>
-                <input
-                  type="text"
-                  value={editModal.name}
-                  onChange={(e) => setEditModal({ ...editModal, name: e.target.value })}
-                  autoFocus
-                  required
-                  style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '0.75rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface-hover)', color: 'var(--color-text)', fontSize: '0.9rem', outline: 'none', boxSizing: 'border-box', fontWeight: 700 }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
-                <button
-                  type="button"
-                  onClick={() => setEditModal({ open: false, type: '', typeLabel: '', id: '', name: '' })}
-                  style={{ padding: '0.55rem 1rem', borderRadius: '0.75rem', background: 'var(--color-surface-hover)', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', fontSize: '0.8rem', fontWeight: 800, cursor: 'pointer' }}
-                >
-                  İptal
-                </button>
-                <button
-                  type="submit"
-                  style={{ padding: '0.55rem 1.4rem', borderRadius: '0.75rem', background: 'linear-gradient(135deg, #4f46e5, #6366f1)', border: 'none', color: 'white', fontSize: '0.8rem', fontWeight: 900, cursor: 'pointer', boxShadow: '0 4px 14px rgba(79, 70, 229, 0.3)' }}
-                >
-                  Kaydet
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={editModal.open}
+        onClose={() => setEditModal({ open: false, type: '', typeLabel: '', id: '', name: '' })}
+        title={`${editModal.typeLabel} Düzenle`}
+        icon={Edit}
+        iconGradient="from-indigo-500 to-violet-600"
+        maxWidth="max-w-md"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!editModal.name.trim()) return;
+            await updateItem(editModal.type, editModal.id, editModal.name.trim());
+            setEditModal({ open: false, type: '', typeLabel: '', id: '', name: '' });
+          }}
+          className="flex flex-col gap-4"
+        >
+          <div>
+            <label className="block text-xs font-extrabold text-[var(--color-text-secondary)] uppercase mb-1.5">
+              {editModal.typeLabel} Adı
+            </label>
+            <input
+              type="text"
+              value={editModal.name}
+              onChange={(e) => setEditModal({ ...editModal, name: e.target.value })}
+              autoFocus
+              required
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text)] text-sm font-bold outline-none focus:border-indigo-500"
+            />
           </div>
-        </div>
-      )}
+
+          <div className="flex justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setEditModal({ open: false, type: '', typeLabel: '', id: '', name: '' })}
+              className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text-secondary)] text-xs font-extrabold cursor-pointer"
+            >
+              İptal
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-black shadow-md shadow-indigo-500/25 cursor-pointer"
+            >
+              Kaydet
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* MODAL: TOPLU JSON MÜFREDAT YÜKLE */}
-      {jsonModal && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)' }}>
-          <div style={{
-            background: 'var(--color-surface)',
-            borderRadius: '1.5rem',
-            padding: '1.5rem',
-            width: '100%',
-            maxWidth: 620,
-            border: '1.5px solid var(--color-border)',
-            boxShadow: '0 25px 60px rgba(0,0,0,0.3)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <h3 style={{ margin: 0, fontWeight: 900, color: 'var(--color-text)', fontSize: '1.15rem' }}>Toplu JSON Müfredat Ekle</h3>
-                <p style={{ margin: '4px 0 0 0', fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>Sınıf, Ders, Ünite ve Konu hiyerarşisini JSON formatında içe aktarın.</p>
-              </div>
-              <button onClick={() => setJsonModal(false)} style={{ background: 'var(--color-surface-hover)', border: 'none', borderRadius: '50%', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-muted)', cursor: 'pointer' }}>
-                <X size={16} />
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--color-surface-hover)', padding: '0.4rem 0.75rem', borderRadius: '0.65rem', border: '1px solid var(--color-border)' }}>
-              <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>JSON Şablonu</span>
-              <button
-                onClick={() => setJsonText('[\n  {\n    "grade": "5. Sınıf",\n    "subjects": [\n      {\n        "name": "Matematik",\n        "units": [\n          {\n            "name": "1. Ünite - Doğal Sayılar",\n            "topics": [\n              "Doğal Sayıların Okunuşu ve Yazılışı",\n              "Milyonlar Bölüğü"\n            ]\n          }\n        ]\n      }\n    ]\n  }\n]')}
-                style={{ fontSize: '0.72rem', padding: '0.25rem 0.65rem', borderRadius: '0.5rem', background: 'rgba(59, 130, 246, 0.15)', border: '1px solid rgba(59, 130, 246, 0.3)', color: '#3b82f6', fontWeight: 800, cursor: 'pointer' }}
-              >
-                Örnek Şablonu Doldur
-              </button>
-            </div>
-
-            <textarea
-              rows={10}
-              placeholder="Buraya JSON yapıştırın..."
-              value={jsonText}
-              onChange={(e) => setJsonText(e.target.value)}
-              style={{ width: '100%', padding: '0.85rem', borderRadius: '0.85rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface-hover)', color: 'var(--color-text)', fontFamily: 'monospace', fontSize: '0.82rem', outline: 'none', boxSizing: 'border-box', resize: 'none' }}
-            />
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
-              <button onClick={() => setJsonModal(false)} style={{ padding: '0.55rem 1rem', borderRadius: '0.75rem', background: 'var(--color-surface-hover)', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', fontSize: '0.8rem', fontWeight: 800, cursor: 'pointer' }}>İptal</button>
-              <button onClick={handleJsonImport} style={{ padding: '0.55rem 1.4rem', borderRadius: '0.75rem', background: 'linear-gradient(135deg, #0284c7, #0ea5e9)', border: 'none', color: 'white', fontSize: '0.8rem', fontWeight: 900, cursor: 'pointer', boxShadow: '0 4px 14px rgba(14, 165, 233, 0.3)' }}>İçe Aktar</button>
-            </div>
+      <Modal
+        isOpen={jsonModal}
+        onClose={() => setJsonModal(false)}
+        title="Toplu JSON Müfredat Ekle"
+        subtitle="Sınıf, Ders, Ünite ve Konu hiyerarşisini JSON formatında içe aktarın."
+        icon={FileJson}
+        iconGradient="from-sky-500 to-cyan-600"
+        maxWidth="max-w-2xl"
+        footer={(
+          <>
+            <button
+              type="button"
+              onClick={() => setJsonModal(false)}
+              className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] text-xs font-extrabold cursor-pointer"
+            >
+              İptal
+            </button>
+            <button
+              type="button"
+              onClick={handleJsonImport}
+              className="px-5 py-2 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-500 text-white text-xs font-black shadow-md shadow-sky-500/25 cursor-pointer"
+            >
+              İçe Aktar
+            </button>
+          </>
+        )}
+      >
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between bg-[var(--color-surface-hover)] px-3 py-2 rounded-xl border border-[var(--color-border)]">
+            <span className="text-[11px] font-extrabold text-[var(--color-text-muted)] uppercase">JSON Şablonu</span>
+            <button
+              type="button"
+              onClick={() => setJsonText('[\n  {\n    "grade": "5. Sınıf",\n    "subjects": [\n      {\n        "name": "Matematik",\n        "units": [\n          {\n            "name": "1. Ünite - Doğal Sayılar",\n            "topics": [\n              "Doğal Sayıların Okunuşu ve Yazılışı",\n              "Milyonlar Bölüğü"\n            ]\n          }\n        ]\n      }\n    ]\n  }\n]')}
+              className="text-xs px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-500 font-extrabold cursor-pointer"
+            >
+              Örnek Şablonu Doldur
+            </button>
           </div>
+
+          <textarea
+            rows={10}
+            placeholder="Buraya JSON yapıştırın..."
+            value={jsonText}
+            onChange={(e) => setJsonText(e.target.value)}
+            className="w-full p-3.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text)] font-mono text-xs outline-none resize-none focus:border-sky-500"
+          />
         </div>
-      )}
+      </Modal>
 
     </div>
   );
@@ -2118,119 +1888,110 @@ function UserManager() {
       </div>
 
       {/* MODAL: KULLANICI EKLE / DÜZENLE */}
-      {showModal && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)' }}>
-          <div style={{
-            background: 'var(--color-surface)',
-            borderRadius: '1.5rem',
-            padding: '1.5rem',
-            width: '100%',
-            maxWidth: 440,
-            border: '1.5px solid var(--color-border)',
-            boxShadow: '0 25px 60px rgba(0,0,0,0.3)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <UserPlus size={20} color="#f43f5e" />
-                <h3 style={{ margin: 0, fontWeight: 900, color: 'var(--color-text)', fontSize: '1.1rem' }}>
-                  {editingUserId ? 'Kullanıcıyı Düzenle' : 'Yeni Kullanıcı Ekle'}
-                </h3>
-              </div>
-              <button onClick={() => setShowModal(false)} style={{ background: 'var(--color-surface-hover)', border: 'none', borderRadius: '50%', width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-muted)', cursor: 'pointer' }}>
-                <X size={15} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 800, color: 'var(--color-text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>Ad Soyad</label>
-                <input
-                  type="text"
-                  placeholder="Örn: Ahmet Yılmaz"
-                  value={formData.name}
-                  onChange={e => setFormData({ ...formData, name: e.target.value })}
-                  style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '0.75rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface-hover)', color: 'var(--color-text)', fontSize: '0.85rem', outline: 'none', boxSizing: 'border-box' }}
-                  required
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 800, color: 'var(--color-text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>E-Posta / Kullanıcı Adı</label>
-                <input
-                  type="text"
-                  placeholder="Örn: ahmet@okul.com"
-                  value={formData.email}
-                  onChange={e => setFormData({ ...formData, email: e.target.value })}
-                  style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '0.75rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface-hover)', color: 'var(--color-text)', fontSize: '0.85rem', outline: 'none', boxSizing: 'border-box' }}
-                  required
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 800, color: 'var(--color-text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>Rol</label>
-                  <select
-                    value={formData.role}
-                    onChange={e => setFormData({ ...formData, role: e.target.value, gradeId: e.target.value === 'student' ? formData.gradeId : '', teacherId: e.target.value === 'student' ? formData.teacherId : '' })}
-                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '0.75rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface-hover)', color: 'var(--color-text)', fontSize: '0.85rem', outline: 'none', cursor: 'pointer' }}
-                  >
-                    <option value="student" style={{ background: 'var(--color-surface)', color: 'var(--color-text)' }}>Öğrenci</option>
-                    <option value="teacher" style={{ background: 'var(--color-surface)', color: 'var(--color-text)' }}>Öğretmen</option>
-                    <option value="admin" style={{ background: 'var(--color-surface)', color: 'var(--color-text)' }}>Yönetici (Admin)</option>
-                  </select>
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 800, color: 'var(--color-text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>Giriş Şifresi</label>
-                  <input
-                    type="text"
-                    value={formData.password}
-                    onChange={e => setFormData({ ...formData, password: e.target.value })}
-                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '0.75rem', border: '1.5px solid rgba(245, 158, 11, 0.35)', background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b', fontSize: '0.85rem', fontWeight: 800, outline: 'none', boxSizing: 'border-box' }}
-                    required
-                  />
-                </div>
-              </div>
-
-              {formData.role === 'student' && (
-                <>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 800, color: 'var(--color-text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>Sınıfı</label>
-                    <select
-                      value={formData.gradeId}
-                      onChange={e => setFormData({ ...formData, gradeId: e.target.value })}
-                      style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '0.75rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface-hover)', color: 'var(--color-text)', fontSize: '0.85rem', outline: 'none', cursor: 'pointer' }}
-                      required
-                    >
-                      <option value="" style={{ background: 'var(--color-surface)', color: 'var(--color-text)' }}>Sınıf Seçiniz</option>
-                      {curData.grades.map(g => <option key={g.id} value={g.id} style={{ background: 'var(--color-surface)', color: 'var(--color-text)' }}>{g.name}</option>)}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 800, color: 'var(--color-text-secondary)', textTransform: 'uppercase', marginBottom: 4 }}>Bağlı Öğretmen</label>
-                    <select
-                      value={formData.teacherId}
-                      onChange={e => setFormData({ ...formData, teacherId: e.target.value })}
-                      style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '0.75rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface-hover)', color: 'var(--color-text)', fontSize: '0.85rem', outline: 'none', cursor: 'pointer' }}
-                    >
-                      <option value="" style={{ background: 'var(--color-surface)', color: 'var(--color-text)' }}>Bağlı Öğretmen Seçiniz (Opsiyonel)</option>
-                      {teachers.map(t => <option key={t.id} value={t.id} style={{ background: 'var(--color-surface)', color: 'var(--color-text)' }}>{t.name} ({t.email})</option>)}
-                    </select>
-                  </div>
-                </>
-              )}
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', paddingTop: '0.5rem' }}>
-                <button type="button" onClick={() => setShowModal(false)} style={{ padding: '0.55rem 1rem', borderRadius: '0.75rem', background: 'var(--color-surface-hover)', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)', fontSize: '0.8rem', fontWeight: 800, cursor: 'pointer' }}>İptal</button>
-                <button type="submit" style={{ padding: '0.55rem 1.4rem', borderRadius: '0.75rem', background: 'linear-gradient(135deg, #f43f5e, #e11d48)', border: 'none', color: 'white', fontSize: '0.8rem', fontWeight: 900, cursor: 'pointer', boxShadow: '0 4px 14px rgba(244,63,94,0.3)' }}>Kaydet</button>
-              </div>
-            </form>
+      <Modal
+        isOpen={showModal}
+        onClose={() => setShowModal(false)}
+        title={editingUserId ? 'Kullanıcıyı Düzenle' : 'Yeni Kullanıcı Ekle'}
+        icon={UserPlus}
+        iconGradient="from-rose-500 to-pink-600"
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleSave} className="flex flex-col gap-3.5">
+          <div>
+            <label className="block text-[11px] font-extrabold text-[var(--color-text-secondary)] uppercase mb-1">Ad Soyad</label>
+            <input
+              type="text"
+              placeholder="Örn: Ahmet Yılmaz"
+              value={formData.name}
+              onChange={e => setFormData({ ...formData, name: e.target.value })}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text)] text-sm outline-none focus:border-rose-500"
+              required
+            />
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="block text-[11px] font-extrabold text-[var(--color-text-secondary)] uppercase mb-1">E-Posta / Kullanıcı Adı</label>
+            <input
+              type="text"
+              placeholder="Örn: ahmet@okul.com"
+              value={formData.email}
+              onChange={e => setFormData({ ...formData, email: e.target.value })}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text)] text-sm outline-none focus:border-rose-500"
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-extrabold text-[var(--color-text-secondary)] uppercase mb-1">Rol</label>
+              <select
+                value={formData.role}
+                onChange={e => setFormData({ ...formData, role: e.target.value, gradeId: e.target.value === 'student' ? formData.gradeId : '', teacherId: e.target.value === 'student' ? formData.teacherId : '' })}
+                className="w-full px-3 py-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text)] text-sm outline-none cursor-pointer"
+              >
+                <option value="student" style={{ background: 'var(--color-surface)', color: 'var(--color-text)' }}>Öğrenci</option>
+                <option value="teacher" style={{ background: 'var(--color-surface)', color: 'var(--color-text)' }}>Öğretmen</option>
+                <option value="admin" style={{ background: 'var(--color-surface)', color: 'var(--color-text)' }}>Yönetici (Admin)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-extrabold text-[var(--color-text-secondary)] uppercase mb-1">Giriş Şifresi</label>
+              <input
+                type="text"
+                value={formData.password}
+                onChange={e => setFormData({ ...formData, password: e.target.value })}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-amber-500/40 bg-amber-500/15 text-amber-500 text-sm font-extrabold outline-none"
+                required
+              />
+            </div>
+          </div>
+
+          {formData.role === 'student' && (
+            <>
+              <div>
+                <label className="block text-[11px] font-extrabold text-[var(--color-text-secondary)] uppercase mb-1">Sınıfı</label>
+                <select
+                  value={formData.gradeId}
+                  onChange={e => setFormData({ ...formData, gradeId: e.target.value })}
+                  className="w-full px-3 py-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text)] text-sm outline-none cursor-pointer"
+                  required
+                >
+                  <option value="" style={{ background: 'var(--color-surface)', color: 'var(--color-text)' }}>Sınıf Seçiniz</option>
+                  {curData.grades.map(g => <option key={g.id} value={g.id} style={{ background: 'var(--color-surface)', color: 'var(--color-text)' }}>{g.name}</option>)}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-extrabold text-[var(--color-text-secondary)] uppercase mb-1">Bağlı Öğretmen</label>
+                <select
+                  value={formData.teacherId}
+                  onChange={e => setFormData({ ...formData, teacherId: e.target.value })}
+                  className="w-full px-3 py-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text)] text-sm outline-none cursor-pointer"
+                >
+                  <option value="" style={{ background: 'var(--color-surface)', color: 'var(--color-text)' }}>Bağlı Öğretmen Seçiniz (Opsiyonel)</option>
+                  {teachers.map(t => <option key={t.id} value={t.id} style={{ background: 'var(--color-surface)', color: 'var(--color-text)' }}>{t.name} ({t.email})</option>)}
+                </select>
+              </div>
+            </>
+          )}
+
+          <div className="flex justify-end gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowModal(false)}
+              className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text-secondary)] text-xs font-extrabold cursor-pointer"
+            >
+              İptal
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 text-white text-xs font-black shadow-md shadow-rose-500/25 cursor-pointer"
+            >
+              Kaydet
+            </button>
+          </div>
+        </form>
+      </Modal>
 
     </div>
   );
