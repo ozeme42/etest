@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
-import { X, Check, Save } from 'lucide-react';
+import React from 'react';
+import { Check, Save, Settings, Edit3, AlertCircle } from 'lucide-react';
+import Modal from '../../../components/ui/Modal';
 import { BOOK_REASON_DEFS } from '../domain/bookDetailsSelectors';
 
 export function BulkSettingsModal({
@@ -11,46 +12,37 @@ export function BulkSettingsModal({
   isSavingBulk,
   onSave
 }) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-3xl max-h-[90vh] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-3xl shadow-2xl flex flex-col overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="px-5 py-4 border-b border-[var(--color-border)] flex items-center justify-between gap-2 bg-[var(--color-surface-hover)]">
-          <div>
-            <h3 className="m-0 text-base font-extrabold text-[var(--color-text)]">
-              ⚙️ Toplu Kitap Test Ayarları &amp; Cevap Anahtarı
-            </h3>
-            <p className="m-0 text-xs text-[var(--color-text-muted)] font-semibold">
-              Tüm testlerin soru sayılarını ve seri cevap anahtarlarını tek ekrandan güncelleyin
-            </p>
-          </div>
+    <Modal
+      isOpen={!!open}
+      onClose={onClose}
+      title="Toplu Kitap Test Ayarları & Cevap Anahtarı"
+      subtitle="Tüm testlerin soru sayılarını ve seri cevap anahtarlarını tek ekrandan güncelleyin"
+      icon={Settings}
+      iconGradient="from-indigo-500 to-violet-600"
+      maxWidth="max-w-3xl"
+      footer={
+        <div className="flex justify-end gap-2 w-full">
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[var(--color-surface)] text-[var(--color-text-muted)] flex items-center justify-center cursor-pointer"
+            className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-extrabold text-[var(--color-text)] cursor-pointer hover:bg-[var(--color-surface-hover)] transition-colors"
           >
-            <X size={16} />
+            İptal
+          </button>
+          <button
+            type="button"
+            disabled={isSavingBulk}
+            onClick={onSave}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-extrabold cursor-pointer disabled:opacity-60 shadow-sm"
+          >
+            <Save size={14} /> {isSavingBulk ? 'Kaydediliyor...' : 'Tümünü Kaydet'}
           </button>
         </div>
-
-        <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
-          {subjectProgress.map((subj) => (
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {subjectProgress.map((subj) => (
             <div
               key={subj.id}
               className="bg-[var(--color-surface-hover)] border border-[var(--color-border)] rounded-2xl p-4 flex flex-col gap-2.5"
@@ -102,26 +94,7 @@ export function BulkSettingsModal({
             </div>
           ))}
         </div>
-
-        <div className="px-5 py-3.5 border-t border-[var(--color-border)] flex justify-end gap-2 bg-[var(--color-surface-hover)]">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-extrabold text-[var(--color-text)] cursor-pointer"
-          >
-            İptal
-          </button>
-          <button
-            type="button"
-            disabled={isSavingBulk}
-            onClick={onSave}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-extrabold cursor-pointer disabled:opacity-60"
-          >
-            <Save size={14} /> {isSavingBulk ? 'Kaydediliyor...' : 'Tümünü Kaydet'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -133,41 +106,38 @@ export function SingleTestEditModal({
   setEditTestFormData,
   onSave
 }) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
-  if (!open || !editingTest) return null;
-
   const startQ = Number(editTestFormData.startQuestionNumber) || 1;
-  const isOe = editingTest.isOpenEnded || editingTest.questionType === 'acik_uclu';
+  const isOe = !!(editingTest?.isOpenEnded || editingTest?.questionType === 'acik_uclu');
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[var(--color-surface)] border border-[var(--color-border)] rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col gap-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="m-0 text-base font-extrabold text-[var(--color-text)]">
-            ✏️ Test Ayarlarını Düzenle
-          </h3>
+    <Modal
+      isOpen={!!(open && editingTest)}
+      onClose={onClose}
+      title="Test Ayarlarını Düzenle"
+      subtitle={editingTest?.name || ''}
+      icon={Edit3}
+      iconGradient="from-sky-500 to-indigo-600"
+      maxWidth="max-w-lg"
+      footer={
+        <div className="flex justify-end gap-2 w-full">
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[var(--color-surface-hover)] text-[var(--color-text-muted)] flex items-center justify-center cursor-pointer"
+            className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-extrabold text-[var(--color-text)] cursor-pointer hover:bg-[var(--color-surface-hover)] transition-colors"
           >
-            <X size={16} />
+            İptal
+          </button>
+          <button
+            type="button"
+            onClick={onSave}
+            className="px-5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-extrabold cursor-pointer shadow-sm"
+          >
+            Kaydet
           </button>
         </div>
+      }
+    >
+      <div className="flex flex-col gap-4">
 
         <div>
           <label className="block text-xs font-extrabold text-[var(--color-text)] mb-1">
@@ -344,69 +314,42 @@ export function SingleTestEditModal({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-xs font-extrabold text-[var(--color-text)] cursor-pointer"
-          >
-            İptal
-          </button>
-          <button
-            type="button"
-            onClick={onSave}
-            className="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold cursor-pointer"
-          >
-            Kaydet
-          </button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
 export function TestMistakeModal({ mistakeModalTest, onClose, onAssignReason }) {
-  useEffect(() => {
-    if (!mistakeModalTest) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mistakeModalTest, onClose]);
-
-  if (!mistakeModalTest) return null;
+  const subtitleText = mistakeModalTest
+    ? `${mistakeModalTest.subjectName || ''}${mistakeModalTest.topicName ? ` · 🎯 ${mistakeModalTest.topicName}` : ''}`
+    : '';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-2xl max-h-[90vh] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-3xl shadow-2xl flex flex-col overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="px-5 py-4 border-b border-[var(--color-border)] flex items-center justify-between gap-2 bg-[var(--color-surface-hover)]">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-400">
-              <span>📚 {mistakeModalTest.subjectName}</span>
-              {mistakeModalTest.topicName && <span>· 🎯 {mistakeModalTest.topicName}</span>}
-            </div>
-            <h3 className="m-0 text-base font-extrabold text-[var(--color-text)] mt-0.5">
-              📌 {mistakeModalTest.testName} ({mistakeModalTest.wrongCount || 0} Yanlış)
-            </h3>
-          </div>
+    <Modal
+      isOpen={!!mistakeModalTest}
+      onClose={onClose}
+      title={mistakeModalTest ? `${mistakeModalTest.testName} (${mistakeModalTest.wrongCount || 0} Yanlış)` : 'Yanlış Analizi'}
+      subtitle={subtitleText}
+      icon={AlertCircle}
+      iconGradient="from-rose-500 to-orange-600"
+      maxWidth="max-w-2xl"
+      footer={
+        <div className="flex items-center justify-between w-full">
+          <span className="text-xs font-bold text-[var(--color-text-muted)]">
+            Veriler anında kaydedilir.
+          </span>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[var(--color-surface)] text-[var(--color-text-muted)] flex items-center justify-center cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-extrabold cursor-pointer shadow-sm"
           >
-            <X size={16} />
+            <Check size={14} /> Tamamla &amp; Kapat
           </button>
         </div>
-
-        <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-3">
-          {(mistakeModalTest.wrongQuestions || []).map((qItem) => (
+      }
+    >
+      <div className="flex flex-col gap-3">
+        {(mistakeModalTest?.wrongQuestions || []).map((qItem) => (
             <div
               key={qItem.qNo}
               className="bg-[var(--color-surface-hover)] border border-[var(--color-border)] rounded-2xl p-3.5 flex flex-col gap-2.5"
@@ -462,21 +405,7 @@ export function TestMistakeModal({ mistakeModalTest, onClose, onAssignReason }) 
               </div>
             </div>
           ))}
-        </div>
-
-        <div className="px-5 py-3.5 border-t border-[var(--color-border)] flex items-center justify-between bg-[var(--color-surface-hover)]">
-          <span className="text-xs font-bold text-[var(--color-text-muted)]">
-            Veriler anında kaydedilir.
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-extrabold cursor-pointer"
-          >
-            <Check size={14} /> Tamamla &amp; Kapat
-          </button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
