@@ -13,6 +13,7 @@ import { isStandardOrMixedBook } from '../utils/testResolver';
 import { toUUID } from '../services/supabaseService';
 import { parseAnswerKeyString } from '../features/book-management/constants/bookHelpers';
 import { EmptyState, PageHeader, PageShell, StatCard } from '../components/v2';
+import Modal from '../components/ui/Modal';
 
 export default function BookManager() {
   const navigate = useNavigate();
@@ -779,27 +780,34 @@ export default function BookManager() {
       )}
 
       {/* ── NEW / EDIT BOOK MODAL ── */}
-      {isDialogOpen && (
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)', padding: '1rem', boxSizing: 'border-box' }}>
-          <div className="modal-content" style={{ width: '100%', maxWidth: '540px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', padding: '1.5rem', borderRadius: '1.5rem', background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.35)', color: 'var(--color-text)', boxSizing: 'border-box', overflow: 'hidden' }}>
-            {/* Modal Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem', borderBottom: '1.5px solid var(--color-border)', paddingBottom: '0.75rem', flexShrink: 0 }}>
-              <div>
-                <h2 style={{ color: 'var(--color-text)', fontSize: '1.3rem', fontWeight: 900, margin: 0 }}>{editingBook ? "✏️ Kitabı Düzenle" : "➕ Yeni Kitap Ekle"}</h2>
-                <p style={{ color: 'var(--color-text-muted)', margin: '0.25rem 0 0', fontSize: '0.82rem' }}>{editingBook ? "Kitap bilgilerini güncelleyin." : "Takip edilecek yeni bir kitap oluşturun."}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsDialogOpen(false)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', padding: '0.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '0.5rem' }}
-                title="Kapat"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            
-            {/* Scrollable Body */}
-            <div style={{ flex: 1, overflowY: 'auto', paddingRight: '0.35rem', display: 'flex', flexDirection: 'column', gap: '1rem', boxSizing: 'border-box' }}>
+      <Modal
+        isOpen={isDialogOpen}
+        onClose={() => setIsDialogOpen(false)}
+        title={editingBook ? 'Kitabı Düzenle' : 'Yeni Kitap Ekle'}
+        subtitle={editingBook ? 'Kitap bilgilerini güncelleyin.' : 'Takip edilecek yeni bir kitap oluşturun.'}
+        icon={BookMarked}
+        iconGradient="from-indigo-500 to-violet-600"
+        maxWidth="max-w-lg"
+        footer={(
+          <>
+            <button
+              type="button"
+              onClick={() => setIsDialogOpen(false)}
+              className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] text-xs sm:text-sm font-bold cursor-pointer"
+            >
+              İptal
+            </button>
+            <button
+              type="button"
+              onClick={handleAddOrUpdateBook}
+              className="px-5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs sm:text-sm font-black shadow-md shadow-indigo-500/25 cursor-pointer"
+            >
+              {editingBook ? '✓ Güncelle' : '➕ Ekle'}
+            </button>
+          </>
+        )}
+      >
+            <div className="flex flex-col gap-4">
               <div className="form-group">
                 <label style={{ display: 'block', fontWeight: 800, fontSize: '0.86rem', color: 'var(--color-text)', marginBottom: '0.35rem' }}>Kitap Adı</label>
                 <input 
@@ -964,27 +972,36 @@ export default function BookManager() {
                 </div>
               </div>
             </div>
-            
-            {/* Fixed Footer */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.75rem', borderTop: '1px solid var(--color-border)', paddingTop: '1rem', flexShrink: 0 }}>
-              <button className="btn btn-outline" onClick={() => setIsDialogOpen(false)} style={{ color: 'var(--color-text)', borderColor: 'var(--color-border-input)', padding: '0.6rem 1.25rem', background: 'var(--color-surface-hover)', borderRadius: '0.65rem', fontWeight: 700 }}>İptal</button>
-              <button className="btn btn-primary" onClick={handleAddOrUpdateBook} style={{ padding: '0.6rem 1.5rem', fontWeight: 900, background: 'linear-gradient(135deg, #6366f1, #4f46e5)', border: 'none', borderRadius: '0.65rem', color: '#ffffff', cursor: 'pointer' }}>{editingBook ? "✓ Güncelle" : "➕ Ekle"}</button>
-            </div>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       {/* ── JSON IMPORT MODAL ── */}
-      {importModal.isOpen && (
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)', padding: '1rem', boxSizing: 'border-box' }}>
-          <div className="modal-content" style={{ width: '100%', maxWidth: '720px', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem', borderRadius: '1.5rem', background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.35)', color: 'var(--color-text)', boxSizing: 'border-box' }}>
-            <h2 style={{ color: 'var(--color-text)', fontSize: '1.35rem', fontWeight: 900, marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <FileJson style={{ color: '#6366f1' }} /> Toplu İçerik İçe Aktar
-            </h2>
-            <p style={{ color: 'var(--color-text-muted)', marginBottom: '1.25rem', fontSize: '0.88rem' }}>
-              <strong style={{ color: '#60a5fa' }}>{importModal.book?.title}</strong> kitabına ait dersleri, konuları ve testleri JSON formatında tek seferde ekleyin.
-            </p>
-            
+      <Modal
+        isOpen={importModal.isOpen}
+        onClose={() => setImportModal({ isOpen: false, book: null })}
+        title="Toplu İçerik İçe Aktar"
+        subtitle={importModal.book ? `${importModal.book.title} kitabına JSON ile ders/konu/test ekleyin.` : ''}
+        icon={FileJson}
+        iconGradient="from-indigo-500 to-blue-600"
+        maxWidth="max-w-2xl"
+        footer={(
+          <>
+            <button
+              type="button"
+              onClick={() => setImportModal({ isOpen: false, book: null })}
+              className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] text-xs sm:text-sm font-bold cursor-pointer"
+            >
+              Vazgeç
+            </button>
+            <button
+              type="button"
+              onClick={handleImportJson}
+              className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs sm:text-sm font-black shadow-md shadow-emerald-500/25 cursor-pointer"
+            >
+              Verileri Aktar
+            </button>
+          </>
+        )}
+      >
             <div style={{ background: 'rgba(37,99,235,0.1)', border: '1.5px solid #3b82f6', padding: '1rem', borderRadius: '0.85rem', marginBottom: '1.25rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <span style={{ fontWeight: 800, color: '#60a5fa', fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -1072,14 +1089,7 @@ export default function BookManager() {
                 spellCheck={false}
               />
             </div>
-            
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', borderTop: '1px solid var(--color-border)', paddingTop: '1.25rem' }}>
-              <button className="btn btn-outline" onClick={() => setImportModal({ isOpen: false, book: null })} style={{ color: 'var(--color-text)', borderColor: 'var(--color-border-input)', background: 'var(--color-surface-hover)', padding: '0.65rem 1.25rem', borderRadius: '0.5rem' }}>Vazgeç</button>
-              <button className="btn btn-primary" onClick={handleImportJson} style={{ background: 'linear-gradient(135deg, #10b981, #059669)', border: 'none', fontWeight: 900, color: 'white', padding: '0.65rem 1.5rem', borderRadius: '0.5rem' }}>Verileri Aktar</button>
-            </div>
-          </div>
-        </div>
-      )}
+      </Modal>
       </div>
     </PageShell>
   );

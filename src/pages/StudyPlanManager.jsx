@@ -12,6 +12,7 @@ import {
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { STANDARD_SUBJECTS, getSubjectTheme } from './StudyPlanDetail';
 import { PageHeader, PageShell, StatCard } from '../components/v2';
+import Modal from '../components/ui/Modal';
 import './StudyPlanManager.css';
 
 // Curated Ready-Made Templates for Teachers
@@ -773,27 +774,17 @@ export default function StudyPlanManager() {
       )}
 
       {/* ── MODAL: YENİ YOL HARİTASI OLUŞTUR ── */}
-      {isAddModalOpen && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 99999, background: 'var(--color-modal-overlay, rgba(0, 0, 0, 0.75))', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: isMobile ? '0.5rem' : '1rem' }}>
-          <div style={{ width: '96vw', maxWidth: '580px', borderRadius: isMobile ? '1.25rem' : '1.5rem', background: 'var(--color-surface, #ffffff)', border: '1.5px solid var(--color-border, #e2e8f0)', boxShadow: '0 25px 60px rgba(0,0,0,0.2)', color: 'var(--color-text, #0f172a)', overflow: 'hidden' }}>
-            
-            {/* Modal Header */}
-            <div style={{ padding: isMobile ? '1rem 1.25rem' : '1.5rem 1.75rem', borderBottom: '1px solid var(--color-border, #e2e8f0)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: isMobile ? '1.1rem' : '1.35rem', fontWeight: 900, color: 'var(--color-text, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Target size={isMobile ? 20 : 24} style={{ color: '#6366f1' }} /> Yeni Yol Haritası Oluştur
-                </h3>
-                <p style={{ margin: '0.2rem 0 0 0', color: 'var(--color-text-muted, #64748b)', fontSize: isMobile ? '0.76rem' : '0.85rem' }}>
-                  Öğrenciler için çalışma ve konu takip planı tanımlayın.
-                </p>
-              </div>
-              <button onClick={() => setIsAddModalOpen(false)} style={{ background: 'var(--color-surface-hover, #f8fafc)', border: '1px solid var(--color-border, #cbd5e1)', borderRadius: '50%', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-muted, #475569)', cursor: 'pointer' }}>
-                <X size={18} />
-              </button>
-            </div>
-
+      <Modal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        title="Yeni Yol Haritası Oluştur"
+        subtitle="Öğrenciler için çalışma ve konu takip planı tanımlayın."
+        icon={Target}
+        iconGradient="from-indigo-500 to-violet-600"
+        maxWidth="max-w-xl"
+      >
             {/* Modal Body */}
-            <form onSubmit={handleCreatePlan} style={{ padding: isMobile ? '1rem 1.25rem' : '1.5rem 1.75rem', display: 'flex', flexDirection: 'column', gap: isMobile ? '0.85rem' : '1.25rem' }}>
+            <form onSubmit={handleCreatePlan} className="flex flex-col gap-4">
               <div>
                 <label style={{ display: 'block', fontSize: isMobile ? '0.78rem' : '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>
                   Yol Haritası Başlığı *
@@ -975,49 +966,49 @@ export default function StudyPlanManager() {
                 </button>
                 <button
                   type="submit"
-                  style={{
-                    padding: isMobile ? '0.55rem 1.2rem' : '0.65rem 1.6rem',
-                    borderRadius: '0.65rem',
-                    background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-                    border: 'none',
-                    color: '#ffffff',
-                    fontWeight: 900,
-                    fontSize: isMobile ? '0.8rem' : '0.88rem',
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 14px rgba(99,102,241,0.25)'
-                  }}
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-black text-xs sm:text-sm shadow-md shadow-indigo-500/25 cursor-pointer"
                 >
                   Oluştur ve İçeriği Düzenle →
                 </button>
               </div>
             </form>
-
-          </div>
-        </div>
-      )}
+      </Modal>
 
       {/* ── MODAL: ÖĞRENCİYE HIZLI ATA ── */}
-      {isAssignModalOpen && targetPlanForAssign && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 99999, background: 'var(--color-modal-overlay, rgba(0, 0, 0, 0.75))', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: isMobile ? '0.5rem' : '1rem' }}>
-          <div style={{ width: '96vw', maxWidth: '620px', maxHeight: isMobile ? '92vh' : '88vh', borderRadius: isMobile ? '1.25rem' : '1.5rem', background: 'var(--color-surface, #ffffff)', border: '1.5px solid var(--color-border, #e2e8f0)', boxShadow: '0 25px 60px rgba(0,0,0,0.2)', color: 'var(--color-text, #0f172a)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            
-            {/* Modal Header */}
-            <div style={{ padding: isMobile ? '1rem 1.25rem' : '1.5rem 1.75rem', borderBottom: '1px solid var(--color-border, #e2e8f0)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: isMobile ? '1.1rem' : '1.35rem', fontWeight: 900, color: 'var(--color-text, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Users size={isMobile ? 20 : 24} style={{ color: '#db2777' }} /> Yol Haritasını Öğrenciye Ata
-                </h3>
-                <p style={{ margin: '0.2rem 0 0 0', color: '#6366f1', fontSize: isMobile ? '0.78rem' : '0.88rem', fontWeight: 700 }}>
-                  {targetPlanForAssign.title}
-                </p>
-              </div>
-              <button onClick={() => setIsAssignModalOpen(false)} style={{ background: 'var(--color-surface-hover, #f8fafc)', border: '1px solid var(--color-border, #cbd5e1)', borderRadius: '50%', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-muted, #475569)', cursor: 'pointer' }}>
-                <X size={18} />
+      <Modal
+        isOpen={Boolean(isAssignModalOpen && targetPlanForAssign)}
+        onClose={() => setIsAssignModalOpen(false)}
+        title="Yol Haritasını Öğrenciye Ata"
+        subtitle={targetPlanForAssign?.title || ''}
+        icon={Users}
+        iconGradient="from-pink-500 to-rose-600"
+        maxWidth="max-w-xl"
+        footer={(
+          <div className="flex w-full items-center justify-between gap-2">
+            <span className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
+              {selectedStudentIds.length} Seçildi
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setIsAssignModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] font-extrabold text-xs sm:text-sm cursor-pointer"
+              >
+                İptal
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveAssignments}
+                className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black text-xs sm:text-sm shadow-md shadow-emerald-500/25 cursor-pointer"
+              >
+                Ata ({selectedStudentIds.length})
               </button>
             </div>
-
+          </div>
+        )}
+      >
             {/* Student Search & Select All */}
-            <div style={{ padding: isMobile ? '0.75rem 1rem 0.35rem 1rem' : '1rem 1.75rem 0.5rem 1.75rem', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+            <div className="flex gap-2 items-center mb-3">
               <div style={{ position: 'relative', flex: 1 }}>
                 <Search size={15} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted, #94a3b8)' }} />
                 <input
@@ -1098,33 +1089,7 @@ export default function StudyPlanManager() {
                   );
                 })}
             </div>
-
-            {/* Modal Footer */}
-            <div style={{ padding: isMobile ? '0.85rem 1rem' : '1.25rem 1.75rem', borderTop: '1px solid var(--color-border, #e2e8f0)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontSize: isMobile ? '0.78rem' : '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)' }}>
-                {selectedStudentIds.length} Seçildi
-              </div>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button
-                  type="button"
-                  onClick={() => setIsAssignModalOpen(false)}
-                  style={{ padding: isMobile ? '0.5rem 0.85rem' : '0.6rem 1.25rem', borderRadius: '0.6rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border, #cbd5e1)', color: 'var(--color-text, #475569)', fontWeight: 800, fontSize: isMobile ? '0.78rem' : '0.88rem', cursor: 'pointer' }}
-                >
-                  İptal
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveAssignments}
-                  style={{ padding: isMobile ? '0.5rem 1rem' : '0.6rem 1.5rem', borderRadius: '0.6rem', background: 'linear-gradient(135deg, #10b981, #059669)', border: 'none', color: '#ffffff', fontWeight: 900, fontSize: isMobile ? '0.78rem' : '0.88rem', cursor: 'pointer', boxShadow: '0 4px 14px rgba(16,185,129,0.25)' }}
-                >
-                  Ata ({selectedStudentIds.length})
-                </button>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      )}
+      </Modal>
       </div>
     </PageShell>
   );
