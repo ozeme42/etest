@@ -20,6 +20,7 @@ import {
 } from '../../services/remedialSpacedRepetitionService';
 import { toUUID, dbSaveRemedialRepetition, dbRecordDeletedItem } from '../../services/supabaseService';
 import { idbGetPayload, idbDeletePayload } from '../../services/indexedDbService';
+import Modal from '../ui/Modal';
 
 const SUBJECT_OPTIONS = [
   'Türkçe', 'Matematik', 'Fen Bilimleri', 'Sosyal Bilgiler',
@@ -643,80 +644,65 @@ function EditRemedialModal({
   const currentQNo = activeQuestionIdx + 1;
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      zIndex: 9999,
-      background: 'rgba(0, 0, 0, 0.8)',
-      backdropFilter: 'blur(6px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '1rem'
-    }}>
-      <div style={{
-        background: isDark ? '#0f172a' : '#ffffff',
-        border: isDark ? '1px solid #334155' : '1px solid #e2e8f0',
-        borderRadius: '1.25rem',
-        width: '100%',
-        maxWidth: 820,
-        maxHeight: '92vh',
-        overflowY: 'auto',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-        display: 'flex',
-        flexDirection: 'column'
-      }}>
-        {/* Modal Header */}
-        <div style={{
-          padding: '1rem 1.25rem',
-          borderBottom: isDark ? '1px solid #1e293b' : '1px solid #f1f5f9',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          background: isDark ? 'rgba(30, 41, 59, 0.6)' : '#f8fafc',
-          position: 'sticky',
-          top: 0,
-          zIndex: 10
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '1.1rem'
-            }}>
-              ✏️
-            </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 900, color: 'var(--color-text)' }}>
-                Telafi Testini Düzenle &amp; Soruları İncele
-              </h3>
-              <p style={{ margin: 0, fontSize: '0.72rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>
-                Kırpılmış soruları görüntüleyin, şıkları değiştirin, tarih ve takvimi güncelleyin
-              </p>
-            </div>
+    <Modal
+      isOpen={isOpen ?? true}
+      onClose={onClose}
+      title="Telafi Testini Düzenle & Soruları İncele"
+      subtitle="Kırpılmış soruları görüntüleyin, şıkları değiştirin, tarih ve takvimi güncelleyin"
+      icon={Edit3}
+      iconGradient="from-indigo-500 to-violet-600"
+      maxWidth="max-w-4xl"
+      footer={(
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: 8 }}>
+          <div style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)', fontWeight: 700 }}>
+            Toplam: {questionsList.length} Soru
           </div>
 
-          <button
-            onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--color-text-muted)',
-              cursor: 'pointer',
-              padding: 6,
-              borderRadius: 8
-            }}
-          >
-            <X size={20} />
-          </button>
-        </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              onClick={onClose}
+              style={{
+                padding: '8px 16px',
+                borderRadius: 8,
+                border: '1px solid var(--color-border)',
+                background: 'transparent',
+                color: 'var(--color-text-muted)',
+                fontSize: '0.82rem',
+                fontWeight: 800,
+                cursor: 'pointer'
+              }}
+            >
+              Vazgeç
+            </button>
 
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={isSaving}
+              style={{
+                padding: '8px 20px',
+                borderRadius: 8,
+                border: 'none',
+                background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+                color: '#ffffff',
+                fontSize: '0.84rem',
+                fontWeight: 900,
+                cursor: isSaving ? 'wait' : 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                boxShadow: '0 4px 12px rgba(99, 102, 241, 0.3)'
+              }}
+            >
+              {isSaving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
+              <span>{isSaving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet & Senkronize Et'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', margin: '-0.5rem' }}>
         {/* Navigation Tabs */}
         <div style={{
           display: 'flex',
@@ -1437,64 +1423,8 @@ function EditRemedialModal({
             </div>
           </div>
         )}
-
-        {/* Modal Footer */}
-        <div style={{
-          padding: '1rem 1.25rem',
-          borderTop: isDark ? '1px solid #1e293b' : '1px solid #f1f5f9',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          background: isDark ? 'rgba(30, 41, 59, 0.6)' : '#f8fafc'
-        }}>
-          <div style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)', fontWeight: 700 }}>
-            Toplam: {questionsList.length} Soru
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button
-              type="button"
-              onClick={onClose}
-              style={{
-                padding: '8px 16px',
-                borderRadius: 8,
-                border: '1px solid var(--color-border)',
-                background: 'transparent',
-                color: 'var(--color-text-muted)',
-                fontSize: '0.82rem',
-                fontWeight: 800,
-                cursor: 'pointer'
-              }}
-            >
-              Vazgeç
-            </button>
-
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={isSaving}
-              style={{
-                padding: '8px 20px',
-                borderRadius: 8,
-                border: 'none',
-                background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-                color: '#ffffff',
-                fontSize: '0.84rem',
-                fontWeight: 900,
-                cursor: isSaving ? 'wait' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                boxShadow: '0 4px 12px rgba(99, 102, 241, 0.3)'
-              }}
-            >
-              {isSaving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
-              <span>{isSaving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet &amp; Senkronize Et'}</span>
-            </button>
-          </div>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -1747,92 +1677,59 @@ function AddToProgramModalContent({
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      background: 'rgba(0, 0, 0, 0.65)',
-      backdropFilter: 'blur(6px)',
-      zIndex: 9999,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '1rem'
-    }} onClick={onClose}>
-      <div style={{
-        background: isDark ? '#0f172a' : '#ffffff',
-        borderRadius: 20,
-        width: '100%',
-        maxWidth: 600,
-        maxHeight: '92vh',
-        display: 'flex',
-        flexDirection: 'column',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.4)',
-        border: isDark ? '1px solid #1e293b' : '1px solid #e2e8f0',
-        overflow: 'hidden'
-      }} onClick={e => e.stopPropagation()}>
-
-        {/* Modal Header */}
-        <div style={{
-          padding: '1.2rem 1.4rem',
-          borderBottom: isDark ? '1px solid #1e293b' : '1px solid #f1f5f9',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          background: isDark ? 'rgba(15, 23, 42, 0.95)' : '#ffffff'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{
-              width: 42,
-              height: 42,
-              borderRadius: 12,
-              background: 'linear-gradient(135deg, #10b981, #059669)',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)'
-            }}>
-              <CalendarDays size={22} />
-            </div>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 900, color: 'var(--color-text)' }}>
-                Haftalık Programa Ekle &amp; Tekrar Planı
-              </h3>
-              <p style={{ margin: '2px 0 0', fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
-                {testItem.title}
-              </p>
-            </div>
-          </div>
+    <Modal
+      isOpen={isOpen ?? true}
+      onClose={onClose}
+      title="Haftalık Programa Ekle & Tekrar Planı"
+      subtitle={testItem.title}
+      icon={CalendarDays}
+      iconGradient="from-emerald-500 to-teal-600"
+      maxWidth="max-w-xl"
+      footer={(
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
           <button
             type="button"
             onClick={onClose}
             style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--color-text-muted)',
-              cursor: 'pointer',
-              padding: 6,
+              padding: '8px 16px',
               borderRadius: 8,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
+              border: '1px solid var(--color-border)',
+              background: 'transparent',
+              color: 'var(--color-text-muted)',
+              fontSize: '0.82rem',
+              fontWeight: 800,
+              cursor: 'pointer'
             }}
           >
-            <X size={20} />
+            Vazgeç
+          </button>
+
+          <button
+            type="button"
+            onClick={handleConfirmSchedule}
+            disabled={isSaving}
+            style={{
+              padding: '8px 20px',
+              borderRadius: 8,
+              border: 'none',
+              background: 'linear-gradient(135deg, #10b981, #059669)',
+              color: '#ffffff',
+              fontSize: '0.84rem',
+              fontWeight: 900,
+              cursor: isSaving ? 'wait' : 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)'
+            }}
+          >
+            {isSaving ? <RefreshCw size={14} className="animate-spin" /> : <CalendarDays size={14} />}
+            <span>{isSaving ? 'Kaydediliyor...' : '🚀 Programa Ekle ve Başlat'}</span>
           </button>
         </div>
-
-        {/* Modal Body */}
-        <div style={{
-          padding: '1.25rem 1.4rem',
-          overflowY: 'auto',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '1.25rem'
-        }}>
+      )}
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           {errorMsg && (
             <div style={{
               padding: '0.75rem 1rem',
@@ -2343,59 +2240,8 @@ function AddToProgramModalContent({
               🏆 %100 Ustalık Modu (Öğrenci testi sıfır yanlışla bitirene kadar tekrarlara devam edilsin)
             </label>
           </div>
-        </div>
-
-        {/* Modal Footer */}
-        <div style={{
-          padding: '1rem 1.25rem',
-          borderTop: isDark ? '1px solid #1e293b' : '1px solid #f1f5f9',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          background: isDark ? 'rgba(30, 41, 59, 0.6)' : '#f8fafc'
-        }}>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              padding: '8px 16px',
-              borderRadius: 8,
-              border: '1px solid var(--color-border)',
-              background: 'transparent',
-              color: 'var(--color-text-muted)',
-              fontSize: '0.82rem',
-              fontWeight: 800,
-              cursor: 'pointer'
-            }}
-          >
-            Vazgeç
-          </button>
-
-          <button
-            type="button"
-            onClick={handleConfirmSchedule}
-            disabled={isSaving}
-            style={{
-              padding: '8px 20px',
-              borderRadius: 8,
-              border: 'none',
-              background: 'linear-gradient(135deg, #10b981, #059669)',
-              color: '#ffffff',
-              fontSize: '0.84rem',
-              fontWeight: 900,
-              cursor: isSaving ? 'wait' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)'
-            }}
-          >
-            {isSaving ? <RefreshCw size={14} className="animate-spin" /> : <CalendarDays size={14} />}
-            <span>{isSaving ? 'Kaydediliyor...' : '🚀 Programa Ekle ve Başlat'}</span>
-          </button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

@@ -33,6 +33,7 @@ import { getTurkeyYMD, getTurkeyToday, getTurkeyWeekRange, getTurkeyMonthRange }
 import { checkHasItemBeenAttempted, normalizeWeeklyProgram, getDersNameForRoadmap } from '../components/ProgramCenter';
 import AddTaskModal from '../components/program/AddTaskModal';
 import ManualTestModal from '../components/ManualTestModal';
+import Modal from '../components/ui/Modal';
 import DashboardTodayTasks from '../features/dashboard/components/DashboardTodayTasks';
 import DashboardHomeworksCard from '../features/dashboard/components/DashboardHomeworksCard';
 import SmartPullToRefresh from '../components/common/SmartPullToRefresh';
@@ -4802,50 +4803,36 @@ export default function StudentDashboard() {
       </div>
 
       {/* GOAL MODAL */}
-      {showGoalModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(3, 7, 18, 0.82)', backdropFilter: 'blur(10px)', display: 'flex', alignItems: isMobile ? 'flex-end' : 'center', justifyContent: 'center', zIndex: 1000, padding: isMobile ? 0 : '1rem' }}>
-          <div style={{
-            background: isDark ? 'linear-gradient(180deg, #131728 0%, #0d101d 100%)' : '#ffffff',
-            border: isDark ? '1.5px solid rgba(249, 115, 22, 0.35)' : '1.5px solid #e2e8f0',
-            borderRadius: isMobile ? '24px 24px 0 0' : '24px',
-            overflow: 'hidden',
-            width: '100%',
-            maxWidth: isMobile ? '100%' : 450,
-            boxShadow: '0 32px 80px rgba(0,0,0,0.55)',
-            animation: 'sdFadeUp 0.22s ease',
-            color: isDark ? '#f8fafc' : '#0f172a'
-          }}>
-            <div style={{ width: '100%', height: 3.5, background: 'linear-gradient(90deg, #f97316, #f59e0b, #6366f1)' }} />
-            <div style={{ padding: '1.4rem 1.6rem 1.6rem' }}>
-              {isMobile && <div style={{ width: 40, height: 4, background: isDark ? 'rgba(255,255,255,0.2)' : '#cbd5e1', borderRadius: 99, margin: '0 auto 1rem' }} />}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-                <h2 style={{ fontWeight: 900, fontSize: '1.1rem', color: isDark ? '#ffffff' : '#0f172a', margin: 0, fontFamily: "'Outfit', sans-serif" }}>🎯 Yeni Hedef Ekle</h2>
-                <button onClick={() => setShowGoalModal(false)} style={{ background: isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9', border: 'none', borderRadius: 99, width: 34, height: 34, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isDark ? '#cbd5e1' : '#64748b' }}><X size={16} /></button>
-              </div>
-              <form onSubmit={handleSaveGoal} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                <input placeholder="Hedef başlığı (örn: Günde 50 Matematik Sorusu)..." value={newGoal.title} onChange={e => setNewGoal(p => ({ ...p, title: e.target.value }))}
-                  style={{ padding: '0.8rem 1rem', borderRadius: 12, border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1', fontSize: '0.9rem', fontFamily: 'inherit', outline: 'none', background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff', color: isDark ? '#ffffff' : '#0f172a', width: '100%', boxSizing: 'border-box' }} required />
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                  <select value={newGoal.type} onChange={e => setNewGoal(p => ({ ...p, type: e.target.value }))}
-                    style={{ padding: '0.75rem 0.9rem', borderRadius: 12, border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1', fontSize: '0.86rem', fontFamily: 'inherit', outline: 'none', background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff', color: isDark ? '#ffffff' : '#0f172a' }}>
-                    {['Soru', 'Sayfa', 'Dakika'].map(v => <option key={v} value={v} style={{ background: '#0f172a', color: '#ffffff' }}>{v}</option>)}
-                  </select>
-                  <select value={newGoal.period} onChange={e => setNewGoal(p => ({ ...p, period: e.target.value }))}
-                    style={{ padding: '0.75rem 0.9rem', borderRadius: 12, border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1', fontSize: '0.86rem', fontFamily: 'inherit', outline: 'none', background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff', color: isDark ? '#ffffff' : '#0f172a' }}>
-                    {['Günlük', 'Haftalık', 'Aylık'].map(v => <option key={v} value={v} style={{ background: '#0f172a', color: '#ffffff' }}>{v}</option>)}
-                  </select>
-                </div>
-                <input type="number" min="1" placeholder="Hedef miktar" value={newGoal.target} onChange={e => setNewGoal(p => ({ ...p, target: e.target.value }))}
-                  style={{ padding: '0.8rem 1rem', borderRadius: 12, border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1', fontSize: '0.9rem', fontFamily: 'inherit', outline: 'none', background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff', color: isDark ? '#ffffff' : '#0f172a', width: '100%', boxSizing: 'border-box' }} required />
-                <button type="submit" className="sd-btn"
-                  style={{ padding: '0.9rem', borderRadius: 13, background: 'linear-gradient(135deg,#ea580c,#f97316)', color: 'white', fontWeight: 900, fontSize: '0.92rem', border: 'none', cursor: 'pointer', boxShadow: '0 6px 20px rgba(234,88,12,0.4)', marginTop: 4 }}>
-                  Hedefi Kaydet ✓
-                </button>
-              </form>
-            </div>
+      <Modal
+        isOpen={showGoalModal}
+        onClose={() => setShowGoalModal(false)}
+        title="Yeni Hedef Ekle"
+        subtitle="Günlük, haftalık veya aylık çalışma hedefi belirle."
+        icon={Target}
+        iconGradient="from-orange-500 to-amber-500"
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleSaveGoal} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <input placeholder="Hedef başlığı (örn: Günde 50 Matematik Sorusu)..." value={newGoal.title} onChange={e => setNewGoal(p => ({ ...p, title: e.target.value }))}
+            style={{ padding: '0.8rem 1rem', borderRadius: 12, border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1', fontSize: '0.9rem', fontFamily: 'inherit', outline: 'none', background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff', color: isDark ? '#ffffff' : '#0f172a', width: '100%', boxSizing: 'border-box' }} required />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <select value={newGoal.type} onChange={e => setNewGoal(p => ({ ...p, type: e.target.value }))}
+              style={{ padding: '0.75rem 0.9rem', borderRadius: 12, border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1', fontSize: '0.86rem', fontFamily: 'inherit', outline: 'none', background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff', color: isDark ? '#ffffff' : '#0f172a' }}>
+              {['Soru', 'Sayfa', 'Dakika'].map(v => <option key={v} value={v} style={{ background: '#0f172a', color: '#ffffff' }}>{v}</option>)}
+            </select>
+            <select value={newGoal.period} onChange={e => setNewGoal(p => ({ ...p, period: e.target.value }))}
+              style={{ padding: '0.75rem 0.9rem', borderRadius: 12, border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1', fontSize: '0.86rem', fontFamily: 'inherit', outline: 'none', background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff', color: isDark ? '#ffffff' : '#0f172a' }}>
+              {['Günlük', 'Haftalık', 'Aylık'].map(v => <option key={v} value={v} style={{ background: '#0f172a', color: '#ffffff' }}>{v}</option>)}
+            </select>
           </div>
-        </div>
-      )}
+          <input type="number" min="1" placeholder="Hedef miktar" value={newGoal.target} onChange={e => setNewGoal(p => ({ ...p, target: e.target.value }))}
+            style={{ padding: '0.8rem 1rem', borderRadius: 12, border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1', fontSize: '0.9rem', fontFamily: 'inherit', outline: 'none', background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff', color: isDark ? '#ffffff' : '#0f172a', width: '100%', boxSizing: 'border-box' }} required />
+          <button type="submit" className="sd-btn"
+            style={{ padding: '0.9rem', borderRadius: 13, background: 'linear-gradient(135deg,#ea580c,#f97316)', color: 'white', fontWeight: 900, fontSize: '0.92rem', border: 'none', cursor: 'pointer', boxShadow: '0 6px 20px rgba(234,88,12,0.4)', marginTop: 4 }}>
+            Hedefi Kaydet ✓
+          </button>
+        </form>
+      </Modal>
 
       {/* Manuel Test Sonucu Ekleme Modalı */}
       <ManualTestModal
