@@ -26,7 +26,8 @@ import CompositeHomeworkReview from '../components/quiz/composite/CompositeHomew
 
 import { toUUID } from '../services/supabaseService';
 
-import { subjectThemes } from '../features/evaluation/constants/evaluationConstants';
+import { subjectThemes, detectSubject } from '../features/evaluation/constants/evaluationConstants';
+import { resolveExactQuestionCount } from '../components/quiz/runner/MultiHomeworkRunner';
 import SmartEvaluationModal from '../features/evaluation/components/SmartEvaluationModal';
 import { getAiUsageMapForTest } from '../services/aiUsageLogService';
 

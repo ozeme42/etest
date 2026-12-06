@@ -1236,6 +1236,15 @@ export default function ModularQuizPage() {
     });
 
     const totalQ = questions.length || test.questionCount || test.totalQuestions || formattedAnswers.length || 1;
+    const isActualBook = Boolean(
+      test.isBookAssignment ||
+      test.sourceType === 'trackedBook' ||
+      test.sourceType === 'bookTest' ||
+      test.sourceType === 'book' ||
+      test.bookId ||
+      String(test.id).startsWith('bt_') ||
+      String(test.id).startsWith('tbt_')
+    );
 
     const draftData = {
       testId: test.id,
@@ -1481,7 +1490,7 @@ export default function ModularQuizPage() {
           onSubmit={handleSubmit}
           onAutoSave={handleAutoSave}
           draftAnswers={draftSubmission?.answers}
-          bookPdfUrl={bookPdfUrl}
+          bookPdfUrl={bookForTest?.pdfUrl || effectiveTest?.pdfUrl || activeHomework?.pdfUrl || ''}
           onExit={handleGoBack}
         />
       );

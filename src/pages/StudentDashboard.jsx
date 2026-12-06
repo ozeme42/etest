@@ -39,6 +39,7 @@ import DashboardHomeworksCard from '../features/dashboard/components/DashboardHo
 import SmartPullToRefresh from '../components/common/SmartPullToRefresh';
 import { computeStudentGamificationData } from '../services/gamificationService';
 import { isRemedialStageDone, getRemedialLockStatus } from '../services/remedialSpacedRepetitionService';
+import { syncWidgetData } from '../services/widgetSyncService';
 
 // ─── LAZY LOADED TAB VE MODAL BİLEŞENLERİ (SAYFA AÇILIŞ HIZINI ARTIRMAK İÇİN SADECE SEKME AÇILINCA YÜKLENİR) ───
 const DashboardBooksCard = lazy(() => import('../features/dashboard/components/DashboardBooksCard'));

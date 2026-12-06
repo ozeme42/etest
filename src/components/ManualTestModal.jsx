@@ -727,7 +727,10 @@ export default function ManualTestModal({
         topic: finalTopic || null,
         topicName: finalTopic || null,
         topicId: selectedTopicId && selectedTopicId !== '__custom__' ? String(selectedTopicId) : (currentTestObj?.topicId ? String(currentTestObj.topicId) : null),
-        subjectId: selectedSubjectId && selectedSubjectId !== '__custom__' ? String(selectedSubjectId) : (currentTestObj?.subjectId ? String(currentTestObj.subjectId) : null),
+        subjectId: (() => {
+          const matchedSubj = (selectedBook?.subjects || []).find(s => s.name === selectedSubject);
+          return matchedSubj?.id ? String(matchedSubj.id) : (currentTestObj?.subjectId ? String(currentTestObj.subjectId) : null);
+        })(),
         compositeKey: finalCompKey,
         correctCount: Number(correctCount),
         wrongCount: Number(wrongCount),
