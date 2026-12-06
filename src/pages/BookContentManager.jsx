@@ -20,6 +20,7 @@ import { safeSetItem } from '../utils/storageUtils';
 import { parseAnswerKeyString, sortTestsNaturally, toUUID } from '../features/book-management/constants/bookHelpers';
 import { isSubmissionMatchingBookTest } from '../utils/testResolver';
 import { PageHeader, PageShell } from '../components/v2';
+import Modal from '../components/ui/Modal';
 import { QuizLoadingState } from '../features/quiz-session/components/QuizStateScreens';
 
 export function formatSafeInputYMD(val) {
@@ -3992,18 +3993,16 @@ export default function BookContentManager() {
       {/* --- MODALS --- */}
 
       {/* ── ⚡ UNIFIED BULK IMPORT WIZARD ── */}
-      {isBulkWizardOpen && (
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)', padding: '1.25rem' }}>
-          <div className="modal-content" style={{ width: '96vw', maxWidth: '680px', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem', borderRadius: '1.5rem', background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.15)', color: 'var(--color-text)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1.5px solid var(--color-border)', paddingBottom: '0.85rem', marginBottom: '1.25rem' }}>
-              <h3 style={{ margin: 0, color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.3rem', fontWeight: 900 }}>
-                <Zap size={22} style={{ color: '#6366f1' }} /> Toplu İçerik &amp; Test Sihirbazı
-              </h3>
-              <button onClick={() => setIsBulkWizardOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
-                <XCircle size={22} />
-              </button>
-            </div>
-
+      <Modal
+        isOpen={isBulkWizardOpen}
+        onClose={() => setIsBulkWizardOpen(false)}
+        title="Toplu İçerik & Test Sihirbazı"
+        subtitle="Hızlı metin listesi, seri oluşturucu veya JSON şablonları ile test ekleyin."
+        icon={Zap}
+        iconGradient="from-indigo-500 to-violet-600"
+        maxWidth="max-w-2xl"
+      >
+        <div>
             {/* Wizard Tabs */}
             <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', background: 'var(--color-surface-hover)', padding: '0.35rem', borderRadius: '0.75rem', border: '1px solid var(--color-border)' }}>
               <button
@@ -4303,58 +4302,67 @@ export default function BookContentManager() {
                 </div>
               </div>
             )}
-          </div>
         </div>
-      )}
+      </Modal>
 
       {/* ── SUBJECT MODAL ── */}
-      {isSubjectDialogOpen && (
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)', padding: '1.25rem' }}>
-          <div className="modal-content" style={{ width: '96vw', maxWidth: '420px', padding: '1.75rem', borderRadius: '1.5rem', background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.15)', color: 'var(--color-text)' }}>
-            <h3 style={{ marginTop: 0, color: 'var(--color-text)', fontSize: '1.25rem', fontWeight: 900 }}>{currentSubject ? '✏️ Dersi Düzenle' : '➕ Yeni Ders Ekle'}</h3>
-            <div className="form-group" style={{ margin: '1.25rem 0' }}>
-              <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 800, fontSize: '0.88rem', color: 'var(--color-text)' }}>Ders Adı</label>
-              <input type="text" value={newSubjectName} onChange={e => setNewSubjectName(e.target.value)} placeholder="Matematik, Fizik..." style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.75rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface-hover)', color: 'var(--color-text)', boxSizing: 'border-box', fontSize: '0.95rem' }} autoFocus />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
-              <button className="btn btn-outline" onClick={() => setIsSubjectDialogOpen(false)} style={{ color: 'var(--color-text)', borderColor: 'var(--color-border-input)', background: 'var(--color-surface)' }}>İptal</button>
-              <button className="btn btn-primary" onClick={handleSubjectSave} style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', fontWeight: 900, border: 'none', padding: '0.65rem 1.25rem', borderRadius: '0.5rem', color: 'white' }}>Kaydet</button>
-            </div>
+      <Modal
+        isOpen={isSubjectDialogOpen}
+        onClose={() => setIsSubjectDialogOpen(false)}
+        title={currentSubject ? 'Dersi Düzenle' : 'Yeni Ders Ekle'}
+        icon={BookOpen}
+        iconGradient="from-indigo-500 to-violet-600"
+        maxWidth="max-w-md"
+        footer={(
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', width: '100%' }}>
+            <button className="btn btn-outline" onClick={() => setIsSubjectDialogOpen(false)} style={{ color: 'var(--color-text)', borderColor: 'var(--color-border-input)', background: 'var(--color-surface)' }}>İptal</button>
+            <button className="btn btn-primary" onClick={handleSubjectSave} style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', fontWeight: 900, border: 'none', padding: '0.65rem 1.25rem', borderRadius: '0.5rem', color: 'white' }}>Kaydet</button>
           </div>
+        )}
+      >
+        <div className="form-group">
+          <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 800, fontSize: '0.88rem', color: 'var(--color-text)' }}>Ders Adı</label>
+          <input type="text" value={newSubjectName} onChange={e => setNewSubjectName(e.target.value)} placeholder="Matematik, Fizik..." style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.75rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface-hover)', color: 'var(--color-text)', boxSizing: 'border-box', fontSize: '0.95rem' }} autoFocus />
         </div>
-      )}
+      </Modal>
 
       {/* ── TOPIC MODAL ── */}
-      {isTopicDialogOpen && (
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)', padding: '1.25rem' }}>
-          <div className="modal-content" style={{ width: '96vw', maxWidth: '420px', padding: '1.75rem', borderRadius: '1.5rem', background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.15)', color: 'var(--color-text)' }}>
-            <h3 style={{ marginTop: 0, color: 'var(--color-text)', fontSize: '1.25rem', fontWeight: 900 }}>{currentTopic ? '✏️ Konuyu Düzenle' : '➕ Yeni Konu Ekle'}</h3>
-            <div className="form-group" style={{ margin: '1.25rem 0' }}>
-              <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 800, fontSize: '0.88rem', color: 'var(--color-text)' }}>Konu Adı</label>
-              <input type="text" value={newTopicName} onChange={e => setNewTopicName(e.target.value)} placeholder="Üslü Sayılar, Dinamik..." style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.75rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface-hover)', color: 'var(--color-text)', boxSizing: 'border-box', fontSize: '0.95rem' }} autoFocus />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
-              <button className="btn btn-outline" onClick={() => setIsTopicDialogOpen(false)} style={{ color: 'var(--color-text)', borderColor: 'var(--color-border-input)', background: 'var(--color-surface)' }}>İptal</button>
-              <button className="btn btn-primary" onClick={handleTopicSave} style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', fontWeight: 900, border: 'none', padding: '0.65rem 1.25rem', borderRadius: '0.5rem', color: 'white' }}>Kaydet</button>
-            </div>
+      <Modal
+        isOpen={isTopicDialogOpen}
+        onClose={() => setIsTopicDialogOpen(false)}
+        title={currentTopic ? 'Konuyu Düzenle' : 'Yeni Konu Ekle'}
+        icon={Layers}
+        iconGradient="from-indigo-500 to-violet-600"
+        maxWidth="max-w-md"
+        footer={(
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', width: '100%' }}>
+            <button className="btn btn-outline" onClick={() => setIsTopicDialogOpen(false)} style={{ color: 'var(--color-text)', borderColor: 'var(--color-border-input)', background: 'var(--color-surface)' }}>İptal</button>
+            <button className="btn btn-primary" onClick={handleTopicSave} style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', fontWeight: 900, border: 'none', padding: '0.65rem 1.25rem', borderRadius: '0.5rem', color: 'white' }}>Kaydet</button>
           </div>
+        )}
+      >
+        <div className="form-group">
+          <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 800, fontSize: '0.88rem', color: 'var(--color-text)' }}>Konu Adı</label>
+          <input type="text" value={newTopicName} onChange={e => setNewTopicName(e.target.value)} placeholder="Üslü Sayılar, Dinamik..." style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.75rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface-hover)', color: 'var(--color-text)', boxSizing: 'border-box', fontSize: '0.95rem' }} autoFocus />
         </div>
-      )}
+      </Modal>
 
       {/* ── TEST MODAL ── */}
-      {isTestDialogOpen && (
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)', padding: '1rem', boxSizing: 'border-box' }}>
-          <div className="modal-content" style={{ width: '100%', maxWidth: '540px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', padding: '1.5rem', borderRadius: '1.5rem', background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.25)', color: 'var(--color-text)', boxSizing: 'border-box', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1.5px solid var(--color-border)', paddingBottom: '0.75rem', flexShrink: 0 }}>
-              <h3 style={{ margin: 0, color: 'var(--color-text)', fontSize: '1.25rem', fontWeight: 900 }}>
-                {currentTest ? `✏️ Testi Düzenle: ${currentTest.name}` : '➕ Yeni Test Ekle'}
-              </h3>
-              <button onClick={() => setIsTestDialogOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', padding: '0.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <div style={{ flex: 1, overflowY: 'auto', paddingRight: '0.35rem', display: 'flex', flexDirection: 'column', gap: '1rem', boxSizing: 'border-box' }}>
+      <Modal
+        isOpen={isTestDialogOpen}
+        onClose={() => setIsTestDialogOpen(false)}
+        title={currentTest ? `Testi Düzenle: ${currentTest.name}` : 'Yeni Test Ekle'}
+        icon={FileText}
+        iconGradient="from-indigo-500 to-violet-600"
+        maxWidth="max-w-xl"
+        footer={(
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', width: '100%' }}>
+            <button className="btn btn-outline" onClick={() => setIsTestDialogOpen(false)} style={{ color: 'var(--color-text)', borderColor: 'var(--color-border-input)', background: 'var(--color-surface)', padding: '0.6rem 1.25rem', borderRadius: '0.6rem', fontWeight: 700 }}>İptal</button>
+            <button className="btn btn-primary" onClick={handleTestSave} style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', padding: '0.6rem 1.4rem', fontWeight: 900, border: 'none', borderRadius: '0.6rem', color: 'white', cursor: 'pointer' }}>Kaydet</button>
+          </div>
+        )}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', boxSizing: 'border-box' }}>
               <div className="form-group">
                 <label style={{ display: 'block', marginBottom: '0.35rem', fontWeight: 800, fontSize: '0.86rem', color: 'var(--color-text)' }}>Test Adı</label>
                 <input 
@@ -4551,30 +4559,28 @@ export default function BookContentManager() {
                   </div>
                 </div>
               ) : null}
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', borderTop: '1.5px solid var(--color-border)', paddingTop: '1rem', marginTop: '0.75rem', flexShrink: 0 }}>
-              <button className="btn btn-outline" onClick={() => setIsTestDialogOpen(false)} style={{ color: 'var(--color-text)', borderColor: 'var(--color-border-input)', background: 'var(--color-surface)', padding: '0.6rem 1.25rem', borderRadius: '0.6rem', fontWeight: 700 }}>İptal</button>
-              <button className="btn btn-primary" onClick={handleTestSave} style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', padding: '0.6rem 1.4rem', fontWeight: 900, border: 'none', borderRadius: '0.6rem', color: 'white', cursor: 'pointer' }}>Kaydet</button>
-            </div>
-          </div>
         </div>
-      )}
+      </Modal>
 
       {/* ── 🏫 ADVANCED ASSIGN HOMEWORK MODAL ── */}
-      {isAssignDialogOpen && (
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)', padding: '1rem', boxSizing: 'border-box' }}>
-          <div className="modal-content" style={{ width: '100%', maxWidth: '560px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', padding: '1.5rem', borderRadius: '1.5rem', background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.25)', color: 'var(--color-text)', boxSizing: 'border-box', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1.5px solid var(--color-border)', paddingBottom: '0.75rem', marginBottom: '1rem', flexShrink: 0 }}>
-              <h3 style={{ marginTop: 0, marginBottom: 0, color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.25rem', fontWeight: 900 }}>
-                <Send size={20} style={{ color: '#6366f1' }} /> Ödev Ata ({selectedTests.length} Test Seçildi)
-              </h3>
-              <button onClick={() => setIsAssignDialogOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', padding: '0.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <XCircle size={20} />
-              </button>
-            </div>
-
-            <div style={{ flex: 1, overflowY: 'auto', paddingRight: '0.35rem', display: 'flex', flexDirection: 'column', gap: '1rem', boxSizing: 'border-box' }}>
+      <Modal
+        isOpen={isAssignDialogOpen}
+        onClose={() => setIsAssignDialogOpen(false)}
+        title={`Ödev Ata (${selectedTests.length} Test Seçildi)`}
+        subtitle="Seçili testleri sınıf veya öğrencilere bitirme süresi ile atayın."
+        icon={Send}
+        iconGradient="from-indigo-500 to-violet-600"
+        maxWidth="max-w-xl"
+        footer={(
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', width: '100%' }}>
+            <button className="btn btn-outline" onClick={() => setIsAssignDialogOpen(false)} style={{ color: 'var(--color-text)', borderColor: 'var(--color-border-input)', background: 'var(--color-surface)', padding: '0.6rem 1.25rem', borderRadius: '0.6rem', fontWeight: 700 }}>İptal</button>
+            <button className="btn btn-primary" onClick={handleAssignSelectedTestsSubmit} style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', padding: '0.6rem 1.5rem', fontWeight: 900, border: 'none', borderRadius: '0.6rem', color: 'white', cursor: 'pointer' }}>
+              Ödevi {assignTargetMode === 'class' ? 'Sınıfa' : 'Öğrenciye'} Ata
+            </button>
+          </div>
+        )}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', boxSizing: 'border-box' }}>
               {/* Custom Homework Title Input */}
               <div>
                 <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 800, fontSize: '0.88rem', color: 'var(--color-text)' }}>Ödev Başlığı</label>
@@ -4745,97 +4751,87 @@ export default function BookContentManager() {
                   </p>
                 )}
               </div>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', borderTop: '1.5px solid var(--color-border)', paddingTop: '1rem', marginTop: '0.75rem', flexShrink: 0 }}>
-              <button className="btn btn-outline" onClick={() => setIsAssignDialogOpen(false)} style={{ color: 'var(--color-text)', borderColor: 'var(--color-border-input)', background: 'var(--color-surface)', padding: '0.6rem 1.25rem', borderRadius: '0.6rem', fontWeight: 700 }}>İptal</button>
-              <button className="btn btn-primary" onClick={handleAssignSelectedTestsSubmit} style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', padding: '0.6rem 1.5rem', fontWeight: 900, border: 'none', borderRadius: '0.6rem', color: 'white', cursor: 'pointer' }}>
-                Ödevi {assignTargetMode === 'class' ? 'Sınıfa' : 'Öğrenciye'} Ata
-              </button>
-            </div>
-          </div>
         </div>
-      )}
+      </Modal>
 
       {/* ── 📅 EDIT ASSIGNED HOMEWORK DUE DATE MODAL ── */}
-      {editDateHw && (
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)', padding: '1rem', boxSizing: 'border-box' }}>
-          <div className="modal-content" style={{ width: '100%', maxWidth: '480px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', padding: '1.5rem', borderRadius: '1.5rem', background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.25)', color: 'var(--color-text)', boxSizing: 'border-box', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1.5px solid var(--color-border)', paddingBottom: '0.75rem', marginBottom: '1rem', flexShrink: 0 }}>
-              <h3 style={{ margin: 0, color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.2rem', fontWeight: 900 }}>
-                <Calendar size={20} style={{ color: '#6366f1' }} /> Bitirme Tarihini Değiştir / Süre Uzat
-              </h3>
-              <button onClick={() => setEditDateHw(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', padding: '0.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <XCircle size={20} />
-              </button>
+      <Modal
+        isOpen={Boolean(editDateHw)}
+        onClose={() => setEditDateHw(null)}
+        title="Bitirme Tarihini Değiştir / Süre Uzat"
+        subtitle={editDateHw?.title || ''}
+        icon={Calendar}
+        iconGradient="from-indigo-500 to-violet-600"
+        maxWidth="max-w-lg"
+        footer={(
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', width: '100%' }}>
+            <button className="btn btn-outline" onClick={() => setEditDateHw(null)} style={{ color: 'var(--color-text)', borderColor: 'var(--color-border-input)', background: 'var(--color-surface)', padding: '0.6rem 1.25rem', borderRadius: '0.6rem', fontWeight: 700 }}>İptal</button>
+            <button 
+              className="btn btn-primary"
+              onClick={async () => {
+                if (!editDateValue || !editDateHw) return;
+                const newDueDate = new Date(editDateValue);
+                newDueDate.setHours(23, 59, 59, 999);
+                if (typeof updateHomework === 'function') {
+                  await updateHomework(editDateHw.id, { dueDate: newDueDate.toISOString() });
+                }
+                showToast('Ödev bitirme tarihi başarıyla güncellendi!');
+                setEditDateHw(null);
+              }}
+              style={{ padding: '0.6rem 1.5rem', fontWeight: 900, background: 'linear-gradient(135deg, #6366f1, #4f46e5)', border: 'none', borderRadius: '0.6rem', color: 'white', cursor: 'pointer' }}
+            >
+              Yeni Tarihi Kaydet
+            </button>
+          </div>
+        )}
+      >
+        {editDateHw && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', boxSizing: 'border-box' }}>
+            <div style={{ background: 'var(--color-surface-hover)', padding: '0.95rem', borderRadius: '0.75rem', border: '1.5px solid var(--color-border)' }}>
+              <div style={{ fontWeight: 900, fontSize: '1rem', color: 'var(--color-text)' }}>{editDateHw.title}</div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
+                Mevcut Son Tarih: <strong style={{ color: '#60a5fa' }}>{editDateHw.dueDate ? new Date(editDateHw.dueDate).toLocaleDateString('tr-TR') : 'Yok'}</strong>
+              </div>
             </div>
 
-            <div style={{ flex: 1, overflowY: 'auto', paddingRight: '0.35rem', display: 'flex', flexDirection: 'column', gap: '1rem', boxSizing: 'border-box' }}>
-              <div style={{ background: 'var(--color-surface-hover)', padding: '0.95rem', borderRadius: '0.75rem', border: '1.5px solid var(--color-border)' }}>
-                <div style={{ fontWeight: 900, fontSize: '1rem', color: 'var(--color-text)' }}>{editDateHw.title}</div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
-                  Mevcut Son Tarih: <strong style={{ color: '#60a5fa' }}>{editDateHw.dueDate ? new Date(editDateHw.dueDate).toLocaleDateString('tr-TR') : 'Yok'}</strong>
-                </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 800, fontSize: '0.88rem', color: 'var(--color-text)' }}>Yeni Bitirme Tarihi Seçin:</label>
+              <input
+                type="date"
+                value={editDateValue}
+                min={new Date().toISOString().split('T')[0]}
+                onChange={(e) => setEditDateValue(e.target.value)}
+                style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.75rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface-hover)', color: 'var(--color-text)', fontWeight: 800, boxSizing: 'border-box' }}
+              />
+              <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.75rem', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', alignSelf: 'center', fontWeight: 800 }}>Hızlı Uzat:</span>
+                <button type="button" onClick={() => { const d = new Date(); d.setDate(d.getDate() + 7); setEditDateValue(d.toISOString().split('T')[0]); }} style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem', fontWeight: 800, borderRadius: '0.5rem', background: 'var(--color-surface-hover)', color: 'var(--color-text)', border: '1px solid var(--color-border-input)', cursor: 'pointer' }}>+7 Gün</button>
+                <button type="button" onClick={() => { const d = new Date(); d.setDate(d.getDate() + 14); setEditDateValue(d.toISOString().split('T')[0]); }} style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem', fontWeight: 800, borderRadius: '0.5rem', background: 'var(--color-surface-hover)', color: 'var(--color-text)', border: '1px solid var(--color-border-input)', cursor: 'pointer' }}>+14 Gün</button>
+                <button type="button" onClick={() => { const d = new Date(); d.setDate(d.getDate() + 30); setEditDateValue(d.toISOString().split('T')[0]); }} style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem', fontWeight: 800, borderRadius: '0.5rem', background: 'var(--color-surface-hover)', color: 'var(--color-text)', border: '1px solid var(--color-border-input)', cursor: 'pointer' }}>+30 Gün (1 Ay)</button>
               </div>
-
-              <div>
-                <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 800, fontSize: '0.88rem', color: 'var(--color-text)' }}>Yeni Bitirme Tarihi Seçin:</label>
-                <input
-                  type="date"
-                  value={editDateValue}
-                  min={new Date().toISOString().split('T')[0]}
-                  onChange={(e) => setEditDateValue(e.target.value)}
-                  style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.75rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface-hover)', color: 'var(--color-text)', fontWeight: 800, boxSizing: 'border-box' }}
-                />
-                <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.75rem', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', alignSelf: 'center', fontWeight: 800 }}>Hızlı Uzat:</span>
-                  <button type="button" onClick={() => { const d = new Date(); d.setDate(d.getDate() + 7); setEditDateValue(d.toISOString().split('T')[0]); }} style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem', fontWeight: 800, borderRadius: '0.5rem', background: 'var(--color-surface-hover)', color: 'var(--color-text)', border: '1px solid var(--color-border-input)', cursor: 'pointer' }}>+7 Gün</button>
-                  <button type="button" onClick={() => { const d = new Date(); d.setDate(d.getDate() + 14); setEditDateValue(d.toISOString().split('T')[0]); }} style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem', fontWeight: 800, borderRadius: '0.5rem', background: 'var(--color-surface-hover)', color: 'var(--color-text)', border: '1px solid var(--color-border-input)', cursor: 'pointer' }}>+14 Gün</button>
-                  <button type="button" onClick={() => { const d = new Date(); d.setDate(d.getDate() + 30); setEditDateValue(d.toISOString().split('T')[0]); }} style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem', fontWeight: 800, borderRadius: '0.5rem', background: 'var(--color-surface-hover)', color: 'var(--color-text)', border: '1px solid var(--color-border-input)', cursor: 'pointer' }}>+30 Gün (1 Ay)</button>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', borderTop: '1.5px solid var(--color-border)', paddingTop: '1rem', marginTop: '0.75rem', flexShrink: 0 }}>
-              <button className="btn btn-outline" onClick={() => setEditDateHw(null)} style={{ color: 'var(--color-text)', borderColor: 'var(--color-border-input)', background: 'var(--color-surface)', padding: '0.6rem 1.25rem', borderRadius: '0.6rem', fontWeight: 700 }}>İptal</button>
-              <button 
-                className="btn btn-primary"
-                onClick={async () => {
-                  if (!editDateValue) return;
-                  const newDueDate = new Date(editDateValue);
-                  newDueDate.setHours(23, 59, 59, 999);
-                  if (typeof updateHomework === 'function') {
-                    await updateHomework(editDateHw.id, { dueDate: newDueDate.toISOString() });
-                  }
-                  showToast('Ödev bitirme tarihi başarıyla güncellendi!');
-                  setEditDateHw(null);
-                }}
-                style={{ padding: '0.6rem 1.5rem', fontWeight: 900, background: 'linear-gradient(135deg, #6366f1, #4f46e5)', border: 'none', borderRadius: '0.6rem', color: 'white', cursor: 'pointer' }}
-              >
-                Yeni Tarihi Kaydet
-              </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
       {/* ── 🗓️ DETAILED PER-TEST SCHEDULER MODAL FOR ASSIGNED BOOK ── */}
-      {scheduleModalHw && (() => {
+      {(() => {
         let modalTargetStudents = [];
-        if (scheduleModalHw.targetType === 'grade' || scheduleModalHw.targetType === 'class') {
-          modalTargetStudents = students.filter(s => (scheduleModalHw.targetIds || []).some(tid => String(s.gradeId) === String(tid) || String(s.grade) === String(tid) || String(s.className) === String(tid)));
-        } else {
-          modalTargetStudents = (scheduleModalHw.targetIds || []).map(tid => {
-            return students.find(s => String(s.id) === String(tid)) || { id: tid, name: 'Öğrenci' };
-          });
-        }
-        if (modalTargetStudents.length === 0 && students.length > 0) {
-          if (scheduleModalHw.targetType === 'all' || !scheduleModalHw.targetType) {
-            modalTargetStudents = students;
+        if (scheduleModalHw) {
+          if (scheduleModalHw.targetType === 'grade' || scheduleModalHw.targetType === 'class') {
+            modalTargetStudents = students.filter(s => (scheduleModalHw.targetIds || []).some(tid => String(s.gradeId) === String(tid) || String(s.grade) === String(tid) || String(s.className) === String(tid)));
+          } else {
+            modalTargetStudents = (scheduleModalHw.targetIds || []).map(tid => {
+              return students.find(s => String(s.id) === String(tid)) || { id: tid, name: 'Öğrenci' };
+            });
+          }
+          if (modalTargetStudents.length === 0 && students.length > 0) {
+            if (scheduleModalHw.targetType === 'all' || !scheduleModalHw.targetType) {
+              modalTargetStudents = students;
+            }
           }
         }
 
-        // Helper to retrieve solved submissions for a specific test
         const getTestSolveDetails = (testIdOrObj) => {
           const tObj = typeof testIdOrObj === 'object' ? testIdOrObj : (testLookup.byId.get(String(testIdOrObj)) || { id: testIdOrObj });
           const tIdStr = String(tObj?.id || testIdOrObj || '');
@@ -4870,7 +4866,7 @@ export default function BookContentManager() {
         };
 
         const totalBookTests = tests.length;
-        const totalSolvedBookTests = tests.filter(t => getTestSolveDetails(t.id).length > 0).length;
+        const totalSolvedBookTests = scheduleModalHw ? tests.filter(t => getTestSolveDetails(t.id).length > 0).length : 0;
         const bookSolvePct = totalBookTests > 0 ? Math.round((totalSolvedBookTests / totalBookTests) * 100) : 0;
 
         const getScheduleDateVal = (tId) => {
@@ -4905,42 +4901,67 @@ export default function BookContentManager() {
           });
         };
 
+        const scheduleSubtitle = scheduleModalHw
+          ? `${scheduleModalHw.title} • ${totalSolvedBookTests}/${totalBookTests} Çözüldü (%${bookSolvePct})${modalTargetStudents.length === 1 ? ` • ${modalTargetStudents[0].name}` : modalTargetStudents.length > 1 ? ` • ${modalTargetStudents.length} Öğrenci` : ''}`
+          : '';
+
         return (
-          <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)', padding: '1rem' }}>
-            <div className="modal-content" style={{ width: '96vw', maxWidth: '880px', maxHeight: '92vh', display: 'flex', flexDirection: 'column', borderRadius: '1.5rem', background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.15)', color: 'var(--color-text)' }}>
-              
-              {/* Modal Header */}
-              <div style={{ padding: '1.5rem 1.75rem', borderBottom: '1.5px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-                    <h3 style={{ margin: 0, color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.35rem', fontWeight: 900 }}>
-                      <Clock size={24} style={{ color: '#0284c7' }} /> İçerik Test Tarihlerini Planla
-                    </h3>
-                    <span style={{ fontSize: '0.78rem', fontWeight: 900, background: totalSolvedBookTests > 0 ? '#f0fdf4' : 'rgba(37,99,235,0.12)', color: totalSolvedBookTests > 0 ? '#15803d' : '#60a5fa', padding: '0.25rem 0.75rem', borderRadius: '1rem', border: `1px solid ${totalSolvedBookTests > 0 ? '#bbf7d0' : '#3b82f6'}` }}>
-                      {totalSolvedBookTests > 0 ? `🟢 ${totalSolvedBookTests}/${totalBookTests} Test Çözüldü (%${bookSolvePct})` : `⏳ 0/${totalBookTests} Çözüldü`}
-                    </span>
-                  </div>
-                  
-                  <div style={{ margin: '0.35rem 0 0 0', color: 'var(--color-text-muted)', fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-                    <span style={{ color: 'var(--color-text)', fontWeight: 800 }}>{scheduleModalHw.title}</span>
-                    {modalTargetStudents.length === 1 ? (
-                      <span style={{ background: '#faf5ff', color: '#7e22ce', padding: '0.15rem 0.55rem', borderRadius: '0.45rem', fontSize: '0.78rem', fontWeight: 900, border: '1px solid #e9d5ff' }}>
-                        👤 Öğrenci: {modalTargetStudents[0].name}
-                      </span>
-                    ) : modalTargetStudents.length > 1 ? (
-                      <span style={{ background: 'rgba(37,99,235,0.12)', color: '#60a5fa', padding: '0.15rem 0.55rem', borderRadius: '0.45rem', fontSize: '0.78rem', fontWeight: 900, border: '1px solid #3b82f6' }}>
-                        👥 {modalTargetStudents.length} Öğrenci ({modalTargetStudents.slice(0, 2).map(s => s.name).join(', ')}...)
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-                <button onClick={() => setScheduleModalHw(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
-                  <XCircle size={24} />
+          <Modal
+            isOpen={Boolean(scheduleModalHw)}
+            onClose={() => setScheduleModalHw(null)}
+            title="İçerik Test Tarihlerini Planla"
+            subtitle={scheduleSubtitle}
+            icon={Clock}
+            iconGradient="from-sky-500 to-blue-600"
+            maxWidth="max-w-4xl"
+            footer={(
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', width: '100%' }}>
+                <button className="btn btn-outline" onClick={() => setScheduleModalHw(null)} style={{ color: 'var(--color-text)', borderColor: 'var(--color-border-input)', background: 'var(--color-surface)' }}>İptal</button>
+                <button
+                  className="btn btn-primary"
+                  onClick={async () => {
+                    try {
+                      const cleanedScheduleDates = {};
+                      tests.forEach(t => {
+                        const v = getScheduleDateVal(t.id);
+                        const f = formatSafeInputYMD(v);
+                        if (f) {
+                          const sId = String(t.id);
+                          const sClean = sId.replace(/^bt_/, '').replace(/^q_/, '');
+                          cleanedScheduleDates[sClean || sId] = f;
+                        }
+                      });
+
+                      if (typeof updateHomework === 'function' && scheduleModalHw?.id) {
+                        await updateHomework(scheduleModalHw.id, {
+                          test_due_dates: cleanedScheduleDates,
+                          testDueDates: cleanedScheduleDates,
+                          scheduleDates: cleanedScheduleDates
+                        });
+                      }
+
+                      try {
+                        const stdId = scheduleModalHw?.studentId || scheduleModalHw?.student_id || scheduleModalHw?.targetIds?.[0];
+                        if (stdId) localStorage.removeItem(`dismissed_tasks_${stdId}`);
+                        localStorage.removeItem('dismissed_tasks_default');
+                      } catch {}
+
+                      showToast('Test bazlı bitirme tarihleri veritabanına başarıyla kaydedildi! 🎉');
+                      setScheduleModalHw(null);
+                    } catch (err) {
+                      console.error('Error saving schedule dates:', err);
+                      showToast('Tarihler kaydedilirken hata oluştu!', 'error');
+                    }
+                  }}
+                  style={{ padding: '0.65rem 1.6rem', fontWeight: 900, background: 'linear-gradient(135deg, #0ea5e9, #0284c7)', color: 'white', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', boxShadow: '0 4px 14px rgba(14,165,233,0.35)' }}
+                >
+                  Tüm Test Tarihlerini Kaydet
                 </button>
               </div>
-
-              {/* Modal Body */}
-              <div style={{ padding: '1.5rem 1.75rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '1.5rem' }} className="custom-scrollbar">
+            )}
+          >
+            {scheduleModalHw && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }} className="custom-scrollbar">
                 
                 {/* Quick Auto Distribute Box */}
                 <div style={{ background: 'var(--color-surface-hover)', padding: '1.15rem 1.35rem', borderRadius: '1rem', border: '1.5px solid var(--color-border)', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
@@ -5522,82 +5543,45 @@ export default function BookContentManager() {
                 </div>
 
               </div>
-
-              {/* Modal Footer */}
-              <div style={{ padding: '1.25rem 1.75rem', borderTop: '1.5px solid var(--color-border)', display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
-                <button className="btn btn-outline" onClick={() => setScheduleModalHw(null)} style={{ color: 'var(--color-text)', borderColor: 'var(--color-border-input)', background: 'var(--color-surface)' }}>İptal</button>
-                <button
-                  className="btn btn-primary"
-                  onClick={async () => {
-                    try {
-                      const cleanedScheduleDates = {};
-                      tests.forEach(t => {
-                        const v = getScheduleDateVal(t.id);
-                        const f = formatSafeInputYMD(v);
-                        if (f) {
-                          const sId = String(t.id);
-                          const sClean = sId.replace(/^bt_/, '').replace(/^q_/, '');
-                          cleanedScheduleDates[sClean || sId] = f;
-                        }
-                      });
-
-                      // 1. Update homework in HomeworkContext (and Supabase homeworks table) - ONLY for this specific assigned homework
-                      if (typeof updateHomework === 'function' && scheduleModalHw?.id) {
-                        await updateHomework(scheduleModalHw.id, {
-                          test_due_dates: cleanedScheduleDates,
-                          testDueDates: cleanedScheduleDates,
-                          scheduleDates: cleanedScheduleDates
-                        });
-                      }
-
-                      // Clear any dismissed catch-up tasks so newly planned tests are immediately visible for this student
-                      try {
-                        const stdId = scheduleModalHw?.studentId || scheduleModalHw?.student_id || scheduleModalHw?.targetIds?.[0];
-                        if (stdId) localStorage.removeItem(`dismissed_tasks_${stdId}`);
-                        localStorage.removeItem('dismissed_tasks_default');
-                      } catch {}
-
-                      showToast('Test bazlı bitirme tarihleri veritabanına başarıyla kaydedildi! 🎉');
-                      setScheduleModalHw(null);
-                    } catch (err) {
-                      console.error('Error saving schedule dates:', err);
-                      showToast('Tarihler kaydedilirken hata oluştu!', 'error');
-                    }
-                  }}
-                  style={{ padding: '0.65rem 1.6rem', fontWeight: 900, background: 'linear-gradient(135deg, #0ea5e9, #0284c7)', color: 'white', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', boxShadow: '0 4px 14px rgba(14,165,233,0.35)' }}
-                >
-                  Tüm Test Tarihlerini Kaydet
-                </button>
-              </div>
-            </div>
-          </div>
+            )}
+          </Modal>
         );
       })()}
 
       {/* ── BOOK SETTINGS MODAL ── */}
-      {isBookSettingsDialogOpen && (
-        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-modal-overlay)', backdropFilter: 'blur(8px)', padding: '1rem', boxSizing: 'border-box' }}>
-          <div className="modal-content" style={{ width: '100%', maxWidth: '540px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', padding: '1.5rem', borderRadius: '1.5rem', background: 'var(--color-surface)', border: '1.5px solid var(--color-border)', boxShadow: '0 25px 60px rgba(0,0,0,0.25)', color: 'var(--color-text)', boxSizing: 'border-box', overflow: 'hidden' }}>
-            {/* Modal Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem', borderBottom: '1.5px solid var(--color-border)', paddingBottom: '0.75rem', flexShrink: 0 }}>
-              <div>
-                <h2 style={{ color: 'var(--color-text)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.3rem', fontWeight: 900 }}>
-                  <Settings style={{ color: '#6366f1' }} size={22} /> Kitap Ayarlarını Düzenle
-                </h2>
-                <p style={{ margin: '0.25rem 0 0', fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>Kitap başlığı, yayınevi, seviye ve e-kitap ayarlarını güncelleyin.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsBookSettingsDialogOpen(false)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)', padding: '0.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '0.5rem' }}
-                title="Kapat"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            {/* Scrollable Form Body */}
-            <div style={{ flex: 1, overflowY: 'auto', paddingRight: '0.35rem', display: 'flex', flexDirection: 'column', gap: '1rem', boxSizing: 'border-box' }}>
+      <Modal
+        isOpen={isBookSettingsDialogOpen}
+        onClose={() => setIsBookSettingsDialogOpen(false)}
+        title="Kitap Ayarlarını Düzenle"
+        subtitle="Kitap başlığı, yayınevi, seviye ve e-kitap ayarlarını güncelleyin."
+        icon={Settings}
+        iconGradient="from-indigo-500 to-violet-600"
+        maxWidth="max-w-xl"
+        footer={(
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', width: '100%' }}>
+            <button className="btn btn-outline" onClick={() => setIsBookSettingsDialogOpen(false)} style={{ color: 'var(--color-text)', borderColor: 'var(--color-border-input)', background: 'var(--color-surface)', padding: '0.6rem 1.25rem', borderRadius: '0.6rem', fontWeight: 700 }}>İptal</button>
+            <button
+              className="btn btn-primary"
+              onClick={async () => {
+                const updatedData = {
+                  ...bookSettingsForm,
+                  optionCount: Number(bookSettingsForm.optionCount) || 5,
+                  maxPage: bookSettingsForm.maxPage ? Number(bookSettingsForm.maxPage) : null,
+                  hideAnswerKey: bookSettingsForm.hideAnswerKey !== false
+                };
+                setLocalLiveBook(prev => prev ? ({ ...prev, ...updatedData }) : prev);
+                await updateTrackedBook(book.id, updatedData);
+                setIsBookSettingsDialogOpen(false);
+                showToast("Kitap ayarları başarıyla güncellendi. 🎉");
+              }}
+              style={{ padding: '0.6rem 1.5rem', fontWeight: 900, background: 'linear-gradient(135deg, #6366f1, #4f46e5)', border: 'none', borderRadius: '0.6rem', color: 'white', cursor: 'pointer' }}
+            >
+              Kaydet
+            </button>
+          </div>
+        )}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', boxSizing: 'border-box' }}>
               <div className="form-group">
                 <label style={{ display: 'block', fontWeight: 800, marginBottom: '0.35rem', fontSize: '0.86rem', color: 'var(--color-text)' }}>Kitap Adı</label>
                 <input
@@ -5762,32 +5746,7 @@ export default function BookContentManager() {
                 </div>
               </div>
             </div>
-
-            {/* Fixed Modal Footer */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', borderTop: '1.5px solid var(--color-border)', paddingTop: '1rem', marginTop: '0.75rem', flexShrink: 0 }}>
-              <button className="btn btn-outline" onClick={() => setIsBookSettingsDialogOpen(false)} style={{ color: 'var(--color-text)', borderColor: 'var(--color-border-input)', background: 'var(--color-surface)', padding: '0.6rem 1.25rem', borderRadius: '0.6rem', fontWeight: 700 }}>İptal</button>
-              <button
-                className="btn btn-primary"
-                onClick={async () => {
-                  const updatedData = {
-                    ...bookSettingsForm,
-                    optionCount: Number(bookSettingsForm.optionCount) || 5,
-                    maxPage: bookSettingsForm.maxPage ? Number(bookSettingsForm.maxPage) : null,
-                    hideAnswerKey: bookSettingsForm.hideAnswerKey !== false
-                  };
-                  setLocalLiveBook(prev => prev ? ({ ...prev, ...updatedData }) : prev);
-                  await updateTrackedBook(book.id, updatedData);
-                  setIsBookSettingsDialogOpen(false);
-                  showToast("Kitap ayarları başarıyla güncellendi. 🎉");
-                }}
-                style={{ padding: '0.6rem 1.5rem', fontWeight: 900, background: 'linear-gradient(135deg, #6366f1, #4f46e5)', border: 'none', borderRadius: '0.6rem', color: 'white', cursor: 'pointer' }}
-              >
-                Kaydet
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </Modal>
 
       {/* Manual Test Score Entry Modal */}
       <ManualTestModal
