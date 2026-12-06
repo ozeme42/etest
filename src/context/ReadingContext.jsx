@@ -4,8 +4,10 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { toUUID } from '../services/supabaseService';
 import { safeSetItem } from '../utils/storageUtils';
 import { idbSetPayload, idbGetPayload } from '../services/indexedDbService';
+import { isCacheValid, touchCache } from '../utils/cacheManager';
 
 const ReadingContext = createContext(null);
+const _inflightReadingFetches = new Map();
 
 export const READING_CATEGORIES = [
   'Roman',
@@ -138,17 +140,37 @@ export function ReadingProvider({ children }) {
     }
 
     const fetchCloudData = async () => {
-      setIsLoading(true);
+      if (isCacheValid(`reading_${studentId}`, 10) && hydrated) {
+        if (isMounted) {
+          setIsLoading(false);
+          isInitialLoadedRef.current = true;
+        }
+        return;
+      }
+
+      if (!hydrated) setIsLoading(true);
       try {
-        const uuidId = toUUID(studentId) || studentId;
-        const targetIds = [studentId, `cp_${studentId}`];
-        if (uuidId && !targetIds.includes(uuidId)) targetIds.push(uuidId);
+        let inflight = _inflightReadingFetches.get(String(studentId));
+        if (!inflight) {
+          const uuidId = toUUID(studentId) || studentId;
+          const targetIds = [studentId, `cp_${studentId}`];
+          if (uuidId && !targetIds.includes(uuidId)) targetIds.push(uuidId);
 
-        const { data, error } = await supabase
-          .from('coaching_profiles')
-          .select('id, student_id, extra_data')
-          .in('id', targetIds);
+          inflight = supabase
+            .from('coaching_profiles')
+            .select('id, student_id, extra_data')
+            .in('id', targetIds)
+            .finally(() => {
+              _inflightReadingFetches.delete(String(studentId));
+            });
+          _inflightReadingFetches.set(String(studentId), inflight);
+        }
 
+        const { data, error } = await inflight;
+
+        if (!error) {
+          touchCache(`reading_${studentId}`);
+        }
         if (!error && data && data.length > 0 && isMounted) {
           for (const row of data) {
             let extra = row?.extra_data || row?.data || {};

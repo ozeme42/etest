@@ -15,7 +15,8 @@ import {
   isHomeworkForStudent,
   isSubmissionMatchingBookTest,
   isExamBook,
-  sortItemsByBookOrder
+  sortItemsByBookOrder,
+  getBookOrderSortMaps
 } from '../../../utils/testResolver';
 import { normalizeWeeklyProgram, checkIsTaskSolved, buildSolvedIndex } from '../../../utils/programHelpers';
 
@@ -381,6 +382,12 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
     return map;
   }, [studentSubmissions]);
 
+  // Precompute book order sort maps ONCE instead of 7x inside weekly day loop
+  const bookOrderSortMaps = useMemo(
+    () => getBookOrderSortMaps(books, bookTests),
+    [books, bookTests]
+  );
+
   // Full processed week map (tasks grouped by day)
   const fullProcessedWeekMap = useMemo(() => {
     try {
@@ -568,7 +575,10 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
         });
 
         // Combined raw items
-        const rawAllItems = sortItemsByBookOrder([...scheduledBookItems, ...autoHwItems, ...dayManualItems], books, bookTests);
+        const combinedRaw = [...scheduledBookItems, ...autoHwItems, ...dayManualItems];
+        const rawAllItems = combinedRaw.length > 1
+          ? sortItemsByBookOrder(combinedRaw, books, bookTests, bookOrderSortMaps)
+          : combinedRaw;
 
         // Deduplication & done checking
         const seenIds = new Set();
@@ -697,7 +707,7 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
       console.error('Error computing fullProcessedWeekMap:', err);
       return {};
     }
-  }, [activeProfile, curData, homeworks, effectiveStudent, studentId, sUuid, weekInfo, booksByIdMap, bookTests, bookTestInfoCache, studyAssignments, studyPlans, books, studentSubmissions, studentSolvedIndex, studentSubByIdMap, todayDayKey, weekOffset]);
+  }, [activeProfile, curData, homeworks, effectiveStudent, studentId, sUuid, weekInfo, booksByIdMap, bookTests, bookTestInfoCache, bookOrderSortMaps, studyAssignments, studyPlans, books, studentSubmissions, studentSolvedIndex, studentSubByIdMap, todayDayKey, weekOffset]);
 
   // Current active day info
   const dayProgramInfo = useMemo(() => {

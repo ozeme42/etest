@@ -108,20 +108,22 @@ import { isHomeworkForStudent } from './utils/testResolver';
 import { toUUID } from './services/supabaseService';
 import './App.css';
 
-// Sayfa JS dosyalarını kullanıcının rolüne göre arka planda sessizce önceden yükle
+// Defer role preloading until browser is truly idle so initial render never competes with Recharts/PDF chunks
 const preloadRolePages = (role) => {
-  if (role === 'teacher') {
-    setTimeout(() => { try { import('./pages/TeacherDashboard'); } catch {} }, 350);
-    setTimeout(() => { try { import('./pages/HomeworkManager'); } catch {} }, 700);
-  } else if (role === 'admin') {
-    setTimeout(() => { try { import('./pages/AdminDashboard'); } catch {} }, 350);
-    setTimeout(() => { try { import('./pages/TeacherDashboard'); } catch {} }, 700);
+  const run = () => {
+    if (role === 'teacher') {
+      try { import('./pages/TeacherDashboard'); } catch {}
+    } else if (role === 'admin') {
+      try { import('./pages/AdminDashboard'); } catch {}
+    } else {
+      try { import('./pages/StudentBooksPage'); } catch {}
+      try { import('./pages/StudentHomeworksPage'); } catch {}
+    }
+  };
+  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(run, { timeout: 3500 });
   } else {
-    setTimeout(() => { try { import('./features/student-home/StudentHomePage'); } catch {} }, 150);
-    setTimeout(() => { try { import('./pages/StudentBooksPage'); } catch {} }, 400);
-    setTimeout(() => { try { import('./pages/StudentBookDetailsPage'); } catch {} }, 650);
-    setTimeout(() => { try { import('./pages/StudentDashboard'); } catch {} }, 900);
-    setTimeout(() => { try { import('./pages/StudentHomeworksPage'); } catch {} }, 1200);
+    setTimeout(run, 2500);
   }
 };
 

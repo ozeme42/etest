@@ -3,6 +3,7 @@ import { dbGetSchedules, dbAddSchedule, dbToggleSchedule, dbDeleteSchedule, toUU
 import { isCacheValid, touchCache } from '../utils/cacheManager';
 
 const ScheduleContext = createContext();
+let _inflightSchedulesSync = null;
 
 export function useSchedule() {
   return useContext(ScheduleContext);
@@ -17,14 +18,23 @@ export function ScheduleProvider({ children }) {
   });
 
   const refreshSchedules = async (force = false) => {
-    if (!force && isCacheValid('schedules', 15) && schedules.length > 0) return;
-    const dbSchedules = await dbGetSchedules();
-    if (dbSchedules && Array.isArray(dbSchedules)) {
-      touchCache('schedules');
-      if (dbSchedules.length > 0) {
-        setSchedules(dbSchedules);
+    if (!force && isCacheValid('schedules', 15)) return;
+    if (!force && _inflightSchedulesSync) return _inflightSchedulesSync;
+
+    _inflightSchedulesSync = (async () => {
+      try {
+        const dbSchedules = await dbGetSchedules();
+        if (dbSchedules && Array.isArray(dbSchedules)) {
+          touchCache('schedules');
+          if (dbSchedules.length > 0) {
+            setSchedules(dbSchedules);
+          }
+        }
+      } finally {
+        _inflightSchedulesSync = null;
       }
-    }
+    })();
+    return _inflightSchedulesSync;
   };
 
   useEffect(() => {

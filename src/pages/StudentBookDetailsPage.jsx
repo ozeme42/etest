@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, lazy, Suspense } from 'react';
 import {
   BookOpen,
   ArrowLeft,
@@ -19,18 +19,23 @@ import {
   X
 } from 'lucide-react';
 import { PageShell, PageHeader, StatCard } from '../components/v2';
-import PdfViewerPanel from '../components/PdfViewerPanel';
 import ManualTestModal from '../components/ManualTestModal';
-import PdfQuestionSlicerModal from '../components/question-bank/PdfQuestionSlicerModal';
 import { useBookDetails } from '../features/book-details/hooks/useBookDetails';
 import { BookFocusQueueView } from '../features/book-details/components/BookFocusQueueView';
 import { BookTestsAccordionView } from '../features/book-details/components/BookTestsAccordionView';
-import { BookAnalyticsTabView } from '../features/book-details/components/BookAnalyticsTabView';
 import {
   BulkSettingsModal,
   SingleTestEditModal,
   TestMistakeModal
 } from '../features/book-details/components/BookDetailsModals';
+
+const PdfViewerPanel = lazy(() => import('../components/PdfViewerPanel'));
+const PdfQuestionSlicerModal = lazy(() => import('../components/question-bank/PdfQuestionSlicerModal'));
+const BookAnalyticsTabView = lazy(() =>
+  import('../features/book-details/components/BookAnalyticsTabView').then((m) => ({
+    default: m.BookAnalyticsTabView
+  }))
+);
 
 export default function StudentBookDetailsPage() {
   const bd = useBookDetails();
@@ -329,7 +334,9 @@ export default function StudentBookDetailsPage() {
                   </button>
                 </div>
               </div>
-              <PdfViewerPanel pdfUrl={book.pdfUrl} title={book.title} defaultOpen={true} />
+              <Suspense fallback={<div className="p-8 text-center text-xs font-bold text-[var(--color-text-muted)]">PDF yükleniyor...</div>}>
+                <PdfViewerPanel pdfUrl={book.pdfUrl} title={book.title} defaultOpen={true} />
+              </Suspense>
             </div>
           )}
 
@@ -468,20 +475,22 @@ export default function StudentBookDetailsPage() {
                 />
               )
             ) : (
-              <BookAnalyticsTabView
-                subjectProgress={subjectProgress}
-                subjectChartData={subjectChartData}
-                selectedChartSubject={selectedChartSubject}
-                setSelectedChartSubject={setSelectedChartSubject}
-                selectedChartTopic={selectedChartTopic}
-                setSelectedChartTopic={setSelectedChartTopic}
-                currentChartSubjectObj={currentChartSubjectObj}
-                currentChartTopicObj={currentChartTopicObj}
-                bookChartMetric={bookChartMetric}
-                setBookChartMetric={setBookChartMetric}
-                bookMistakeStats={bookMistakeStats}
-                onOpenMistakeModal={setMistakeModalTest}
-              />
+              <Suspense fallback={<div className="py-12 text-center text-xs font-bold text-[var(--color-text-muted)]">Analiz yükleniyor...</div>}>
+                <BookAnalyticsTabView
+                  subjectProgress={subjectProgress}
+                  subjectChartData={subjectChartData}
+                  selectedChartSubject={selectedChartSubject}
+                  setSelectedChartSubject={setSelectedChartSubject}
+                  selectedChartTopic={selectedChartTopic}
+                  setSelectedChartTopic={setSelectedChartTopic}
+                  currentChartSubjectObj={currentChartSubjectObj}
+                  currentChartTopicObj={currentChartTopicObj}
+                  bookChartMetric={bookChartMetric}
+                  setBookChartMetric={setBookChartMetric}
+                  bookMistakeStats={bookMistakeStats}
+                  onOpenMistakeModal={setMistakeModalTest}
+                />
+              </Suspense>
             )}
           </div>
         </div>
@@ -519,16 +528,18 @@ export default function StudentBookDetailsPage() {
       />
 
       {isSlicerModalOpen && (
-        <PdfQuestionSlicerModal
-          isOpen={isSlicerModalOpen}
-          onClose={() => setIsSlicerModalOpen(false)}
-          mode="mistakes"
-          initialBook={book}
-          initialPdfUrl={book?.pdfUrl}
-          studentId={studentId || currentUser?.id}
-          subject={book?.subject || 'Matematik'}
-          grade={book?.grade ? `${book.grade}. Sınıf` : '8. Sınıf'}
-        />
+        <Suspense fallback={null}>
+          <PdfQuestionSlicerModal
+            isOpen={isSlicerModalOpen}
+            onClose={() => setIsSlicerModalOpen(false)}
+            mode="mistakes"
+            initialBook={book}
+            initialPdfUrl={book?.pdfUrl}
+            studentId={studentId || currentUser?.id}
+            subject={book?.subject || 'Matematik'}
+            grade={book?.grade ? `${book.grade}. Sınıf` : '8. Sınıf'}
+          />
+        </Suspense>
       )}
     </PageShell>
   );
