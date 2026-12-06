@@ -766,7 +766,7 @@ export default function BookContentManager() {
     const idUuid = toUUID(idStr);
     const bookTitleClean = (book?.title || '').replace(/\s*\(Tüm Kitap Görevi\)/gi, '').replace(/\s*\(Tüm Kitap\)/gi, '').replace(/\s*\(Kendi Eklediğim\)/gi, '').trim().toLowerCase();
 
-    return allHomeworks.filter(hw => {
+    const matched = allHomeworks.filter(hw => {
       const hwBId = String(hw.bookId || hw.book_id || hw.raw_data?.bookId || '');
       if (hwBId && (hwBId === idStr || (idUuid && hwBId === idUuid) || (idUuid && toUUID(hwBId) === idUuid) || toUUID(hwBId) === idStr)) return true;
 
@@ -777,6 +777,15 @@ export default function BookContentManager() {
         return tests.some(t => hw.tests.includes(t.id) || (toUUID(t.id) && hw.tests.includes(toUUID(t.id))) || hw.tests.includes(String(t.id)));
       }
       return false;
+    });
+
+    const seenHwIds = new Set();
+    return matched.filter(hw => {
+      const key = String(hw.id || hw.title || '');
+      if (!key) return true;
+      if (seenHwIds.has(key)) return false;
+      seenHwIds.add(key);
+      return true;
     });
   }, [allHomeworks, id, tests, book]);
 
