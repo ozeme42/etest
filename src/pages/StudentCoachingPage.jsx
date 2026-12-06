@@ -28,6 +28,7 @@ import VisualGoalSection from '../components/coaching/VisualGoalSection';
 import CoachingQuoteCard, { MOTIVATION_QUOTES } from '../components/coaching/CoachingQuoteCard';
 import CoachSessionDesk from '../components/coaching/CoachSessionDesk';
 import { PageHeader, PageShell, StatCard } from '../components/v2';
+import Modal from '../components/ui/Modal';
 import { QuizNotFoundState } from '../features/quiz-session/components/QuizStateScreens';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
@@ -4491,25 +4492,16 @@ export default function StudentCoachingPage() {
         )}
 
             {/* ═══ DENEME EKLEME MODAL POPUP ═══ */}
-            {showMockModal && (
-              <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
-                <div style={{ background: 'white', borderRadius: '1.25rem', width: '100%', maxWidth: 650, maxHeight: '90vh', overflowY: 'auto', padding: '1.5rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative' }}>
-                  
-                  {/* Modal Header */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '2px solid #f1f5f9' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: '1.2rem' }}>📝</span>
-                      <div>
-                        <h3 style={{ margin: 0, fontWeight: 900, fontSize: '1.1rem', color: '#0f172a' }}>Yeni Deneme Sonucu Ekle</h3>
-                        <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>Sonuçlarınız kaydolduktan sonra koç öğretmeninizin onayına sunulur.</p>
-                      </div>
-                    </div>
-                    <button onClick={() => setShowMockModal(false)} style={{ background: '#f1f5f9', border: 'none', borderRadius: '50%', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#64748b' }}>
-                      <X size={18} />
-                    </button>
-                  </div>
-
-                  <form onSubmit={handleSaveManualMock}>
+            <Modal
+              isOpen={showMockModal}
+              onClose={() => setShowMockModal(false)}
+              title="Yeni Deneme Sonucu Ekle"
+              subtitle="Sonuçlarınız kaydolduktan sonra koç öğretmeninizin onayına sunulur."
+              icon={FileText}
+              iconGradient="from-violet-500 to-purple-600"
+              maxWidth="max-w-2xl"
+            >
+              <form onSubmit={handleSaveManualMock}>
                     {/* Header Info */}
                     <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.85rem', marginBottom: '1.25rem' }}>
                       <div>
@@ -4628,53 +4620,39 @@ export default function StudentCoachingPage() {
                         <Plus size={16} /> Kaydet ve Koç Onayına Gönder
                       </button>
                     </div>
-
-                  </form>
-                </div>
-              </div>
-            )}
+              </form>
+            </Modal>
 
       {/* ═══ AYLIK ALIŞKANLIK DETAY MODALI ═══ */}
-      {selectedMonthlyHabit && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(4px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '1rem'
-        }}>
-          <div style={{
-            background: 'white', borderRadius: '1.25rem', width: '100%', maxWidth: 540,
-            padding: '1.5rem', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)',
-            display: 'flex', flexDirection: 'column', gap: '1.25rem', maxHeight: '90vh', overflowY: 'auto'
-          }}>
-            {/* Modal Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.85rem' }}>
-              <div>
-                <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#dc2626', textTransform: 'uppercase' }}>📅 Aylık Takvim & Geçmiş</div>
-                <h2 style={{ fontSize: '1.2rem', fontWeight: 900, color: '#1e293b', margin: '2px 0 0 0' }}>
-                  {selectedMonthlyHabit.label}
-                </h2>
-              </div>
-              <button
-                onClick={() => setSelectedMonthlyHabit(null)}
-                style={{ background: '#f1f5f9', border: 'none', borderRadius: '50%', width: 32, height: 32, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b' }}
-              >
-                <X size={18} />
-              </button>
-            </div>
+      <Modal
+        isOpen={Boolean(selectedMonthlyHabit)}
+        onClose={() => setSelectedMonthlyHabit(null)}
+        title={selectedMonthlyHabit?.label || 'Alışkanlık Takvimi'}
+        subtitle="Aylık Takvim & Geçmiş"
+        icon={Calendar}
+        iconGradient="from-rose-500 to-red-600"
+        maxWidth="max-w-xl"
+        footer={(
+          <button
+            onClick={() => setSelectedMonthlyHabit(null)}
+            className="w-full cursor-pointer rounded-xl bg-slate-700 px-4 py-2.5 text-sm font-black text-white transition hover:bg-slate-800"
+          >
+            Tamam / Kapat
+          </button>
+        )}
+      >
+        {selectedMonthlyHabit && (() => {
+          const monthInfo = getDaysInCurrentMonth();
+          const activeHabit = habits.find(h => h.id === selectedMonthlyHabit.id) || selectedMonthlyHabit;
+          const historyObj = activeHabit.history || {};
 
-            {/* Monthly Stats Summary Cards */}
-            {(() => {
-              const monthInfo = getDaysInCurrentMonth();
-              const activeHabit = habits.find(h => h.id === selectedMonthlyHabit.id) || selectedMonthlyHabit;
-              const historyObj = activeHabit.history || {};
+          const checkedInMonth = monthInfo.days.filter(d => historyObj[d.dateStr]).length;
+          const totalDaysInMonth = monthInfo.days.length;
+          const percentage = Math.round((checkedInMonth / totalDaysInMonth) * 100);
+          const streakInfo = calculateHabitStreak(activeHabit);
 
-              const checkedInMonth = monthInfo.days.filter(d => historyObj[d.dateStr]).length;
-              const totalDaysInMonth = monthInfo.days.length;
-              const percentage = Math.round((checkedInMonth / totalDaysInMonth) * 100);
-              const streakInfo = calculateHabitStreak(activeHabit);
-
-              return (
-                <>
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
                     <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '0.75rem', border: '1px solid #e2e8f0', textAlign: 'center' }}>
                       <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 700 }}>BU AY</div>
@@ -4741,19 +4719,10 @@ export default function StudentCoachingPage() {
                       })}
                     </div>
                   </div>
-                </>
-              );
-            })()}
-
-            <button
-              onClick={() => setSelectedMonthlyHabit(null)}
-              style={{ width: '100%', padding: '0.65rem', borderRadius: '0.65rem', background: '#334155', color: 'white', border: 'none', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
-            >
-              Tamam / Kapat
-            </button>
-          </div>
-        </div>
-      )}
+            </div>
+          );
+        })()}
+      </Modal>
 
       </div>
 

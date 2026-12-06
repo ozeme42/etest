@@ -12,6 +12,7 @@ import {
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import './StudyPlan.css';
 import { PageHeader, PageShell } from '../components/v2';
+import Modal from '../components/ui/Modal';
 import { QuizNotFoundState } from '../features/quiz-session/components/QuizStateScreens';
 
 export const STANDARD_SUBJECTS = [
@@ -2007,582 +2008,535 @@ export default function StudyPlanDetail() {
       </div>
 
       {/* ── MODAL: DERS EKLE / DÜZENLE ── */}
-      {dersModal.isOpen && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 99999, background: 'var(--color-modal-overlay, rgba(0, 0, 0, 0.75))', backdropFilter: 'blur(10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div style={{ width: '96vw', maxWidth: '480px', borderRadius: '1.5rem', background: 'var(--color-surface, #ffffff)', border: '1.5px solid var(--color-border, #e2e8f0)', boxShadow: '0 25px 60px rgba(0,0,0,0.25)', color: 'var(--color-text, #0f172a)', overflow: 'hidden' }}>
-            <div style={{ padding: '1.35rem 1.6rem', borderBottom: '1px solid var(--color-border, #e2e8f0)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900, color: 'var(--color-text, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <BookOpen size={20} style={{ color: '#2563eb' }} />
-                {dersModal.isEditing ? 'Ders Adını Düzenle' : 'Yeni Ders Ekle'}
-              </h3>
-              <button onClick={() => setDersModal({ isOpen: false, isEditing: false, oldDersName: '', dersName: '', initialUnitName: '' })} style={{ background: 'none', border: 'none', color: 'var(--color-text-muted, #64748b)', cursor: 'pointer' }}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <div style={{ padding: '1.35rem 1.6rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {/* Quick select chips */}
-              {!dersModal.isEditing && (
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: 'var(--color-text-muted, #64748b)', marginBottom: '0.4rem' }}>
-                    ⚡ Hızlı Ders Seçimi:
-                  </label>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                    {STANDARD_SUBJECTS.map(sub => {
-                      const th = getSubjectTheme(sub);
-                      const isSelected = dersModal.dersName.toLowerCase() === sub.toLowerCase();
-                      return (
-                        <button
-                          key={sub}
-                          type="button"
-                          onClick={() => setDersModal(prev => ({ ...prev, dersName: sub }))}
-                          style={{
-                            padding: '0.3rem 0.6rem',
-                            borderRadius: '0.5rem',
-                            fontSize: '0.76rem',
-                            fontWeight: 800,
-                            cursor: 'pointer',
-                            background: isSelected ? th.color : th.bg,
-                            color: isSelected ? '#ffffff' : th.color,
-                            border: `1.5px solid ${th.border}`
-                          }}
-                        >
-                          {th.icon} {sub}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>
-                  Ders Adı *
-                </label>
-                <input
-                  type="text"
-                  value={dersModal.dersName}
-                  onChange={(e) => setDersModal(prev => ({ ...prev, dersName: e.target.value }))}
-                  placeholder="Örn: Matematik, Fen Bilimleri, Türkçe..."
-                  autoFocus
-                  style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', fontWeight: 700, boxSizing: 'border-box' }}
-                />
-              </div>
-
-              {!dersModal.isEditing && (
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>
-                    İlk Ünite Adı (İsteğe Bağlı)
-                  </label>
-                  <input
-                    type="text"
-                    value={dersModal.initialUnitName}
-                    onChange={(e) => setDersModal(prev => ({ ...prev, initialUnitName: e.target.value }))}
-                    placeholder="Örn: 1. Ünite (Boş bırakılabilir)"
-                    style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', fontWeight: 700, boxSizing: 'border-box' }}
-                  />
-                  <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted, #64748b)', marginTop: '0.2rem', display: 'block' }}>
-                    Dersi oluştururken ilk ünitesini de otomatik ekleyebilirsiniz.
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div style={{ padding: '1.15rem 1.6rem', borderTop: '1px solid var(--color-border, #e2e8f0)', display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
-              <button
-                onClick={() => setDersModal({ isOpen: false, isEditing: false, oldDersName: '', dersName: '', initialUnitName: '' })}
-                style={{ padding: '0.6rem 1.15rem', borderRadius: '0.6rem', background: 'var(--color-surface-hover, #f1f5f9)', border: '1px solid var(--color-border, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
-              >
-                İptal
-              </button>
-              <button
-                onClick={saveDers}
-                style={{ padding: '0.6rem 1.4rem', borderRadius: '0.6rem', background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', border: 'none', color: '#ffffff', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(37,99,235,0.35)' }}
-              >
-                {dersModal.isEditing ? 'Değişiklikleri Kaydet' : 'Dersi Ekle'}
-              </button>
-            </div>
+      <Modal
+        isOpen={dersModal.isOpen}
+        onClose={() => setDersModal({ isOpen: false, isEditing: false, oldDersName: '', dersName: '', initialUnitName: '' })}
+        title={dersModal.isEditing ? 'Ders Adını Düzenle' : 'Yeni Ders Ekle'}
+        subtitle="Yol haritasına ders ve başlangıç ünitesi tanımlayın."
+        icon={BookOpen}
+        iconGradient="from-blue-600 to-indigo-600"
+        maxWidth="max-w-lg"
+        footer={(
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', width: '100%' }}>
+            <button
+              onClick={() => setDersModal({ isOpen: false, isEditing: false, oldDersName: '', dersName: '', initialUnitName: '' })}
+              style={{ padding: '0.6rem 1.15rem', borderRadius: '0.6rem', background: 'var(--color-surface-hover, #f1f5f9)', border: '1px solid var(--color-border, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
+            >
+              İptal
+            </button>
+            <button
+              onClick={saveDers}
+              style={{ padding: '0.6rem 1.4rem', borderRadius: '0.6rem', background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', border: 'none', color: '#ffffff', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(37,99,235,0.35)' }}
+            >
+              {dersModal.isEditing ? 'Değişiklikleri Kaydet' : 'Dersi Ekle'}
+            </button>
           </div>
-        </div>
-      )}
-
-      {/* ── MODAL: ÜNİTE EKLE / DÜZENLE ── */}
-      {unitModal.isOpen && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 99999, background: 'var(--color-modal-overlay, rgba(0, 0, 0, 0.75))', backdropFilter: 'blur(10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div style={{ width: '96vw', maxWidth: '480px', borderRadius: '1.5rem', background: 'var(--color-surface, #ffffff)', border: '1.5px solid var(--color-border, #e2e8f0)', boxShadow: '0 25px 60px rgba(0,0,0,0.25)', color: 'var(--color-text, #0f172a)', overflow: 'hidden' }}>
-            <div style={{ padding: '1.35rem 1.6rem', borderBottom: '1px solid var(--color-border, #e2e8f0)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900, color: 'var(--color-text, #0f172a)' }}>
-                {unitModal.unit ? 'Üniteyi Düzenle' : 'Yeni Ünite Ekle'}
-              </h3>
-              <button onClick={() => setUnitModal({ isOpen: false, unit: null })} style={{ background: 'none', border: 'none', color: 'var(--color-text-muted, #64748b)', cursor: 'pointer' }}>
-                <X size={20} />
-              </button>
-            </div>
-            
-            <div style={{ padding: '1.35rem 1.6rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {/* Ders Seçimi */}
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>
-                  Bağlı Olduğu Ders *
-                </label>
-                
-                {!isCustomSubject ? (
-                  <div style={{ display: 'flex', gap: '0.45rem' }}>
-                    <select
-                      value={unitForm.subject}
-                      onChange={(e) => {
-                        if (e.target.value === '__NEW__') {
-                          setIsCustomSubject(true);
-                          setCustomSubjectInput('');
-                        } else {
-                          setUnitForm({ ...unitForm, subject: e.target.value });
-                        }
-                      }}
-                      style={{ flex: 1, padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', fontWeight: 800, boxSizing: 'border-box' }}
-                    >
-                      <optgroup label="Bu Plandaki Dersler">
-                        {planDersList.map(d => (
-                          <option key={d} value={d}>{d}</option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="Standart Müfredat Dersleri">
-                        {STANDARD_SUBJECTS.filter(s => !planDersList.includes(s)).map(s => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </optgroup>
-                      <option value="__NEW__">+ Yeni Ders Yaz...</option>
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsCustomSubject(true);
-                        setCustomSubjectInput('');
-                      }}
-                      style={{ padding: '0 0.85rem', borderRadius: '0.65rem', background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(165,180,252,0.3)', color: '#6366f1', fontWeight: 800, fontSize: '0.82rem', cursor: 'pointer', whiteSpace: 'nowrap' }}
-                    >
-                      + Farklı Ders
-                    </button>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', gap: '0.45rem' }}>
-                    <input
-                      type="text"
-                      value={customSubjectInput}
-                      onChange={(e) => setCustomSubjectInput(e.target.value)}
-                      placeholder="Yeni Ders Adını Yazın (Örn: Matematik)"
-                      autoFocus
-                      style={{ flex: 1, padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', fontWeight: 800, boxSizing: 'border-box' }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setIsCustomSubject(false)}
-                      style={{ padding: '0 0.85rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f1f5f9)', border: '1px solid var(--color-border, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.82rem', cursor: 'pointer' }}
-                    >
-                      Listeden Seç
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>Ünite Adı *</label>
-                <input
-                  type="text"
-                  value={unitForm.name}
-                  onChange={(e) => setUnitForm({...unitForm, name: e.target.value})}
-                  placeholder="Örn: 1. Ünite - Çarpanlar ve Katlar"
-                  autoFocus
-                  style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', fontWeight: 700, boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>Hedef Bitirme Tarihi (İsteğe Bağlı)</label>
-                <input
-                  type="date"
-                  value={unitForm.dueDate}
-                  onChange={(e) => setUnitForm({...unitForm, dueDate: e.target.value})}
-                  style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', fontWeight: 700, boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>Genel Kaynak / Video Linki (İsteğe Bağlı)</label>
-                <input
-                  type="url"
-                  value={unitForm.resourceUrl}
-                  onChange={(e) => setUnitForm({...unitForm, resourceUrl: e.target.value})}
-                  placeholder="https://youtube.com/..."
-                  style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', boxSizing: 'border-box' }}
-                />
-              </div>
-            </div>
-
-            <div style={{ padding: '1.15rem 1.6rem', borderTop: '1px solid var(--color-border, #e2e8f0)', display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
-              <button
-                onClick={() => setUnitModal({ isOpen: false, unit: null })}
-                style={{ padding: '0.6rem 1.15rem', borderRadius: '0.6rem', background: 'var(--color-surface-hover, #f1f5f9)', border: '1px solid var(--color-border, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
-              >
-                İptal
-              </button>
-              <button
-                onClick={saveUnit}
-                style={{ padding: '0.6rem 1.4rem', borderRadius: '0.6rem', background: 'linear-gradient(135deg, #6366f1, #4f46e5)', border: 'none', color: '#ffffff', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(99,102,241,0.35)' }}
-              >
-                Kaydet
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── MODAL: KONU EKLE / DÜZENLE ── */}
-      {topicModal.isOpen && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 99999, background: 'var(--color-modal-overlay, rgba(0, 0, 0, 0.75))', backdropFilter: 'blur(10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div style={{ width: '96vw', maxWidth: '480px', borderRadius: '1.5rem', background: 'var(--color-surface, #ffffff)', border: '1.5px solid var(--color-border, #e2e8f0)', boxShadow: '0 25px 60px rgba(0,0,0,0.25)', color: 'var(--color-text, #0f172a)', overflow: 'hidden' }}>
-            <div style={{ padding: '1.35rem 1.6rem', borderBottom: '1px solid var(--color-border, #e2e8f0)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900, color: 'var(--color-text, #0f172a)' }}>
-                {topicModal.topic ? 'Konuyu Düzenle' : 'Yeni Konu Adımı Ekle'}
-              </h3>
-              <button onClick={() => setTopicModal({ isOpen: false, unitId: null, topic: null })} style={{ background: 'none', border: 'none', color: 'var(--color-text-muted, #64748b)', cursor: 'pointer' }}>
-                <X size={20} />
-              </button>
-            </div>
-            
-            <div style={{ padding: '1.35rem 1.6rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>Konu Adı *</label>
-                <input
-                  type="text"
-                  value={topicForm.name}
-                  onChange={(e) => setTopicForm({...topicForm, name: e.target.value})}
-                  placeholder="Örn: Pozitif Tam Sayıların Çarpanları"
-                  autoFocus
-                  style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', fontWeight: 700, boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>Gün Numarası / Etiketi (İsteğe Bağlı)</label>
-                <input
-                  type="text"
-                  value={topicForm.day || ''}
-                  onChange={(e) => setTopicForm({...topicForm, day: e.target.value})}
-                  placeholder="Örn: 1 veya Gün 1"
-                  style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>Hedef Tarih (İsteğe Bağlı)</label>
-                <input
-                  type="date"
-                  value={topicForm.dueDate}
-                  onChange={(e) => setTopicForm({...topicForm, dueDate: e.target.value})}
-                  style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>Kaynak Linki (İsteğe Bağlı)</label>
-                <input
-                  type="url"
-                  value={topicForm.resourceUrl}
-                  onChange={(e) => setTopicForm({...topicForm, resourceUrl: e.target.value})}
-                  placeholder="https://youtube.com/watch?v=..."
-                  style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', boxSizing: 'border-box' }}
-                />
-              </div>
-            </div>
-
-            <div style={{ padding: '1.15rem 1.6rem', borderTop: '1px solid var(--color-border, #e2e8f0)', display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
-              <button
-                onClick={() => setTopicModal({ isOpen: false, unitId: null, topic: null })}
-                style={{ padding: '0.6rem 1.15rem', borderRadius: '0.6rem', background: 'var(--color-surface-hover, #f1f5f9)', border: '1px solid var(--color-border, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
-              >
-                İptal
-              </button>
-              <button
-                onClick={saveTopic}
-                style={{ padding: '0.6rem 1.4rem', borderRadius: '0.6rem', background: 'linear-gradient(135deg, #10b981, #059669)', border: 'none', color: '#ffffff', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(16,185,129,0.35)' }}
-              >
-                Kaydet
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── MODAL: TOPLU KONU EKLE (SATIR SATIR) ── */}
-      {bulkTopicModal.isOpen && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 99999, background: 'var(--color-modal-overlay, rgba(0, 0, 0, 0.75))', backdropFilter: 'blur(10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div style={{ width: '96vw', maxWidth: '540px', borderRadius: '1.5rem', background: 'var(--color-surface, #ffffff)', border: '1.5px solid var(--color-border, #e2e8f0)', boxShadow: '0 25px 60px rgba(0,0,0,0.25)', color: 'var(--color-text, #0f172a)', overflow: 'hidden' }}>
-            <div style={{ padding: '1.35rem 1.6rem', borderBottom: '1px solid var(--color-border, #e2e8f0)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900, color: 'var(--color-text, #0f172a)' }}>
-                  Toplu Konu Ekle
-                </h3>
-                <p style={{ margin: '0.2rem 0 0 0', color: 'var(--color-text-muted, #64748b)', fontSize: '0.82rem' }}>
-                  Her satıra bir konu gelecek şekilde yapıştırın.
-                </p>
-              </div>
-              <button onClick={() => setBulkTopicModal({ isOpen: false, unitId: null })} style={{ background: 'none', border: 'none', color: 'var(--color-text-muted, #64748b)', cursor: 'pointer' }}>
-                <X size={20} />
-              </button>
-            </div>
-            
-            <div style={{ padding: '1.35rem 1.6rem' }}>
-              <textarea
-                value={bulkTopicText}
-                onChange={(e) => setBulkTopicText(e.target.value)}
-                placeholder="Çarpanlar ve Asal Çarpanlar&#10;EBOB ve EKOK Problemleri&#10;Tam Sayıların Kuvvetleri&#10;Üslü İfadelerle İşlemler"
-                rows={8}
-                style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '0.75rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', fontFamily: 'monospace', boxSizing: 'border-box', resize: 'none' }}
-              />
-            </div>
-
-            <div style={{ padding: '1.15rem 1.6rem', borderTop: '1px solid var(--color-border, #e2e8f0)', display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
-              <button
-                onClick={() => setBulkTopicModal({ isOpen: false, unitId: null })}
-                style={{ padding: '0.6rem 1.15rem', borderRadius: '0.6rem', background: 'var(--color-surface-hover, #f1f5f9)', border: '1px solid var(--color-border, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
-              >
-                İptal
-              </button>
-              <button
-                onClick={saveBulkTopics}
-                style={{ padding: '0.6rem 1.4rem', borderRadius: '0.6rem', background: 'linear-gradient(135deg, #0ea5e9, #0284c7)', border: 'none', color: '#ffffff', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(14,165,233,0.35)' }}
-              >
-                Satırları Ekle
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── MODAL: TOPLU ÜNİTE & KONU İÇE AKTAR (TEXT / JSON) ── */}
-      {jsonModal && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 99999, background: 'var(--color-modal-overlay, rgba(0, 0, 0, 0.75))', backdropFilter: 'blur(10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div style={{ width: '96vw', maxWidth: '680px', maxHeight: '90vh', borderRadius: '1.5rem', background: 'var(--color-surface, #ffffff)', border: '1.5px solid var(--color-border, #e2e8f0)', boxShadow: '0 25px 60px rgba(0,0,0,0.25)', color: 'var(--color-text, #0f172a)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            
-            {/* Modal Header */}
-            <div style={{ padding: '1.35rem 1.6rem', borderBottom: '1px solid var(--color-border, #e2e8f0)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 900, color: 'var(--color-text, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <ListPlus size={22} style={{ color: '#0284c7' }} /> Toplu Ünite &amp; Konu İçe Aktar
-                </h3>
-                <p style={{ margin: '0.2rem 0 0 0', color: 'var(--color-text-muted, #64748b)', fontSize: '0.82rem' }}>
-                  Düz metin veya JSON şablonu ile tüm müfredatı tek seferde yükleyin.
-                </p>
-              </div>
-              <button onClick={() => setJsonModal(false)} style={{ background: 'none', border: 'none', color: 'var(--color-text-muted, #64748b)', cursor: 'pointer' }}>
-                <X size={20} />
-              </button>
-            </div>
-
-            {/* Mode Switcher & Example Buttons */}
-            <div style={{ padding: '1rem 1.6rem 0.5rem 1.6rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
-              <div style={{ display: 'flex', background: 'var(--color-surface-hover, #f1f5f9)', borderRadius: '0.65rem', padding: '0.25rem', border: '1px solid var(--color-border, #cbd5e1)' }}>
-                <button
-                  onClick={() => setBulkMode('text')}
-                  style={{ padding: '0.4rem 0.85rem', borderRadius: '0.5rem', background: bulkMode === 'text' ? 'linear-gradient(135deg, #6366f1, #4f46e5)' : 'none', border: 'none', color: bulkMode === 'text' ? '#ffffff' : 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer' }}
-                >
-                  📝 Düz Metin İle
-                </button>
-                <button
-                  onClick={() => setBulkMode('json')}
-                  style={{ padding: '0.4rem 0.85rem', borderRadius: '0.5rem', background: bulkMode === 'json' ? 'linear-gradient(135deg, #6366f1, #4f46e5)' : 'none', border: 'none', color: bulkMode === 'json' ? '#ffffff' : 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer' }}
-                >
-                  {'{ }'} JSON İle
-                </button>
-              </div>
-
-              {bulkMode === 'text' ? (
-                <button
-                  type="button"
-                  onClick={() => setBulkText(`1. Ünite: Doğal Sayılar\n- Doğal Sayılarla İşlemler\n- Üslü Nicelikler\n- İşlem Önceliği\n\n2. Ünite: Çarpanlar ve Katlar\n- Asal Sayılar\n- Ortak Bölgenler ve Katlar`)}
-                  style={{ fontSize: '0.76rem', fontWeight: 800, color: '#0284c7', background: 'rgba(56,189,248,0.12)', border: '1px solid rgba(56,189,248,0.35)', padding: '0.35rem 0.75rem', borderRadius: '0.5rem', cursor: 'pointer' }}
-                >
-                  ⚡ Örnek Şablon Yükle
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setJsonText(`[\n  {\n    "name": "1. Ünite: Doğal Sayılar",\n    "topics": [\n      { "name": "Doğal Sayılarla İşlemler" },\n      { "name": "Üslü Nicelikler" }\n    ]\n  }\n]`)}
-                  style={{ fontSize: '0.76rem', fontWeight: 800, color: '#0284c7', background: 'rgba(56,189,248,0.12)', border: '1px solid rgba(56,189,248,0.35)', padding: '0.35rem 0.75rem', borderRadius: '0.5rem', cursor: 'pointer' }}
-                >
-                  ⚡ Örnek JSON Yükle
-                </button>
-              )}
-            </div>
-
-            {/* Modal Body */}
-            <div style={{ padding: '0.75rem 1.6rem', overflowY: 'auto', flex: 1 }}>
-              {bulkMode === 'text' ? (
-                <div>
-                  <textarea
-                    value={bulkText}
-                    onChange={(e) => setBulkText(e.target.value)}
-                    placeholder={`1. Ünite: Üslü İfadeler\n- Üslü Nicelikler\n- Üslü Sayılarda Çarpma\n\n2. Ünite: Kareköklü İfadeler\n- Tam Kare Sayılar\n- Karekök Alma\n\n(veya Ünite > Konu formatında satır satır yapıştırabilirsiniz)`}
-                    rows={10}
-                    style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '0.75rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.88rem', fontFamily: 'monospace', boxSizing: 'border-box', resize: 'none' }}
-                  />
-                  <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted, #64748b)', marginTop: '0.45rem', lineHeight: 1.4 }}>
-                    💡 <strong>İpucu:</strong> <span style={{ color: '#6366f1' }}>Ünite İsmi:</span> yazdıktan sonra tire (-) veya yıldız (*) ile altındaki konuları yazabilirsiniz.
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <textarea
-                    value={jsonText}
-                    onChange={(e) => setJsonText(e.target.value)}
-                    placeholder={'[\n  {\n    "name": "1. Ünite: Üslü Sayılar",\n    "dueDate": "2026-10-15",\n    "topics": [\n      { "name": "Konu 1", "dueDate": "2026-10-12" }\n    ]\n  }\n]'}
-                    rows={10}
-                    style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '0.75rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.88rem', fontFamily: 'monospace', boxSizing: 'border-box', resize: 'none' }}
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Modal Footer */}
-            <div style={{ padding: '1.15rem 1.6rem', borderTop: '1px solid var(--color-border, #e2e8f0)', display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
-              <button
-                onClick={() => setJsonModal(false)}
-                style={{ padding: '0.6rem 1.15rem', borderRadius: '0.6rem', background: 'var(--color-surface-hover, #f1f5f9)', border: '1px solid var(--color-border, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
-              >
-                İptal
-              </button>
-              <button
-                onClick={handleBulkImport}
-                style={{ padding: '0.6rem 1.5rem', borderRadius: '0.6rem', background: 'linear-gradient(135deg, #6366f1, #4f46e5)', border: 'none', color: '#ffffff', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(99,102,241,0.35)' }}
-              >
-                İçeriği Aktar &amp; Ekle
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
-
-      {/* ── MODAL: ÖĞRENCİYE ATA ── */}
-      {assignModal && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 99999, background: 'var(--color-modal-overlay, rgba(0, 0, 0, 0.75))', backdropFilter: 'blur(10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div style={{ width: '96vw', maxWidth: '600px', maxHeight: '88vh', borderRadius: '1.5rem', background: 'var(--color-surface, #ffffff)', border: '1.5px solid var(--color-border, #e2e8f0)', boxShadow: '0 25px 60px rgba(0,0,0,0.25)', color: 'var(--color-text, #0f172a)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            
-            <div style={{ padding: '1.35rem 1.6rem', borderBottom: '1px solid var(--color-border, #e2e8f0)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 900, color: 'var(--color-text, #0f172a)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Users size={22} style={{ color: '#ec4899' }} /> Yol Haritasını Öğrenciye Ata
-                </h3>
-                <p style={{ margin: '0.2rem 0 0 0', color: '#6366f1', fontSize: '0.84rem', fontWeight: 700 }}>
-                  {plan.title}
-                </p>
-              </div>
-              <button onClick={() => setAssignModal(false)} style={{ background: 'none', border: 'none', color: 'var(--color-text-muted, #64748b)', cursor: 'pointer' }}>
-                <X size={20} />
-              </button>
-            </div>
-
-            {/* Search & Select All */}
-            <div style={{ padding: '0.85rem 1.6rem 0.35rem 1.6rem', display: 'flex', gap: '0.65rem' }}>
-              <div style={{ position: 'relative', flex: 1 }}>
-                <Search size={15} style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted, #94a3b8)' }} />
-                <input
-                  type="text"
-                  value={studentSearchQuery}
-                  onChange={(e) => setStudentSearchQuery(e.target.value)}
-                  placeholder="Öğrenci ara..."
-                  style={{ width: '100%', padding: '0.6rem 0.85rem 0.6rem 2.3rem', borderRadius: '0.6rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.85rem', boxSizing: 'border-box' }}
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const filteredIds = students
-                    .filter(s => (s.name || '').toLowerCase().includes(studentSearchQuery.toLowerCase()))
-                    .map(s => s.id);
-                  const allSelected = filteredIds.every(id => selectedStudents.includes(id));
-                  if (allSelected) {
-                    setSelectedStudents(prev => prev.filter(id => !filteredIds.includes(id)));
-                  } else {
-                    setSelectedStudents(prev => Array.from(new Set([...prev, ...filteredIds])));
-                  }
-                }}
-                style={{ padding: '0.6rem 0.85rem', borderRadius: '0.6rem', background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(165,180,252,0.3)', color: '#6366f1', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer', whiteSpace: 'nowrap' }}
-              >
-                Tümünü Seç / Kaldır
-              </button>
-            </div>
-
-            <div style={{ padding: '0.75rem 1.6rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '0.5rem' }} className="custom-scrollbar">
-              {students
-                .filter(s => (s.name || '').toLowerCase().includes(studentSearchQuery.toLowerCase()))
-                .map(student => {
-                  const isChecked = selectedStudents.includes(student.id);
+        )}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {/* Quick select chips */}
+          {!dersModal.isEditing && (
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: 'var(--color-text-muted, #64748b)', marginBottom: '0.4rem' }}>
+                ⚡ Hızlı Ders Seçimi:
+              </label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                {STANDARD_SUBJECTS.map(sub => {
+                  const th = getSubjectTheme(sub);
+                  const isSelected = dersModal.dersName.toLowerCase() === sub.toLowerCase();
                   return (
-                    <label
-                      key={student.id}
+                    <button
+                      key={sub}
+                      type="button"
+                      onClick={() => setDersModal(prev => ({ ...prev, dersName: sub }))}
                       style={{
-                        padding: '0.7rem 0.95rem',
-                        borderRadius: '0.7rem',
-                        background: isChecked ? 'rgba(99,102,241,0.12)' : 'var(--color-surface-hover, #f8fafc)',
-                        border: `1.5px solid ${isChecked ? 'rgba(165,180,252,0.6)' : 'var(--color-border, #e2e8f0)'}`,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        cursor: 'pointer'
+                        padding: '0.3rem 0.6rem',
+                        borderRadius: '0.5rem',
+                        fontSize: '0.76rem',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                        background: isSelected ? th.color : th.bg,
+                        color: isSelected ? '#ffffff' : th.color,
+                        border: `1.5px solid ${th.border}`
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleStudent(student.id)}
-                          style={{ width: '1.1rem', height: '1.1rem', accentColor: '#6366f1', cursor: 'pointer' }}
-                        />
-                        <div>
-                          <div style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--color-text, #0f172a)' }}>
-                            {student.name} {student.surname || ''}
-                          </div>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted, #64748b)' }}>
-                            {student.className || student.grade || 'Öğrenci'}
-                          </div>
-                        </div>
-                      </div>
-
-                      {isChecked && (
-                        <span style={{ fontSize: '0.72rem', fontWeight: 900, background: 'rgba(16,185,129,0.15)', color: '#10b981', padding: '0.12rem 0.45rem', borderRadius: '0.35rem' }}>
-                          Seçildi
-                        </span>
-                      )}
-                    </label>
+                      {th.icon} {sub}
+                    </button>
                   );
                 })}
-            </div>
-
-            <div style={{ padding: '1.15rem 1.6rem', borderTop: '1px solid var(--color-border, #e2e8f0)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#6366f1' }}>
-                {selectedStudents.length} Öğrenci Seçildi
-              </span>
-              <div style={{ display: 'flex', gap: '0.6rem' }}>
-                <button
-                  onClick={() => setAssignModal(false)}
-                  style={{ padding: '0.6rem 1.15rem', borderRadius: '0.6rem', background: 'var(--color-surface-hover, #f1f5f9)', border: '1px solid var(--color-border, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
-                >
-                  İptal
-                </button>
-                <button
-                  onClick={handleAssign}
-                  disabled={selectedStudents.length === 0}
-                  style={{ padding: '0.6rem 1.4rem', borderRadius: '0.6rem', background: 'linear-gradient(135deg, #ec4899, #d946ef)', border: 'none', color: '#ffffff', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(236,72,153,0.35)', opacity: selectedStudents.length === 0 ? 0.5 : 1 }}
-                >
-                  Öğrencilere Ata ({selectedStudents.length})
-                </button>
               </div>
             </div>
+          )}
 
+          <div>
+            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>
+              Ders Adı *
+            </label>
+            <input
+              type="text"
+              value={dersModal.dersName}
+              onChange={(e) => setDersModal(prev => ({ ...prev, dersName: e.target.value }))}
+              placeholder="Örn: Matematik, Fen Bilimleri, Türkçe..."
+              autoFocus
+              style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', fontWeight: 700, boxSizing: 'border-box' }}
+            />
+          </div>
+
+          {!dersModal.isEditing && (
+            <div>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>
+                İlk Ünite Adı (İsteğe Bağlı)
+              </label>
+              <input
+                type="text"
+                value={dersModal.initialUnitName}
+                onChange={(e) => setDersModal(prev => ({ ...prev, initialUnitName: e.target.value }))}
+                placeholder="Örn: 1. Ünite (Boş bırakılabilir)"
+                style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', fontWeight: 700, boxSizing: 'border-box' }}
+              />
+              <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted, #64748b)', marginTop: '0.2rem', display: 'block' }}>
+                Dersi oluştururken ilk ünitesini de otomatik ekleyebilirsiniz.
+              </span>
+            </div>
+          )}
+        </div>
+      </Modal>
+
+      {/* ── MODAL: ÜNİTE EKLE / DÜZENLE ── */}
+      <Modal
+        isOpen={unitModal.isOpen}
+        onClose={() => setUnitModal({ isOpen: false, unit: null })}
+        title={unitModal.unit ? 'Üniteyi Düzenle' : 'Yeni Ünite Ekle'}
+        subtitle="Bağlı olduğu dersi, hedef tarih ve genel kaynak linkini ayarlayın."
+        icon={Layers}
+        iconGradient="from-indigo-500 to-violet-600"
+        maxWidth="max-w-lg"
+        footer={(
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', width: '100%' }}>
+            <button
+              onClick={() => setUnitModal({ isOpen: false, unit: null })}
+              style={{ padding: '0.6rem 1.15rem', borderRadius: '0.6rem', background: 'var(--color-surface-hover, #f1f5f9)', border: '1px solid var(--color-border, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
+            >
+              İptal
+            </button>
+            <button
+              onClick={saveUnit}
+              style={{ padding: '0.6rem 1.4rem', borderRadius: '0.6rem', background: 'linear-gradient(135deg, #6366f1, #4f46e5)', border: 'none', color: '#ffffff', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(99,102,241,0.35)' }}
+            >
+              Kaydet
+            </button>
+          </div>
+        )}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {/* Ders Seçimi */}
+          <div>
+            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>
+              Bağlı Olduğu Ders *
+            </label>
+            
+            {!isCustomSubject ? (
+              <div style={{ display: 'flex', gap: '0.45rem' }}>
+                <select
+                  value={unitForm.subject}
+                  onChange={(e) => {
+                    if (e.target.value === '__NEW__') {
+                      setIsCustomSubject(true);
+                      setCustomSubjectInput('');
+                    } else {
+                      setUnitForm({ ...unitForm, subject: e.target.value });
+                    }
+                  }}
+                  style={{ flex: 1, padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', fontWeight: 800, boxSizing: 'border-box' }}
+                >
+                  <optgroup label="Bu Plandaki Dersler">
+                    {planDersList.map(d => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Standart Müfredat Dersleri">
+                    {STANDARD_SUBJECTS.filter(s => !planDersList.includes(s)).map(s => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </optgroup>
+                  <option value="__NEW__">+ Yeni Ders Yaz...</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCustomSubject(true);
+                    setCustomSubjectInput('');
+                  }}
+                  style={{ padding: '0 0.85rem', borderRadius: '0.65rem', background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(165,180,252,0.3)', color: '#6366f1', fontWeight: 800, fontSize: '0.82rem', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                >
+                  + Farklı Ders
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', gap: '0.45rem' }}>
+                <input
+                  type="text"
+                  value={customSubjectInput}
+                  onChange={(e) => setCustomSubjectInput(e.target.value)}
+                  placeholder="Yeni Ders Adını Yazın (Örn: Matematik)"
+                  autoFocus
+                  style={{ flex: 1, padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', fontWeight: 800, boxSizing: 'border-box' }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setIsCustomSubject(false)}
+                  style={{ padding: '0 0.85rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f1f5f9)', border: '1px solid var(--color-border, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.82rem', cursor: 'pointer' }}
+                >
+                  Listeden Seç
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>Ünite Adı *</label>
+            <input
+              type="text"
+              value={unitForm.name}
+              onChange={(e) => setUnitForm({...unitForm, name: e.target.value})}
+              placeholder="Örn: 1. Ünite - Çarpanlar ve Katlar"
+              autoFocus
+              style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', fontWeight: 700, boxSizing: 'border-box' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>Hedef Bitirme Tarihi (İsteğe Bağlı)</label>
+            <input
+              type="date"
+              value={unitForm.dueDate}
+              onChange={(e) => setUnitForm({...unitForm, dueDate: e.target.value})}
+              style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', fontWeight: 700, boxSizing: 'border-box' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>Genel Kaynak / Video Linki (İsteğe Bağlı)</label>
+            <input
+              type="url"
+              value={unitForm.resourceUrl}
+              onChange={(e) => setUnitForm({...unitForm, resourceUrl: e.target.value})}
+              placeholder="https://youtube.com/..."
+              style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', boxSizing: 'border-box' }}
+            />
           </div>
         </div>
-      )}
+      </Modal>
+
+      {/* ── MODAL: KONU EKLE / DÜZENLE ── */}
+      <Modal
+        isOpen={topicModal.isOpen}
+        onClose={() => setTopicModal({ isOpen: false, unitId: null, topic: null })}
+        title={topicModal.topic ? 'Konuyu Düzenle' : 'Yeni Konu Adımı Ekle'}
+        subtitle="Konu başlığı, gün etiketi, hedef tarih ve kaynak ekleyin."
+        icon={CheckCircle2}
+        iconGradient="from-emerald-500 to-teal-600"
+        maxWidth="max-w-lg"
+        footer={(
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', width: '100%' }}>
+            <button
+              onClick={() => setTopicModal({ isOpen: false, unitId: null, topic: null })}
+              style={{ padding: '0.6rem 1.15rem', borderRadius: '0.6rem', background: 'var(--color-surface-hover, #f1f5f9)', border: '1px solid var(--color-border, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
+            >
+              İptal
+            </button>
+            <button
+              onClick={saveTopic}
+              style={{ padding: '0.6rem 1.4rem', borderRadius: '0.6rem', background: 'linear-gradient(135deg, #10b981, #059669)', border: 'none', color: '#ffffff', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(16,185,129,0.35)' }}
+            >
+              Kaydet
+            </button>
+          </div>
+        )}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div>
+            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>Konu Adı *</label>
+            <input
+              type="text"
+              value={topicForm.name}
+              onChange={(e) => setTopicForm({...topicForm, name: e.target.value})}
+              placeholder="Örn: Pozitif Tam Sayıların Çarpanları"
+              autoFocus
+              style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', fontWeight: 700, boxSizing: 'border-box' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>Gün Numarası / Etiketi (İsteğe Bağlı)</label>
+            <input
+              type="text"
+              value={topicForm.day || ''}
+              onChange={(e) => setTopicForm({...topicForm, day: e.target.value})}
+              placeholder="Örn: 1 veya Gün 1"
+              style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', boxSizing: 'border-box' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>Hedef Tarih (İsteğe Bağlı)</label>
+            <input
+              type="date"
+              value={topicForm.dueDate}
+              onChange={(e) => setTopicForm({...topicForm, dueDate: e.target.value})}
+              style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', boxSizing: 'border-box' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: 'var(--color-text, #0f172a)', marginBottom: '0.35rem' }}>Kaynak Linki (İsteğe Bağlı)</label>
+            <input
+              type="url"
+              value={topicForm.resourceUrl}
+              onChange={(e) => setTopicForm({...topicForm, resourceUrl: e.target.value})}
+              placeholder="https://youtube.com/watch?v=..."
+              style={{ width: '100%', padding: '0.75rem 0.95rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', boxSizing: 'border-box' }}
+            />
+          </div>
+        </div>
+      </Modal>
+
+      {/* ── MODAL: TOPLU KONU EKLE (SATIR SATIR) ── */}
+      <Modal
+        isOpen={bulkTopicModal.isOpen}
+        onClose={() => setBulkTopicModal({ isOpen: false, unitId: null })}
+        title="Toplu Konu Ekle"
+        subtitle="Her satıra bir konu gelecek şekilde yapıştırın."
+        icon={ListPlus}
+        iconGradient="from-sky-500 to-blue-600"
+        maxWidth="max-w-xl"
+        footer={(
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', width: '100%' }}>
+            <button
+              onClick={() => setBulkTopicModal({ isOpen: false, unitId: null })}
+              style={{ padding: '0.6rem 1.15rem', borderRadius: '0.6rem', background: 'var(--color-surface-hover, #f1f5f9)', border: '1px solid var(--color-border, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
+            >
+              İptal
+            </button>
+            <button
+              onClick={saveBulkTopics}
+              style={{ padding: '0.6rem 1.4rem', borderRadius: '0.6rem', background: 'linear-gradient(135deg, #0ea5e9, #0284c7)', border: 'none', color: '#ffffff', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(14,165,233,0.35)' }}
+            >
+              Satırları Ekle
+            </button>
+          </div>
+        )}
+      >
+        <textarea
+          value={bulkTopicText}
+          onChange={(e) => setBulkTopicText(e.target.value)}
+          placeholder="Çarpanlar ve Asal Çarpanlar&#10;EBOB ve EKOK Problemleri&#10;Tam Sayıların Kuvvetleri&#10;Üslü İfadelerle İşlemler"
+          rows={8}
+          style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '0.75rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.9rem', fontFamily: 'monospace', boxSizing: 'border-box', resize: 'none' }}
+        />
+      </Modal>
+
+      {/* ── MODAL: TOPLU ÜNİTE & KONU İÇE AKTAR (TEXT / JSON) ── */}
+      <Modal
+        isOpen={jsonModal}
+        onClose={() => setJsonModal(false)}
+        title="Toplu Ünite & Konu İçe Aktar"
+        subtitle="Düz metin veya JSON şablonu ile tüm müfredatı tek seferde yükleyin."
+        icon={FileJson}
+        iconGradient="from-sky-500 to-indigo-600"
+        maxWidth="max-w-2xl"
+        footer={(
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', width: '100%' }}>
+            <button
+              onClick={() => setJsonModal(false)}
+              style={{ padding: '0.6rem 1.15rem', borderRadius: '0.6rem', background: 'var(--color-surface-hover, #f1f5f9)', border: '1px solid var(--color-border, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
+            >
+              İptal
+            </button>
+            <button
+              onClick={handleBulkImport}
+              style={{ padding: '0.6rem 1.5rem', borderRadius: '0.6rem', background: 'linear-gradient(135deg, #6366f1, #4f46e5)', border: 'none', color: '#ffffff', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(99,102,241,0.35)' }}
+            >
+              İçeriği Aktar &amp; Ekle
+            </button>
+          </div>
+        )}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+          {/* Mode Switcher & Example Buttons */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div style={{ display: 'flex', background: 'var(--color-surface-hover, #f1f5f9)', borderRadius: '0.65rem', padding: '0.25rem', border: '1px solid var(--color-border, #cbd5e1)' }}>
+              <button
+                onClick={() => setBulkMode('text')}
+                style={{ padding: '0.4rem 0.85rem', borderRadius: '0.5rem', background: bulkMode === 'text' ? 'linear-gradient(135deg, #6366f1, #4f46e5)' : 'none', border: 'none', color: bulkMode === 'text' ? '#ffffff' : 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer' }}
+              >
+                📝 Düz Metin İle
+              </button>
+              <button
+                onClick={() => setBulkMode('json')}
+                style={{ padding: '0.4rem 0.85rem', borderRadius: '0.5rem', background: bulkMode === 'json' ? 'linear-gradient(135deg, #6366f1, #4f46e5)' : 'none', border: 'none', color: bulkMode === 'json' ? '#ffffff' : 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer' }}
+              >
+                {'{ }'} JSON İle
+              </button>
+            </div>
+
+            {bulkMode === 'text' ? (
+              <button
+                type="button"
+                onClick={() => setBulkText(`1. Ünite: Doğal Sayılar\n- Doğal Sayılarla İşlemler\n- Üslü Nicelikler\n- İşlem Önceliği\n\n2. Ünite: Çarpanlar ve Katlar\n- Asal Sayılar\n- Ortak Bölgenler ve Katlar`)}
+                style={{ fontSize: '0.76rem', fontWeight: 800, color: '#0284c7', background: 'rgba(56,189,248,0.12)', border: '1px solid rgba(56,189,248,0.35)', padding: '0.35rem 0.75rem', borderRadius: '0.5rem', cursor: 'pointer' }}
+              >
+                ⚡ Örnek Şablon Yükle
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setJsonText(`[\n  {\n    "name": "1. Ünite: Doğal Sayılar",\n    "topics": [\n      { "name": "Doğal Sayılarla İşlemler" },\n      { "name": "Üslü Nicelikler" }\n    ]\n  }\n]`)}
+                style={{ fontSize: '0.76rem', fontWeight: 800, color: '#0284c7', background: 'rgba(56,189,248,0.12)', border: '1px solid rgba(56,189,248,0.35)', padding: '0.35rem 0.75rem', borderRadius: '0.5rem', cursor: 'pointer' }}
+              >
+                ⚡ Örnek JSON Yükle
+              </button>
+            )}
+          </div>
+
+          {bulkMode === 'text' ? (
+            <div>
+              <textarea
+                value={bulkText}
+                onChange={(e) => setBulkText(e.target.value)}
+                placeholder={`1. Ünite: Üslü İfadeler\n- Üslü Nicelikler\n- Üslü Sayılarda Çarpma\n\n2. Ünite: Kareköklü İfadeler\n- Tam Kare Sayılar\n- Karekök Alma\n\n(veya Ünite > Konu formatında satır satır yapıştırabilirsiniz)`}
+                rows={10}
+                style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '0.75rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.88rem', fontFamily: 'monospace', boxSizing: 'border-box', resize: 'none' }}
+              />
+              <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted, #64748b)', marginTop: '0.45rem', lineHeight: 1.4 }}>
+                💡 <strong>İpucu:</strong> <span style={{ color: '#6366f1' }}>Ünite İsmi:</span> yazdıktan sonra tire (-) veya yıldız (*) ile altındaki konuları yazabilirsiniz.
+              </div>
+            </div>
+          ) : (
+            <div>
+              <textarea
+                value={jsonText}
+                onChange={(e) => setJsonText(e.target.value)}
+                placeholder={'[\n  {\n    "name": "1. Ünite: Üslü Sayılar",\n    "dueDate": "2026-10-15",\n    "topics": [\n      { "name": "Konu 1", "dueDate": "2026-10-12" }\n    ]\n  }\n]'}
+                rows={10}
+                style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '0.75rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1.5px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.88rem', fontFamily: 'monospace', boxSizing: 'border-box', resize: 'none' }}
+              />
+            </div>
+          )}
+        </div>
+      </Modal>
+
+      {/* ── MODAL: ÖĞRENCİYE ATA ── */}
+      <Modal
+        isOpen={assignModal}
+        onClose={() => setAssignModal(false)}
+        title="Yol Haritasını Öğrenciye Ata"
+        subtitle={plan.title}
+        icon={Users}
+        iconGradient="from-pink-500 to-fuchsia-600"
+        maxWidth="max-w-xl"
+        footer={(
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+            <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#6366f1' }}>
+              {selectedStudents.length} Öğrenci Seçildi
+            </span>
+            <div style={{ display: 'flex', gap: '0.6rem' }}>
+              <button
+                onClick={() => setAssignModal(false)}
+                style={{ padding: '0.6rem 1.15rem', borderRadius: '0.6rem', background: 'var(--color-surface-hover, #f1f5f9)', border: '1px solid var(--color-border, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
+              >
+                İptal
+              </button>
+              <button
+                onClick={handleAssign}
+                disabled={selectedStudents.length === 0}
+                style={{ padding: '0.6rem 1.4rem', borderRadius: '0.6rem', background: 'linear-gradient(135deg, #ec4899, #d946ef)', border: 'none', color: '#ffffff', fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(236,72,153,0.35)', opacity: selectedStudents.length === 0 ? 0.5 : 1 }}
+              >
+                Öğrencilere Ata ({selectedStudents.length})
+              </button>
+            </div>
+          </div>
+        )}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          {/* Search & Select All */}
+          <div style={{ display: 'flex', gap: '0.65rem' }}>
+            <div style={{ position: 'relative', flex: 1 }}>
+              <Search size={15} style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted, #94a3b8)' }} />
+              <input
+                type="text"
+                value={studentSearchQuery}
+                onChange={(e) => setStudentSearchQuery(e.target.value)}
+                placeholder="Öğrenci ara..."
+                style={{ width: '100%', padding: '0.6rem 0.85rem 0.6rem 2.3rem', borderRadius: '0.6rem', background: 'var(--color-surface-hover, #f8fafc)', border: '1px solid var(--color-border-input, #cbd5e1)', color: 'var(--color-text, #0f172a)', fontSize: '0.85rem', boxSizing: 'border-box' }}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const filteredIds = students
+                  .filter(s => (s.name || '').toLowerCase().includes(studentSearchQuery.toLowerCase()))
+                  .map(s => s.id);
+                const allSelected = filteredIds.every(id => selectedStudents.includes(id));
+                if (allSelected) {
+                  setSelectedStudents(prev => prev.filter(id => !filteredIds.includes(id)));
+                } else {
+                  setSelectedStudents(prev => Array.from(new Set([...prev, ...filteredIds])));
+                }
+              }}
+              style={{ padding: '0.6rem 0.85rem', borderRadius: '0.6rem', background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(165,180,252,0.3)', color: '#6366f1', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer', whiteSpace: 'nowrap' }}
+            >
+              Tümünü Seç / Kaldır
+            </button>
+          </div>
+
+          <div style={{ maxHeight: '48vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem' }} className="custom-scrollbar">
+            {students
+              .filter(s => (s.name || '').toLowerCase().includes(studentSearchQuery.toLowerCase()))
+              .map(student => {
+                const isChecked = selectedStudents.includes(student.id);
+                return (
+                  <label
+                    key={student.id}
+                    style={{
+                      padding: '0.7rem 0.95rem',
+                      borderRadius: '0.7rem',
+                      background: isChecked ? 'rgba(99,102,241,0.12)' : 'var(--color-surface-hover, #f8fafc)',
+                      border: `1.5px solid ${isChecked ? 'rgba(165,180,252,0.6)' : 'var(--color-border, #e2e8f0)'}`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() => toggleStudent(student.id)}
+                        style={{ width: '1.1rem', height: '1.1rem', accentColor: '#6366f1', cursor: 'pointer' }}
+                      />
+                      <div>
+                        <div style={{ fontWeight: 800, fontSize: '0.88rem', color: 'var(--color-text, #0f172a)' }}>
+                          {student.name} {student.surname || ''}
+                        </div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted, #64748b)' }}>
+                          {student.className || student.grade || 'Öğrenci'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {isChecked && (
+                      <span style={{ fontSize: '0.72rem', fontWeight: 900, background: 'rgba(16,185,129,0.15)', color: '#10b981', padding: '0.12rem 0.45rem', borderRadius: '0.35rem' }}>
+                        Seçildi
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+          </div>
+        </div>
+      </Modal>
 
     </PageShell>
   );
