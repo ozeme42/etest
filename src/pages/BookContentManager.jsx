@@ -19,8 +19,9 @@ import { safeSetItem } from '../utils/storageUtils';
 
 import { parseAnswerKeyString, sortTestsNaturally, toUUID } from '../features/book-management/constants/bookHelpers';
 import { isSubmissionMatchingBookTest } from '../utils/testResolver';
-import { PageHeader, PageShell } from '../components/v2';
+import { EmptyState, PageHeader, PageShell, StatCard } from '../components/v2';
 import Modal from '../components/ui/Modal';
+import { showToast as notifyToast } from '../components/ui/Toast';
 import { QuizLoadingState } from '../features/quiz-session/components/QuizStateScreens';
 
 export function formatSafeInputYMD(val) {
@@ -524,6 +525,8 @@ export default function BookContentManager() {
   const [expandedStudentTests, setExpandedStudentTests] = useState({});
   const [studentTestSearch, setStudentTestSearch] = useState({});
   const [studentTestFilter, setStudentTestFilter] = useState({});
+  const [contentSearch, setContentSearch] = useState('');
+  const [contentTypeFilter, setContentTypeFilter] = useState('all'); // 'all' | 'mc' | 'oe'
 
   // Modal States
   const [isSubjectDialogOpen, setIsSubjectDialogOpen] = useState(false);
@@ -532,6 +535,8 @@ export default function BookContentManager() {
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [isBulkWizardOpen, setIsBulkWizardOpen] = useState(false);
   const [bulkWizardTab, setBulkWizardTab] = useState("text"); // "text" | "series" | "json"
+  const [confirmDialog, setConfirmDialog] = useState(null);
+  const [isConfirmBusy, setIsConfirmBusy] = useState(false);
 
   // Form States
   const [currentSubject, setCurrentSubject] = useState(null);
@@ -737,7 +742,22 @@ export default function BookContentManager() {
   const [mistakeFilterStudent, setMistakeFilterStudent] = useState("all");
 
   const showToast = (msg, type = 'success') => {
-    alert(`${type === 'success' ? '✅' : '❌'} ${msg}`);
+    notifyToast(msg, type);
+  };
+
+  const askConfirm = ({ title, message, confirmLabel = 'Onayla', tone = 'danger', onConfirm }) => {
+    setConfirmDialog({ title, message, confirmLabel, tone, onConfirm });
+  };
+
+  const handleConfirmAction = async () => {
+    if (!confirmDialog?.onConfirm || isConfirmBusy) return;
+    setIsConfirmBusy(true);
+    try {
+      await confirmDialog.onConfirm();
+      setConfirmDialog(null);
+    } finally {
+      setIsConfirmBusy(false);
+    }
   };
 
   // --- BOOK ASSIGNED HOMEWORKS ---
@@ -1406,11 +1426,9 @@ export default function BookContentManager() {
     setCurrentSubject(null);
   };
 
-  const handleDeleteTest = async (test) => {
+  const handleDeleteTest = (test) => {
     if (!test?.id) return;
-    if (!window.confirm(`"${test.name || 'Test'}" testini kalıcı olarak silmek istediğinize emin misiniz?\n\nBu işlem testi ve öğrencilerin bu teste ait tüm çözümlerini veritabanından tamamen silecektir.`)) {
-      return;
-    }
+    const runDeleteTest = async () => {
 
     const testId = test.id;
     const testIdStr = String(testId);
@@ -1455,14 +1473,20 @@ export default function BookContentManager() {
       console.error('[handleDeleteTest Error]', err);
       showToast(`Test silinirken hata oluştu: ${err.message || 'Bilinmeyen hata'}`, 'error');
     }
+    };
+    askConfirm({
+      title: 'Testi Kalıcı Sil',
+      message: `"${test.name || 'Test'}" testini ve öğrencilerin bu teste ait tüm çözümlerini kalıcı olarak silmek istediğinize emin misiniz?`,
+      confirmLabel: 'Evet, Testi Sil',
+      tone: 'danger',
+      onConfirm: runDeleteTest
+    });
   };
 
-  const handleDeleteSubject = async (subjId) => {
+  const handleDeleteSubject = (subjId) => {
     const targetSubject = (book?.subjects || []).find(s => String(s.id) === String(subjId));
     const subjName = targetSubject?.name || 'Bu dersi';
-    if (!window.confirm(`"${subjName}" dersini ve içindeki TÜM konu ve testleri kalıcı olarak silmek istediğinize emin misiniz?\n\nBu işlem dersi, içindeki testleri ve öğrenci çözümlerini veritabanından tamamen silecektir.`)) {
-      return;
-    }
+    const runDeleteSubject = async () => {
 
     try {
       // 1. Collect all test IDs belonging to this subject
@@ -1519,6 +1543,14 @@ export default function BookContentManager() {
       console.error('[handleDeleteSubject Error]', err);
       showToast(`Ders silinirken hata oluştu: ${err.message || 'Bilinmeyen hata'}`, 'error');
     }
+    };
+    askConfirm({
+      title: 'Dersi ve Testleri Sil',
+      message: `"${subjName}" dersini, içindeki tüm konu/testleri ve öğrenci çözümlerini kalıcı olarak silmek istediğinize emin misiniz?`,
+      confirmLabel: 'Evet, Dersi Sil',
+      tone: 'danger',
+      onConfirm: runDeleteSubject
+    });
   };
 
   const handleTopicSave = async () => {
@@ -1541,14 +1573,12 @@ export default function BookContentManager() {
     setCurrentTopic(null);
   };
 
-  const handleDeleteTopic = async (subjId, topicId) => {
+  const handleDeleteTopic = (subjId, topicId) => {
     const parentSubject = (book?.subjects || []).find(s => String(s.id) === String(subjId));
     const targetTopic = (parentSubject?.topics || []).find(t => String(t.id) === String(topicId));
     const topicName = targetTopic?.name || 'Bu konuyu';
 
-    if (!window.confirm(`"${topicName}" konusunu ve içindeki TÜM testleri kalıcı olarak silmek istediğinize emin misiniz?\n\nBu işlem konuyu, içindeki testleri ve öğrenci çözümlerini veritabanından tamamen silecektir.`)) {
-      return;
-    }
+    const runDeleteTopic = async () => {
 
     try {
       // 1. Collect all test IDs under this topic
@@ -1603,6 +1633,14 @@ export default function BookContentManager() {
       console.error('[handleDeleteTopic Error]', err);
       showToast(`Konu silinirken hata oluştu: ${err.message || 'Bilinmeyen hata'}`, 'error');
     }
+    };
+    askConfirm({
+      title: 'Konuyu Kalıcı Sil',
+      message: `"${topicName}" konusunu, içindeki tüm testleri ve öğrenci çözümlerini veritabanından kalıcı olarak silmek istediğinize emin misiniz?`,
+      confirmLabel: 'Evet, Konuyu Sil',
+      tone: 'danger',
+      onConfirm: runDeleteTopic
+    });
   };
 
   const handleCleanDuplicateTests = async () => {
@@ -1811,9 +1849,7 @@ export default function BookContentManager() {
       return;
     }
 
-    if (!window.confirm(`"${subject.name}" dersindeki toplam ${subjTests.length} adet testin tipini "${typeLabel}" yapmak istediğinize emin misiniz?`)) {
-      return;
-    }
+    const runBulkTypeChange = async () => {
 
     const updatedSubjTests = subjTests.map(t => {
       const rawAnsKey = t.answerKey || t.answer_key || {};
@@ -1883,6 +1919,14 @@ export default function BookContentManager() {
     await updateTrackedBook(book.id, { subjects: updatedSubjects, bookType: newBookType });
 
     showToast(`"${subject.name}" dersindeki ${subjTests.length} test başarıyla "${typeLabel}" olarak güncellendi ve kalıcı kaydedildi! 🎉`);
+    };
+    askConfirm({
+      title: 'Toplu Test Tipi Dönüştürme',
+      message: `"${subject.name}" dersindeki toplam ${subjTests.length} testin tipini "${typeLabel}" olarak güncellemek istediğinize emin misiniz?`,
+      confirmLabel: 'Dönüştür',
+      tone: 'indigo',
+      onConfirm: runBulkTypeChange
+    });
   };
 
   // --- BULK WIZARD EXECUTION ---
@@ -2464,18 +2508,22 @@ export default function BookContentManager() {
   };
 
   const handleDeleteHomeworkItem = (hwId) => {
-    if (window.confirm("Bu ödevi ve ilgili kayıtları silmek istediğinize emin misiniz?")) {
-      if (typeof deleteHomework === 'function') deleteHomework(hwId);
-      if (typeof deleteSubmissionsByTestId === 'function') deleteSubmissionsByTestId(hwId);
-      showToast("Ödev ve ilişkili değerlendirmeler silindi.");
-    }
+    askConfirm({
+      title: 'Ödevi Sil',
+      message: 'Bu ödevi ve ilgili değerlendirme kayıtlarını kalıcı olarak silmek istediğinize emin misiniz?',
+      confirmLabel: 'Evet, Ödevi Sil',
+      tone: 'danger',
+      onConfirm: () => {
+        if (typeof deleteHomework === 'function') deleteHomework(hwId);
+        if (typeof deleteSubmissionsByTestId === 'function') deleteSubmissionsByTestId(hwId);
+        showToast("Ödev ve ilişkili değerlendirmeler silindi.");
+      }
+    });
   };
 
-  const handleResetStudentBookHomework = async (hw, stId, stName) => {
+  const handleResetStudentBookHomework = (hw, stId, stName) => {
     if (!stId) return;
-    if (!window.confirm(`${stName || 'Öğrenci'} adlı öğrencinin bu ödevdeki yanıtları sıfırlanacak ve testleri baştan çözebilecek. Emin misiniz?`)) {
-      return;
-    }
+    const runResetStudentHw = async () => {
     try {
       const allBookTests = bookTests.filter(bt => String(bt.bookId) === String(book?.id)).map(bt => bt.id);
       const hwTests = hw?.tests || allBookTests;
@@ -2492,13 +2540,19 @@ export default function BookContentManager() {
       console.error(e);
       showToast('Sıfırlama sırasında bir hata oluştu.', 'error');
     }
+    };
+    askConfirm({
+      title: 'Öğrenci Ödevini Sıfırla',
+      message: `${stName || 'Öğrenci'} adlı öğrencinin bu ödevdeki yanıtları sıfırlanacak ve testleri baştan çözebilecek. Emin misiniz?`,
+      confirmLabel: 'Evet, Sıfırla',
+      tone: 'amber',
+      onConfirm: runResetStudentHw
+    });
   };
 
-  const handleResetSingleBookTestForStudent = async (hw, stId, testId, testName, stName, subId) => {
+  const handleResetSingleBookTestForStudent = (hw, stId, testId, testName, stName, subId) => {
     if (!stId || !testId) return;
-    if (!window.confirm(`${stName || 'Öğrenci'} adlı öğrencinin "${testName || 'Test'}" testindeki tüm yanıtlarını sıfırlamak istiyor musunuz? Öğrenci bu testi baştan çözebilecek.`)) {
-      return;
-    }
+    const runResetSingleTest = async () => {
     try {
       if (subId && typeof deleteSubmission === 'function') {
         await deleteSubmission(subId);
@@ -2514,12 +2568,18 @@ export default function BookContentManager() {
       console.error(e);
       showToast('Sıfırlama sırasında bir hata oluştu.', 'error');
     }
+    };
+    askConfirm({
+      title: 'Test Yanıtını Sıfırla',
+      message: `${stName || 'Öğrenci'} adlı öğrencinin "${testName || 'Test'}" testindeki tüm yanıtlarını sıfırlamak istiyor musunuz? Öğrenci bu testi baştan çözebilecek.`,
+      confirmLabel: 'Evet, Sıfırla',
+      tone: 'amber',
+      onConfirm: runResetSingleTest
+    });
   };
 
-  const handleResetEntireHomework = async (hw) => {
-    if (!window.confirm(`"${hw.title}" ödevine ait TÜM öğrencilerin çözümlerini ve yanıtlarını sıfırlamak istediğinize emin misiniz?`)) {
-      return;
-    }
+  const handleResetEntireHomework = (hw) => {
+    const runResetEntireHw = async () => {
     try {
       const allBookTests = bookTests.filter(bt => String(bt.bookId) === String(book?.id)).map(bt => bt.id);
       const hwTests = hw?.tests || allBookTests;
@@ -2542,14 +2602,20 @@ export default function BookContentManager() {
       console.error(e);
       showToast('Sıfırlama sırasında hata oluştu.', 'error');
     }
+    };
+    askConfirm({
+      title: 'Tüm Ödevi Sıfırla',
+      message: `"${hw.title}" ödevine ait TÜM öğrencilerin çözümlerini ve yanıtlarını sıfırlamak istediğinize emin misiniz?`,
+      confirmLabel: 'Tümünü Sıfırla',
+      tone: 'danger',
+      onConfirm: runResetEntireHw
+    });
   };
 
-  const handleResetMistakeSubmission = async (mistake) => {
+  const handleResetMistakeSubmission = (mistake) => {
     const stName = mistake.studentName || mistake.submission?.studentName || 'Öğrenci';
     const testName = mistake.testDef?.name || 'Test';
-    if (!window.confirm(`${stName} adlı öğrencinin "${testName}" testindeki tüm yanıtlarını sıfırlamak istiyor musunuz? Öğrenci teste tekrar sonuç girebilecek.`)) {
-      return;
-    }
+    const runResetMistake = async () => {
     try {
       const stId = mistake.studentId || mistake.submission?.studentId;
       const testId = mistake.testDef?.id;
@@ -2569,6 +2635,14 @@ export default function BookContentManager() {
       console.error(e);
       showToast('Sıfırlama sırasında bir hata oluştu.', 'error');
     }
+    };
+    askConfirm({
+      title: 'Öğrenci Testini Sıfırla',
+      message: `${stName} adlı öğrencinin "${testName}" testindeki tüm yanıtlarını sıfırlamak istiyor musunuz? Öğrenci teste tekrar sonuç girebilecek.`,
+      confirmLabel: 'Evet, Sıfırla',
+      tone: 'amber',
+      onConfirm: runResetMistake
+    });
   };
 
   const handleDownloadMistakes = () => {
@@ -2614,11 +2688,9 @@ export default function BookContentManager() {
     showToast("Yanlış analizi indirildi.");
   };
 
-  const handleCleanDuplicatesFromDb = async () => {
+  const handleCleanDuplicatesFromDb = () => {
     if (!book?.id) return;
-    if (!window.confirm(`"${book.title}" kitabındaki mükerrer kopya testler taranıp veritabanından ve önbellekten temizlenecek. Devam etmek istiyor musunuz?`)) {
-      return;
-    }
+    const runCleanDuplicates = async () => {
 
     try {
       showToast("Mükerrer testler taranıyor...", "info");
@@ -2750,6 +2822,14 @@ export default function BookContentManager() {
       console.error('[CleanDuplicates Error]', err);
       showToast(`Temizleme sırasında hata: ${err.message || 'Bilinmeyen hata'}`, "error");
     }
+    };
+    askConfirm({
+      title: 'Mükerrer Kayıtları Temizle',
+      message: `"${book.title}" kitabındaki mükerrer kopya testler taranıp veritabanından ve önbellekten temizlenecek. Devam etmek istiyor musunuz?`,
+      confirmLabel: 'Tara ve Temizle',
+      tone: 'indigo',
+      onConfirm: runCleanDuplicates
+    });
   };
 
   if (!book) return <QuizLoadingState message="Kitap İçeriği Yükleniyor..." />;
@@ -2763,13 +2843,28 @@ export default function BookContentManager() {
     ? (book.optionCount === 4 ? ' • 🎯 4 Şık Optik (Ortaokul / LGS)' : ' • 🎯 5 Şık Optik (Lise / YKS)')
     : '';
 
+  const totalTopicsCount = (book.subjects || []).reduce((acc, s) => acc + (s?.topics?.length || 0), 0);
+  const totalBookQuestionsCount = tests.reduce((acc, t) => acc + (t.questionCount || 0), 0);
+  const contentSearchNorm = contentSearch.trim().toLowerCase();
+  const matchesTestFilters = (t, subjName = '', topicName = '') => {
+    const isOe = Boolean(t?.isOpenEnded || t?.questionType === 'acik_uclu');
+    if (contentTypeFilter === 'oe' && !isOe) return false;
+    if (contentTypeFilter === 'mc' && isOe) return false;
+    if (!contentSearchNorm) return true;
+    return (
+      String(t?.name || '').toLowerCase().includes(contentSearchNorm) ||
+      String(subjName || '').toLowerCase().includes(contentSearchNorm) ||
+      String(topicName || '').toLowerCase().includes(contentSearchNorm)
+    );
+  };
+
   return (
     <PageShell maxWidth="max-w-7xl" className={selectedTests.length > 0 ? '!pb-28' : ''}>
       <PageHeader
         title={book.title}
-        subtitle={`İçerik & Ödev Takip Yönetimi • ${book.publisher} • ${bookTypeLabel}${optBadge}`}
+        subtitle={`İçerik & Ödev Takip Stüdyosu • ${book.publisher} • ${bookTypeLabel}${optBadge}`}
         icon={BookMarked}
-        iconGradient="from-indigo-500 to-violet-600"
+        iconGradient="from-indigo-500 via-violet-500 to-fuchsia-500"
         backTo="/books"
         backLabel="Kitaplar"
         actions={(
@@ -2794,9 +2889,9 @@ export default function BookContentManager() {
                 });
                 setIsBookSettingsDialogOpen(true);
               }}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-extrabold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs sm:text-sm font-extrabold text-[var(--color-text)] transition hover:bg-[var(--color-surface-hover)]"
             >
-              <Settings size={15} /> Kitap Ayarları
+              <Settings size={15} /> Ayarlar
             </button>
             <button
               onClick={handleAssignEntireBook}
@@ -2806,13 +2901,13 @@ export default function BookContentManager() {
             </button>
             <button
               onClick={() => setIsBulkWizardOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-600 px-3.5 py-2 text-xs sm:text-sm font-black text-white shadow-md shadow-indigo-500/20 transition hover:brightness-105"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-3.5 py-2 text-xs sm:text-sm font-black text-white shadow-md shadow-indigo-500/20 transition hover:brightness-105"
             >
               <Zap size={15} /> Toplu Ekle
             </button>
             <button
               onClick={() => { setCurrentSubject(null); setNewSubjectName(""); setIsSubjectDialogOpen(true); }}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 px-3.5 py-2 text-xs sm:text-sm font-black text-white shadow-md shadow-emerald-500/20 transition hover:brightness-105"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-3.5 py-2 text-xs sm:text-sm font-black text-white shadow-md shadow-emerald-500/20 transition hover:brightness-105"
             >
               <Plus size={15} /> Ders Ekle
             </button>
@@ -2820,49 +2915,84 @@ export default function BookContentManager() {
         )}
       />
 
-      {/* ── MODERN GLASS TABS SWITCHER ── */}
-      <div style={{ display: 'flex', gap: '0.65rem', marginBottom: '1.75rem', background: 'var(--color-surface)', padding: '0.35rem', borderRadius: '1rem', border: '1.5px solid var(--color-border)', width: 'fit-content', flexWrap: 'wrap', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
-        <button 
+      {/* ── STUDIO OVERVIEW KPI STRIP ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-4 mb-5">
+        <StatCard
+          label="İçerik Yapısı"
+          value={`${book.subjects?.length || 0} Ders`}
+          subtext={`${totalTopicsCount} konu / ünite`}
+          icon={Layers}
+          tone="indigo"
+        />
+        <StatCard
+          label="Test Envanteri"
+          value={`${tests.length} Test`}
+          subtext={`${totalBookQuestionsCount} toplam soru`}
+          icon={FileText}
+          tone="sky"
+        />
+        <StatCard
+          label="Ödev Tamamlanma"
+          value={`%${homeworkAnalytics.completionRate}`}
+          subtext={`${homeworkAnalytics.totalAssigned} ödev • ${homeworkAnalytics.totalTargetStudents} öğrenci`}
+          icon={CheckSquare}
+          tone="emerald"
+          progressPct={homeworkAnalytics.completionRate}
+        />
+        <StatCard
+          label="Yanlış Analizi"
+          value={filteredMistakes?.length || 0}
+          subtext="Tespit edilen hatalı test"
+          icon={ListX}
+          tone="rose"
+        />
+      </div>
+
+      {/* ── MODERN SEGMENTED GLASS TABS ── */}
+      <div className="mb-6 inline-flex flex-wrap gap-1.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-1.5 shadow-xs backdrop-blur-md">
+        <button
+          type="button"
           onClick={() => setActiveTab("contents")}
-          style={{ 
-            padding: '0.65rem 1.25rem', borderRadius: '0.75rem', fontSize: '0.92rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', border: 'none', transition: 'all 0.2s',
-            background: activeTab === "contents" ? 'linear-gradient(135deg, #6366f1, #4f46e5)' : 'transparent',
-            color: activeTab === "contents" ? '#ffffff' : 'var(--color-text-muted)',
-            boxShadow: activeTab === "contents" ? '0 4px 14px rgba(99,102,241,0.25)' : 'none'
-          }}
+          className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-extrabold transition ${
+            activeTab === "contents"
+              ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25'
+              : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+          }`}
         >
-          <BookOpen size={18} /> İçindekiler Yapısı
+          <BookOpen size={16} /> İçindekiler Yapısı
         </button>
 
-        <button 
+        <button
+          type="button"
           onClick={() => setActiveTab("homeworks")}
-          style={{ 
-            padding: '0.65rem 1.25rem', borderRadius: '0.75rem', fontSize: '0.92rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', border: 'none', transition: 'all 0.2s',
-            background: activeTab === "homeworks" ? 'linear-gradient(135deg, #6366f1, #4f46e5)' : 'transparent',
-            color: activeTab === "homeworks" ? '#ffffff' : 'var(--color-text-muted)',
-            boxShadow: activeTab === "homeworks" ? '0 4px 14px rgba(99,102,241,0.25)' : 'none'
-          }}
+          className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-extrabold transition ${
+            activeTab === "homeworks"
+              ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25'
+              : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+          }`}
         >
-          <CheckSquare size={18} /> Atanan Ödevler &amp; İlerleme
+          <CheckSquare size={16} /> Atanan Ödevler &amp; İlerleme
           {bookHomeworks.length > 0 && (
-            <span style={{ background: activeTab === "homeworks" ? 'rgba(255,255,255,0.25)' : 'rgba(59,130,246,0.15)', color: activeTab === "homeworks" ? '#ffffff' : '#3b82f6', padding: '0.15rem 0.6rem', borderRadius: '1rem', fontSize: '0.75rem', fontWeight: 900 }}>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-black leading-none ${
+              activeTab === "homeworks" ? 'bg-white/25 text-white' : 'bg-indigo-500/15 text-indigo-500'
+            }`}>
               {bookHomeworks.length}
             </span>
           )}
         </button>
 
-        <button 
+        <button
+          type="button"
           onClick={() => setActiveTab("mistakes")}
-          style={{ 
-            padding: '0.65rem 1.25rem', borderRadius: '0.75rem', fontSize: '0.92rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', border: 'none', transition: 'all 0.2s',
-            background: activeTab === "mistakes" ? 'linear-gradient(135deg, #6366f1, #4f46e5)' : 'transparent',
-            color: activeTab === "mistakes" ? '#ffffff' : 'var(--color-text-muted)',
-            boxShadow: activeTab === "mistakes" ? '0 4px 14px rgba(99,102,241,0.25)' : 'none'
-          }}
+          className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-extrabold transition ${
+            activeTab === "mistakes"
+              ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25'
+              : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+          }`}
         >
-          <ListX size={18} /> Yanlış Analizi 
+          <ListX size={16} /> Yanlış Analizi
           {filteredMistakes && filteredMistakes.length > 0 && (
-            <span style={{ background: '#ef4444', color: 'white', padding: '0.15rem 0.6rem', borderRadius: '1rem', fontSize: '0.75rem', fontWeight: 900 }}>
+            <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-black leading-none text-white">
               {filteredMistakes.length}
             </span>
           )}
@@ -2871,19 +3001,50 @@ export default function BookContentManager() {
 
       {/* ── TAB 1: CONTENTS TAB (İÇİNDEKİLER YAPISI) ── */}
       {activeTab === "contents" && (
-        <div className="books-glass-card" style={{ padding: '1.75rem' }}>
+        <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-5 sm:p-6 shadow-sm backdrop-blur-md">
           {book.subjects && book.subjects.length > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              {/* Header Toolbar: Quick Expand/Collapse */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1.5px solid var(--color-border)', paddingBottom: '0.85rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-                <div style={{ fontSize: '1.05rem', fontWeight: 900, color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Layers size={20} style={{ color: '#6366f1' }} /> Kitap Ders &amp; Ünite Hiyerarşisi
+            <div className="flex flex-col gap-5">
+              {/* Studio Toolbar: Search + Type Filter + Quick Actions */}
+              <div className="flex flex-col gap-3 border-b border-[var(--color-border)] pb-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="relative w-full sm:w-64">
+                    <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[var(--color-text-muted)]" />
+                    <input
+                      type="text"
+                      value={contentSearch}
+                      onChange={(e) => setContentSearch(e.target.value)}
+                      placeholder="Ders, konu veya test ara..."
+                      className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] py-2 pr-3 pl-9 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
+                    />
+                  </div>
+
+                  <div className="inline-flex rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-1">
+                    {[
+                      { id: 'all', label: 'Tümü' },
+                      { id: 'mc', label: 'Çoktan Seçmeli' },
+                      { id: 'oe', label: 'Açık Uçlu' }
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setContentTypeFilter(f.id)}
+                        className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                          contentTypeFilter === f.id
+                            ? 'bg-indigo-600 text-white shadow-xs'
+                            : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={handleCleanDuplicateTests}
-                    style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem', fontWeight: 800, borderRadius: '0.65rem', background: 'rgba(239, 68, 68, 0.12)', color: '#ef4444', border: '1.5px solid rgba(239, 68, 68, 0.25)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-extrabold text-rose-500 transition hover:bg-rose-500/20"
                     title="Kitap içerisindeki mükerrer/çift kayıtlı testleri bulup veritabanından temizler"
                   >
                     🧹 Mükerrerleri Temizle
@@ -2896,9 +3057,9 @@ export default function BookContentManager() {
                         await refreshTrackedBooks();
                       }
                     }}
-                    style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem', fontWeight: 800, borderRadius: '0.65rem', background: 'rgba(99, 102, 241, 0.15)', color: '#6366f1', border: '1.5px solid rgba(99, 102, 241, 0.3)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-1.5 text-xs font-extrabold text-indigo-500 transition hover:bg-indigo-500/20"
                   >
-                    <RefreshCw size={13} /> Verileri Yenile
+                    <RefreshCw size={13} /> Yenile
                   </button>
                   <button
                     type="button"
@@ -2912,9 +3073,9 @@ export default function BookContentManager() {
                       setCollapsedSubjects(allOpenSubj);
                       setCollapsedTopics(allOpenTop);
                     }}
-                    style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem', fontWeight: 800, borderRadius: '0.65rem', background: 'var(--color-surface-hover)', color: 'var(--color-text)', border: '1.5px solid var(--color-border-input)', cursor: 'pointer' }}
+                    className="cursor-pointer rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)] transition hover:border-indigo-400"
                   >
-                    📂 Tümünü Aç
+                    Tümünü Aç
                   </button>
                   <button
                     type="button"
@@ -2928,63 +3089,65 @@ export default function BookContentManager() {
                       setCollapsedSubjects(allClosedSubj);
                       setCollapsedTopics(allClosedTop);
                     }}
-                    style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem', fontWeight: 800, borderRadius: '0.65rem', background: 'var(--color-surface-hover)', color: 'var(--color-text)', border: '1.5px solid var(--color-border-input)', cursor: 'pointer' }}
+                    className="cursor-pointer rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)] transition hover:border-indigo-400"
                   >
-                    📁 Tümünü Kapat
+                    Tümünü Kapat
                   </button>
                 </div>
               </div>
 
               {book.subjects.map(subject => {
                 const topicsList = subject.topics || [];
-                const sId = String(subject.id || '');
-                const sIdUuid = toUUID(sId);
-
-                const directTests = resolveSubjectDirectTests(subject);
+                const directTests = resolveSubjectDirectTests(subject).filter((t) => matchesTestFilters(t, subject.name, ''));
 
                 let totalSubjectTopicTests = 0;
                 topicsList.forEach(tp => {
-                  const tList = testLookup.byTopic.get(String(tp.id)) || [];
+                  const tList = (testLookup.byTopic.get(String(tp.id)) || []).filter((t) => matchesTestFilters(t, subject.name, tp.name));
                   totalSubjectTopicTests += tList.length;
                 });
+
+                const isFiltering = Boolean(contentSearchNorm || contentTypeFilter !== 'all');
+                if (isFiltering && directTests.length === 0 && totalSubjectTopicTests === 0 && !String(subject.name || '').toLowerCase().includes(contentSearchNorm)) {
+                  return null;
+                }
 
                 // Open by default unless explicitly toggled to true (closed)
                 const isExpanded = collapsedSubjects[subject.id] !== true;
 
                 return (
-                  <div key={subject.id} style={{ border: '1.5px solid var(--color-border)', borderRadius: '1rem', overflow: 'hidden', background: 'var(--color-surface)', boxShadow: '0 2px 10px rgba(0,0,0,0.02)' }}>
+                  <div key={subject.id} className="overflow-hidden rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-xs transition hover:border-indigo-500/35">
                     
                     {/* Subject Header */}
-                    <div style={{ background: 'var(--color-surface-hover)', display: 'flex', alignItems: 'center', borderBottom: isExpanded ? '1.5px solid var(--color-border)' : 'none', padding: '0.85rem 1.25rem', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+                    <div className="flex flex-wrap items-center justify-between gap-3 bg-[var(--color-surface-hover)]/80 px-5 py-3.5" style={{ borderBottom: isExpanded ? '1px solid var(--color-border)' : 'none' }}>
                       <div 
                         onClick={() => toggleSubject(subject.id)}
-                        style={{ display: 'flex', alignItems: 'center', cursor: 'pointer', flex: 1, gap: '0.5rem' }}
+                        className="flex flex-1 cursor-pointer items-center gap-2.5 min-w-0"
                       >
-                        {isExpanded ? <ChevronDown size={20} style={{ color: '#6366f1' }} /> : <ChevronRight size={20} style={{ color: '#6366f1' }} />}
-                        <h3 style={{ margin: 0, fontSize: '1.15rem', color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 900 }}>
-                          <Layers size={18} style={{ color: '#6366f1' }} /> {subject.name}
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-500/12 text-indigo-500">
+                          {isExpanded ? <ChevronDown size={17} /> : <ChevronRight size={17} />}
+                        </span>
+                        <h3 className="m-0 truncate text-base sm:text-lg font-black text-[var(--color-text)]">
+                          {subject.name}
                         </h3>
-                        <span style={{ marginLeft: '0.75rem', fontSize: '0.78rem', color: '#60a5fa', background: 'rgba(37,99,235,0.12)', padding: '0.2rem 0.65rem', borderRadius: '1rem', fontWeight: 800, border: '1px solid #3b82f6' }}>
-                          {topicsList.length > 0 ? `${topicsList.length} Konu • ${totalSubjectTopicTests + directTests.length} Test` : ''} 
-                          {topicsList.length === 0 && directTests.length > 0 ? `${directTests.length} Test` : ''}
-                          {topicsList.length === 0 && directTests.length === 0 ? 'İçerik Yok' : ''}
+                        <span className="rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-extrabold text-indigo-500">
+                          {topicsList.length > 0 ? `${topicsList.length} Konu • ${totalSubjectTopicTests + directTests.length} Test` : directTests.length > 0 ? `${directTests.length} Test` : 'İçerik Yok'}
                         </span>
                       </div>
                       
-                      <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                        <button onClick={(e) => { e.stopPropagation(); handleBulkChangeSubjectTestType(subject, 'acik_uclu'); }} style={{ padding: '0.4rem 0.75rem', background: 'rgba(139, 92, 246, 0.12)', border: '1.5px solid rgba(139, 92, 246, 0.35)', borderRadius: '0.6rem', color: '#a78bfa', cursor: 'pointer', fontWeight: 800, fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }} title="Bu dersteki tüm testleri Açık Uçlu / Sayısal yap">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button onClick={(e) => { e.stopPropagation(); handleBulkChangeSubjectTestType(subject, 'acik_uclu'); }} className="cursor-pointer rounded-xl border border-violet-500/30 bg-violet-500/10 px-2.5 py-1.5 text-[11px] font-extrabold text-violet-500 transition hover:bg-violet-500/20" title="Bu dersteki tüm testleri Açık Uçlu / Sayısal yap">
                           ✍️ Açık Uçlu Yap
                         </button>
-                        <button onClick={(e) => { e.stopPropagation(); handleBulkChangeSubjectTestType(subject, 'coktan_secmeli'); }} style={{ padding: '0.4rem 0.75rem', background: 'rgba(99, 102, 241, 0.12)', border: '1.5px solid rgba(99, 102, 241, 0.35)', borderRadius: '0.6rem', color: '#818cf8', cursor: 'pointer', fontWeight: 800, fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }} title="Bu dersteki tüm testleri Çoktan Seçmeli yap">
-                          🔘 Çoktan Seçmeli Yap
+                        <button onClick={(e) => { e.stopPropagation(); handleBulkChangeSubjectTestType(subject, 'coktan_secmeli'); }} className="cursor-pointer rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1.5 text-[11px] font-extrabold text-indigo-500 transition hover:bg-indigo-500/20" title="Bu dersteki tüm testleri Çoktan Seçmeli yap">
+                          🔘 ÇS Yap
                         </button>
-                        <button onClick={(e) => { e.stopPropagation(); handleAssignSubject(subject); }} style={{ padding: '0.4rem 0.85rem', background: 'linear-gradient(135deg, #f59e0b, #d97706)', border: 'none', borderRadius: '0.6rem', color: '#ffffff', cursor: 'pointer', fontWeight: 900, fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.3rem', boxShadow: '0 2px 8px rgba(245,158,11,0.25)' }} title="Tüm Dersi Ödev Olarak Ata">
-                          <BookOpen size={14} /> Dersi Ata
+                        <button onClick={(e) => { e.stopPropagation(); handleAssignSubject(subject); }} className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-3 py-1.5 text-xs font-black text-white shadow-sm" title="Tüm Dersi Ödev Olarak Ata">
+                          <BookOpen size={13} /> Dersi Ata
                         </button>
-                        <button onClick={() => { setCurrentSubject(subject); setNewSubjectName(subject.name); setIsSubjectDialogOpen(true); }} style={{ padding: '0.4rem 0.65rem', background: 'var(--color-surface)', border: '1.5px solid var(--color-border-input)', borderRadius: '0.6rem', color: 'var(--color-text)', cursor: 'pointer' }} title="Dersi Düzenle">
+                        <button onClick={() => { setCurrentSubject(subject); setNewSubjectName(subject.name); setIsSubjectDialogOpen(true); }} className="cursor-pointer rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 text-[var(--color-text-muted)] hover:text-indigo-500" title="Dersi Düzenle">
                           <Edit size={14} />
                         </button>
-                        <button onClick={() => handleDeleteSubject(subject.id)} style={{ padding: '0.4rem 0.65rem', background: 'rgba(239, 68, 68, 0.15)', border: '1.5px solid rgba(239, 68, 68, 0.3)', borderRadius: '0.6rem', color: '#ef4444', cursor: 'pointer' }} title="Dersi Sil">
+                        <button onClick={() => handleDeleteSubject(subject.id)} className="cursor-pointer rounded-xl border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-500 hover:bg-rose-500/20" title="Dersi Sil">
                           <Trash2 size={14} />
                         </button>
                       </div>
@@ -2992,147 +3155,167 @@ export default function BookContentManager() {
 
                     {/* Expanded Subject Content */}
                     {isExpanded && (
-                      <div style={{ padding: '1.25rem' }}>
+                      <div className="p-5">
 
                         {/* Direct Tests (when Ders > Test structure) */}
                         {directTests.length > 0 && (
-                          <div style={{ marginBottom: '1.25rem', padding: '1rem', background: 'var(--color-surface-hover)', borderRadius: '0.85rem', border: '1.5px solid var(--color-border)' }}>
-                            <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '0.92rem', color: '#60a5fa', fontWeight: 900, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                              <FileText size={16} /> Direkt Testler ({directTests.length})
+                          <div className="mb-5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-hover)]/60 p-4">
+                            <h4 className="m-0 mb-3 flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-sky-500">
+                              <FileText size={14} /> Direkt Testler ({directTests.length})
                             </h4>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '0.65rem' }}>
-                              {directTests.map(test => (
-                                <div key={test.id} style={{ padding: '0.85rem 1rem', background: 'var(--color-surface)', borderRadius: '0.75rem', border: '1.5px solid var(--color-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 2px 6px rgba(0,0,0,0.02)' }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                                    <input 
-                                      type="checkbox" 
-                                      checked={selectedTests.includes(test.id)} 
-                                      onChange={() => toggleTestSelection(test.id)}
-                                      style={{ width: '1.15rem', height: '1.15rem', cursor: 'pointer', accentColor: '#6366f1' }}
-                                    />
-                                    <div>
-                                      <h5 style={{ margin: 0, fontSize: '0.92rem', color: 'var(--color-text)', fontWeight: 800 }}>{test.name}</h5>
-                                      <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', marginTop: '0.15rem', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
-                                        <span>{test.questionCount} Soru</span>
-                                        {test.isOpenEnded || test.questionType === 'acik_uclu' ? (
-                                          <span style={{ color: '#8b5cf6', background: 'rgba(139,92,246,0.12)', padding: '0.05rem 0.4rem', borderRadius: '0.35rem', fontWeight: 800, border: '1px solid rgba(139,92,246,0.25)', fontSize: '0.72rem' }}>
-                                            ✍️ Açık Uçlu
+                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                              {directTests.map(test => {
+                                const isChecked = selectedTests.includes(test.id);
+                                const isOe = test.isOpenEnded || test.questionType === 'acik_uclu';
+                                const keyCount = test.answerKey ? Object.keys(test.answerKey).filter(k => k !== '__meta').length : 0;
+                                return (
+                                  <div
+                                    key={test.id}
+                                    className={`flex items-center justify-between gap-2 rounded-2xl border p-3 transition ${
+                                      isChecked
+                                        ? 'border-indigo-500 bg-indigo-500/8 ring-2 ring-indigo-500/20'
+                                        : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:border-indigo-400/50'
+                                    }`}
+                                  >
+                                    <div className="flex min-w-0 items-center gap-2.5">
+                                      <input
+                                        type="checkbox"
+                                        checked={isChecked}
+                                        onChange={() => toggleTestSelection(test.id)}
+                                        className="h-4 w-4 shrink-0 cursor-pointer accent-indigo-600"
+                                      />
+                                      <div className="min-w-0">
+                                        <h5 className="m-0 truncate text-sm font-black text-[var(--color-text)]">{test.name}</h5>
+                                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-[var(--color-text-muted)]">
+                                          <span>{test.questionCount} Soru</span>
+                                          <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
+                                            isOe ? 'bg-violet-500/12 text-violet-500' : 'bg-indigo-500/10 text-indigo-500'
+                                          }`}>
+                                            {isOe ? 'Açık Uçlu' : 'ÇS'}
                                           </span>
-                                        ) : (
-                                          <span style={{ color: '#6366f1', background: 'rgba(99,102,241,0.08)', padding: '0.05rem 0.4rem', borderRadius: '0.35rem', fontWeight: 800, fontSize: '0.72rem' }}>
-                                            🔘 Çoktan Seçmeli
-                                          </span>
-                                        )}
-                                        {test.answerKey && Object.keys(test.answerKey).filter(k => k !== '__meta').length > 0 && (
-                                          <span style={{ color: '#10b981', fontWeight: 800 }}>• Cevap Anahtarlı ({Object.keys(test.answerKey).filter(k => k !== '__meta').length})</span>
-                                        )}
+                                          {keyCount > 0 && (
+                                            <span className="text-emerald-500 font-extrabold">• {keyCount} Anahtar</span>
+                                          )}
+                                        </div>
                                       </div>
                                     </div>
+                                    <div className="flex shrink-0 items-center gap-1">
+                                      <button className="cursor-pointer rounded-lg border border-sky-500/30 bg-sky-500/10 p-1.5 text-sky-500 hover:bg-sky-500/20" onClick={() => handleAssignSingleTest(test)} title="Bu Teste Bitirme Tarihi / Ödev Ata">
+                                        <Calendar size={13} />
+                                      </button>
+                                      <button className="cursor-pointer rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-hover)] p-1.5 text-[var(--color-text)] hover:text-indigo-500" onClick={(e) => { e.stopPropagation(); handleOpenEditTest(subject, null, test); }} title="Bu Testi Düzenle">
+                                        <Edit size={13} />
+                                      </button>
+                                      <button className="cursor-pointer rounded-lg border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-500 hover:bg-rose-500/20" onClick={() => handleDeleteTest(test)} title="Bu Testi Sil">
+                                        <Trash2 size={13} />
+                                      </button>
+                                    </div>
                                   </div>
-                                  <div style={{ display: 'flex', gap: '0.3rem' }}>
-                                    <button style={{ padding: '0.35rem 0.6rem', background: 'rgba(59, 130, 246, 0.15)', border: '1px solid rgba(59, 130, 246, 0.3)', borderRadius: '0.45rem', color: '#60a5fa', cursor: 'pointer' }} onClick={() => handleAssignSingleTest(test)} title="Bu Teste Bitirme Tarihi / Ödev Ata">
-                                      <Calendar size={13} />
-                                    </button>
-                                    <button style={{ padding: '0.35rem 0.6rem', background: 'var(--color-surface-hover)', border: '1px solid var(--color-border-input)', borderRadius: '0.45rem', color: 'var(--color-text)', cursor: 'pointer' }} onClick={(e) => { e.stopPropagation(); handleOpenEditTest(subject, null, test); }} title="Bu Testi Düzenle">
-                                      <Edit size={13} />
-                                    </button>
-                                    <button style={{ padding: '0.35rem 0.6rem', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '0.45rem', color: '#ef4444', cursor: 'pointer' }} onClick={() => handleDeleteTest(test)} title="Bu Testi Sil">
-                                      <Trash2 size={13} />
-                                    </button>
-                                  </div>
-                                </div>
-                              ))}
+                                );
+                              })}
                             </div>
                           </div>
                         )}
 
                         {/* Topics List (when Ders > Konu > Test structure) */}
                         {topicsList.map(topic => {
-                          const topId = String(topic.id || '');
-                          const topIdUuid = toUUID(topId);
-                          const topicTests = resolveTopicTests(topic);
-                          // Open by default unless explicitly toggled to true (closed)
+                          const topicTests = resolveTopicTests(topic).filter((t) => matchesTestFilters(t, subject.name, topic.name));
+                          if (isFiltering && topicTests.length === 0 && !String(topic.name || '').toLowerCase().includes(contentSearchNorm)) {
+                            return null;
+                          }
                           const isTopicExpanded = collapsedTopics[topic.id] !== true;
 
                           return (
-                            <div key={topic.id} style={{ borderLeft: '3.5px solid #6366f1', margin: '0.5rem 0.25rem 1.25rem 0.25rem', paddingLeft: '1rem' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.65rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                            <div key={topic.id} className="my-2 ml-1 border-l-4 border-indigo-500 pl-4 pb-3">
+                              <div className="mb-2.5 flex flex-wrap items-center gap-2">
                                 <div 
                                   onClick={() => toggleTopic(topic.id)}
-                                  style={{ display: 'flex', alignItems: 'center', cursor: 'pointer', flexGrow: 1, gap: '0.4rem' }}
+                                  className="flex flex-1 cursor-pointer items-center gap-2 min-w-0"
                                 >
-                                  {isTopicExpanded ? <ChevronDown size={16} style={{ color: '#6366f1' }} /> : <ChevronRight size={16} style={{ color: '#6366f1' }} />}
-                                  <h4 style={{ margin: 0, fontSize: '1rem', color: 'var(--color-text)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                                    <FileText size={16} style={{ color: '#7c3aed' }} /> {topic.name}
+                                  {isTopicExpanded ? <ChevronDown size={16} className="text-indigo-500 shrink-0" /> : <ChevronRight size={16} className="text-indigo-500 shrink-0" />}
+                                  <h4 className="m-0 flex items-center gap-1.5 truncate text-sm sm:text-base font-extrabold text-[var(--color-text)]">
+                                    <FileText size={15} className="text-violet-500 shrink-0" /> {topic.name}
                                   </h4>
-                                  <span style={{ marginLeft: '0.75rem', fontSize: '0.75rem', background: 'var(--color-surface)', color: 'var(--color-text-muted)', padding: '0.15rem 0.55rem', borderRadius: '1rem', fontWeight: 800, border: '1px solid var(--color-border)' }}>{topicTests.length} Test</span>
+                                  <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface-hover)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--color-text-muted)]">
+                                    {topicTests.length} Test
+                                  </span>
                                 </div>
-                                <div style={{ display: 'flex', gap: '0.35rem' }}>
-                                  <button onClick={() => handleAssignTopic(topic)} style={{ padding: '0.35rem 0.75rem', background: 'rgba(37,99,235,0.12)', border: '1px solid #3b82f6', borderRadius: '0.45rem', color: '#60a5fa', fontSize: '0.78rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem' }} title="Bu Konudaki Testlere Bitirme Tarihi / Ödev Ata">
-                                    <Calendar size={13} /> Ata
+                                <div className="flex items-center gap-1.5">
+                                  <button onClick={() => handleAssignTopic(topic)} className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-xs font-extrabold text-sky-500 transition hover:bg-sky-500/20" title="Bu Konudaki Testlere Bitirme Tarihi / Ödev Ata">
+                                    <Calendar size={12} /> Ata
                                   </button>
-                                  <button onClick={() => { setCurrentSubject(subject); setCurrentTopic(topic); setNewTopicName(topic.name); setIsTopicDialogOpen(true); }} style={{ padding: '0.35rem 0.6rem', background: 'var(--color-surface)', border: '1px solid var(--color-border-input)', borderRadius: '0.45rem', color: 'var(--color-text)', cursor: 'pointer' }}><Edit size={13} /></button>
-                                  <button onClick={() => handleDeleteTopic(subject.id, topic.id)} style={{ padding: '0.35rem 0.6rem', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '0.45rem', color: '#ef4444', cursor: 'pointer' }}><Trash2 size={13} /></button>
+                                  <button onClick={() => { setCurrentSubject(subject); setCurrentTopic(topic); setNewTopicName(topic.name); setIsTopicDialogOpen(true); }} className="cursor-pointer rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 text-[var(--color-text-muted)] hover:text-indigo-500"><Edit size={13} /></button>
+                                  <button onClick={() => handleDeleteTopic(subject.id, topic.id)} className="cursor-pointer rounded-xl border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-500 hover:bg-rose-500/20"><Trash2 size={13} /></button>
                                 </div>
                               </div>
 
                               {/* Tests under Topic */}
                               {isTopicExpanded && (
-                                <div style={{ marginTop: '0.75rem' }}>
-                                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '0.65rem', marginBottom: '1rem' }}>
+                                <div className="mt-2.5">
+                                  <div className="mb-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
                                     {topicTests.length > 0 ? (
-                                      topicTests.map(test => (
-                                        <div key={test.id} style={{ padding: '0.85rem 1rem', background: 'var(--color-surface)', borderRadius: '0.75rem', border: '1.5px solid var(--color-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', boxShadow: '0 2px 6px rgba(0,0,0,0.02)' }}>
-                                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                                            <input 
-                                              type="checkbox" 
-                                              checked={selectedTests.includes(test.id)} 
-                                              onChange={() => toggleTestSelection(test.id)}
-                                              style={{ width: '1.15rem', height: '1.15rem', cursor: 'pointer', accentColor: '#6366f1' }}
-                                            />
-                                            <div>
-                                              <h5 style={{ margin: 0, fontSize: '0.92rem', color: 'var(--color-text)', fontWeight: 800 }}>{test.name}</h5>
-                                              <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', marginTop: '0.15rem', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
-                                                <span>{test.questionCount} Soru</span>
-                                                {test.isOpenEnded || test.questionType === 'acik_uclu' ? (
-                                                  <span style={{ color: '#8b5cf6', background: 'rgba(139,92,246,0.12)', padding: '0.05rem 0.4rem', borderRadius: '0.35rem', fontWeight: 800, border: '1px solid rgba(139,92,246,0.25)', fontSize: '0.72rem' }}>
-                                                    ✍️ Açık Uçlu
+                                      topicTests.map(test => {
+                                        const isChecked = selectedTests.includes(test.id);
+                                        const isOe = test.isOpenEnded || test.questionType === 'acik_uclu';
+                                        const keyCount = test.answerKey ? Object.keys(test.answerKey).filter(k => k !== '__meta').length : 0;
+                                        return (
+                                          <div
+                                            key={test.id}
+                                            className={`flex items-center justify-between gap-2 rounded-2xl border p-3 transition ${
+                                              isChecked
+                                                ? 'border-indigo-500 bg-indigo-500/8 ring-2 ring-indigo-500/20'
+                                                : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:border-indigo-400/50'
+                                            }`}
+                                          >
+                                            <div className="flex min-w-0 items-center gap-2.5">
+                                              <input
+                                                type="checkbox"
+                                                checked={isChecked}
+                                                onChange={() => toggleTestSelection(test.id)}
+                                                className="h-4 w-4 shrink-0 cursor-pointer accent-indigo-600"
+                                              />
+                                              <div className="min-w-0">
+                                                <h5 className="m-0 truncate text-sm font-black text-[var(--color-text)]">{test.name}</h5>
+                                                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-[var(--color-text-muted)]">
+                                                  <span>{test.questionCount} Soru</span>
+                                                  <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
+                                                    isOe ? 'bg-violet-500/12 text-violet-500' : 'bg-indigo-500/10 text-indigo-500'
+                                                  }`}>
+                                                    {isOe ? 'Açık Uçlu' : 'ÇS'}
                                                   </span>
-                                                ) : (
-                                                  <span style={{ color: '#6366f1', background: 'rgba(99,102,241,0.08)', padding: '0.05rem 0.4rem', borderRadius: '0.35rem', fontWeight: 800, fontSize: '0.72rem' }}>
-                                                    🔘 Çoktan Seçmeli
-                                                  </span>
-                                                )}
-                                                {test.answerKey && Object.keys(test.answerKey).filter(k => k !== '__meta').length > 0 && (
-                                                  <span style={{ color: '#10b981', fontWeight: 800 }}>• Cevap Anahtarlı ({Object.keys(test.answerKey).filter(k => k !== '__meta').length})</span>
-                                                )}
+                                                  {keyCount > 0 && (
+                                                    <span className="text-emerald-500 font-extrabold">• {keyCount} Anahtar</span>
+                                                  )}
+                                                </div>
                                               </div>
                                             </div>
+                                            <div className="flex shrink-0 items-center gap-1">
+                                              <button className="cursor-pointer rounded-lg border border-sky-500/30 bg-sky-500/10 p-1.5 text-sky-500 hover:bg-sky-500/20" onClick={() => handleAssignSingleTest(test)} title="Bu Teste Bitirme Tarihi / Ödev Ata">
+                                                <Calendar size={13} />
+                                              </button>
+                                              <button className="cursor-pointer rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-hover)] p-1.5 text-[var(--color-text)] hover:text-indigo-500" onClick={(e) => { e.stopPropagation(); handleOpenEditTest(subject, topic, test); }} title="Bu Testi Düzenle">
+                                                <Edit size={13} />
+                                              </button>
+                                              <button className="cursor-pointer rounded-lg border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-500 hover:bg-rose-500/20" onClick={() => handleDeleteTest(test)} title="Bu Testi Sil">
+                                                <Trash2 size={13} />
+                                              </button>
+                                            </div>
                                           </div>
-                                          <div style={{ display: 'flex', gap: '0.3rem' }}>
-                                            <button style={{ padding: '0.35rem 0.6rem', background: 'rgba(37,99,235,0.12)', border: '1px solid #3b82f6', borderRadius: '0.45rem', color: '#60a5fa', cursor: 'pointer' }} onClick={() => handleAssignSingleTest(test)} title="Bu Teste Bitirme Tarihi / Ödev Ata">
-                                              <Calendar size={13} />
-                                            </button>
-                                            <button style={{ padding: '0.35rem 0.6rem', background: 'var(--color-surface)', border: '1px solid var(--color-border-input)', borderRadius: '0.45rem', color: 'var(--color-text)', cursor: 'pointer' }} onClick={(e) => { e.stopPropagation(); handleOpenEditTest(subject, topic, test); }} title="Bu Testi Düzenle">
-                                              <Edit size={13} />
-                                            </button>
-                                            <button style={{ padding: '0.35rem 0.6rem', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '0.45rem', color: '#ef4444', cursor: 'pointer' }} onClick={() => handleDeleteTest(test)} title="Bu Testi Sil">
-                                              <Trash2 size={13} />
-                                            </button>
-                                          </div>
-                                        </div>
-                                      ))
+                                        );
+                                      })
                                     ) : (
-                                      <div style={{ gridColumn: '1 / -1', padding: '1rem', textAlign: 'center', background: 'var(--color-surface)', borderRadius: '0.5rem', border: '1px dashed var(--color-border)', color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>
-                                        Bu konuda henüz test bulunmuyor.
+                                      <div className="col-span-full rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg)]/50 p-4 text-center text-xs font-semibold text-[var(--color-text-muted)]">
+                                        Bu konuda eşleşen test bulunmuyor.
                                       </div>
                                     )}
                                   </div>
-                                  <div style={{ display: 'flex', gap: '0.5rem' }}>
-                                    <button style={{ fontSize: '0.82rem', padding: '0.45rem 0.9rem', borderRadius: '0.6rem', background: 'var(--color-surface)', border: '1.5px solid var(--color-border-input)', color: 'var(--color-text)', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem' }} onClick={() => { setCurrentSubject(subject); setCurrentTopic(topic); setCurrentTest(null); setTestFormData({ name: "", questionCount: 20, startQuestionNumber: 1, answerKey: {}, pdfUrl: '' }); setIsTestDialogOpen(true); }}>
-                                      <Plus size={14} /> Test Ekle
-                                    </button>
-                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => { setCurrentSubject(subject); setCurrentTopic(topic); setCurrentTest(null); setTestFormData({ name: "", questionCount: 20, startQuestionNumber: 1, answerKey: {}, pdfUrl: '' }); setIsTestDialogOpen(true); }}
+                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)] transition hover:border-indigo-400 hover:text-indigo-500"
+                                  >
+                                    <Plus size={14} /> Konuya Test Ekle
+                                  </button>
                                 </div>
                               )}
                             </div>
@@ -3140,15 +3323,15 @@ export default function BookContentManager() {
                         })}
 
                         {/* Subject Level Actions */}
-                        <div style={{ display: 'flex', gap: '0.65rem', marginTop: '1.25rem', flexWrap: 'wrap' }}>
-                          <button style={{ fontSize: '0.85rem', color: '#6366f1', border: '1.5px dashed #6366f1', background: 'rgba(99, 102, 241, 0.12)', padding: '0.55rem 1.1rem', borderRadius: '0.75rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }} onClick={() => { setCurrentSubject(subject); setCurrentTopic(null); setNewTopicName(""); setIsTopicDialogOpen(true); }}>
-                            <Plus size={15} /> Konu Ekle
+                        <div className="mt-4 flex flex-wrap gap-2 pt-2">
+                          <button type="button" onClick={() => { setCurrentSubject(subject); setCurrentTopic(null); setNewTopicName(""); setIsTopicDialogOpen(true); }} className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-indigo-500/50 bg-indigo-500/8 px-3.5 py-2 text-xs font-extrabold text-indigo-500 transition hover:bg-indigo-500/15">
+                            <Plus size={14} /> Konu Ekle
                           </button>
-                          <button style={{ fontSize: '0.85rem', color: '#10b981', border: '1.5px dashed #10b981', background: 'rgba(16, 185, 129, 0.12)', padding: '0.55rem 1.1rem', borderRadius: '0.75rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }} onClick={() => { setCurrentSubject(subject); setCurrentTopic(null); setCurrentTest(null); setTestFormData({ name: "", questionCount: 20, startQuestionNumber: 1, answerKey: {}, pdfUrl: '' }); setIsTestDialogOpen(true); }}>
-                            <Plus size={15} /> Direkt Test Ekle (Konusuz)
+                          <button type="button" onClick={() => { setCurrentSubject(subject); setCurrentTopic(null); setCurrentTest(null); setTestFormData({ name: "", questionCount: 20, startQuestionNumber: 1, answerKey: {}, pdfUrl: '' }); setIsTestDialogOpen(true); }} className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-emerald-500/50 bg-emerald-500/8 px-3.5 py-2 text-xs font-extrabold text-emerald-500 transition hover:bg-emerald-500/15">
+                            <Plus size={14} /> Direkt Test Ekle (Konusuz)
                           </button>
-                          <button style={{ fontSize: '0.85rem', color: '#ec4899', border: '1.5px dashed #ec4899', background: 'rgba(236, 72, 153, 0.12)', padding: '0.55rem 1.1rem', borderRadius: '0.75rem', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }} onClick={() => { setBulkSeriesData(p => ({ ...p, subjectName: subject.name })); setIsBulkWizardOpen(true); setBulkWizardTab("series"); }}>
-                            <Zap size={15} /> Seri Test Ekle
+                          <button type="button" onClick={() => { setBulkSeriesData(p => ({ ...p, subjectName: subject.name })); setIsBulkWizardOpen(true); setBulkWizardTab("series"); }} className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-fuchsia-500/50 bg-fuchsia-500/8 px-3.5 py-2 text-xs font-extrabold text-fuchsia-500 transition hover:bg-fuchsia-500/15">
+                            <Zap size={14} /> Seri Test Ekle
                           </button>
                         </div>
                       </div>
@@ -3158,76 +3341,57 @@ export default function BookContentManager() {
               })}
             </div>
           ) : (
-            <div style={{ textAlign: 'center', padding: '4rem 2rem', background: 'var(--color-surface-hover)', borderRadius: '1rem', border: '1.5px dashed var(--color-border-input)' }}>
-              <BookMarked size={48} style={{ color: 'var(--color-text-muted)', margin: '0 auto 1rem auto' }} />
-              <p style={{ fontSize: '1.1rem', marginBottom: '1.25rem', color: 'var(--color-text)', fontWeight: 800 }}>Bu kitaba henüz ders veya test eklenmemiş.</p>
-              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-                <button onClick={() => { setCurrentSubject(null); setNewSubjectName(""); setIsSubjectDialogOpen(true); }} style={{ background: 'linear-gradient(135deg, #10b981, #059669)', color: 'white', border: 'none', padding: '0.75rem 1.5rem', borderRadius: '0.75rem', fontWeight: 900, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <Plus size={16} /> İlk Dersi Ekle
-                </button>
-                <button onClick={() => setIsBulkWizardOpen(true)} style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', color: 'white', border: 'none', padding: '0.75rem 1.5rem', borderRadius: '0.75rem', fontWeight: 900, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <Zap size={16} /> Toplu İçerik Sihirbazı
-                </button>
-              </div>
-            </div>
+            <EmptyState
+              icon={BookMarked}
+              title="Bu kitaba henüz ders veya test eklenmemiş"
+              description="İlk dersinizi oluşturun ya da Toplu İçerik Sihirbazı ile tüm kitabı saniyeler içinde içeri aktarın."
+              actionLabel="İlk Dersi Ekle"
+              onAction={() => { setCurrentSubject(null); setNewSubjectName(""); setIsSubjectDialogOpen(true); }}
+              secondaryActionLabel="Toplu İçerik Sihirbazı"
+              onSecondaryAction={() => setIsBulkWizardOpen(true)}
+            />
           )}
         </div>
       )}
 
-      {/* ── TAB 2: ATANAN ÖDEVLER & İLERLEME TAB (BU KİTAPTAN ATANAN ÖDEVLER & ÖĞRENCİ İLERLEMELERİ) ── */}
+      {/* ── TAB 2: ATANAN ÖDEVLER & İLERLEME TAB ── */}
       {activeTab === "homeworks" && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
+        <div className="flex flex-col gap-5">
           
-          {/* 4 STAT CARDS */}
-          <div className="books-kpi-grid">
-            <div className="books-kpi-card">
-              <div style={{ width: 48, height: 48, borderRadius: '1rem', background: 'linear-gradient(135deg,#6366f1,#4f46e5)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 18px rgba(99,102,241,0.25)' }}>
-                <CheckSquare size={24} />
-              </div>
-              <div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Atanan Ödevler</div>
-                <div style={{ fontSize: '1.6rem', fontWeight: 900, color: 'var(--color-text)' }}>{homeworkAnalytics.totalAssigned} Adet</div>
-              </div>
-            </div>
-
-            <div className="books-kpi-card">
-              <div style={{ width: 48, height: 48, borderRadius: '1rem', background: 'linear-gradient(135deg,#10b981,#059669)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 18px rgba(16,185,129,0.25)' }}>
-                <Users size={24} />
-              </div>
-              <div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Hedef Öğrenciler</div>
-                <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#10b981' }}>{homeworkAnalytics.totalTargetStudents} Öğrenci</div>
-              </div>
-            </div>
-
-            <div className="books-kpi-card">
-              <div style={{ width: 48, height: 48, borderRadius: '1rem', background: 'linear-gradient(135deg,#0ea5e9,#0284c7)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 18px rgba(14,165,233,0.25)' }}>
-                <BarChart2 size={24} />
-              </div>
-              <div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Kitap Tamamlama Oranı</div>
-                <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#0284c7' }}>%{homeworkAnalytics.completionRate}</div>
-              </div>
-            </div>
-
-            <div className="books-kpi-card">
-              <div style={{ width: 48, height: 48, borderRadius: '1rem', background: 'linear-gradient(135deg,#ec4899,#db2777)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 18px rgba(236,72,153,0.25)' }}>
-                <RotateCcw size={24} />
-              </div>
-              <div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Canlı Veri Durumu</div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#db2777' }}>
-                  {isEvaluationSyncing ? 'Senkronize Ediliyor...' : '✓ Güncel'}
-                </div>
-              </div>
-            </div>
+          {/* 4 V2 STAT CARDS */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <StatCard
+              label="Atanan Ödevler"
+              value={`${homeworkAnalytics.totalAssigned} Adet`}
+              icon={CheckSquare}
+              tone="indigo"
+            />
+            <StatCard
+              label="Hedef Öğrenciler"
+              value={`${homeworkAnalytics.totalTargetStudents} Öğrenci`}
+              icon={Users}
+              tone="emerald"
+            />
+            <StatCard
+              label="Tamamlama Oranı"
+              value={`%${homeworkAnalytics.completionRate}`}
+              icon={BarChart2}
+              tone="sky"
+              progressPct={homeworkAnalytics.completionRate}
+            />
+            <StatCard
+              label="Canlı Veri Durumu"
+              value={isEvaluationSyncing ? 'Senkronize...' : '✓ Güncel'}
+              icon={RotateCcw}
+              tone="rose"
+            />
           </div>
 
           {/* HOMEWORKS LIST CARD */}
-          <div className="books-glass-card" style={{ padding: '1.75rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-              <h3 style={{ margin: 0, color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '1.3rem', fontWeight: 900 }}>
-                <CheckSquare size={22} style={{ color: '#6366f1' }} /> Bu Kitaptan Atanan Ödevler &amp; Öğrenci İlerlemeleri
+          <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-5 sm:p-6 shadow-sm backdrop-blur-md">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <h3 className="m-0 flex items-center gap-2 text-base sm:text-lg font-black text-[var(--color-text)]">
+                <CheckSquare size={20} className="text-indigo-500" /> Bu Kitaptan Atanan Ödevler &amp; Öğrenci İlerlemeleri
               </h3>
               <button
                 onClick={async () => {
@@ -3237,24 +3401,11 @@ export default function BookContentManager() {
                   }
                 }}
                 disabled={isEvaluationSyncing}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  background: isEvaluationSyncing ? 'var(--color-surface-hover)' : 'rgba(59, 130, 246, 0.15)',
-                  border: '1.5px solid rgba(59, 130, 246, 0.3)',
-                  color: '#60a5fa',
-                  padding: '0.5rem 1rem',
-                  borderRadius: '0.65rem',
-                  fontSize: '0.85rem',
-                  fontWeight: 800,
-                  cursor: isEvaluationSyncing ? 'not-allowed' : 'pointer',
-                  transition: 'all 0.2s ease'
-                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3.5 py-2 text-xs font-extrabold text-sky-500 transition hover:bg-sky-500/20 disabled:cursor-not-allowed disabled:opacity-60"
                 title="Supabase'den en güncel öğrenci çözümlerini canlı çek"
               >
-                <RotateCcw size={14} style={{ animation: isEvaluationSyncing ? 'spin 1s linear infinite' : 'none' }} />
-                {isEvaluationSyncing ? 'Güncelleniyor...' : '🔄 Canlı Verileri Yenile'}
+                <RotateCcw size={14} className={isEvaluationSyncing ? 'animate-spin' : ''} />
+                {isEvaluationSyncing ? 'Güncelleniyor...' : 'Canlı Verileri Yenile'}
               </button>
             </div>
 
@@ -3850,19 +4001,13 @@ export default function BookContentManager() {
                 })}
               </div>
             ) : (
-              <div style={{ textAlign: 'center', padding: '4rem 2rem', background: 'var(--color-surface-hover)', borderRadius: '1rem', border: '1.5px dashed var(--color-border-input)' }}>
-                <CheckSquare size={48} style={{ color: 'var(--color-text-muted)', margin: '0 auto 1rem auto' }} />
-                <h4 style={{ margin: '0 0 0.5rem 0', color: 'var(--color-text)', fontSize: '1.2rem', fontWeight: 900 }}>Henüz Ödev Atanmamış</h4>
-                <p style={{ fontSize: '0.92rem', marginBottom: '1.5rem', color: 'var(--color-text-muted)' }}>
-                  İçindekiler sekmesinden testleri seçip <strong>"Ata"</strong> butonuna basarak sınıfa veya öğrencilere ödev atayabilirsiniz.
-                </p>
-                <button 
-                  onClick={() => setActiveTab("contents")}
-                  style={{ background: 'linear-gradient(135deg, #6366f1, #4f46e5)', color: 'white', border: 'none', padding: '0.75rem 1.5rem', borderRadius: '0.75rem', fontWeight: 900, cursor: 'pointer' }}
-                >
-                  İçindekiler Sekmesine Git
-                </button>
-              </div>
+              <EmptyState
+                icon={CheckSquare}
+                title="Henüz Ödev Atanmamış"
+                description="İçindekiler sekmesinden testleri seçip Ata butonuna basarak sınıfa veya öğrencilere ödev atayabilirsiniz."
+                actionLabel="İçindekiler Sekmesine Git"
+                onAction={() => setActiveTab("contents")}
+              />
             )}
           </div>
         </div>
@@ -3870,23 +4015,23 @@ export default function BookContentManager() {
 
       {/* ── TAB 3: MISTAKES TAB (YANLIŞ ANALİZİ) ── */}
       {activeTab === "mistakes" && (
-        <div className="books-glass-card" style={{ padding: '1.75rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-              <div style={{ width: 44, height: 44, borderRadius: '0.85rem', background: 'rgba(239, 68, 68, 0.15)', border: '1.5px solid rgba(239, 68, 68, 0.3)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <ListX size={24} />
+        <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-5 sm:p-6 shadow-sm backdrop-blur-md">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/12 text-rose-500">
+                <ListX size={22} />
               </div>
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 900, color: 'var(--color-text)' }}>Yanlış Analizi</h3>
-                <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>Kitaptaki hatalı cevapların detaylı dökümü.</p>
+                <h3 className="m-0 text-base sm:text-lg font-black text-[var(--color-text)]">Yanlış Analizi</h3>
+                <p className="m-0 mt-0.5 text-xs font-semibold text-[var(--color-text-muted)]">Kitaptaki hatalı cevapların öğrenci ve konu dökümü.</p>
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="flex flex-wrap items-center gap-2">
               {studentOptions.length > 0 && (
                 <select 
                   value={mistakeFilterStudent} 
                   onChange={e => setMistakeFilterStudent(e.target.value)} 
-                  style={{ padding: '0.55rem 0.85rem', borderRadius: '0.65rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface)', color: 'var(--color-text)', fontWeight: 800, minWidth: 160, fontSize: '0.85rem' }}
+                  className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
                 >
                   <option value="all">👤 Tüm Öğrenciler ({studentOptions.length})</option>
                   {studentOptions.map(st => <option key={st.id} value={st.id}>👤 {st.name}</option>)}
@@ -3896,7 +4041,7 @@ export default function BookContentManager() {
                 <select 
                   value={mistakeFilterSubject} 
                   onChange={e => setMistakeFilterSubject(e.target.value)} 
-                  style={{ padding: '0.55rem 0.85rem', borderRadius: '0.65rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface)', color: 'var(--color-text)', fontWeight: 700, fontSize: '0.85rem' }}
+                  className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
                 >
                   <option value="all">Tüm Dersler</option>
                   {subjectOptions.map(s => <option key={s} value={s}>{s}</option>)}
@@ -3906,7 +4051,7 @@ export default function BookContentManager() {
                 value={mistakeFilterTopic} 
                 onChange={e => setMistakeFilterTopic(e.target.value)} 
                 disabled={mistakeFilterSubject === 'all' && topicOptions.length === 0} 
-                style={{ padding: '0.55rem 0.85rem', borderRadius: '0.65rem', border: '1.5px solid var(--color-border-input)', background: 'var(--color-surface)', color: 'var(--color-text)', fontWeight: 700, fontSize: '0.85rem' }}
+                className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500 disabled:opacity-50"
               >
                 <option value="all">Tüm Konular</option>
                 {topicOptions.map(t => <option key={t} value={t}>{t}</option>)}
@@ -3914,49 +4059,53 @@ export default function BookContentManager() {
               {Object.keys(mistakeList).length > 0 && (
                 <button 
                   onClick={handleDownloadMistakes}
-                  style={{ padding: '0.55rem 1rem', borderRadius: '0.65rem', background: 'var(--color-surface-hover)', border: '1.5px solid var(--color-border-input)', color: 'var(--color-text)', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] px-3.5 py-2 text-xs font-extrabold text-[var(--color-text)] transition hover:border-indigo-400"
                 >
-                  <FileOutput size={16} /> İndir
+                  <FileOutput size={14} /> İndir
                 </button>
               )}
             </div>
           </div>
 
           {filteredMistakes.length > 0 ? (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+            <div className="overflow-x-auto rounded-2xl border border-[var(--color-border)]">
+              <table className="w-full border-collapse text-left">
                 <thead>
-                  <tr style={{ borderBottom: '1.5px solid var(--color-border)', background: 'var(--color-surface-hover)' }}>
-                    <th style={{ padding: '0.85rem 1rem', color: 'var(--color-text-secondary)', fontSize: '0.82rem', textTransform: 'uppercase', fontWeight: 800 }}>Ders</th>
-                    <th style={{ padding: '0.85rem 1rem', color: 'var(--color-text-secondary)', fontSize: '0.82rem', textTransform: 'uppercase', fontWeight: 800 }}>Konu</th>
-                    <th style={{ padding: '0.85rem 1rem', color: 'var(--color-text-secondary)', fontSize: '0.82rem', textTransform: 'uppercase', fontWeight: 800 }}>Test</th>
-                    <th style={{ padding: '0.85rem 1rem', color: 'var(--color-text-secondary)', fontSize: '0.82rem', textTransform: 'uppercase', fontWeight: 800 }}>Hatalı Sorular</th>
-                    <th style={{ padding: '0.85rem 1rem', color: 'var(--color-text-secondary)', fontSize: '0.82rem', textTransform: 'uppercase', fontWeight: 800 }}>Öğrenci</th>
-                    <th style={{ padding: '0.85rem 1rem', color: 'var(--color-text-secondary)', fontSize: '0.82rem', textTransform: 'uppercase', fontWeight: 800, textAlign: 'right' }}>İşlem</th>
+                  <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[11px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
+                    <th className="px-4 py-3">Ders</th>
+                    <th className="px-4 py-3">Konu</th>
+                    <th className="px-4 py-3">Test</th>
+                    <th className="px-4 py-3">Hatalı Sorular</th>
+                    <th className="px-4 py-3">Öğrenci</th>
+                    <th className="px-4 py-3 text-right">İşlem</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-[var(--color-border)] text-sm">
                   {filteredMistakes.map((mistake, i) => (
-                    <tr key={i} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                      <td style={{ padding: '1rem' }}><span style={{ background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', padding: '0.25rem 0.65rem', borderRadius: '0.45rem', fontSize: '0.82rem', fontWeight: 800, border: '1px solid rgba(59, 130, 246, 0.3)' }}>{mistake.subjectName}</span></td>
-                      <td style={{ padding: '1rem', color: 'var(--color-text)', fontWeight: 700 }}>{mistake.topicName}</td>
-                      <td style={{ padding: '1rem', fontSize: '0.92rem', color: '#6366f1', fontWeight: 800 }}>{mistake.testDef.name}</td>
-                      <td style={{ padding: '1rem', fontWeight: 'bold' }}>
-                        <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                    <tr key={i} className="transition hover:bg-[var(--color-surface-hover)]/60">
+                      <td className="px-4 py-3"><span className="inline-flex rounded-lg border border-sky-500/25 bg-sky-500/12 px-2.5 py-0.5 text-xs font-extrabold text-sky-500">{mistake.subjectName}</span></td>
+                      <td className="px-4 py-3 text-xs sm:text-sm font-bold text-[var(--color-text)]">{mistake.topicName}</td>
+                      <td className="px-4 py-3 text-xs sm:text-sm font-black text-indigo-500">{mistake.testDef.name}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1">
                           {mistake.questionData.map((q, idx) => (
-                            <span key={idx} style={{ color: q.isBlank ? 'var(--color-text-muted)' : '#ef4444', background: q.isBlank ? 'var(--color-surface-hover)' : 'rgba(239, 68, 68, 0.15)', border: `1px solid ${q.isBlank ? 'var(--color-border)' : 'rgba(239, 68, 68, 0.3)'}`, padding: '0.15rem 0.45rem', borderRadius: '0.35rem', fontSize: '0.82rem', fontWeight: 800 }}>
-                              S.{q.num}{idx < mistake.questionData.length - 1 ? '' : ''}
+                            <span key={idx} className={`rounded-md border px-2 py-0.5 text-[11px] font-extrabold ${
+                              q.isBlank
+                                ? 'border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                                : 'border-rose-500/30 bg-rose-500/12 text-rose-500'
+                            }`}>
+                              S.{q.num}
                             </span>
                           ))}
                         </div>
                       </td>
-                      <td style={{ padding: '1rem', fontSize: '0.9rem', fontWeight: 800, color: 'var(--color-text)' }}>
+                      <td className="px-4 py-3 text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
                         👤 {mistake.studentName || mistake.submission.studentName || 'Öğrenci'}
                       </td>
-                      <td style={{ padding: '1rem', textAlign: 'right' }}>
+                      <td className="px-4 py-3 text-right">
                         <button
                           onClick={() => handleResetMistakeSubmission(mistake)}
-                          style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', border: '1.5px solid rgba(239, 68, 68, 0.3)', padding: '0.35rem 0.75rem', borderRadius: '0.5rem', fontSize: '0.75rem', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-rose-500/30 bg-rose-500/12 px-2.5 py-1.5 text-xs font-extrabold text-rose-500 transition hover:bg-rose-500/20"
                           title="Bu test sonucunu sil ve öğrencinin tekrar sonuç girmesine izin ver"
                         >
                           <RotateCcw size={12} /> Sıfırla
@@ -3968,24 +4117,36 @@ export default function BookContentManager() {
               </table>
             </div>
           ) : (
-            <div style={{ textAlign: 'center', padding: '4.5rem 2rem', color: 'var(--color-text-muted)' }}>
-              <CheckCircle size={48} style={{ opacity: 0.8, margin: '0 auto 1rem auto', color: '#10b981' }} />
-              <p style={{ fontSize: '1rem', color: 'var(--color-text)', fontWeight: 700 }}>Yanlış soru bulunamadı. Öğrencileriniz harika iş çıkarıyor!</p>
-            </div>
+            <EmptyState
+              icon={CheckCircle}
+              title="Yanlış soru bulunamadı"
+              description="Seçili kriterlere göre hatalı veya boş bırakılmış test cevabı görünmüyor."
+            />
           )}
         </div>
       )}
 
-      {/* FLOATING ACTION BAR FOR SELECTED TESTS */}
+      {/* FLOATING GLASS ACTION DOCK FOR SELECTED TESTS */}
       {selectedTests.length > 0 && (
-        <div style={{ position: 'fixed', bottom: '2rem', left: '50%', transform: 'translateX(-50%)', zIndex: 100, background: 'linear-gradient(135deg, #4f46e5, #4338ca)', color: 'white', padding: '0.85rem 1.75rem', borderRadius: '3rem', display: 'flex', alignItems: 'center', gap: '1.25rem', boxShadow: '0 12px 36px rgba(79,70,229,0.4)', border: '1.5px solid rgba(255,255,255,0.3)', backdropFilter: 'blur(16px)' }}>
-          <span style={{ fontWeight: 900, fontSize: '1rem' }}>{selectedTests.length} Test Seçildi</span>
-          <div style={{ width: '1px', height: '1.5rem', background: 'rgba(255,255,255,0.3)' }} />
-          <button onClick={handleOpenAssignModal} style={{ background: 'transparent', border: 'none', color: 'white', fontWeight: 900, fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer' }}>
-            Ata <Send size={16} />
+        <div className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/25 bg-gradient-to-r from-indigo-600/95 via-violet-600/95 to-fuchsia-600/95 px-5 py-3 text-white shadow-2xl shadow-indigo-500/40 backdrop-blur-xl">
+          <span className="text-xs sm:text-sm font-black whitespace-nowrap">
+            {selectedTests.length} Test Seçildi
+          </span>
+          <div className="h-5 w-px bg-white/30" />
+          <button
+            type="button"
+            onClick={handleOpenAssignModal}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs sm:text-sm font-black text-indigo-700 shadow-sm transition hover:scale-105"
+          >
+            Ödev Ata <Send size={14} />
           </button>
-          <button onClick={() => setSelectedTests([])} style={{ background: 'rgba(0,0,0,0.2)', border: 'none', color: 'white', borderRadius: '50%', padding: '0.35rem', cursor: 'pointer', display: 'flex' }}>
-            <XCircle size={18} />
+          <button
+            type="button"
+            onClick={() => setSelectedTests([])}
+            aria-label="Seçimi temizle"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-black/25 text-white transition hover:bg-black/40"
+          >
+            <XCircle size={16} />
           </button>
         </div>
       )}
@@ -5747,6 +5908,53 @@ export default function BookContentManager() {
               </div>
             </div>
           </Modal>
+
+      {/* Unified Confirmation Modal */}
+      <Modal
+        isOpen={!!confirmDialog}
+        onClose={() => !isConfirmBusy && setConfirmDialog(null)}
+        title={confirmDialog?.title || 'İşlemi Onayla'}
+        subtitle={book?.title}
+        icon={confirmDialog?.tone === 'indigo' ? Zap : AlertTriangle}
+        iconGradient={
+          confirmDialog?.tone === 'indigo'
+            ? 'from-indigo-500 to-violet-600'
+            : confirmDialog?.tone === 'amber'
+              ? 'from-amber-500 to-orange-600'
+              : 'from-rose-500 to-red-600'
+        }
+        maxWidth="max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2.5 w-full">
+            <button
+              type="button"
+              onClick={() => setConfirmDialog(null)}
+              disabled={isConfirmBusy}
+              className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+            >
+              Vazgeç
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmAction}
+              disabled={isConfirmBusy}
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold text-white shadow-sm transition-all disabled:opacity-50 ${
+                confirmDialog?.tone === 'indigo'
+                  ? 'bg-indigo-600 hover:bg-indigo-700'
+                  : confirmDialog?.tone === 'amber'
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-rose-600 hover:bg-rose-700'
+              }`}
+            >
+              {isConfirmBusy ? 'İşleniyor...' : (confirmDialog?.confirmLabel || 'Onayla')}
+            </button>
+          </div>
+        }
+      >
+        <p className="text-sm font-medium text-slate-600 dark:text-slate-300 leading-relaxed">
+          {confirmDialog?.message}
+        </p>
+      </Modal>
 
       {/* Manual Test Score Entry Modal */}
       <ManualTestModal
