@@ -82,156 +82,77 @@ export default function GamificationModal({
     return lockedBadges.filter(b => b.category === selectedCategory);
   }, [lockedBadges, selectedCategory]);
 
+  useEffect(() => {
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [onClose]);
+
   return (
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 99999,
-        background: 'rgba(0, 0, 0, 0.7)',
-        backdropFilter: 'blur(10px)',
-        display: 'flex',
-        alignItems: isMobile ? 'flex-end' : 'center',
-        justifyContent: 'center',
-        padding: isMobile ? 0 : '1rem'
-      }}
+      className="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        style={{
-          background: 'var(--color-surface, #ffffff)',
-          color: 'var(--color-text, #0f172a)',
-          width: '100%',
-          maxWidth: isMobile ? '100vw' : 820,
-          height: isMobile ? '94dvh' : 'auto',
-          maxHeight: isMobile ? '94dvh' : '92vh',
-          borderRadius: isMobile ? '24px 24px 0 0' : 24,
-          border: isMobile ? 'none' : '1.5px solid var(--color-border)',
-          boxShadow: '0 30px 70px -15px rgba(0,0,0,0.4)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          animation: isMobile ? 'slideUpDrawer 0.28s cubic-bezier(0.16, 1, 0.3, 1)' : 'scaleUp 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-          boxSizing: 'border-box'
-        }}
+        className="w-full sm:max-w-[820px] h-[94dvh] sm:h-auto sm:max-h-[92vh] rounded-t-3xl sm:rounded-3xl bg-[var(--color-surface)] text-[var(--color-text)] border-t sm:border border-[var(--color-border)] shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ── NATIVE DRAG HANDLE (MOBİL TUTAMAÇ ÇUBUĞU) ── */}
         {isMobile && (
-          <div style={{ padding: '8px 0 2px 0', display: 'flex', justifyContent: 'center', background: isDark ? 'rgba(30, 41, 59, 0.6)' : 'rgba(248, 250, 252, 0.8)' }}>
-            <div style={{ width: 38, height: 4, borderRadius: 99, background: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.18)' }} />
+          <div className="pt-2 pb-0.5 flex justify-center bg-[var(--color-surface-hover)]">
+            <div className="w-9 h-1 rounded-full bg-slate-400/40" />
           </div>
         )}
 
         {/* ── 1. MODAL HEADER (NATIVE APP BAR) ── */}
-        <div
-          style={{
-            padding: isMobile ? '0.75rem 1rem' : '1.15rem 1.45rem',
-            borderBottom: '1px solid var(--color-border)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            background: isDark ? 'rgba(30, 41, 59, 0.6)' : 'rgba(248, 250, 252, 0.8)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 12, minWidth: 0 }}>
-            {/* Geri / Kapat Butonu (Mobilde) veya Avatar */}
+        <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-[var(--color-border)] flex items-center justify-between bg-[var(--color-surface-hover)]">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             {isMobile ? (
               <button
+                type="button"
                 onClick={onClose}
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: '50%',
-                  background: isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0',
-                  border: 'none',
-                  color: 'var(--color-text)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  flexShrink: 0
-                }}
+                className="w-8 h-8 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)] flex items-center justify-center cursor-pointer shrink-0"
               >
-                <ChevronLeft size={20} />
+                <ChevronLeft size={18} />
               </button>
             ) : (
-              <div
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 14,
-                  background: 'linear-gradient(135deg, #f59e0b, #d97706)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'white',
-                  boxShadow: '0 4px 12px rgba(245, 158, 11, 0.3)',
-                  fontSize: '1.4rem',
-                  flexShrink: 0
-                }}
-              >
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-white flex items-center justify-center shadow-md shadow-amber-500/25 text-xl shrink-0">
                 {levelInfo.icon}
               </div>
             )}
 
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <h2 style={{ fontSize: isMobile ? '0.98rem' : '1.15rem', fontWeight: 900, margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  Başarılar & Liderlik
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm sm:text-base font-black m-0 truncate">
+                  Başarılar &amp; Liderlik
                 </h2>
                 <span
-                  style={{
-                    fontSize: '0.68rem',
-                    fontWeight: 900,
-                    padding: '1px 6px',
-                    borderRadius: 6,
-                    background: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
-                    color: levelInfo.color,
-                    flexShrink: 0
-                  }}
+                  className="text-[11px] font-black px-2 py-0.5 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] shrink-0"
+                  style={{ color: levelInfo.color }}
                 >
                   Lv. {levelInfo.level}
                 </span>
               </div>
-              <p style={{ fontSize: isMobile ? '0.72rem' : '0.78rem', color: 'var(--color-text-muted)', margin: '1px 0 0 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <p className="text-[11px] sm:text-xs text-[var(--color-text-muted)] m-0 mt-0.5 truncate">
                 {levelInfo.title} • <strong style={{ color: levelInfo.color }}>{xp.toLocaleString('tr-TR')} XP</strong> • 🔥 {stats.dailyStreak} Gün ({streakTierInfo?.multiplier}x)
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: '50%',
-              background: isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--color-text-muted)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}
+            aria-label="Kapat"
+            className="w-8 h-8 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] flex items-center justify-center cursor-pointer transition shrink-0"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
         {/* ── 2. NATIVE SEGMENTED TABS ── */}
-        <div
-          style={{
-            display: 'flex',
-            gap: 4,
-            padding: isMobile ? '6px 10px' : '8px 16px',
-            borderBottom: '1px solid var(--color-border)',
-            background: isDark ? 'rgba(15, 23, 42, 0.4)' : '#f8fafc',
-            overflowX: 'auto',
-            scrollbarWidth: 'none'
-          }}
-        >
+        <div className="flex gap-1.5 px-3 py-2 sm:px-5 border-b border-[var(--color-border)] bg-[var(--color-surface-hover)] overflow-x-auto scrollbar-none">
           {[
             { key: 'badges', label: '🏆 Rozetler', count: `${unlockedBadges.length}/${BADGE_DEFINITIONS.length}` },
             { key: 'streaks', label: '🔥 Seri', count: `${stats.dailyStreak}g • ${streakTierInfo?.multiplier}x` },
@@ -242,29 +163,20 @@ export default function GamificationModal({
             return (
               <button
                 key={t.key}
+                type="button"
                 onClick={() => setActiveTab(t.key)}
-                style={{
-                  flex: 1,
-                  minWidth: 'fit-content',
-                  padding: isMobile ? '6px 9px' : '7px 12px',
-                  borderRadius: 10,
-                  border: 'none',
-                  fontWeight: isActive ? 900 : 700,
-                  fontSize: isMobile ? '0.75rem' : '0.82rem',
-                  cursor: 'pointer',
-                  background: isActive ? 'linear-gradient(135deg, #6366f1, #8b5cf6)' : 'transparent',
-                  color: isActive ? 'white' : 'var(--color-text-muted)',
-                  boxShadow: isActive ? '0 3px 10px rgba(99,102,241,0.28)' : 'none',
-                  transition: 'all 0.15s',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 4,
-                  whiteSpace: 'nowrap'
-                }}
+                className={`flex-1 min-w-fit px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                  isActive
+                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/25'
+                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface)]'
+                }`}
               >
                 <span>{t.label}</span>
-                <span style={{ fontSize: '0.66rem', opacity: isActive ? 0.9 : 0.7 }}>({t.count})</span>
+                <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-md ${
+                  isActive ? 'bg-white/20 text-white' : 'bg-[var(--color-surface)] text-[var(--color-text-muted)]'
+                }`}>
+                  ({t.count})
+                </span>
               </button>
             );
           })}

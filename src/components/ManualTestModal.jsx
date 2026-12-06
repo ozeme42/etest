@@ -793,84 +793,48 @@ export default function ManualTestModal({
     }
   };
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      zIndex: 99999,
-      background: 'rgba(15, 23, 42, 0.75)',
-      backdropFilter: 'blur(6px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '1rem',
-      overflowY: 'auto'
-    }}
-    onClick={onClose}
+    <div
+      className="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-md overflow-y-auto"
+      onClick={onClose}
     >
-      <div style={{
-        background: 'var(--color-surface, #ffffff)',
-        color: 'var(--color-text, #0f172a)',
-        borderRadius: '1.5rem',
-        border: '1.5px solid var(--color-border, #e2e8f0)',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
-        width: '100%',
-        maxWidth: '560px',
-        maxHeight: '90vh',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        animation: 'modalSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
-      }}
-      onClick={e => e.stopPropagation()}
+      <div
+        className="w-full max-w-[560px] max-h-[92vh] rounded-t-3xl sm:rounded-3xl bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] shadow-2xl flex flex-col overflow-hidden"
+        onClick={e => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div style={{
-          padding: '1.25rem 1.5rem',
-          borderBottom: '1.5px solid var(--color-border, #e2e8f0)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          background: isDark ? 'rgba(30, 41, 59, 0.5)' : '#f8fafc'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{
-              width: 38,
-              height: 38,
-              borderRadius: 12,
-              background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#ffffff',
-              boxShadow: '0 4px 12px rgba(99, 102, 241, 0.35)'
-            }}>
-              <BookOpen size={20} />
+        <div className="px-5 py-4 border-b border-[var(--color-border)] flex items-center justify-between gap-3 bg-[var(--color-surface-hover)] shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/25 shrink-0">
+              <BookOpen size={19} />
             </div>
-            <div>
-              <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 900 }}>
+            <div className="min-w-0">
+              <h2 className="m-0 text-base sm:text-lg font-black truncate">
                 {initialData?.submissionId ? 'Test Sonucunu Düzenle' : '✏️ Manuel Test Sonucu Ekle'}
               </h2>
-              <p style={{ margin: '2px 0 0', fontSize: '0.75rem', color: 'var(--color-text-muted, #64748b)', fontWeight: 600 }}>
+              <p className="m-0 mt-0.5 text-xs text-[var(--color-text-muted)] font-medium truncate">
                 Kitap veya yol haritası testlerinizin Doğru / Yanlış / Boş sayılarını girin
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--color-text-muted, #94a3b8)',
-              cursor: 'pointer',
-              padding: 6,
-              borderRadius: 8,
-              display: 'flex'
-            }}
+            aria-label="Kapat"
+            className="w-8 h-8 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] flex items-center justify-center cursor-pointer transition shrink-0"
           >
-            <X size={20} />
+            <X size={16} />
           </button>
         </div>
 
@@ -2070,48 +2034,18 @@ export default function ManualTestModal({
           )}
 
           {/* Modal Footer Buttons */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            gap: 10,
-            paddingTop: '0.75rem',
-            borderTop: '1px solid var(--color-border)'
-          }}>
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--color-border)]">
             <button
               type="button"
               onClick={onClose}
-              style={{
-                padding: '0.65rem 1.25rem',
-                borderRadius: '0.75rem',
-                border: '1px solid var(--color-border)',
-                background: 'var(--color-surface)',
-                color: 'var(--color-text)',
-                fontWeight: 800,
-                fontSize: '0.85rem',
-                cursor: 'pointer'
-              }}
+              className="px-4 py-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text)] font-extrabold text-xs sm:text-sm cursor-pointer hover:brightness-95 transition"
             >
               Vazgeç
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              style={{
-                padding: '0.65rem 1.6rem',
-                borderRadius: '0.75rem',
-                border: 'none',
-                background: 'linear-gradient(135deg, #10b981, #059669)',
-                color: '#ffffff',
-                fontWeight: 900,
-                fontSize: '0.88rem',
-                cursor: isSaving ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
-                opacity: isSaving ? 0.7 : 1
-              }}
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black text-xs sm:text-sm shadow-md shadow-emerald-500/25 cursor-pointer hover:brightness-105 transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <CheckCircle2 size={16} />
               {isSaving ? 'Kaydediliyor...' : 'Sonucu Kaydet'}
