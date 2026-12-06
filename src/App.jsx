@@ -907,7 +907,7 @@ function AppContent() {
                 currentUser ? (
                   currentUser.role === 'admin' ? <Navigate to="/admin" replace /> :
                   currentUser.role === 'teacher' ? <Navigate to="/teacher" replace /> :
-                  <Navigate to="/student" replace />
+                  <Navigate to="/student-v2" replace />
                 ) : <Landing />
               } />
               <Route path="/landing" element={<Landing />} />

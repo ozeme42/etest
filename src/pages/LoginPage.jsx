@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
-  GraduationCap, Users, Settings, Mail, Lock, User,
-  Sparkles, ArrowRight, CheckCircle2, AlertCircle, Eye, EyeOff
+  GraduationCap, Users, Mail, Lock, User,
+  Sparkles, ArrowRight, ArrowLeft, CheckCircle2, AlertCircle, Eye, EyeOff
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCurriculum } from '../context/CurriculumContext';
@@ -42,7 +42,7 @@ export default function LoginPage() {
           setIsRegister(false);
           setPassword('');
         } else if (res.success) {
-          if (selectedRole === 'student') navigate('/student');
+          if (selectedRole === 'student') navigate('/student-v2');
           else if (selectedRole === 'teacher') navigate('/teacher');
           else navigate('/admin');
         } else {
@@ -58,7 +58,7 @@ export default function LoginPage() {
         if (res.success) {
           if (res.user?.role === 'admin') navigate('/admin');
           else if (res.user?.role === 'teacher') navigate('/teacher');
-          else navigate('/student');
+          else navigate('/student-v2');
         } else {
           setErrorMessage(res.error || 'Giriş bilgileri hatalı. Lütfen kontrol ediniz.');
         }
@@ -72,10 +72,10 @@ export default function LoginPage() {
 
   return (
     <div style={{
-      minHeight: '100vh',
       minHeight: '100dvh',
       width: '100%',
       display: 'flex',
+      flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
       padding: '1.25rem',
@@ -110,6 +110,16 @@ export default function LoginPage() {
         pointerEvents: 'none',
         filter: 'blur(40px)'
       }} />
+
+      {/* Back to landing link */}
+      <div style={{ width: '100%', maxWidth: 480, marginBottom: '0.85rem', position: 'relative', zIndex: 10 }}>
+        <Link
+          to="/landing"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-300 backdrop-blur-md transition hover:bg-white/10 hover:text-white"
+        >
+          <ArrowLeft size={14} /> Tanıtım Sayfasına Dön
+        </Link>
+      </div>
 
       {/* Main Glass Card */}
       <div style={{
@@ -203,7 +213,7 @@ export default function LoginPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
               <button
                 type="button"
-                onClick={() => navigate(currentUser.role === 'student' ? '/student' : currentUser.role === 'teacher' ? '/teacher' : '/admin')}
+                onClick={() => navigate(currentUser.role === 'student' ? '/student-v2' : currentUser.role === 'teacher' ? '/teacher' : '/admin')}
                 style={{
                   background: '#6366f1',
                   color: '#fff',

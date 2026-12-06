@@ -8,6 +8,20 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
+const STAR_POINTS = Array.from({ length: 26 }, (_, i) => ({
+  size: 1 + ((i * 7) % 15) / 10,
+  top: (i * 19 + 7) % 80,
+  left: (i * 37 + 11) % 100,
+  dur: 2.2 + ((i * 5) % 28) / 10,
+  delay: ((i * 11) % 30) / 10,
+}));
+
+const getRoleHomePath = (role) => {
+  if (role === 'admin') return '/admin';
+  if (role === 'teacher') return '/teacher';
+  return '/student-v2';
+};
+
 function useCounter(end, duration, startVal) {
   if (duration === undefined) duration = 1800;
   if (startVal === undefined) startVal = 0;
@@ -53,9 +67,7 @@ export default function Landing() {
 
   useEffect(() => {
     if (currentUser) {
-      if (currentUser.role === 'admin') navigate('/admin', { replace: true });
-      else if (currentUser.role === 'teacher') navigate('/teacher', { replace: true });
-      else navigate('/student', { replace: true });
+      navigate(getRoleHomePath(currentUser.role), { replace: true });
     }
   }, [currentUser, navigate]);
 
@@ -150,10 +162,23 @@ export default function Landing() {
       `}</style>
 
       {/* Stars */}
-      {[...Array(26)].map((_,i) => {
-        const sz = Math.random()*2.2+0.7;
-        return <div key={i} style={{ position:'fixed', width:sz, height:sz, top:`${Math.random()*80}%`, left:`${Math.random()*100}%`, borderRadius:'50%', background:'white', animation:`lndStarTwinkle ${Math.random()*3+2}s ease-in-out ${Math.random()*3}s infinite`, pointerEvents:'none', zIndex:0 }} />;
-      })}
+      {STAR_POINTS.map((s, i) => (
+        <div
+          key={i}
+          style={{
+            position: 'fixed',
+            width: s.size,
+            height: s.size,
+            top: `${s.top}%`,
+            left: `${s.left}%`,
+            borderRadius: '50%',
+            background: 'white',
+            animation: `lndStarTwinkle ${s.dur}s ease-in-out ${s.delay}s infinite`,
+            pointerEvents: 'none',
+            zIndex: 0
+          }}
+        />
+      ))}
 
       {/* NAVBAR */}
       <nav style={{ position:'fixed', top:0, left:0, right:0, zIndex:100, background:scrolled?'rgba(7,7,20,0.92)':'transparent', backdropFilter:scrolled?'blur(20px)':'none', borderBottom:scrolled?'1px solid rgba(255,255,255,0.07)':'none', transition:'all 0.35s ease', padding:isMobile?'0.7rem 1rem':'0.82rem 2.5rem', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
@@ -166,7 +191,7 @@ export default function Landing() {
         </div>
         <div style={{ display:'flex', gap:8, alignItems:'center' }}>
           {currentUser ? (
-            <button onClick={() => goTo(currentUser.role==='student'?'/student':'/teacher')} className="lnd-btn"
+            <button onClick={() => goTo(getRoleHomePath(currentUser.role))} className="lnd-btn"
               style={{ background:'linear-gradient(135deg,#6366f1,#8b5cf6)', color:'white', border:'none', borderRadius:12, padding:'0.48rem 1.1rem', fontWeight:900, fontSize:'0.82rem', display:'flex', alignItems:'center', gap:5, boxShadow:'0 4px 14px rgba(99,102,241,0.4)' }}>Panele Git <ArrowRight size={14} /></button>
           ) : (<>
             <button onClick={() => goTo('/login')} className="lnd-btn lnd-nav-pill"
@@ -188,7 +213,7 @@ export default function Landing() {
         <div style={{ position:'relative', zIndex:2, maxWidth:820, margin:'0 auto', animation:'lndFadeUp 0.6s ease both' }}>
           <div style={{ display:'inline-flex', alignItems:'center', gap:7, background:'rgba(99,102,241,0.15)', backdropFilter:'blur(12px)', border:'1px solid rgba(99,102,241,0.38)', borderRadius:99, padding:'0.38rem 1rem', marginBottom:'1.75rem', animation:'lndBadgePop 0.7s cubic-bezier(0.34,1.56,0.64,1) 0.2s both' }}>
             <Sparkles size={12} color="#a5b4fc" />
-            <span style={{ fontSize:'0.68rem', fontWeight:800, color:'#a5b4fc', letterSpacing:'0.1em', textTransform:'uppercase' }}>✦ 2026 Eğitim Platformu</span>
+            <span style={{ fontSize:'0.68rem', fontWeight:800, color:'#a5b4fc', letterSpacing:'0.1em', textTransform:'uppercase' }}>✦ 2026 Eğitim Platformu · v2</span>
             <div style={{ width:6, height:6, borderRadius:'50%', background:'#6366f1', animation:'lndPulse 2s ease infinite' }} />
           </div>
           <h1 style={{ fontSize:isMobile?'2.4rem':'4rem', fontWeight:900, color:'white', margin:'0 0 1.25rem 0', lineHeight:1.1, letterSpacing:'-0.03em' }}>
@@ -199,7 +224,7 @@ export default function Landing() {
           </p>
           <div style={{ display:'flex', gap:'0.85rem', flexWrap:'wrap', justifyContent:'center', marginBottom:'1.25rem' }}>
             {currentUser ? (
-              <button onClick={() => goTo(currentUser.role==='student'?'/student':'/teacher')} className="lnd-btn"
+              <button onClick={() => goTo(getRoleHomePath(currentUser.role))} className="lnd-btn"
                 style={{ background:'linear-gradient(135deg,#6366f1 0%,#8b5cf6 50%,#a855f7 100%)', color:'white', border:'none', borderRadius:16, padding:isMobile?'0.85rem 1.75rem':'1.05rem 2.25rem', fontWeight:900, fontSize:isMobile?'1rem':'1.1rem', display:'flex', alignItems:'center', gap:8, boxShadow:'0 8px 28px rgba(99,102,241,0.55)' }}>Panele Git <ArrowRight size={20} /></button>
             ) : (<>
               <button onClick={() => goTo('/login')} className="lnd-btn"
@@ -356,7 +381,7 @@ export default function Landing() {
           {!currentUser ? (
             <button onClick={() => goTo('/login')} className="lnd-btn" style={{ background:'linear-gradient(135deg,#6366f1 0%,#8b5cf6 50%,#a855f7 100%)', color:'white', border:'none', borderRadius:18, padding:'1.1rem 2.75rem', fontWeight:900, fontSize:'1.1rem', display:'inline-flex', alignItems:'center', gap:9, boxShadow:'0 12px 36px rgba(99,102,241,0.55)' }}><UserPlus size={22} /> Ücretsiz Başla</button>
           ) : (
-            <button onClick={() => goTo(currentUser.role==='student'?'/student':'/teacher')} className="lnd-btn" style={{ background:'linear-gradient(135deg,#6366f1 0%,#8b5cf6 50%,#a855f7 100%)', color:'white', border:'none', borderRadius:18, padding:'1.1rem 2.75rem', fontWeight:900, fontSize:'1.1rem', display:'inline-flex', alignItems:'center', gap:9, boxShadow:'0 12px 36px rgba(99,102,241,0.55)' }}>Panele Git <ArrowRight size={22} /></button>
+            <button onClick={() => goTo(getRoleHomePath(currentUser.role))} className="lnd-btn" style={{ background:'linear-gradient(135deg,#6366f1 0%,#8b5cf6 50%,#a855f7 100%)', color:'white', border:'none', borderRadius:18, padding:'1.1rem 2.75rem', fontWeight:900, fontSize:'1.1rem', display:'inline-flex', alignItems:'center', gap:9, boxShadow:'0 12px 36px rgba(99,102,241,0.55)' }}>Panele Git <ArrowRight size={22} /></button>
           )}
         </div>
       </div>
