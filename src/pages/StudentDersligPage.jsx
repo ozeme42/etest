@@ -34,6 +34,7 @@ import { PageShell, PageHeader, StatCard, EmptyState } from '../components/v2';
 import Modal from '../components/ui/Modal';
 import { showToast } from '../components/ui/Toast';
 import { DERSLIG_5_OVERVIEW_URL, DERSLIG_5_SUBJECTS } from '../data/derslig5Curriculum';
+import BookshelfCarousel from '../components/derslig/BookshelfCarousel';
 
 const STOPWORDS = new Set([
   've', 'ile', 'veya', 'icin', 'için', 'olan', 'bolum', 'bölüm', 'tema', 'temasi', 'teması',
@@ -624,7 +625,8 @@ export default function StudentDersligPage() {
 
   const availableSources = useMemo(() => {
     const map = new Map();
-    const upsert = (sourceId, sourceName, publisher, subjectKey, kind) => {
+    const seenSubPerSource = new Set();
+    const upsert = (sourceId, sourceName, publisher, subjectKey, kind, sub = null) => {
       if (!sourceId || !sourceName) return;
       const existing = map.get(sourceId) || {
         sourceId,
@@ -632,12 +634,27 @@ export default function StudentDersligPage() {
         publisher: publisher || '',
         testCount: 0,
         solvedCount: 0,
+        totalQuestions: 0,
+        correct: 0,
+        wrong: 0,
         subjectKeys: new Set()
       };
       if (!existing.publisher && publisher) existing.publisher = publisher;
       if (subjectKey) existing.subjectKeys.add(subjectKey);
       if (kind === 'test') existing.testCount += 1;
-      if (kind === 'sub') existing.solvedCount += 1;
+      if (kind === 'sub' && sub) {
+        const subUid = `${sourceId}__${sub.id || sub.supabaseId || existing.solvedCount}`;
+        if (!seenSubPerSource.has(subUid)) {
+          seenSubPerSource.add(subUid);
+          existing.solvedCount += 1;
+          const st = extractSubStats(sub);
+          if (st) {
+            existing.totalQuestions += st.totalQuestions;
+            existing.correct += st.correct;
+            existing.wrong += st.wrong;
+          }
+        }
+      }
       map.set(sourceId, existing);
     };
 
@@ -646,12 +663,17 @@ export default function StudentDersligPage() {
       if (sub.isExam || sub.isPhysicalExam) return;
       const src = resolveSubmissionSource(sub);
       const sk = canonicalSubjectKey(sub.subjectName || sub.subject || src?.sourceName || '');
-      if (src) upsert(src.sourceId, src.sourceName, src.publisher, sk, 'sub');
+      if (src) upsert(src.sourceId, src.sourceName, src.publisher, sk, 'sub', sub);
     });
 
-    return Array.from(map.values()).sort(
-      (a, b) => b.solvedCount - a.solvedCount || b.testCount - a.testCount || a.sourceName.localeCompare(b.sourceName, 'tr')
-    );
+    return Array.from(map.values())
+      .map((entry) => ({
+        ...entry,
+        successPct: entry.totalQuestions > 0 ? Math.round((entry.correct / entry.totalQuestions) * 100) : null
+      }))
+      .sort(
+        (a, b) => b.solvedCount - a.solvedCount || b.testCount - a.testCount || a.sourceName.localeCompare(b.sourceName, 'tr')
+      );
   }, [allPracticePool, studentSubmissions, resolveSubmissionSource]);
 
   const practicePool = useMemo(() => {
@@ -1231,6 +1253,14 @@ export default function StudentDersligPage() {
           </div>
         )}
 
+        {/* Horizontal Bookshelf Showcase for Soru Bankaları / Kitaplar */}
+        <BookshelfCarousel
+          sources={filterBarSources}
+          selectedSourceId={selectedSourceId}
+          onSelectSource={setSelectedSourceId}
+          overallSummary={subjectStats.overallQuizSummary}
+        />
+
         {/* Filter, Search & Section Quick-Jump Bar */}
         <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -1326,51 +1356,18 @@ export default function StudentDersligPage() {
             </div>
           </div>
 
-          {filterBarSources.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--color-border)]">
-              <span className="inline-flex items-center gap-1 text-[11px] font-black text-[var(--color-text-muted)] shrink-0 pr-1">
-                <Library size={13} className="text-violet-500" /> Soru Bankası:
+          {selectedSourceId !== 'all' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--color-border)] text-xs font-bold">
+              <span className="inline-flex items-center gap-1.5 text-violet-600 dark:text-violet-300">
+                <Library size={13} /> Aktif Kitap Filtresi: <strong>{activeSourceLabel}</strong>
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedSourceId('all')}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-extrabold transition ${
-                  selectedSourceId === 'all'
-                    ? 'border-violet-600 bg-violet-600 text-white shadow-xs'
-                    : 'border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] hover:border-violet-400'
-                }`}
+                className="cursor-pointer rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
               >
-                Tümü ({filterBarSources.length})
+                Tüm Kitapları Göster ✕
               </button>
-              {filterBarSources.map((src) => {
-                const isSel = selectedSourceId === src.sourceId;
-                return (
-                  <button
-                    key={src.sourceId}
-                    type="button"
-                    onClick={() => setSelectedSourceId(isSel ? 'all' : src.sourceId)}
-                    title={src.publisher ? `${src.sourceName} (${src.publisher})` : src.sourceName}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-extrabold transition ${
-                      isSel
-                        ? 'border-violet-600 bg-violet-600 text-white shadow-xs'
-                        : 'border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] hover:border-violet-400'
-                    }`}
-                  >
-                    <span className="max-w-[190px] truncate">{src.sourceName}</span>
-                    {(src.solvedCount > 0 || src.testCount > 0) && (
-                      <span
-                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
-                          isSel
-                            ? 'bg-white/20 text-white'
-                            : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
-                        }`}
-                      >
-                        {src.solvedCount > 0 ? `${src.solvedCount}Ç` : `${src.testCount}T`}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
             </div>
           )}
 
