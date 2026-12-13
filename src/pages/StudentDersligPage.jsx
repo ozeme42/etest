@@ -1474,6 +1474,13 @@ export default function StudentDersligPage() {
               </a>
               <button
                 type="button"
+                onClick={() => navigate('/student/meb-curriculum')}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-300 transition hover:bg-indigo-500/20"
+              >
+                <CalendarPlus size={14} /> MEB Haftalık Plan
+              </button>
+              <button
+                type="button"
                 onClick={() =>
                   navigate(isTeacherPreview && studentId ? `/my-program?studentId=${studentId}` : '/my-program')
                 }

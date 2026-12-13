@@ -101,6 +101,7 @@ export default function MebWeeklyCurriculumPage() {
   const [expandedUnitsMap, setExpandedUnitsMap] = useState({});
   const [planModalTarget, setPlanModalTarget] = useState(null);
 
+  const isStudentRole = currentUser?.role === 'student';
   const studentMembers = useMemo(() => (users || []).filter((u) => u.role === 'student'), [users]);
   const [selectedStudentId, setSelectedStudentId] = useState(() => {
     try {
@@ -111,13 +112,14 @@ export default function MebWeeklyCurriculumPage() {
   });
 
   const activeStudent = useMemo(() => {
+    if (isStudentRole && currentUser) return currentUser;
     if (selectedStudentId) {
       const found = studentMembers.find((s) => String(s.id) === String(selectedStudentId));
       if (found) return found;
     }
     const grade5Student = studentMembers.find((s) => String(s.grade || s.className || '').includes('5'));
     return grade5Student || studentMembers[0] || null;
-  }, [studentMembers, selectedStudentId]);
+  }, [isStudentRole, currentUser, studentMembers, selectedStudentId]);
 
   const targetStudentId = activeStudent?.id || '';
 
@@ -310,29 +312,44 @@ export default function MebWeeklyCurriculumPage() {
     setExpandedUnitsMap((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleOpenPlanModalForTopic = (subj, weekAssign, topicName) => {
+  const handleOpenPlanModalForTopic = (subj, weekAssign, topicName, enrichedEntries = null) => {
     if (!targetStudentId) {
       showToast('Plan eklemek için önce öğrenci listesinde en az 1 öğrenci olmalı.', 'error');
       return;
     }
+    const isWholeWeekUnit = !topicName && Array.isArray(enrichedEntries) && enrichedEntries.length > 0;
     const unitObj = {
       id: weekAssign.unitId,
       name: weekAssign.unitName,
       url: weekAssign.unitUrl,
       hours: weekAssign.unitHours,
-      topics: weekAssign.allUnitTopics
+      topics: weekAssign.allUnitTopics,
+      ...(isWholeWeekUnit
+        ? {
+            enrichedTopics: enrichedEntries.map((e, i) => ({
+              topicKey: e.key || `${weekAssign.unitId}__w_${i}`,
+              topicName: e.name,
+              status: e.prog?.studyStatus || 'pending'
+            }))
+          }
+        : {})
     };
     const themeObj = { id: weekAssign.themeId, name: weekAssign.themeName };
-    const allMatches = resolveTestsInPool(allPracticePool, subj.id, unitObj.name, topicName);
+    const allMatches = resolveTestsInPool(allPracticePool, subj.id, unitObj.name, topicName || '');
 
     setPlanModalTarget({
       subject: subj,
       theme: themeObj,
       unit: unitObj,
-      topicName,
-      topicKey: `${weekAssign.unitId}__${topicName}`,
+      topicName: topicName || '',
+      topicKey: topicName ? `${weekAssign.unitId}__${topicName}` : null,
       allMatches,
-      suggestedYMD: getTargetDateFromSelectedWeek(selectedWeek)
+      suggestedYMD: isWholeWeekUnit && !selectedWeek?.isBreak
+        ? selectedWeek?.startYMD || getTargetDateFromSelectedWeek(selectedWeek)
+        : getTargetDateFromSelectedWeek(selectedWeek),
+      ...(isWholeWeekUnit && !selectedWeek?.isBreak && selectedWeek?.endYMD
+        ? { suggestedEndYMD: selectedWeek.endYMD }
+        : {})
     });
   };
 
@@ -443,7 +460,8 @@ export default function MebWeeklyCurriculumPage() {
     });
   }, [schedule.rows, termFilter, progressFilter, searchNorm, visibleTableSubjects, resolveTopicAndUnitProgress]);
 
-  const backTarget = currentUser?.role === 'admin' ? '/admin' : '/teacher';
+  const backTarget = isStudentRole ? '/student-v2' : currentUser?.role === 'admin' ? '/admin' : '/teacher';
+  const backLabel = isStudentRole ? 'Ana Sayfa' : currentUser?.role === 'admin' ? 'Admin Paneli' : 'Öğretmen Paneli';
 
   return (
     <PageShell maxWidth="max-w-7xl">
@@ -454,9 +472,18 @@ export default function MebWeeklyCurriculumPage() {
           icon={CalendarDays}
           iconGradient="from-indigo-500 via-violet-500 to-emerald-500"
           backTo={backTarget}
-          backLabel={currentUser?.role === 'admin' ? 'Admin Paneli' : 'Öğretmen Paneli'}
+          backLabel={backLabel}
           actions={
             <div className="flex flex-wrap items-center gap-2">
+              {isStudentRole && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/my-program')}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3.5 py-2 text-xs font-extrabold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/20"
+                >
+                  <CalendarPlus size={14} /> Çalışma Planım
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => navigate('/student/derslig')}
@@ -476,8 +503,8 @@ export default function MebWeeklyCurriculumPage() {
           }
         />
 
-        {/* Target Student Selector Bar for Direct Plan Assignment */}
-        {studentMembers.length > 0 && (
+        {/* Target Student Selector Bar (Teacher / Admin only) */}
+        {!isStudentRole && studentMembers.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 px-4 py-2.5 shadow-xs">
             <div className="flex items-center gap-2 min-w-0 flex-1">
               <Users size={15} className="text-indigo-500 shrink-0" />
@@ -846,8 +873,13 @@ export default function MebWeeklyCurriculumPage() {
                                       : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
                                   }`}
                                 >
-                                  {solvedInWeekCount > 0 ? `🎯 ${solvedInWeekCount}/${enrichedEntries.length} Konu Çözüldü` : '○ Test Çözülmedi'}
+                                  {solvedInWeekCount > 0 ? `🎯 ${solvedInWeekCount}/${enrichedEntries.length} Konu Çözüldü` : '○ Konu Testi Çözülmedi'}
                                 </span>
+                                {(enrichedEntries[0]?.prog?.unitMetrics?.solvedCount || 0) > 0 && (
+                                  <span className="rounded-md bg-sky-500/15 px-2 py-0.5 text-sky-600 dark:text-sky-300">
+                                    📚 Bölüm Havuzu: %{enrichedEntries[0].prog.unitMetrics.successPct ?? 0}
+                                  </span>
+                                )}
                               </div>
                             </div>
 
@@ -857,11 +889,10 @@ export default function MebWeeklyCurriculumPage() {
                                 Bu Haftanın Alt Başlıkları ({enrichedEntries.length}):
                               </div>
                               {enrichedEntries.map((entry, tIdx) => {
-                                const { studyStatus, topicMetrics, unitMetrics } = entry.prog;
+                                const { studyStatus, topicMetrics } = entry.prog;
                                 const isStudied = studyStatus === 'studied';
                                 const isStudying = studyStatus === 'studying';
                                 const hasTopicSolved = topicMetrics.solvedCount > 0;
-                                const hasUnitSolved = !hasTopicSolved && unitMetrics.solvedCount > 0;
                                 const successMeta = getSuccessMeta(topicMetrics.successPct);
 
                                 return (
@@ -890,7 +921,7 @@ export default function MebWeeklyCurriculumPage() {
                                       <button
                                         type="button"
                                         onClick={() => entry.key && toggleTopicStudied(entry.key)}
-                                        title="Öğrencinin konu çalışma durumunu değiştir"
+                                        title="Konu çalışma durumunu değiştir"
                                         className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 transition ${
                                           isStudied
                                             ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
@@ -906,13 +937,9 @@ export default function MebWeeklyCurriculumPage() {
                                         <span className={`rounded-md px-1.5 py-0.5 font-black ${successMeta.badgeClass}`}>
                                           ✓ {topicMetrics.totalQuestions}S · {topicMetrics.correct}D/{topicMetrics.wrong}Y (%{topicMetrics.successPct ?? 0})
                                         </span>
-                                      ) : hasUnitSolved ? (
-                                        <span className="rounded-md bg-sky-500/15 px-1.5 py-0.5 text-sky-600 dark:text-sky-300">
-                                          📚 Bölüm Testi (%{unitMetrics.successPct ?? 0})
-                                        </span>
                                       ) : (
                                         <span className="rounded-md bg-[var(--color-surface-hover)] px-1.5 py-0.5 text-[var(--color-text-muted)]">
-                                          ○ Soru Çözülmedi
+                                          ○ Konu Testi Çözülmedi
                                         </span>
                                       )}
                                     </div>
@@ -955,7 +982,7 @@ export default function MebWeeklyCurriculumPage() {
                           <span>Ünite toplamı: {assign.unitHours} saat</span>
                           <button
                             type="button"
-                            onClick={() => handleOpenPlanModalForTopic(subj, assign, assign.topicsThisWeek[0] || assign.unitName)}
+                            onClick={() => handleOpenPlanModalForTopic(subj, assign, '', enrichedEntries)}
                             className="inline-flex cursor-pointer items-center gap-1 text-violet-600 dark:text-violet-300 font-extrabold hover:underline"
                           >
                             <CalendarPlus size={12} /> Haftayı Plana Ekle
@@ -1171,7 +1198,11 @@ export default function MebWeeklyCurriculumPage() {
         getSolvedForTest={getSolvedForTest}
         onConfirmAdd={handleConfirmAddToStudyPlan}
         onGoToProgram={
-          targetStudentId ? () => navigate(`/my-program?studentId=${targetStudentId}`) : undefined
+          isStudentRole
+            ? () => navigate('/my-program')
+            : targetStudentId
+            ? () => navigate(`/my-program?studentId=${targetStudentId}`)
+            : undefined
         }
       />
     </PageShell>

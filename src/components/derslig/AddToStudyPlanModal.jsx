@@ -117,8 +117,13 @@ export default function AddToStudyPlanModal({
     const baseStart = target.suggestedYMD || quickDates[0]?.ymd || toYMD(new Date());
     const unitMode = !target.topicName && Array.isArray(target.unit?.enrichedTopics) && target.unit.enrichedTopics.length > 0;
     const defaultSpanDays = unitMode ? Math.min(4, Math.max(1, target.unit.enrichedTopics.length - 1)) : 0;
+    const resolvedEnd = target.suggestedEndYMD && target.suggestedEndYMD >= baseStart
+      ? target.suggestedEndYMD
+      : defaultSpanDays > 0
+      ? addDaysYMD(baseStart, defaultSpanDays)
+      : baseStart;
     setStartYMD(baseStart);
-    setEndYMD(defaultSpanDays > 0 ? addDaysYMD(baseStart, defaultSpanDays) : baseStart);
+    setEndYMD(resolvedEnd);
     setIncludeStudyTask(true);
 
     if (unitMode) {

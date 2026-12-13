@@ -116,6 +116,7 @@ const MOBILE_ROUTE_LABELS = [
   ['/my-program', 'Çalışma Planım'],
   ['/student/summaries', 'Ders Özetleri'],
   ['/student/derslig', 'Derslig 5. Sınıf'],
+  ['/student/meb-curriculum', 'MEB Haftalık Plan'],
   ['/student/reading', 'Kitap Okuma'],
   ['/student/exams', 'Denemelerim'],
   ['/student-results', 'Sonuçlarım'],
@@ -170,6 +171,7 @@ const preloadRolePages = (role) => {
       try { import('./pages/StudentBooksPage'); } catch {}
       try { import('./pages/StudentHomeworksPage'); } catch {}
       try { import('./pages/StudentDersligPage'); } catch {}
+      try { import('./pages/MebWeeklyCurriculumPage'); } catch {}
     }
   };
   if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
@@ -489,6 +491,17 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
               >
                 <div className="tready-nav-icon"><GraduationCap size={17} /></div>
                 <span className="tready-nav-label">Derslig 5. Sınıf</span>
+              </NavLink>
+
+              <NavLink 
+                to="/student/meb-curriculum" 
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="MEB Haftalık Plan"
+                data-tone="indigo"
+              >
+                <div className="tready-nav-icon"><Calendar size={17} /></div>
+                <span className="tready-nav-label">MEB Haftalık Plan</span>
               </NavLink>
 
               <NavLink 
@@ -956,6 +969,7 @@ function AppContent() {
               <Route path="/student/study-room" element={<RequireAuth><StudyRoomPage /></RequireAuth>} />
               <Route path="/student/summaries" element={<RequireAuth><StudentSummaryPage /></RequireAuth>} />
               <Route path="/student/derslig" element={<RequireAuth><StudentDersligPage /></RequireAuth>} />
+              <Route path="/student/meb-curriculum" element={<RequireAuth><MebWeeklyCurriculumPage /></RequireAuth>} />
               <Route path="/summaries" element={<RequireRole roles={['teacher', 'admin']}><SummaryManagerPage /></RequireRole>} />
               <Route path="/student/reading" element={<RequireAuth><ReadingTrackerPage /></RequireAuth>} />
               <Route path="/reading" element={<RequireAuth><ReadingTrackerPage /></RequireAuth>} />
@@ -982,7 +996,7 @@ function AppContent() {
               <Route path="/books/:id" element={<RequireRole roles={['teacher', 'admin']}><BookContentManager /></RequireRole>} />
               <Route path="/study-plans" element={<RequireRole roles={['teacher', 'admin']}><StudyPlanManager /></RequireRole>} />
               <Route path="/study-plans/:id" element={<RequireRole roles={['teacher', 'admin']}><StudyPlanDetail /></RequireRole>} />
-              <Route path="/meb-curriculum" element={<RequireRole roles={['teacher', 'admin']}><MebWeeklyCurriculumPage /></RequireRole>} />
+              <Route path="/meb-curriculum" element={<RequireAuth><MebWeeklyCurriculumPage /></RequireAuth>} />
               <Route path="/student/roadmap" element={<RequireAuth><StudentStudyPlanView /></RequireAuth>} />
               <Route path="/student/study-plan/:assignmentId" element={<RequireAuth><StudentStudyPlanView /></RequireAuth>} />
               <Route path="/student/study-plans" element={<Navigate to="/student/roadmap" replace />} />
