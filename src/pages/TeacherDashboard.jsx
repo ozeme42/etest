@@ -1104,11 +1104,11 @@ export default function TeacherDashboard() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate('/meb-curriculum')}
+                  onClick={() => navigate('/student/derslig')}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/12 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-extrabold hover:bg-emerald-500/20 cursor-pointer"
                 >
                   <Calendar size={15} />
-                  <span>5. Sınıf MEB Haftalık Plan</span>
+                  <span>Müfredat &amp; Takip Merkezi</span>
                 </button>
               </div>
             }
@@ -1181,6 +1181,7 @@ export default function TeacherDashboard() {
           {/* 4. HIZLI EYLEM KARTLARI */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {[
+              { title: 'Müfredat & Takip Merkezi', desc: '5./6. Sınıf konu kaynakları, telafi & Excel', emoji: '🧭', tone: 'from-emerald-500 to-cyan-600', onClick: () => navigate('/student/derslig') },
               { title: 'Ödev Ver & Dağıt', desc: 'Sınıfa veya öğrenciye test ödevi ata', emoji: '📚', tone: 'from-amber-400 to-orange-500', onClick: () => navigate('/homeworks') },
               { title: 'Kitaplar & Soru Bankaları', desc: 'Bumerang ve takip kitaplarını yönet', emoji: '🗂️', tone: 'from-indigo-500 to-violet-600', onClick: () => navigate('/books') },
               { title: 'Soru Bankası Havuzu', desc: 'Merkezi soru havuzu ve soru arşivi', emoji: '📝', tone: 'from-sky-500 to-blue-600', onClick: () => navigate('/questions') },
@@ -1346,6 +1347,27 @@ export default function TeacherDashboard() {
                                   title="Gelişim karnesini ve net durumunu gör"
                                 >
                                   <BarChart3 size={13} /> Karne Aç
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    try {
+                                      localStorage.setItem('etest_selected_student_id', String(std.id));
+                                    } catch {}
+                                    navigate(`/student/derslig?studentId=${std.id}`);
+                                  }}
+                                  style={{
+                                    padding: '0.35rem 0.65rem', borderRadius: '0.65rem',
+                                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                                    background: 'rgba(16, 185, 129, 0.12)',
+                                    color: '#059669',
+                                    fontSize: '0.74rem', fontWeight: 800, cursor: 'pointer',
+                                    display: 'inline-flex', alignItems: 'center', gap: 3
+                                  }}
+                                  title="Bu öğrencinin sınıf müfredatını, kaynaklarını ve telafisini yönet"
+                                >
+                                  <Calendar size={13} /> Müfredat
                                 </button>
 
                                 <button

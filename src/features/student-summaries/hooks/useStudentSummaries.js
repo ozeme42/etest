@@ -3,6 +3,7 @@ import { useCurriculum } from '../../../context/CurriculumContext';
 import { useSummaries } from '../../../context/SummaryContext';
 import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
+import { detectStudentGradeLevel } from '../../../utils/dersligPoolHelpers';
 import {
   extractUnitOrderNumber,
   getSubjectTheme,
@@ -94,13 +95,29 @@ export function useStudentSummaries() {
   const units = useMemo(() => curriculumData?.units || [], [curriculumData?.units]);
   const topics = useMemo(() => curriculumData?.topics || [], [curriculumData?.topics]);
 
+  const isStudentRole = currentUser?.role === 'student';
+
   useEffect(() => {
+    if (grades.length === 0) return;
+    if (isStudentRole) {
+      const byId = currentUser?.gradeId && grades.find((g) => String(g.id) === String(currentUser.gradeId));
+      if (byId) {
+        if (String(selectedGradeId) !== String(byId.id)) setSelectedGradeId(byId.id);
+        return;
+      }
+      const detectedNum = detectStudentGradeLevel(currentUser, grades);
+      const byNum = grades.find((g) => String(g.name || '').includes(String(detectedNum)));
+      if (byNum && String(selectedGradeId) !== String(byNum.id)) {
+        setSelectedGradeId(byNum.id);
+        return;
+      }
+    }
     if (currentUser?.gradeId && grades.some((g) => String(g.id) === String(currentUser.gradeId))) {
       setSelectedGradeId(currentUser.gradeId);
-    } else if (!selectedGradeId && grades.length > 0) {
+    } else if (!selectedGradeId) {
       setSelectedGradeId(grades[0].id);
     }
-  }, [grades, currentUser, selectedGradeId]);
+  }, [grades, currentUser, isStudentRole, selectedGradeId]);
 
   const filteredSubjects = useMemo(
     () => subjects.filter((s) => String(s.gradeId) === String(selectedGradeId)),
@@ -216,6 +233,7 @@ export function useStudentSummaries() {
 
   return {
     isDark,
+    isStudentRole,
     userId,
     grades,
     subjects,

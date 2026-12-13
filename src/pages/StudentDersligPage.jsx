@@ -36,7 +36,11 @@ import { useTrackedBooks, getDeletedBookIds } from '../context/TrackedBookContex
 import { useEvaluation } from '../context/EvaluationContext';
 import { useCoaching } from '../context/CoachingContext';
 import { useSummaries } from '../context/SummaryContext';
-import { toUUID } from '../services/supabaseService';
+import {
+  toUUID,
+  dbGetGlobalCurriculumResources,
+  dbSaveGlobalCurriculumResources
+} from '../services/supabaseService';
 import { PageShell, PageHeader, StatCard, EmptyState } from '../components/v2';
 import Modal from '../components/ui/Modal';
 import { showToast } from '../components/ui/Toast';
@@ -296,15 +300,26 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
 
   const isTeacherPreview = currentUser?.role === 'teacher' || currentUser?.role === 'admin';
   const studentMembers = useMemo(() => (users || []).filter((u) => u.role === 'student'), [users]);
+  const urlStudentId = searchParams.get('studentId');
 
   const [selectedStudentId, setSelectedStudentId] = useState(() => {
     if (currentUser?.role === 'student') return currentUser.id;
+    if (urlStudentId) return urlStudentId;
     try {
       return localStorage.getItem('etest_selected_student_id') || '';
     } catch {
       return '';
     }
   });
+
+  useEffect(() => {
+    if (isTeacherPreview && urlStudentId) {
+      setSelectedStudentId(urlStudentId);
+      try {
+        localStorage.setItem('etest_selected_student_id', urlStudentId);
+      } catch {}
+    }
+  }, [isTeacherPreview, urlStudentId]);
 
   const activeStudent = useMemo(() => {
     if (currentUser?.role === 'student') return currentUser;
@@ -324,7 +339,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
   React.useEffect(() => {
     setManualGrade(null);
   }, [studentId]);
-  const activeGrade = manualGrade || autoGrade;
+  const activeGrade = isTeacherPreview ? manualGrade || autoGrade : autoGrade;
 
   const gradeSubjectsCatalog = useMemo(
     () => (activeGrade === 6 ? buildGrade6SubjectsFromDb(curData) : DERSLIG_5_SUBJECTS),
@@ -355,7 +370,25 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
   }, [studentId]);
 
   useEffect(() => {
-    setCustomStudyResources(loadGlobalStudyResources(activeGrade));
+    const localList = loadGlobalStudyResources(activeGrade);
+    setCustomStudyResources(localList);
+    let cancelled = false;
+    dbGetGlobalCurriculumResources(activeGrade).then((remoteList) => {
+      if (cancelled || !Array.isArray(remoteList) || remoteList.length === 0) return;
+      const mergedMap = new Map();
+      remoteList.forEach((item) => {
+        if (item?.id) mergedMap.set(item.id, item);
+      });
+      localList.forEach((item) => {
+        if (item?.id && !mergedMap.has(item.id)) mergedMap.set(item.id, item);
+      });
+      const merged = Array.from(mergedMap.values());
+      saveGlobalStudyResources(activeGrade, merged);
+      setCustomStudyResources(merged);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [activeGrade]);
 
   const updateTopicStatus = useCallback(
@@ -398,9 +431,10 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
       setCustomStudyResources((prev) => {
         const next = [newRes, ...prev];
         saveGlobalStudyResources(activeGrade, next);
+        dbSaveGlobalCurriculumResources(activeGrade, next);
         return next;
       });
-      showToast('Konu anlatım kaynağı eklendi!', 'success');
+      showToast('Konu anlatım kaynağı eklendi ve senkronize edildi!', 'success');
     },
     [activeGrade]
   );
@@ -410,6 +444,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
       setCustomStudyResources((prev) => {
         const next = prev.filter((r) => r.id !== resId);
         saveGlobalStudyResources(activeGrade, next);
+        dbSaveGlobalCurriculumResources(activeGrade, next);
         return next;
       });
       showToast('Kaynak kaldırıldı.', 'info');
@@ -1291,38 +1326,49 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
   return (
     <PageShell maxWidth="max-w-7xl">
       <div className="flex flex-col gap-5 pb-12">
-        {/* Top Control Strip: Grade Selector (5. Sınıf / 6. Sınıf) + Teacher Preview Student Selector */}
+        {/* Top Control Strip: Locked Grade for Students • Grade Switcher + Student Selector for Teachers/Admins */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 px-3.5 py-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">Sınıf Düzeyi:</span>
-            <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-0.5 rounded-xl">
-              {[5, 6].map((gNum) => (
-                <button
-                  key={gNum}
-                  type="button"
-                  onClick={() => setManualGrade(gNum)}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
-                    activeGrade === gNum
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-                  }`}
-                >
-                  {gNum}. Sınıf
-                </button>
-              ))}
-            </div>
+            {isTeacherPreview ? (
+              <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-0.5 rounded-xl">
+                {[5, 6].map((gNum) => (
+                  <button
+                    key={gNum}
+                    type="button"
+                    onClick={() => setManualGrade(gNum)}
+                    className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
+                      activeGrade === gNum
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                    }`}
+                  >
+                    {gNum}. Sınıf
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1 text-xs font-black text-white shadow-xs">
+                🎓 {activeGrade}. Sınıf Müfredatı
+              </span>
+            )}
             {activeGrade === 6 && (
               <span className="hidden sm:inline-block rounded-md bg-emerald-500/12 px-2 py-0.5 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-300">
                 Veritabanı Müfredatı Aktif
               </span>
             )}
+            {!isTeacherPreview && (
+              <span className="hidden sm:inline-block text-[11px] font-bold text-[var(--color-text-muted)]">
+                · Kayıtlı sınıfına göre otomatik gösterilir
+              </span>
+            )}
           </div>
 
           {isTeacherPreview && studentMembers.length > 0 && (
-            <div className="flex items-center gap-2 min-w-0 flex-1 max-w-md">
+            <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 justify-end">
               <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-extrabold text-indigo-500">
                 <Eye size={14} />
-                Öğrenci Önizleme:
+                Öğrenci Yönetimi:
               </span>
               <select
                 value={activeStudent?.id || ''}
@@ -1332,14 +1378,22 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                     localStorage.setItem('etest_selected_student_id', e.target.value);
                   } catch {}
                 }}
-                className="min-w-0 flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text)] outline-none focus:border-indigo-500"
+                className="min-w-[160px] max-w-xs flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text)] outline-none focus:border-indigo-500"
               >
                 {studentMembers.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} {s.className ? `(${s.className})` : ''}
+                    {s.name} ({detectStudentGradeLevel(s, curData?.grades)}. Sınıf{s.className ? ` · ${s.className}` : ''})
                   </option>
                 ))}
               </select>
+              <button
+                type="button"
+                onClick={() => navigate(currentUser?.role === 'admin' ? '/admin' : '/teacher')}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--color-text)] hover:border-indigo-400"
+                title="Öğretmen panelinde öğrenci listesine dön veya sınıf değiştir"
+              >
+                Öğretmen Paneli
+              </button>
             </div>
           )}
         </div>

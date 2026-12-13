@@ -141,7 +141,7 @@ export default function MebWeeklyCurriculumPage({
   React.useEffect(() => {
     setManualGrade(null);
   }, [targetStudentId]);
-  const activeGrade = externalGrade || manualGrade || autoGrade;
+  const activeGrade = isStudentRole ? autoGrade : externalGrade || manualGrade || autoGrade;
 
   const gradeSubjects = useMemo(
     () => (activeGrade === 6 ? buildGrade6SubjectsFromDb(curData) : DERSLIG_5_SUBJECTS),
@@ -570,22 +570,28 @@ export default function MebWeeklyCurriculumPage({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 px-4 py-2.5 shadow-xs">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">Sınıf Düzeyi:</span>
-                <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-0.5 rounded-xl">
-                  {[5, 6].map((gNum) => (
-                    <button
-                      key={gNum}
-                      type="button"
-                      onClick={() => setManualGrade(gNum)}
-                      className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
-                        activeGrade === gNum
-                          ? 'bg-indigo-600 text-white shadow-xs'
-                          : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-                      }`}
-                    >
-                      {gNum}. Sınıf
-                    </button>
-                  ))}
-                </div>
+                {isStudentRole ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1 text-xs font-black text-white shadow-xs">
+                    🎓 {activeGrade}. Sınıf Müfredatı
+                  </span>
+                ) : (
+                  <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-0.5 rounded-xl">
+                    {[5, 6].map((gNum) => (
+                      <button
+                        key={gNum}
+                        type="button"
+                        onClick={() => setManualGrade(gNum)}
+                        className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
+                          activeGrade === gNum
+                            ? 'bg-indigo-600 text-white shadow-xs'
+                            : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                        }`}
+                      >
+                        {gNum}. Sınıf
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {activeGrade === 6 && (
                   <span className="hidden sm:inline-block rounded-md bg-emerald-500/12 px-2 py-0.5 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-300">
                     Veritabanı Müfredatı Aktif

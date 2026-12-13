@@ -488,6 +488,61 @@ export async function dbDeleteSummary(targetId, remainingSummaries = []) {
   }
 }
 
+export async function dbGetGlobalCurriculumResources(gradeLevel) {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    const { data, error } = await supabase
+      .from('coaching_profiles')
+      .select('extra_data')
+      .eq('id', 'global_curriculum_resources_store')
+      .maybeSingle();
+
+    if (error || !data?.extra_data) return null;
+    const parsed = typeof data.extra_data === 'string' ? JSON.parse(data.extra_data) : data.extra_data;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const key = String(gradeLevel || 5);
+    return Array.isArray(parsed[key]) ? parsed[key] : [];
+  } catch (err) {
+    console.warn('[Supabase] dbGetGlobalCurriculumResources error:', err.message);
+    return null;
+  }
+}
+
+export async function dbSaveGlobalCurriculumResources(gradeLevel, list = []) {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    let existingMap = {};
+    try {
+      const { data } = await supabase
+        .from('coaching_profiles')
+        .select('extra_data')
+        .eq('id', 'global_curriculum_resources_store')
+        .maybeSingle();
+      if (data?.extra_data) {
+        const parsed = typeof data.extra_data === 'string' ? JSON.parse(data.extra_data) : data.extra_data;
+        if (parsed && typeof parsed === 'object') existingMap = parsed;
+      }
+    } catch {}
+
+    const nextMap = {
+      ...existingMap,
+      [String(gradeLevel || 5)]: Array.isArray(list) ? list : []
+    };
+
+    const payload = {
+      id: 'global_curriculum_resources_store',
+      student_id: 'system_curriculum_resources',
+      teacher_id: 'teacher_1',
+      extra_data: JSON.stringify(nextMap)
+    };
+    await supabase.from('coaching_profiles').upsert([payload], { onConflict: 'id' });
+    return true;
+  } catch (err) {
+    console.warn('[Supabase] dbSaveGlobalCurriculumResources error:', err.message);
+    return false;
+  }
+}
+
 // ==========================================
 // 1. HEDEFLER (GOALS)
 // ==========================================
@@ -787,6 +842,8 @@ export async function dbGetSubmissions(studentId) {
         totalScorePoints: s.total_score_points || null,
         maxPossibleScore: s.max_possible_score || null,
         answers: answersArr.filter(a => a?.type !== 'metadata'),
+        studentAnswers: meta?.studentAnswers || s.student_answers || null,
+        subjectStats: meta?.subjectStats || s.subject_stats || null,
         mistakeReasons: meta?.mistakeReasons || s.mistake_reasons || null,
         bookTestIds: meta?.bookTestIds || [],
         questions: s.questions || [],
@@ -863,6 +920,8 @@ export async function dbSaveSubmission(sub) {
           approvedByName: sub.approvedByName || null,
           approvedAt: sub.approvedAt || null,
           rejectedReason: sub.rejectedReason || null,
+          studentAnswers: sub.studentAnswers || null,
+          subjectStats: sub.subjectStats || null,
           mistakeReasons: rawMistakeReasons,
           compositeKey: sub.compositeKey || (sub.bookTitle && sub.subject ? `${String(sub.bookTitle).toLowerCase().trim()}___${String(sub.subject).toLowerCase().trim()}___u${String(sub.unitTopic || '').match(/(\d+)/)?.[1] || '1'}___${String(sub.title || sub.testTitle || '').toLowerCase().trim()}` : null),
           status: sub.status || (isApproved ? 'completed' : 'pending_approval')
