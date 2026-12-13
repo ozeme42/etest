@@ -410,7 +410,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
             status: nextStatus,
             ...(sourceMeta
               ? {
-                  sourceType: sourceMeta.type || prev[topicKey]?.sourceType || 'derslig',
+                  sourceType: sourceMeta.type || prev[topicKey]?.sourceType || 'platform',
                   sourceLabel: sourceMeta.title || prev[topicKey]?.sourceLabel || ''
                 }
               : {}),
@@ -1049,7 +1049,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
     const matches = resolveTestsForNode(subject.id, unit.name, topicName);
     const primaryPool = matches.exactTests.length > 0 ? matches.exactTests : matches.unitTests;
     if (primaryPool.length === 1 && !isTeacherPreview) {
-      navigate(primaryPool[0].route, { state: { from: '/student/derslig' } });
+      navigate(primaryPool[0].route, { state: { from: '/student/konu-takibi' } });
       return;
     }
     setModalSourceId('all');
@@ -2320,7 +2320,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                                               onClick={() =>
                                                 handleOpenStudyModal(tblSubj, theme, unit, item.topicName, item.topicKey, item.status)
                                               }
-                                              title="Derslig / YouTube / EBA / Konu Kitabı kaynaklarını aç"
+                                              title="YouTube / EBA / Konu Kitabı / Web kaynaklarını aç"
                                               className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[11px] font-extrabold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20"
                                             >
                                               <BookOpen size={11} /> Kaynak
@@ -3020,7 +3020,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                           onClick={() => {
                             const url = item.route;
                             setPracticeModalTarget(null);
-                            navigate(url, { state: { from: '/student/derslig' } });
+                            navigate(url, { state: { from: '/student/konu-takibi' } });
                           }}
                           className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:brightness-110"
                         >

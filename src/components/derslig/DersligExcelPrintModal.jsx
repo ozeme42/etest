@@ -92,7 +92,7 @@ function ExcelSheetTable({
       <div className="border border-slate-300 rounded-md overflow-hidden mb-3">
         <div className="bg-slate-900 text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="font-black tracking-tight text-sm sm:text-base">
-            E-TEST · {gradeLevel}. SINIF DERSLİG ÖĞRENCİ KONU ÇALIŞMA &amp; SORU ÇÖZÜM RAPORU
+            E-TEST · {gradeLevel}. SINIF ÖĞRENCİ KONU, KAYNAK VE BAŞARI RAPORU
           </div>
           <div className="text-[11px] font-bold text-slate-200">{nowStr}</div>
         </div>

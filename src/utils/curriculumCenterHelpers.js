@@ -37,16 +37,17 @@ export const STUDY_SOURCE_TYPES = [
     placeholder: 'https://...'
   },
   {
-    id: 'derslig',
-    label: 'Derslig (Opsiyonel)',
+    id: 'platform',
+    label: 'Web / Eğitim Platformu',
     emoji: '🌐',
     badgeClass: 'border-sky-500/30 bg-sky-500/12 text-sky-600 dark:text-sky-300',
-    placeholder: 'https://www.derslig.com/...'
+    placeholder: 'https://...'
   }
 ];
 
 export function getStudySourceTypeMeta(typeId) {
-  return STUDY_SOURCE_TYPES.find((t) => t.id === typeId) || STUDY_SOURCE_TYPES[STUDY_SOURCE_TYPES.length - 1];
+  const normalizedId = typeId === 'derslig' ? 'platform' : typeId;
+  return STUDY_SOURCE_TYPES.find((t) => t.id === normalizedId) || STUDY_SOURCE_TYPES[STUDY_SOURCE_TYPES.length - 1];
 }
 
 export function globalStudyResourcesStorageKey(gradeLevel = 5) {

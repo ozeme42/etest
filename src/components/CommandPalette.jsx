@@ -87,7 +87,7 @@ export default function CommandPalette() {
         { id: 'p-hw', title: 'Ödevlerim', category: 'Sayfalar', url: '/student/homeworks', icon: BookMarked },
         { id: 'p-study', title: 'Çalışma Odası', category: 'Sayfalar', url: '/study-room', icon: Headphones },
         { id: 'p-meb', title: 'MEB Konu Takip', category: 'Sayfalar', url: '/student/meb-curriculum', icon: Calendar },
-        { id: 'p-derslig', title: 'Konu, Kaynak & Başarı Takibi', category: 'Sayfalar', url: '/student/derslig', icon: BookOpen },
+        { id: 'p-konu-takibi', title: 'Konu, Kaynak & Başarı Takibi', category: 'Sayfalar', url: '/student/konu-takibi', icon: BookOpen },
         { id: 'p-sum', title: 'Ders Özetleri', category: 'Sayfalar', url: '/student/summaries', icon: BookOpen },
         { id: 'p-books', title: 'Kitaplarım', category: 'Sayfalar', url: '/student/books', icon: BookMarked },
         { id: 'p-exams', title: 'Denemelerim', category: 'Sayfalar', url: '/student/exams', icon: ClipboardCheck },
@@ -101,7 +101,7 @@ export default function CommandPalette() {
     if (isTeacherOrAdmin) {
       items.push(
         { id: 'p-tmeb', title: 'MEB Konu Takip', category: 'Sayfalar', url: '/meb-curriculum', icon: Calendar },
-        { id: 'p-tkonu', title: 'Konu, Kaynak & Başarı Takibi', category: 'Sayfalar', url: '/student/derslig', icon: BookOpen },
+        { id: 'p-tkonu', title: 'Konu, Kaynak & Başarı Takibi', category: 'Sayfalar', url: '/konu-takibi', icon: BookOpen },
         { id: 'p-tdash', title: 'Öğretmen Paneli', category: 'Sayfalar', url: '/teacher', icon: Users },
         { id: 'p-tapprovals', title: 'Onay Merkezi (Manuel Test & Yazılı)', category: 'Sayfalar', url: '/approvals', icon: ShieldCheck },
         { id: 'p-thw', title: 'Ödev Takip & Yönetim', category: 'Sayfalar', url: '/homeworks', icon: BookMarked },

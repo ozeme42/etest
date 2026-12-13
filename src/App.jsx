@@ -116,7 +116,8 @@ const MOBILE_ROUTE_LABELS = [
   ['/student/program', 'Çalışma Planım'],
   ['/my-program', 'Çalışma Planım'],
   ['/student/summaries', 'Ders Özetleri'],
-  ['/student/derslig', 'Konu & Soru Takibi'],
+  ['/student/konu-takibi', 'Konu & Soru Takibi'],
+  ['/konu-takibi', 'Konu & Soru Takibi'],
   ['/student/meb-curriculum', 'MEB Konu Takip'],
   ['/student/reading', 'Kitap Okuma'],
   ['/student/exams', 'Denemelerim'],
@@ -496,7 +497,7 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
               </NavLink>
 
               <NavLink 
-                to="/student/derslig" 
+                to="/student/konu-takibi" 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip={`Konu & Soru Takibi (${studentGradeLevel}. Sınıf)`}
@@ -723,7 +724,7 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
               </NavLink>
 
               <NavLink 
-                to="/student/derslig" 
+                to="/konu-takibi" 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Konu & Soru Takibi"
@@ -981,7 +982,9 @@ function AppContent() {
               <Route path="/study-room" element={<RequireAuth><StudyRoomPage /></RequireAuth>} />
               <Route path="/student/study-room" element={<RequireAuth><StudyRoomPage /></RequireAuth>} />
               <Route path="/student/summaries" element={<RequireAuth><StudentSummaryPage /></RequireAuth>} />
-              <Route path="/student/derslig" element={<RequireAuth><StudentDersligPage /></RequireAuth>} />
+              <Route path="/student/konu-takibi" element={<RequireAuth><StudentDersligPage /></RequireAuth>} />
+              <Route path="/konu-takibi" element={<RequireAuth><StudentDersligPage /></RequireAuth>} />
+              <Route path="/student/derslig" element={<Navigate to="/student/konu-takibi" replace />} />
               <Route path="/student/meb-curriculum" element={<RequireAuth><MebWeeklyCurriculumPage /></RequireAuth>} />
               <Route path="/summaries" element={<RequireRole roles={['teacher', 'admin']}><SummaryManagerPage /></RequireRole>} />
               <Route path="/student/reading" element={<RequireAuth><ReadingTrackerPage /></RequireAuth>} />

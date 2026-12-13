@@ -456,7 +456,7 @@ export function downloadDersligExcelWorkbook({
       <table>
         <tr>
           <td colspan="17" style="background:#0f172a;color:#ffffff;font-size:14pt;font-weight:bold;padding:10px;">
-            E-TEST · ${gradeLevel}. SINIF DERSLİG ÖĞRENCİ KONU ÇALIŞMA VE SORU ÇÖZÜM RAPORU
+            E-TEST · ${gradeLevel}. SINIF ÖĞRENCİ KONU, KAYNAK VE BAŞARI RAPORU
           </td>
         </tr>
         <tr style="background:#f1f5f9;">
@@ -489,7 +489,7 @@ export function downloadDersligExcelWorkbook({
   const safeStudent = sanitizeFileSegment(studentName);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `E-Test_Derslig_Raporu_${safeStudent}_${datePart}.xls`;
+  a.download = `E-Test_Konu_Basari_Raporu_${safeStudent}_${datePart}.xls`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

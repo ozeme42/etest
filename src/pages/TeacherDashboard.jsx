@@ -1112,7 +1112,7 @@ export default function TeacherDashboard() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate('/student/derslig')}
+                  onClick={() => navigate('/konu-takibi')}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/12 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-extrabold hover:bg-emerald-500/20 cursor-pointer"
                 >
                   <BookOpen size={15} />
@@ -1190,7 +1190,7 @@ export default function TeacherDashboard() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {[
               { title: 'MEB Konu Takip', desc: '5./6. Sınıf MEB konularını çalışıldı olarak takip et', emoji: '📅', tone: 'from-indigo-500 to-violet-600', onClick: () => navigate('/meb-curriculum') },
-              { title: 'Konu & Soru Takibi', desc: 'Kaynak ekle, soru bankasından çöz ve başarıyı gör', emoji: '🎯', tone: 'from-emerald-500 to-teal-600', onClick: () => navigate('/student/derslig') },
+              { title: 'Konu & Soru Takibi', desc: 'Kaynak ekle, soru bankasından çöz ve başarıyı gör', emoji: '🎯', tone: 'from-emerald-500 to-teal-600', onClick: () => navigate('/konu-takibi') },
               { title: 'Ödev Ver & Dağıt', desc: 'Sınıfa veya öğrenciye test ödevi ata', emoji: '📚', tone: 'from-amber-400 to-orange-500', onClick: () => navigate('/homeworks') },
               { title: 'Kitaplar & Soru Bankaları', desc: 'Bumerang ve takip kitaplarını yönet', emoji: '🗂️', tone: 'from-indigo-500 to-violet-600', onClick: () => navigate('/books') },
               { title: 'Soru Bankası Havuzu', desc: 'Merkezi soru havuzu ve soru arşivi', emoji: '📝', tone: 'from-sky-500 to-blue-600', onClick: () => navigate('/questions') },
@@ -1385,7 +1385,7 @@ export default function TeacherDashboard() {
                                     try {
                                       localStorage.setItem('etest_selected_student_id', String(std.id));
                                     } catch {}
-                                    navigate(`/student/derslig?studentId=${std.id}`);
+                                    navigate(`/konu-takibi?studentId=${std.id}`);
                                   }}
                                   style={{
                                     padding: '0.35rem 0.65rem', borderRadius: '0.65rem',

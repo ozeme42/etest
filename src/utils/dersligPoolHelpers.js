@@ -900,7 +900,7 @@ export function buildAndScheduleStudyPlanTasks({
   manualGoalQuestions = 20,
   existingWeeklyProgram,
   idPrefix = 'dl',
-  sourceTag = 'Derslig 5. Sınıf'
+  sourceTag = 'Konu & Kaynak Takibi'
 }) {
   const dayDates = enumerateDatesYMD(startYMD, endYMD || startYMD);
   const effectiveEnd = dayDates[dayDates.length - 1] || startYMD;
@@ -934,7 +934,9 @@ export function buildAndScheduleStudyPlanTasks({
       selectedTopics.length > 0
         ? selectedTopics
         : [target.topicName || target.unit.name];
-    const studySourceLabel = preferredStudySource?.title || (preferredStudySource?.type === 'derslig' || !preferredStudySource ? 'Derslig' : preferredStudySource?.type);
+    const studySourceLabel =
+      preferredStudySource?.title ||
+      (preferredStudySource?.type && preferredStudySource.type !== 'derslig' ? preferredStudySource.type : 'Web Platformu');
     const studySourceUrl = preferredStudySource?.url || target.unit.url;
     const studyPrefix = remedialMode ? 'Telafi Ek Konu' : (preferredStudySource?.labelShort || 'Konu Çalış');
 
