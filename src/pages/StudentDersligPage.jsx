@@ -1,15 +1,12 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  ExternalLink,
   BookOpen,
   CheckCircle2,
-  Clock,
   PlayCircle,
   Search,
   ChevronDown,
   ChevronRight,
-  Layers,
   Target,
   Sparkles,
   FileQuestion,
@@ -25,7 +22,8 @@ import {
   FileSpreadsheet,
   Printer,
   Download,
-  AlertTriangle
+  AlertTriangle,
+  Trophy
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useUser } from '../context/UserContext';
@@ -51,6 +49,8 @@ import AddToStudyPlanModal from '../components/derslig/AddToStudyPlanModal';
 import DersligExcelPrintModal from '../components/derslig/DersligExcelPrintModal';
 import TopicStudyResourceModal from '../components/derslig/TopicStudyResourceModal';
 import RemedialLoopTab from '../components/derslig/RemedialLoopTab';
+import QuestSubjectStageMap from '../components/derslig/QuestSubjectStageMap';
+import { computeQuestSummary } from '../utils/questProgressionHelpers';
 import {
   buildActivePracticePool,
   buildAndScheduleStudyPlanTasks,
@@ -1343,6 +1343,11 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
     [enrichedSubjects, topicStudyMetaMap]
   );
 
+  const questSummary = useMemo(
+    () => computeQuestSummary(enrichedSubjects),
+    [enrichedSubjects]
+  );
+
   const studyModalResources = useMemo(() => {
     if (!studyModalTarget) return [];
     return resolveStudyResourcesForNode({
@@ -1609,92 +1614,214 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
               </div>
             )}
 
-        {/* 4 KPI StatCards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <StatCard
-            label={`${activeGrade}. Sınıf Müfredatı`}
-            value={`${gradeSubjectsCatalog.length} Ders`}
-            subtext={`${subjectStats.totalUnits} Bölüm • ${subjectStats.totalTopics} Alt Başlık`}
-            icon={<BookOpen size={18} />}
-            tone="indigo"
-          />
-          <StatCard
-            label="Çalışılan Alt Başlık"
-            value={`${subjectStats.totalStudied} / ${subjectStats.totalTopics}`}
-            subtext={`Genel ilerleme %${progressPct}`}
-            icon={<CheckCircle2 size={18} />}
-            tone="emerald"
-            progressPct={progressPct}
-          />
-          <StatCard
-            label={`${currentSubject.name} Hazır Test`}
-            value={`${subjectPoolCount} Test`}
-            subtext={`Soru Bankası + ${activeGrade}. Sınıf Kitapları`}
-            icon={<FileQuestion size={18} />}
-            tone="sky"
-          />
-          <StatCard
-            label="Çözülen Soru & Başarı"
-            value={
-              subjectStats.overallQuizSummary.totalQuestions > 0
-                ? `${subjectStats.overallQuizSummary.totalQuestions} Soru`
-                : '0 Soru'
-            }
-            subtext={
-              subjectStats.overallQuizSummary.totalQuestions > 0
-                ? `${subjectStats.overallQuizSummary.correct}D · ${subjectStats.overallQuizSummary.wrong}Y · %${subjectStats.overallQuizSummary.successPct ?? 0} Başarı`
-                : '1. Konu Kaynağı → 2. Soru Bankasından Çöz'
-            }
-            icon={<Sparkles size={18} />}
-            tone="rose"
-            progressPct={subjectStats.overallQuizSummary.successPct ?? undefined}
-          />
-        </div>
+        {/* Sleek Level-Up Quest HUD (Main Tab) OR Report KPIs (Report Tab) */}
+        {hubTab === 'report' ? (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <StatCard
+              label={`${activeGrade}. Sınıf Müfredatı`}
+              value={`${gradeSubjectsCatalog.length} Ders`}
+              subtext={`${subjectStats.totalUnits} Bölüm • ${subjectStats.totalTopics} Alt Başlık`}
+              icon={<BookOpen size={18} />}
+              tone="indigo"
+            />
+            <StatCard
+              label="Çalışılan Alt Başlık"
+              value={`${subjectStats.totalStudied} / ${subjectStats.totalTopics}`}
+              subtext={`Genel ilerleme %${progressPct}`}
+              icon={<CheckCircle2 size={18} />}
+              tone="emerald"
+              progressPct={progressPct}
+            />
+            <StatCard
+              label={`${currentSubject.name} Hazır Test`}
+              value={`${subjectPoolCount} Test`}
+              subtext={`Atanan Soru Bankası + Kitaplar`}
+              icon={<FileQuestion size={18} />}
+              tone="sky"
+            />
+            <StatCard
+              label="Çözülen Soru & Başarı"
+              value={
+                subjectStats.overallQuizSummary.totalQuestions > 0
+                  ? `${subjectStats.overallQuizSummary.totalQuestions} Soru`
+                  : '0 Soru'
+              }
+              subtext={
+                subjectStats.overallQuizSummary.totalQuestions > 0
+                  ? `${subjectStats.overallQuizSummary.correct}D · ${subjectStats.overallQuizSummary.wrong}Y · %${subjectStats.overallQuizSummary.successPct ?? 0} Başarı`
+                  : '1. Konu Kaynağı → 2. Soru Bankasından Çöz'
+              }
+              icon={<Sparkles size={18} />}
+              tone="rose"
+              progressPct={subjectStats.overallQuizSummary.successPct ?? undefined}
+            />
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+            {/* Left: Player Level & XP Bar */}
+            <div className="lg:col-span-5 rounded-3xl border border-indigo-500/30 bg-gradient-to-br from-indigo-600/12 via-violet-600/8 to-cyan-500/8 p-4 flex flex-col justify-between gap-3 shadow-sm">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white shadow-md">
+                    <span className="text-[9px] font-black uppercase tracking-wider opacity-85 leading-none">SEVİYE</span>
+                    <span className="text-lg font-black leading-tight">{questSummary.levelInfo.level}</span>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <Trophy size={14} className="text-amber-500 shrink-0" />
+                      <span className="text-sm sm:text-base font-black text-[var(--color-text)] truncate">
+                        {questSummary.levelInfo.title}
+                      </span>
+                    </div>
+                    <div className="text-[11px] font-bold text-[var(--color-text-muted)]">
+                      {questSummary.totalXp} XP · {questSummary.completedTopics}/{questSummary.totalTopics} Adım Tamam
+                    </div>
+                  </div>
+                </div>
+                <span className="rounded-xl bg-amber-500/15 border border-amber-500/30 px-2.5 py-1 text-xs font-black text-amber-700 dark:text-amber-300 shrink-0">
+                  ⭐ {questSummary.totalStars}
+                </span>
+              </div>
 
-        {/* 3-Step Guided Workflow Legend (Only on main curriculum tab) */}
-        {hubTab === 'curriculum' && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-            <div className="rounded-2xl border border-sky-500/25 bg-sky-500/[0.06] px-3.5 py-2.5 flex items-center gap-2.5">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-sky-600 text-xs font-black text-white">
-                1
-              </span>
-              <div className="min-w-0">
-                <div className="text-xs font-black text-[var(--color-text)]">Kaynaktan Konu Çalış</div>
-                <div className="text-[10px] font-bold text-[var(--color-text-muted)] truncate">
-                  YouTube · EBA · Konu Kitabı · Ders Özeti ekle &amp; işaretle
+              <div>
+                <div className="flex items-center justify-between text-[10px] font-black text-[var(--color-text-muted)] mb-1">
+                  <span>Sonraki Seviyeye İlerleme</span>
+                  <span>
+                    {questSummary.levelInfo.xpIntoLevel} / {questSummary.levelInfo.xpPerLevel} XP
+                  </span>
+                </div>
+                <div className="h-2.5 w-full rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] overflow-hidden p-0.5">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-400 transition-all duration-300"
+                    style={{ width: `${Math.max(4, questSummary.levelInfo.pctInLevel)}%` }}
+                  />
                 </div>
               </div>
-            </div>
-            <div className="rounded-2xl border border-indigo-500/25 bg-indigo-500/[0.06] px-3.5 py-2.5 flex items-center gap-2.5">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-xs font-black text-white">
-                2
-              </span>
-              <div className="min-w-0">
-                <div className="text-xs font-black text-[var(--color-text)]">Atanan Soru Bankandan Çöz</div>
-                <div className="text-[10px] font-bold text-[var(--color-text-muted)] truncate">
-                  Sadece sana atanan kitaplardan konu testlerini çöz
-                </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold">
+                <span className="rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] px-2 py-0.5 text-[var(--color-text)]">
+                  👑 {questSummary.masteredUnits}/{questSummary.totalUnits} Bölüm Bitti
+                </span>
+                <span className="rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] px-2 py-0.5 text-[var(--color-text)]">
+                  🎯 {subjectPoolCount} {currentSubject.name} Testi
+                </span>
+                {subjectStats.overallQuizSummary.totalQuestions > 0 && (
+                  <span className="rounded-lg bg-emerald-500/15 px-2 py-0.5 text-emerald-700 dark:text-emerald-300">
+                    %{subjectStats.overallQuizSummary.successPct ?? 0} Başarı
+                  </span>
+                )}
               </div>
             </div>
-            <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.06] px-3.5 py-2.5 flex items-center gap-2.5">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-xs font-black text-white">
-                3
-              </span>
-              <div className="min-w-0">
-                <div className="text-xs font-black text-[var(--color-text)]">Başarı &amp; Eksik Telafisi</div>
-                <div className="text-[10px] font-bold text-[var(--color-text-muted)] truncate">
-                  Netlerini gör, düşük puanları tek tıkla telafi planına ekle
+
+            {/* Right: Active Quest Spotlight */}
+            {nextRecommendedTopic ? (
+              <div className="lg:col-span-7 rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-sky-500/8 to-transparent p-4 flex flex-col justify-between gap-3 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
+                      <Target size={20} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white">
+                          🎯 Sıradaki Görev
+                        </span>
+                        <span className="text-[11px] font-bold text-[var(--color-text-muted)] truncate">
+                          {currentSubject.emoji} {nextRecommendedTopic.unit.name}
+                        </span>
+                      </div>
+                      <h3 className="m-0 mt-1 text-sm sm:text-base font-black text-[var(--color-text)]">
+                        {nextRecommendedTopic.topic}
+                      </h3>
+                      <p className="m-0 mt-0.5 text-[11px] font-semibold text-[var(--color-text-muted)]">
+                        Önce kaynaktan çalış (+20 XP), ardından atanan soru bankandan çöz (+30 XP &amp; ★★★ kazan)!
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleOpenStudyModal(
+                        nextRecommendedTopic.subject,
+                        nextRecommendedTopic.theme,
+                        nextRecommendedTopic.unit,
+                        nextRecommendedTopic.topic,
+                        nextRecommendedTopic.topicKey
+                      )
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:brightness-110"
+                  >
+                    <BookOpen size={13} /> 1. Kaynak Aç
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateTopicStatus(nextRecommendedTopic.topicKey, 'studied');
+                      showToast(`"${nextRecommendedTopic.topic}" tamamlandı! +20 XP kazandın.`, 'success');
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3 py-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25"
+                  >
+                    <Check size={13} /> Tamamladım (+20 XP)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleOpenPracticeModal(
+                        nextRecommendedTopic.subject,
+                        nextRecommendedTopic.theme,
+                        nextRecommendedTopic.unit,
+                        nextRecommendedTopic.topic,
+                        nextRecommendedTopic.topicKey
+                      )
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:brightness-110"
+                  >
+                    <PlayCircle size={14} /> 2. Test Çöz
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleOpenAddToPlanModal(
+                        nextRecommendedTopic.subject,
+                        nextRecommendedTopic.theme,
+                        nextRecommendedTopic.unit,
+                        nextRecommendedTopic.topic,
+                        nextRecommendedTopic.topicKey
+                      )
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-violet-500/35 bg-violet-500/10 px-3 py-2 text-xs font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
+                  >
+                    <CalendarPlus size={14} /> Plan
+                  </button>
                 </div>
               </div>
-            </div>
+            ) : (
+              <div className="lg:col-span-7 rounded-3xl border border-emerald-500/35 bg-gradient-to-br from-emerald-500/12 to-teal-500/8 p-5 flex items-center gap-3.5">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500 text-white text-xl shadow-sm">
+                  👑
+                </div>
+                <div>
+                  <div className="text-sm sm:text-base font-black text-[var(--color-text)]">
+                    Tebrikler! {currentSubject.name} dersindeki tüm adımlar tamamlandı!
+                  </div>
+                  <div className="text-xs font-semibold text-[var(--color-text-muted)]">
+                    Başarı durumunu pekiştirmek için atanan soru bankalarından test çözmeye devam edebilirsin.
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
-        {/* Subject Tabs with Live Progress Bars */}
+        {/* Subject Worlds Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {gradeSubjectsCatalog.map((subj) => {
             const isSel = subj.id === currentSubject.id;
             const st = subjectStats.perSubject[subj.id] || { totalTopics: 0, studiedCount: 0, totalUnits: 0 };
+            const sq = questSummary.perSubject?.[subj.id] || { stars: 0, levelInfo: { level: 1 }, completedTopics: 0 };
             const subjPct = st.totalTopics > 0 ? Math.round((st.studiedCount / st.totalTopics) * 100) : 0;
             const subjTestCnt = practicePool.filter((it) => it.subjectKey === subj.id).length;
             return (
@@ -1714,26 +1841,37 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                     : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:border-indigo-400/60 hover:-translate-y-0.5 hover:shadow-sm'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 w-full">
+                <div className="flex items-center justify-between gap-1.5 w-full">
                   <span className="text-xl leading-none shrink-0">{subj.emoji}</span>
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
-                      isSel
-                        ? 'bg-white/20 text-white'
-                        : subjTestCnt > 0
-                        ? 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-300'
-                        : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
-                    }`}
-                  >
-                    {subjTestCnt > 0 ? `${subjTestCnt} Test` : `${st.totalUnits} Böl.`}
-                  </span>
+                  <div className="flex items-center gap-1">
+                    {sq.stars > 0 && (
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
+                          isSel ? 'bg-white/20 text-white' : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                        }`}
+                      >
+                        ⭐{sq.stars}
+                      </span>
+                    )}
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
+                        isSel
+                          ? 'bg-white/20 text-white'
+                          : subjTestCnt > 0
+                          ? 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-300'
+                          : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                      }`}
+                    >
+                      Lv.{sq.levelInfo?.level || 1}
+                    </span>
+                  </div>
                 </div>
                 <div className="min-w-0 w-full">
                   <div className={`truncate text-xs sm:text-sm font-black ${isSel ? 'text-white' : 'text-[var(--color-text)]'}`}>
                     {subj.name}
                   </div>
                   <div className={`mt-0.5 flex items-center justify-between text-[10px] font-bold ${isSel ? 'text-white/90' : 'text-[var(--color-text-muted)]'}`}>
-                    <span>{st.studiedCount}/{st.totalTopics} Konu</span>
+                    <span>{st.studiedCount}/{st.totalTopics} Adım</span>
                     <span>%{subjPct}</span>
                   </div>
                   <div className={`mt-1.5 h-1.5 w-full rounded-full overflow-hidden ${isSel ? 'bg-white/25' : 'bg-[var(--color-surface-hover)]'}`}>
@@ -1747,88 +1885,6 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
             );
           })}
         </div>
-
-        {/* Quick Continue Recommended Subtopic Spotlight */}
-        {nextRecommendedTopic && (
-          <div className="rounded-2xl border border-indigo-500/25 bg-gradient-to-r from-indigo-600/12 via-violet-600/10 to-cyan-600/10 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3.5 shadow-sm">
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-                <Target size={20} />
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-600 text-white">
-                    Sıradaki Alt Başlık
-                  </span>
-                  <span className="text-[11px] font-bold text-[var(--color-text-muted)] truncate">
-                    {nextRecommendedTopic.theme.name} › {nextRecommendedTopic.unit.name}
-                  </span>
-                </div>
-                <h3 className="m-0 mt-1 text-sm sm:text-base font-black text-[var(--color-text)] truncate">
-                  {nextRecommendedTopic.topic}
-                </h3>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() =>
-                  handleOpenStudyModal(
-                    nextRecommendedTopic.subject,
-                    nextRecommendedTopic.theme,
-                    nextRecommendedTopic.unit,
-                    nextRecommendedTopic.topic,
-                    nextRecommendedTopic.topicKey
-                  )
-                }
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:brightness-110"
-              >
-                <BookOpen size={13} /> 1. Konu Çalış (Kaynaklar)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  updateTopicStatus(nextRecommendedTopic.topicKey, 'studied');
-                  showToast(`"${nextRecommendedTopic.topic}" çalışıldı olarak işaretlendi!`, 'success');
-                }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3 py-2 text-xs font-extrabold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/20"
-              >
-                <Check size={13} /> Çalıştım
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  handleOpenPracticeModal(
-                    nextRecommendedTopic.subject,
-                    nextRecommendedTopic.theme,
-                    nextRecommendedTopic.unit,
-                    nextRecommendedTopic.topic,
-                    nextRecommendedTopic.topicKey
-                  )
-                }
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:brightness-110"
-              >
-                <PlayCircle size={14} /> 2. Soru Bankasından Çöz
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  handleOpenAddToPlanModal(
-                    nextRecommendedTopic.subject,
-                    nextRecommendedTopic.theme,
-                    nextRecommendedTopic.unit,
-                    nextRecommendedTopic.topic,
-                    nextRecommendedTopic.topicKey
-                  )
-                }
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-violet-500/35 bg-violet-500/12 px-3 py-2 text-xs font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
-              >
-                <CalendarPlus size={14} /> Plana Ekle
-              </button>
-            </div>
-          </div>
-        )}
 
         {/* Horizontal Bookshelf Showcase for Soru Bankaları / Kitaplar */}
         <BookshelfCarousel
@@ -1866,7 +1922,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                     viewMode === 'cards' ? 'bg-indigo-600 text-white shadow-xs' : 'text-[var(--color-text-muted)]'
                   }`}
                 >
-                  <LayoutGrid size={13} /> Kartlar
+                  <LayoutGrid size={13} /> Aşamalı Harita
                 </button>
                 <button
                   type="button"
@@ -2629,385 +2685,30 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
             }}
           />
         ) : (
-          <div className="flex flex-col gap-5">
-            {visibleThemes.map((theme) => (
-              <section key={theme.id} className="flex flex-col gap-3">
-                <div className="flex items-center gap-2 px-1">
-                  <Layers size={16} className="text-indigo-500 shrink-0" />
-                  <h2 className="m-0 text-sm sm:text-base font-black text-[var(--color-text)]">
-                    {theme.name}
-                  </h2>
-                </div>
-
-                {theme.units.map((unit) => {
-                  const isOpen = Boolean(searchNorm) || expandedUnits[unit.id] === true;
-                  const unitMatches = resolveTestsForNode(currentSubject.id, unit.name, '');
-                  const unitTestCount = unitMatches.unitTests.length + unitMatches.exactTests.length;
-                  const unitTopicsSolvedCount = unit.enrichedTopics.filter(
-                    (t) => (t.topicMetrics?.solvedCount || 0) > 0
-                  ).length;
-                  const unitStudiedPct =
-                    unit.topics.length > 0 ? Math.round((unit.unitStudiedCount / unit.topics.length) * 100) : 0;
-                  const unitSummary = unit.unitSummary || { totalQuestions: 0, correct: 0, wrong: 0, successPct: null };
-                  const unitComp = unit.unitCompletion || { total: 0, solved: 0, remaining: 0 };
-
-                  return (
-                    <div
-                      key={unit.id}
-                      id={`derslig-unit-${unit.id}`}
-                      className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden shadow-xs scroll-mt-4"
-                    >
-                      {/* Bölüm Header */}
-                      <div className="flex flex-wrap items-center justify-between gap-3 bg-[var(--color-surface-hover)]/75 px-4 sm:px-5 py-3.5 border-b border-[var(--color-border)]">
-                        <button
-                          type="button"
-                          onClick={() => toggleUnit(unit.id)}
-                          className="flex flex-1 cursor-pointer items-center gap-2.5 text-left min-w-0"
-                        >
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-500/12 text-indigo-500">
-                            {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="m-0 truncate text-sm sm:text-base font-black text-[var(--color-text)]">
-                                {unit.name}
-                              </h3>
-                              <span className="rounded-md bg-[var(--color-bg)] border border-[var(--color-border)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--color-text-muted)]">
-                                {isOpen ? 'Gizle' : 'Alt Konuları Aç'}
-                              </span>
-                            </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-bold text-[var(--color-text-muted)]">
-                              <span>⏱️ {unit.hours} Saat</span>
-                              <span>· {unit.topics.length} Alt Başlık</span>
-                              <span className={unit.unitStudiedCount > 0 ? 'text-emerald-600 dark:text-emerald-300' : ''}>
-                                · ✓ {unit.unitStudiedCount}/{unit.topics.length} Çalışıldı (%{unitStudiedPct})
-                              </span>
-                              {unitTopicsSolvedCount > 0 && (
-                                <span className="text-indigo-600 dark:text-indigo-300">
-                                  · 🎯 {unitTopicsSolvedCount}/{unit.topics.length} Konuda Test
-                                </span>
-                              )}
-                              {unitSummary.totalQuestions > 0 && (
-                                <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${getSuccessMeta(unitSummary.successPct).badgeClass}`}>
-                                  📝 {unitComp.solved}/{unitComp.total || unitSummary.solvedCount} Test · {unitSummary.totalQuestions}S · {unitSummary.correct}D/{unitSummary.wrong}Y · %{unitSummary.successPct ?? 0}
-                                </span>
-                              )}
-                            </div>
-                            <div className="mt-1.5 h-1.5 w-full max-w-md rounded-full bg-[var(--color-border)] overflow-hidden">
-                              <div
-                                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all"
-                                style={{ width: `${unitStudiedPct}%` }}
-                              />
-                            </div>
-                          </div>
-                        </button>
-
-                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenAddToPlanModal(currentSubject, theme, unit, '', null)}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-violet-500/35 bg-violet-500/12 px-3 py-1.5 text-xs font-extrabold text-violet-700 dark:text-violet-300 hover:bg-violet-500/20"
-                            title="Bu bölümü başlangıç ve bitiş tarihleriyle Çalışma Planına ekle"
-                          >
-                            <CalendarPlus size={13} /> Plana Ekle
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenStudyModal(currentSubject, theme, unit, '', null, 'pending')}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-500/35 bg-sky-500/12 px-3 py-1.5 text-xs font-extrabold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20"
-                            title="Bu bölüm için YouTube / EBA / Konu Kitabı kaynaklarını görüntüle veya ekle"
-                          >
-                            <BookOpen size={13} /> Konu Kaynakları
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenPracticeModal(currentSubject, theme, unit, '', null)}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3 py-1.5 text-xs font-extrabold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/20"
-                          >
-                            <PlayCircle size={13} />
-                            Bölüm Testleri {unitTestCount > 0 ? `(${unitTestCount})` : ''}
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Alt Konular Durum Şeridi (Bölüm kapalıyken de tek bakışta görünür) */}
-                      <div
-                        className={`px-4 sm:px-5 py-2.5 bg-[var(--color-bg)]/40 flex flex-wrap items-center gap-1.5 ${
-                          isOpen ? 'border-b border-[var(--color-border)]' : ''
-                        }`}
-                      >
-                        {unit.enrichedTopics.map((item, idx) => {
-                          const isStudied = item.status === 'studied';
-                          const isStudying = item.status === 'studying';
-                          const tm = item.topicMetrics || { solvedCount: 0, successPct: null };
-                          const hasSolved = tm.solvedCount > 0;
-                          const hasPool = (item.matches?.exactTests?.length || 0) > 0;
-                          const comp = item.completionInfo;
-
-                          let chipClass =
-                            'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-indigo-400';
-                          if (hasSolved && isStudied) {
-                            chipClass =
-                              'border-emerald-500/45 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300';
-                          } else if (hasSolved) {
-                            chipClass =
-                              tm.successPct !== null && tm.successPct < 50
-                                ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                                : 'border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-200';
-                          } else if (isStudied) {
-                            chipClass =
-                              'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
-                          } else if (isStudying) {
-                            chipClass =
-                              'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300';
-                          } else if (hasPool) {
-                            chipClass =
-                              'border-indigo-500/25 bg-indigo-500/[0.04] text-[var(--color-text)] hover:border-indigo-400';
-                          }
-
-                          const statusIcon = isStudied
-                            ? '✓'
-                            : isStudying
-                            ? '⏳'
-                            : hasSolved
-                            ? '📝'
-                            : hasPool
-                            ? '🎯'
-                            : '○';
-
-                          return (
-                            <button
-                              key={item.topicKey}
-                              type="button"
-                              onClick={() => {
-                                setExpandedUnits((prev) => ({ ...prev, [unit.id]: true }));
-                                setTimeout(() => {
-                                  const el = document.getElementById(`topic-row-${item.topicKey}`);
-                                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                                }, 60);
-                              }}
-                              title={`${item.topicName} — ${isStudied ? 'Çalışıldı' : isStudying ? 'Çalışılıyor' : 'Çalışılmadı'}${
-                                hasSolved
-                                  ? ` · ${tm.solvedCount} Test (%${tm.successPct ?? 0})`
-                                  : comp?.totalPoolTests > 0
-                                  ? ` · 0/${comp.totalPoolTests} Test`
-                                  : ''
-                              }`}
-                              className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold transition ${chipClass}`}
-                            >
-                              <span>{statusIcon}</span>
-                              <span className="max-w-[205px] truncate">
-                                {idx + 1}. {item.topicName}
-                              </span>
-                              {hasSolved && tm.successPct !== null ? (
-                                <span className="rounded bg-white/70 dark:bg-black/25 px-1 text-[10px] font-black">
-                                  %{tm.successPct}
-                                </span>
-                              ) : hasPool && comp?.totalPoolTests > 0 ? (
-                                <span className="text-[10px] opacity-75">
-                                  ({comp.solvedPoolTests}/{comp.totalPoolTests})
-                                </span>
-                              ) : null}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {/* Alt Başlıklar List */}
-                      {isOpen && (
-                        <div className="p-3.5 sm:p-4 flex flex-col gap-2">
-                          {unit.enrichedTopics.map((item, idx) => {
-                            const isStudied = item.status === 'studied';
-                            const isStudying = item.status === 'studying';
-
-                            return (
-                              <div
-                                key={item.topicKey}
-                                id={`topic-row-${item.topicKey}`}
-                                className={`flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 rounded-2xl border p-3 transition ${
-                                  isStudied
-                                    ? 'border-emerald-500/35 bg-emerald-500/5'
-                                    : isStudying
-                                    ? 'border-amber-500/35 bg-amber-500/5'
-                                    : 'border-[var(--color-border)] bg-[var(--color-bg)]/50 hover:border-indigo-400/50'
-                                }`}
-                              >
-                                <div className="flex items-start sm:items-center gap-3 min-w-0">
-                                  <button
-                                    type="button"
-                                    onClick={() => updateTopicStatus(item.topicKey, isStudied ? null : 'studied')}
-                                    title={isStudied ? 'Çalışıldı işaretini kaldır' : 'Çalışıldı olarak işaretle'}
-                                    className={`flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-xs font-black transition ${
-                                      isStudied
-                                        ? 'bg-emerald-500 text-white'
-                                        : isStudying
-                                        ? 'bg-amber-500 text-white'
-                                        : 'border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-emerald-500'
-                                    }`}
-                                  >
-                                    {isStudied ? <Check size={14} /> : isStudying ? <Clock size={13} /> : idx + 1}
-                                  </button>
-
-                                  <div className="min-w-0">
-                                    <div className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
-                                      {item.topicName}
-                                    </div>
-                                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
-                                      {isStudied ? (
-                                        <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-emerald-600 dark:text-emerald-300">
-                                          ✓ Konu Çalışıldı
-                                          {topicStudyMetaMap[item.topicKey]?.sourceType
-                                            ? ` (${getStudySourceTypeMeta(topicStudyMetaMap[item.topicKey].sourceType).emoji} ${
-                                                topicStudyMetaMap[item.topicKey].sourceLabel ||
-                                                getStudySourceTypeMeta(topicStudyMetaMap[item.topicKey].sourceType).label
-                                              })`
-                                            : ''}
-                                        </span>
-                                      ) : isStudying ? (
-                                        <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-amber-600 dark:text-amber-300">
-                                          ⏳ Çalışılıyor
-                                          {topicStudyMetaMap[item.topicKey]?.sourceLabel
-                                            ? ` (${topicStudyMetaMap[item.topicKey].sourceLabel})`
-                                            : ''}
-                                        </span>
-                                      ) : (
-                                        <span className="text-[var(--color-text-muted)]">Henüz çalışılmadı</span>
-                                      )}
-
-                                      {item.matches.exactTests.length > 0 ? (
-                                        <>
-                                          <span className="rounded-md bg-indigo-500/12 px-2 py-0.5 text-indigo-600 dark:text-indigo-300">
-                                            🎯 {item.matches.exactTests.length} Doğrudan Test
-                                          </span>
-                                          {item.completionInfo?.totalPoolTests > 0 && (
-                                            <span
-                                              className={`rounded-md px-2 py-0.5 font-extrabold ${
-                                                item.completionInfo.isAllSolved
-                                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
-                                                  : item.completionInfo.isPartialSolved
-                                                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
-                                                  : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
-                                              }`}
-                                            >
-                                              {item.completionInfo.shortLabel}
-                                            </span>
-                                          )}
-                                        </>
-                                      ) : item.matches.unitTests.length > 0 ? (
-                                        <span className="rounded-md bg-sky-500/12 px-2 py-0.5 text-sky-600 dark:text-sky-300">
-                                          📚 {item.matches.unitTests.length} Bölüm Testi
-                                        </span>
-                                      ) : null}
-
-                                      {item.topicMetrics.solvedCount > 0 && (
-                                        <span className={`rounded-md px-2 py-0.5 font-black ${getSuccessMeta(item.topicMetrics.successPct).badgeClass}`}>
-                                          📝 {item.topicMetrics.totalQuestions} Soru · {item.topicMetrics.correct}D {item.topicMetrics.wrong}Y · %{item.topicMetrics.successPct ?? 0}
-                                        </span>
-                                      )}
-                                      {item.topicMetrics.bySource?.map((src) => (
-                                        <span
-                                          key={src.sourceId}
-                                          className="rounded-md border border-indigo-500/25 bg-indigo-500/10 px-2 py-0.5 text-indigo-700 dark:text-indigo-200"
-                                        >
-                                          📘 {src.sourceName} ({src.correct}D/{src.wrong}Y)
-                                        </span>
-                                      ))}
-                                      {item.topicMetrics.solvedCount === 0 && item.availableSourceNames?.length > 0 && (
-                                        <span className="rounded-md bg-[var(--color-surface-hover)] px-2 py-0.5 text-[var(--color-text-muted)]">
-                                          📚 {item.availableSourceNames.join(', ')}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-1.5 justify-end shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleOpenStudyModal(
-                                        currentSubject,
-                                        theme,
-                                        unit,
-                                        item.topicName,
-                                        item.topicKey,
-                                        item.status
-                                      )
-                                    }
-                                    className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 text-xs font-extrabold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20"
-                                  >
-                                    <BookOpen size={12} /> 1. Konu Çalış
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      updateTopicStatus(item.topicKey, isStudied ? null : 'studied');
-                                      if (!isStudied) {
-                                        showToast(`"${item.topicName}" tamamlandı! Şimdi soru bankasından çözebilirsiniz.`, 'success');
-                                      }
-                                    }}
-                                    className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-extrabold transition ${
-                                      isStudied
-                                        ? 'border-emerald-500 bg-emerald-500 text-white'
-                                        : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:border-emerald-500 hover:text-emerald-500'
-                                    }`}
-                                  >
-                                    <Check size={12} /> {isStudied ? 'Çalışıldı' : 'Çalıştım'}
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleOpenPracticeModal(
-                                        currentSubject,
-                                        theme,
-                                        unit,
-                                        item.topicName,
-                                        item.topicKey
-                                      )
-                                    }
-                                    className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3 py-1.5 text-xs font-extrabold text-white shadow-xs hover:brightness-110"
-                                  >
-                                    <PlayCircle size={13} /> 2. Soru Çöz
-                                    {item.readyCount > 0 ? ` (${item.readyCount})` : ''}
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleOpenAddToPlanModal(
-                                        currentSubject,
-                                        theme,
-                                        unit,
-                                        item.topicName,
-                                        item.topicKey,
-                                        item.topicMetrics.solvedCount > 0 && (item.topicMetrics.successPct ?? 100) < 70
-                                      )
-                                    }
-                                    className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-extrabold ${
-                                      item.topicMetrics.solvedCount > 0 && (item.topicMetrics.successPct ?? 100) < 70
-                                        ? 'border-rose-500/40 bg-rose-500/12 text-rose-600 dark:text-rose-300 hover:bg-rose-500/20'
-                                        : 'border-violet-500/35 bg-violet-500/10 text-violet-600 dark:text-violet-300 hover:bg-violet-500/20'
-                                    }`}
-                                  >
-                                    <CalendarPlus size={13} />{' '}
-                                    {item.topicMetrics.solvedCount > 0 && (item.topicMetrics.successPct ?? 100) < 70
-                                      ? 'Telafi Planı'
-                                      : 'Plana Ekle'}
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </section>
-            ))}
-          </div>
+          <QuestSubjectStageMap
+            visibleThemes={visibleThemes}
+            currentSubject={currentSubject}
+            expandedUnits={expandedUnits}
+            searchNorm={searchNorm}
+            topicStudyMetaMap={topicStudyMetaMap}
+            onToggleUnit={toggleUnit}
+            onOpenUnitTopic={(unitId, topicKey) => {
+              setExpandedUnits((prev) => ({ ...prev, [unitId]: true }));
+              setTimeout(() => {
+                const el = document.getElementById(`topic-row-${topicKey}`);
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }, 60);
+            }}
+            onToggleTopicStudied={(tk, nextStatus, topicTitle) => {
+              updateTopicStatus(tk, nextStatus);
+              if (nextStatus === 'studied') {
+                showToast(`"${topicTitle}" tamamlandı! +20 XP kazandın.`, 'success');
+              }
+            }}
+            onOpenStudyModal={handleOpenStudyModal}
+            onOpenPracticeModal={handleOpenPracticeModal}
+            onOpenAddToPlanModal={handleOpenAddToPlanModal}
+          />
         )}
           </>
         )}
