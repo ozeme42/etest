@@ -20,7 +20,8 @@ import {
   Compass,
   Table2,
   LayoutGrid,
-  Library
+  Library,
+  CalendarPlus
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useUser } from '../context/UserContext';
@@ -28,6 +29,8 @@ import { useCurriculum } from '../context/CurriculumContext';
 import { useQuestionBank } from '../context/QuestionBankContext';
 import { useTrackedBooks, getDeletedBookIds } from '../context/TrackedBookContext';
 import { useEvaluation } from '../context/EvaluationContext';
+import { useCoaching } from '../context/CoachingContext';
+import { normalizeWeeklyProgram } from '../utils/programHelpers';
 import { toUUID } from '../services/supabaseService';
 import { isExamBook } from '../utils/testResolver';
 import { PageShell, PageHeader, StatCard, EmptyState } from '../components/v2';
@@ -35,6 +38,7 @@ import Modal from '../components/ui/Modal';
 import { showToast } from '../components/ui/Toast';
 import { DERSLIG_5_OVERVIEW_URL, DERSLIG_5_SUBJECTS } from '../data/derslig5Curriculum';
 import BookshelfCarousel from '../components/derslig/BookshelfCarousel';
+import AddToStudyPlanModal from '../components/derslig/AddToStudyPlanModal';
 
 const STOPWORDS = new Set([
   've', 'ile', 'veya', 'icin', 'için', 'olan', 'bolum', 'bölüm', 'tema', 'temasi', 'teması',
@@ -299,6 +303,13 @@ export default function StudentDersligPage() {
   const { questions: allQuestions = [] } = useQuestionBank();
   const { books = [], bookTests = [] } = useTrackedBooks() || {};
   const { submissions = [] } = useEvaluation();
+  const {
+    coachingProfile,
+    coachingProfiles = [],
+    getCoachingProfileForStudent,
+    saveCoachingProfile,
+    refreshCoaching
+  } = useCoaching();
 
   const isTeacherPreview = currentUser?.role === 'teacher' || currentUser?.role === 'admin';
   const studentMembers = useMemo(() => (users || []).filter((u) => u.role === 'student'), [users]);
@@ -367,6 +378,7 @@ export default function StudentDersligPage() {
   const [collapsedUnits, setCollapsedUnits] = useState({});
   const [collapsedTables, setCollapsedTables] = useState({});
   const [practiceModalTarget, setPracticeModalTarget] = useState(null);
+  const [planModalTarget, setPlanModalTarget] = useState(null);
 
   // Build curriculum lookup maps once
   const curMaps = useMemo(() => {
@@ -813,44 +825,47 @@ export default function StudentDersligPage() {
     return allPracticePool.filter((it) => it.sourceId === selectedSourceId);
   }, [allPracticePool, selectedSourceId]);
 
-  const resolveTestsForNode = useCallback(
-    (subjectId, unitName, topicName = '') => {
-      const sameSubject = practicePool.filter((item) => item.subjectKey === subjectId);
-      if (sameSubject.length === 0) {
-        return { exactTests: [], unitTests: [], subjectTests: [] };
+  const resolveTestsInPool = useCallback((pool, subjectId, unitName, topicName = '') => {
+    const sameSubject = pool.filter((item) => item.subjectKey === subjectId);
+    if (sameSubject.length === 0) {
+      return { exactTests: [], unitTests: [], subjectTests: [] };
+    }
+
+    const topicKw = extractKeywords(topicName);
+    const unitKw = extractKeywords(unitName.replace(/^bölüm\s*\d+\s*:\s*/i, ''));
+    const topicNorm = normalizeTr(topicName);
+
+    const exactTests = [];
+    const unitTests = [];
+    const seen = new Set();
+
+    sameSubject.forEach((item) => {
+      const itemTopicNorm = normalizeTr(item.topicName || item.title);
+      const isExactTopic =
+        topicName &&
+        ((topicNorm && itemTopicNorm && (itemTopicNorm.includes(topicNorm) || topicNorm.includes(itemTopicNorm))) ||
+          (topicKw.length > 0 && scoreMatch(topicKw, item.topicName || item.title) >= Math.min(2, topicKw.length)));
+
+      if (isExactTopic) {
+        seen.add(String(item.id));
+        exactTests.push(item);
+        return;
       }
 
-      const topicKw = extractKeywords(topicName);
-      const unitKw = extractKeywords(unitName.replace(/^bölüm\s*\d+\s*:\s*/i, ''));
-      const topicNorm = normalizeTr(topicName);
+      if (unitKw.length > 0 && scoreMatch(unitKw, item.searchBlob) >= 1) {
+        seen.add(String(item.id));
+        unitTests.push(item);
+      }
+    });
 
-      const exactTests = [];
-      const unitTests = [];
-      const seen = new Set();
+    const subjectTests = sameSubject.filter((it) => !seen.has(String(it.id))).slice(0, 12);
+    return { exactTests, unitTests, subjectTests };
+  }, []);
 
-      sameSubject.forEach((item) => {
-        const itemTopicNorm = normalizeTr(item.topicName || item.title);
-        const isExactTopic =
-          topicName &&
-          ((topicNorm && itemTopicNorm && (itemTopicNorm.includes(topicNorm) || topicNorm.includes(itemTopicNorm))) ||
-            (topicKw.length > 0 && scoreMatch(topicKw, item.topicName || item.title) >= Math.min(2, topicKw.length)));
-
-        if (isExactTopic) {
-          seen.add(String(item.id));
-          exactTests.push(item);
-          return;
-        }
-
-        if (unitKw.length > 0 && scoreMatch(unitKw, item.searchBlob) >= 1) {
-          seen.add(String(item.id));
-          unitTests.push(item);
-        }
-      });
-
-      const subjectTests = sameSubject.filter((it) => !seen.has(String(it.id))).slice(0, 12);
-      return { exactTests, unitTests, subjectTests };
-    },
-    [practicePool]
+  const resolveTestsForNode = useCallback(
+    (subjectId, unitName, topicName = '') =>
+      resolveTestsInPool(practicePool, subjectId, unitName, topicName),
+    [resolveTestsInPool, practicePool]
   );
 
   // Resolve solved question metrics (toplam soru, doğru, yanlış, boş, başarı %, kaynak dağılımı) for an alt başlık & bölüm
@@ -1095,6 +1110,129 @@ export default function StudentDersligPage() {
     });
   };
 
+  const handleOpenAddToPlanModal = (subject, theme, unit, topicName = '', topicKey = null) => {
+    const allMatches = resolveTestsInPool(allPracticePool, subject.id, unit.name, topicName);
+    setPlanModalTarget({
+      subject,
+      theme,
+      unit,
+      topicName,
+      topicKey,
+      allMatches
+    });
+  };
+
+  const handleConfirmAddToStudyPlan = async ({
+    target,
+    selectedYMD,
+    targetDayKey,
+    includeStudyTask,
+    selectedTests = [],
+    manualSources = [],
+    manualGoalQuestions = 20
+  }) => {
+    if (!saveCoachingProfile || !studentId) {
+      showToast('Öğrenci çalışma profili bulunamadı.', 'error');
+      return;
+    }
+
+    const sidStr = String(studentId);
+    const sidUuid = String(toUUID(sidStr) || '');
+    const existingProfile =
+      (coachingProfile &&
+        (String(coachingProfile.studentId || coachingProfile.userId || '') === sidStr ||
+          (sidUuid && toUUID(coachingProfile.studentId || coachingProfile.userId) === sidUuid))
+        ? coachingProfile
+        : null) ||
+      (coachingProfiles || []).find((p) => {
+        if (!p) return false;
+        const pSid = String(p.studentId || p.userId || p.id || '');
+        return pSid === sidStr || (sidUuid && (pSid === sidUuid || toUUID(pSid) === sidUuid));
+      }) ||
+      getCoachingProfileForStudent?.(studentId) || { studentId, weeklyProgram: [], topicPool: [] };
+
+    const stamp = Date.now();
+    const newTasks = [];
+
+    if (includeStudyTask) {
+      newTasks.push({
+        id: `dl_konu_${stamp}_${Math.random().toString(36).slice(2, 6)}`,
+        taskType: 'konu',
+        subject: target.subject.name,
+        topic: target.topicName || target.unit.name,
+        title: `Derslig Konu: ${target.topicName || target.unit.name}`,
+        unitTopic: target.unit.name,
+        note: `Derslig 5. Sınıf (${target.unit.name})`,
+        externalUrl: target.unit.url,
+        dersligUrl: target.unit.url,
+        repeatType: 'none',
+        singleDate: selectedYMD,
+        scheduledDate: selectedYMD,
+        done: false
+      });
+    }
+
+    selectedTests.forEach((t, idx) => {
+      const isBook = t.kind === 'book_test';
+      newTasks.push({
+        id: `dl_test_${stamp}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+        taskType: isBook ? 'kitap' : 'soru',
+        isBookTask: isBook,
+        testId: t.id,
+        realTestId: t.id,
+        ...(isBook ? { bookTestId: t.id } : {}),
+        bookTitle: t.sourceName,
+        subject: target.subject.name,
+        topic: target.topicName || target.unit.name,
+        title: t.title,
+        unitTopic: target.unit.name,
+        questionCount: t.questionCount || 15,
+        note: `${t.sourceName} üzerinden çöz`,
+        repeatType: 'none',
+        singleDate: selectedYMD,
+        scheduledDate: selectedYMD,
+        done: false
+      });
+    });
+
+    manualSources.forEach((src, idx) => {
+      newTasks.push({
+        id: `dl_src_${stamp}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+        taskType: 'soru',
+        bookTitle: src.sourceName,
+        subject: target.subject.name,
+        topic: target.topicName || target.unit.name,
+        title: `${src.sourceName} — ${target.topicName || target.unit.name}`,
+        unitTopic: target.unit.name,
+        questionCount: Number(manualGoalQuestions) || 20,
+        note: `${src.sourceName} kaynağından ${Number(manualGoalQuestions) || 20} soru çöz`,
+        repeatType: 'none',
+        singleDate: selectedYMD,
+        scheduledDate: selectedYMD,
+        done: false
+      });
+    });
+
+    const rawWeekly = normalizeWeeklyProgram(existingProfile?.weeklyProgram);
+    const updatedWeekly = rawWeekly.map((dayRow) =>
+      dayRow.day === targetDayKey
+        ? { ...dayRow, items: [...(dayRow.items || []), ...newTasks] }
+        : dayRow
+    );
+
+    await saveCoachingProfile({
+      ...existingProfile,
+      studentId,
+      weeklyProgram: updatedWeekly
+    });
+    refreshCoaching?.(true);
+
+    showToast(
+      `${activeStudent?.name ? `${activeStudent.name} için ` : ''}${newTasks.length} görev (${selectedYMD}) Çalışma Planına eklendi!`,
+      'success'
+    );
+  };
+
   const filterSubjectThemes = useCallback(
     (subj) => {
       if (!subj) return [];
@@ -1231,6 +1369,15 @@ export default function StudentDersligPage() {
               >
                 <ExternalLink size={14} /> Derslig 5. Sınıf ↗
               </a>
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(isTeacherPreview && studentId ? `/my-program?studentId=${studentId}` : '/my-program')
+                }
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3.5 py-2 text-xs font-extrabold text-emerald-600 dark:text-emerald-300 transition hover:bg-emerald-500/20"
+              >
+                <CalendarPlus size={14} /> Çalışma Planım
+              </button>
               <button
                 type="button"
                 onClick={() => navigate('/study-room')}
@@ -1380,6 +1527,21 @@ export default function StudentDersligPage() {
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:brightness-110"
               >
                 <PlayCircle size={14} /> 2. Soru Bankasından Çöz
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleOpenAddToPlanModal(
+                    nextRecommendedTopic.subject,
+                    nextRecommendedTopic.theme,
+                    nextRecommendedTopic.unit,
+                    nextRecommendedTopic.topic,
+                    nextRecommendedTopic.topicKey
+                  )
+                }
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-violet-500/35 bg-violet-500/12 px-3 py-2 text-xs font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
+              >
+                <CalendarPlus size={14} /> Plana Ekle
               </button>
             </div>
           </div>
@@ -1831,6 +1993,16 @@ export default function StudentDersligPage() {
                                         <button
                                           type="button"
                                           onClick={() =>
+                                            handleOpenAddToPlanModal(tblSubj, theme, unit, item.topicName, item.topicKey)
+                                          }
+                                          title="Konuyu ve seçilen soru bankalarını Çalışma Planına ekle"
+                                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-violet-500/35 bg-violet-500/10 px-2 py-1 text-[11px] font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
+                                        >
+                                          <CalendarPlus size={11} /> Plan
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
                                             handleOpenPracticeModal(tblSubj, theme, unit, item.topicName, item.topicKey)
                                           }
                                           className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-2 py-1 text-[11px] font-extrabold text-white hover:brightness-110"
@@ -2086,6 +2258,22 @@ export default function StudentDersligPage() {
                                     <PlayCircle size={13} /> 2. Soru Çöz
                                     {item.readyCount > 0 ? ` (${item.readyCount})` : ''}
                                   </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleOpenAddToPlanModal(
+                                        currentSubject,
+                                        theme,
+                                        unit,
+                                        item.topicName,
+                                        item.topicKey
+                                      )
+                                    }
+                                    className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-violet-500/35 bg-violet-500/10 px-2.5 py-1.5 text-xs font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
+                                  >
+                                    <CalendarPlus size={13} /> Plana Ekle
+                                  </button>
                                 </div>
                               </div>
                             );
@@ -2331,6 +2519,25 @@ export default function StudentDersligPage() {
           );
         })()}
       </Modal>
+
+      {/* Add Both Derslig Study + Multi-Book Practice to Student Study Plan */}
+      <AddToStudyPlanModal
+        isOpen={Boolean(planModalTarget)}
+        onClose={() => setPlanModalTarget(null)}
+        target={planModalTarget}
+        subjectSources={
+          planModalTarget
+            ? availableSources.filter((s) => s.subjectKeys.has(planModalTarget.subject.id))
+            : []
+        }
+        initialSelectedSourceId={selectedSourceId}
+        studentName={activeStudent?.name || ''}
+        getSolvedForTest={getSolvedForTest}
+        onConfirmAdd={handleConfirmAddToStudyPlan}
+        onGoToProgram={() =>
+          navigate(isTeacherPreview && studentId ? `/my-program?studentId=${studentId}` : '/my-program')
+        }
+      />
     </PageShell>
   );
 }

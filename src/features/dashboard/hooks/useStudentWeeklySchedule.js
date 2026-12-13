@@ -929,6 +929,12 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
       return;
     }
 
+    const extUrl = task.externalUrl || task.dersligUrl;
+    if (extUrl && /^https?:\/\//i.test(String(extUrl))) {
+      window.open(extUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
     handleToggleTask(task);
   }, [studentId, submissions, handleToggleTask, navigate]);
 
