@@ -19,7 +19,8 @@ import {
   Eye,
   Compass,
   Table2,
-  LayoutGrid
+  LayoutGrid,
+  Library
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useUser } from '../context/UserContext';
@@ -141,9 +142,13 @@ function extractSubStats(sub) {
   };
 }
 
-function summarizeSubmissionsList(subs = []) {
+function cleanTestId(id) {
+  return String(id || '').replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
+}
+
+function summarizeSubmissionsList(subs = [], resolveSource = null) {
   if (!subs.length) {
-    return { solvedCount: 0, totalQuestions: 0, correct: 0, wrong: 0, blank: 0, successPct: null, submissions: [] };
+    return { solvedCount: 0, totalQuestions: 0, correct: 0, wrong: 0, blank: 0, successPct: null, submissions: [], bySource: [] };
   }
   const uniqueSubs = [];
   const seenSubIds = new Set();
@@ -160,6 +165,7 @@ function summarizeSubmissionsList(subs = []) {
   let blank = 0;
   let pctSum = 0;
   let pctCount = 0;
+  const sourceMap = new Map();
 
   uniqueSubs.forEach((sub) => {
     const st = extractSubStats(sub);
@@ -172,6 +178,28 @@ function summarizeSubmissionsList(subs = []) {
       pctSum += st.pct;
       pctCount += 1;
     }
+
+    if (resolveSource) {
+      const src = resolveSource(sub);
+      if (src) {
+        const prev = sourceMap.get(src.sourceId) || {
+          sourceId: src.sourceId,
+          sourceName: src.sourceName,
+          publisher: src.publisher || '',
+          solvedCount: 0,
+          totalQuestions: 0,
+          correct: 0,
+          wrong: 0,
+          blank: 0
+        };
+        prev.solvedCount += 1;
+        prev.totalQuestions += st.totalQuestions;
+        prev.correct += st.correct;
+        prev.wrong += st.wrong;
+        prev.blank += st.blank;
+        sourceMap.set(src.sourceId, prev);
+      }
+    }
   });
 
   const successPct =
@@ -181,6 +209,13 @@ function summarizeSubmissionsList(subs = []) {
       ? Math.round(pctSum / pctCount)
       : null;
 
+  const bySource = Array.from(sourceMap.values())
+    .map((entry) => ({
+      ...entry,
+      successPct: entry.totalQuestions > 0 ? Math.round((entry.correct / entry.totalQuestions) * 100) : null
+    }))
+    .sort((a, b) => b.totalQuestions - a.totalQuestions || b.solvedCount - a.solvedCount);
+
   return {
     solvedCount: uniqueSubs.length,
     totalQuestions,
@@ -188,7 +223,8 @@ function summarizeSubmissionsList(subs = []) {
     wrong,
     blank,
     successPct,
-    submissions: uniqueSubs
+    submissions: uniqueSubs,
+    bySource
   };
 }
 
@@ -295,6 +331,8 @@ export default function StudentDersligPage() {
   );
 
   const [selectedSubjectId, setSelectedSubjectId] = useState(DERSLIG_5_SUBJECTS[0].id);
+  const [selectedSourceId, setSelectedSourceId] = useState('all'); // 'all' or specific Soru Bankası / Book sourceId
+  const [modalSourceId, setModalSourceId] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'studied' | 'with_tests' | 'solved'
   const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
@@ -380,8 +418,10 @@ export default function StudentDersligPage() {
   }, [studentSubmissions]);
 
   // Prepare searchable pool of QuestionBank tests (5. Sınıf or unspecified grade) + 5. Sınıf Tracked Book tests
-  const practicePool = useMemo(() => {
+  const { allPracticePool, practicePoolById, booksById } = useMemo(() => {
     const items = [];
+    const byId = new Map();
+    const bMap = new Map();
 
     // 1. Question Bank items (directly playable at /quiz/:id)
     (allQuestions || []).forEach((q) => {
@@ -409,37 +449,54 @@ export default function StudentDersligPage() {
       const topicName = tObj?.name || q.topic || '';
       const title = q.title || q.name || topicName || 'Soru Bankası Testi';
 
-      items.push({
+      const bookTitleRaw = String(q.bookTitle || q.bookName || q.sourceBook || q.sourceName || '').trim();
+      const pubRaw = String(q.publisher || '').trim();
+      const sourceName = bookTitleRaw || pubRaw || 'Dijital Soru Bankası';
+      const sourceId = q.bookId
+        ? `book_${q.bookId}`
+        : `src_${normalizeTr(sourceName) || 'digital'}`;
+
+      const item = {
         kind: 'question_bank',
         id: q.id,
         title,
+        bookTitle: bookTitleRaw || '',
+        publisher: pubRaw,
+        sourceId,
+        sourceName,
         subjectKey: canonicalSubjectKey(subjName || title),
         subjectName: subjName,
         unitName,
         topicName,
         questionCount: q.questionCount || q.questionsList?.length || q.totalQuestions || 10,
-        searchBlob: `${subjName} ${unitName} ${topicName} ${title}`,
+        searchBlob: `${sourceName} ${subjName} ${unitName} ${topicName} ${title}`,
         route: `/quiz/${q.id}?studentId=${studentId || ''}`
-      });
+      };
+      items.push(item);
+      const raw = String(q.id);
+      const clean = cleanTestId(raw);
+      byId.set(raw, item);
+      byId.set(clean, item);
+      const u = toUUID(clean || raw);
+      if (u) byId.set(u, item);
     });
 
     // 2. Tracked Book tests for 5. Sınıf books (directly playable at /book-quiz/:id)
-    const booksById = new Map();
     (books || []).forEach((b) => {
       if (!b || isExamBook(b)) return;
       const titleStr = String(b.title || '');
       const gradeMatch = titleStr.match(/\b([5-9]|1[0-2])\.\s*sınıf/i);
       const bGrade = b.grade ? String(b.grade) : gradeMatch?.[1] || '';
       if (bGrade && !bGrade.includes('5')) return;
-      booksById.set(String(b.id), b);
+      bMap.set(String(b.id), b);
       const bu = toUUID(b.id);
-      if (bu) booksById.set(bu, b);
+      if (bu) bMap.set(bu, b);
     });
 
     (bookTests || []).forEach((bt) => {
       if (!bt || !bt.id) return;
       const bId = String(bt.bookId || bt.book_id || '');
-      const book = booksById.get(bId) || booksById.get(toUUID(bId));
+      const book = bMap.get(bId) || bMap.get(toUUID(bId));
       if (!book) return;
 
       let subjName = bt.subject || bt.subjectName || '';
@@ -458,23 +515,137 @@ export default function StudentDersligPage() {
       }
 
       const testTitle = bt.name || bt.title || 'Kitap Testi';
-      items.push({
+      const sourceName = String(book.title || 'Soru Bankası Kitabı').trim();
+      const sourceId = `book_${book.id}`;
+
+      const item = {
         kind: 'book_test',
         id: bt.id,
         title: testTitle,
-        bookTitle: book.title,
+        bookTitle: sourceName,
+        publisher: String(book.publisher || '').trim(),
+        sourceId,
+        sourceName,
         subjectKey: canonicalSubjectKey(subjName || book.title),
         subjectName: subjName || book.subject || '',
         unitName: topicName,
         topicName,
         questionCount: bt.questionCount || 20,
-        searchBlob: `${book.title} ${subjName} ${topicName} ${testTitle}`,
+        searchBlob: `${sourceName} ${book.publisher || ''} ${subjName} ${topicName} ${testTitle}`,
         route: `/book-quiz/${bt.id}?studentId=${studentId || ''}`
-      });
+      };
+      items.push(item);
+      const raw = String(bt.id);
+      const clean = cleanTestId(raw);
+      byId.set(raw, item);
+      byId.set(clean, item);
+      const u = toUUID(clean || raw);
+      if (u) byId.set(u, item);
     });
 
-    return items;
+    return { allPracticePool: items, practicePoolById: byId, booksById: bMap };
   }, [allQuestions, curMaps, books, bookTests, studentId]);
+
+  const resolveSubmissionSource = useCallback(
+    (sub) => {
+      if (!sub) return null;
+      const candidateIds = [
+        sub.bookTestId,
+        sub.realTestId,
+        sub.testId,
+        ...(Array.isArray(sub.bookTestIds) ? sub.bookTestIds : [])
+      ];
+      for (const id of candidateIds) {
+        if (!id) continue;
+        const raw = String(id);
+        const clean = cleanTestId(raw);
+        const hit = practicePoolById.get(raw) || practicePoolById.get(clean) || practicePoolById.get(toUUID(clean || raw));
+        if (hit) {
+          return {
+            sourceId: hit.sourceId,
+            sourceName: hit.sourceName,
+            publisher: hit.publisher || ''
+          };
+        }
+      }
+
+      if (sub.bookId) {
+        const b = booksById.get(String(sub.bookId)) || booksById.get(toUUID(String(sub.bookId)));
+        if (b) {
+          return {
+            sourceId: `book_${b.id}`,
+            sourceName: b.title,
+            publisher: b.publisher || ''
+          };
+        }
+      }
+
+      const explicitTitle = String(sub.bookTitle || '').trim();
+      if (explicitTitle && explicitTitle !== 'Kitap') {
+        return {
+          sourceId: `src_${normalizeTr(explicitTitle)}`,
+          sourceName: explicitTitle,
+          publisher: sub.publisher || ''
+        };
+      }
+
+      const full = String(sub.fullTitle || sub.testTitle || '').trim();
+      if (full.includes(' — ')) {
+        const prefix = full.split(' — ')[0].trim();
+        if (prefix && prefix !== 'Kitap') {
+          return {
+            sourceId: `src_${normalizeTr(prefix)}`,
+            sourceName: prefix,
+            publisher: ''
+          };
+        }
+      }
+
+      return {
+        sourceId: 'src_digital',
+        sourceName: 'Dijital Soru Bankası',
+        publisher: ''
+      };
+    },
+    [practicePoolById, booksById]
+  );
+
+  const availableSources = useMemo(() => {
+    const map = new Map();
+    const upsert = (sourceId, sourceName, publisher, subjectKey, kind) => {
+      if (!sourceId || !sourceName) return;
+      const existing = map.get(sourceId) || {
+        sourceId,
+        sourceName,
+        publisher: publisher || '',
+        testCount: 0,
+        solvedCount: 0,
+        subjectKeys: new Set()
+      };
+      if (!existing.publisher && publisher) existing.publisher = publisher;
+      if (subjectKey) existing.subjectKeys.add(subjectKey);
+      if (kind === 'test') existing.testCount += 1;
+      if (kind === 'sub') existing.solvedCount += 1;
+      map.set(sourceId, existing);
+    };
+
+    allPracticePool.forEach((it) => upsert(it.sourceId, it.sourceName, it.publisher, it.subjectKey, 'test'));
+    studentSubmissions.forEach((sub) => {
+      if (sub.isExam || sub.isPhysicalExam) return;
+      const src = resolveSubmissionSource(sub);
+      const sk = canonicalSubjectKey(sub.subjectName || sub.subject || src?.sourceName || '');
+      if (src) upsert(src.sourceId, src.sourceName, src.publisher, sk, 'sub');
+    });
+
+    return Array.from(map.values()).sort(
+      (a, b) => b.solvedCount - a.solvedCount || b.testCount - a.testCount || a.sourceName.localeCompare(b.sourceName, 'tr')
+    );
+  }, [allPracticePool, studentSubmissions, resolveSubmissionSource]);
+
+  const practicePool = useMemo(() => {
+    if (selectedSourceId === 'all') return allPracticePool;
+    return allPracticePool.filter((it) => it.sourceId === selectedSourceId);
+  }, [allPracticePool, selectedSourceId]);
 
   const resolveTestsForNode = useCallback(
     (subjectId, unitName, topicName = '') => {
@@ -516,7 +687,7 @@ export default function StudentDersligPage() {
     [practicePool]
   );
 
-  // Resolve solved question metrics (toplam soru, doğru, yanlış, boş, başarı %) for an alt başlık & bölüm
+  // Resolve solved question metrics (toplam soru, doğru, yanlış, boş, başarı %, kaynak dağılımı) for an alt başlık & bölüm
   const resolveSolvedForTopic = useCallback(
     (subjectId, unitName, topicName, matches) => {
       const exactSubs = [];
@@ -530,6 +701,10 @@ export default function StudentDersligPage() {
         const topicNorm = normalizeTr(topicName);
         const topicKw = extractKeywords(topicName);
         subjSubs.forEach((sub) => {
+          if (selectedSourceId !== 'all') {
+            const src = resolveSubmissionSource(sub);
+            if (!src || src.sourceId !== selectedSourceId) return;
+          }
           const blob = `${sub.topicName || ''} ${sub.unitTopic || ''} ${sub.topic || ''} ${sub.testName || ''} ${sub.title || ''}`;
           const blobNorm = normalizeTr(blob);
           const isMatch =
@@ -545,12 +720,17 @@ export default function StudentDersligPage() {
         if (sub) unitSubs.push(sub);
       });
 
+      const availableSourceNames = Array.from(
+        new Set((matches?.exactTests || []).map((t) => t.sourceName).filter(Boolean))
+      );
+
       return {
-        topicMetrics: summarizeSubmissionsList(exactSubs),
-        unitMetrics: summarizeSubmissionsList(unitSubs)
+        topicMetrics: summarizeSubmissionsList(exactSubs, resolveSubmissionSource),
+        unitMetrics: summarizeSubmissionsList(unitSubs, resolveSubmissionSource),
+        availableSourceNames
       };
     },
-    [getSolvedForTest, directSubsBySubject]
+    [getSolvedForTest, directSubsBySubject, selectedSourceId, resolveSubmissionSource]
   );
 
   // Build rich subject dataset once (themes -> units -> enrichedTopics with solved stats + subject-level non-duplicated totals)
@@ -563,7 +743,11 @@ export default function StudentDersligPage() {
       let studiedCount = 0;
       let topicsWithSolvedCount = 0;
       const subjectLevelSubs = [];
-      const subjDirectSubs = directSubsBySubject.get(subj.id) || [];
+      const subjDirectSubs = (directSubsBySubject.get(subj.id) || []).filter((sub) => {
+        if (selectedSourceId === 'all') return true;
+        const src = resolveSubmissionSource(sub);
+        return src && src.sourceId === selectedSourceId;
+      });
 
       const themes = subj.themes.map((theme) => {
         const units = theme.units.map((unit) => {
@@ -587,7 +771,12 @@ export default function StudentDersligPage() {
 
             const matches = resolveTestsForNode(subj.id, unit.name, topicName);
             const readyCount = matches.exactTests.length + matches.unitTests.length;
-            const { topicMetrics, unitMetrics } = resolveSolvedForTopic(subj.id, unit.name, topicName, matches);
+            const { topicMetrics, unitMetrics, availableSourceNames } = resolveSolvedForTopic(
+              subj.id,
+              unit.name,
+              topicName,
+              matches
+            );
 
             if (topicMetrics.solvedCount > 0) {
               topicsWithSolvedCount += 1;
@@ -602,12 +791,13 @@ export default function StudentDersligPage() {
               matches,
               readyCount,
               topicMetrics,
-              unitMetrics
+              unitMetrics,
+              availableSourceNames
             };
           });
 
           const unitStudiedCount = enrichedTopics.filter((t) => t.status === 'studied').length;
-          const unitSummary = summarizeSubmissionsList(unitSolvedSubs);
+          const unitSummary = summarizeSubmissionsList(unitSolvedSubs, resolveSubmissionSource);
 
           return {
             ...unit,
@@ -623,7 +813,7 @@ export default function StudentDersligPage() {
 
       // Include any direct subject submissions so overall subject totals reflect all solved tests in that subject
       subjDirectSubs.forEach((s) => subjectLevelSubs.push(s));
-      const subjectQuizSummary = summarizeSubmissionsList(subjectLevelSubs);
+      const subjectQuizSummary = summarizeSubmissionsList(subjectLevelSubs, resolveSubmissionSource);
 
       return {
         ...subj,
@@ -635,7 +825,15 @@ export default function StudentDersligPage() {
         themes
       };
     });
-  }, [topicStatusMap, resolveTestsForNode, resolveSolvedForTopic, getSolvedForTest, directSubsBySubject]);
+  }, [
+    topicStatusMap,
+    resolveTestsForNode,
+    resolveSolvedForTopic,
+    getSolvedForTest,
+    directSubsBySubject,
+    selectedSourceId,
+    resolveSubmissionSource
+  ]);
 
   // Aggregate counts across all 6 subjects
   const subjectStats = useMemo(() => {
@@ -659,14 +857,26 @@ export default function StudentDersligPage() {
       subj.subjectQuizSummary.submissions.forEach((s) => totalSolvedSubs.push(s));
     });
 
-    const overallQuizSummary = summarizeSubmissionsList(totalSolvedSubs);
+    const overallQuizSummary = summarizeSubmissionsList(totalSolvedSubs, resolveSubmissionSource);
     return { totalTopics, totalUnits, totalStudied, perSubject, overallQuizSummary };
-  }, [enrichedSubjects]);
+  }, [enrichedSubjects, resolveSubmissionSource]);
 
   const currentSubject = useMemo(
     () => enrichedSubjects.find((s) => s.id === selectedSubjectId) || enrichedSubjects[0],
     [enrichedSubjects, selectedSubjectId]
   );
+
+  const filterBarSources = useMemo(() => {
+    const scopeAll = viewMode === 'table' && tableScope === 'all';
+    return availableSources.filter(
+      (s) => s.sourceId === selectedSourceId || scopeAll || s.subjectKeys.has(currentSubject.id)
+    );
+  }, [availableSources, viewMode, tableScope, currentSubject.id, selectedSourceId]);
+
+  const activeSourceLabel = useMemo(() => {
+    if (selectedSourceId === 'all') return 'Tüm Soru Bankaları';
+    return availableSources.find((s) => s.sourceId === selectedSourceId)?.sourceName || 'Seçili Kaynak';
+  }, [selectedSourceId, availableSources]);
 
   // Next unstudied topic spotlight for active subject
   const nextRecommendedTopic = useMemo(() => {
@@ -708,6 +918,7 @@ export default function StudentDersligPage() {
       navigate(primaryPool[0].route, { state: { from: '/student/derslig' } });
       return;
     }
+    setModalSourceId('all');
     setPracticeModalTarget({
       subject,
       theme,
@@ -1103,6 +1314,54 @@ export default function StudentDersligPage() {
             </div>
           </div>
 
+          {filterBarSources.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--color-border)]">
+              <span className="inline-flex items-center gap-1 text-[11px] font-black text-[var(--color-text-muted)] shrink-0 pr-1">
+                <Library size={13} className="text-violet-500" /> Soru Bankası:
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedSourceId('all')}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-extrabold transition ${
+                  selectedSourceId === 'all'
+                    ? 'border-violet-600 bg-violet-600 text-white shadow-xs'
+                    : 'border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] hover:border-violet-400'
+                }`}
+              >
+                Tümü ({filterBarSources.length})
+              </button>
+              {filterBarSources.map((src) => {
+                const isSel = selectedSourceId === src.sourceId;
+                return (
+                  <button
+                    key={src.sourceId}
+                    type="button"
+                    onClick={() => setSelectedSourceId(isSel ? 'all' : src.sourceId)}
+                    title={src.publisher ? `${src.sourceName} (${src.publisher})` : src.sourceName}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-extrabold transition ${
+                      isSel
+                        ? 'border-violet-600 bg-violet-600 text-white shadow-xs'
+                        : 'border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] hover:border-violet-400'
+                    }`}
+                  >
+                    <span className="max-w-[190px] truncate">{src.sourceName}</span>
+                    {(src.solvedCount > 0 || src.testCount > 0) && (
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
+                          isSel
+                            ? 'bg-white/20 text-white'
+                            : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                        }`}
+                      >
+                        {src.solvedCount > 0 ? `${src.solvedCount}Ç` : `${src.testCount}T`}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {viewMode === 'cards' && jumpUnits.length >= 2 && (
             <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-[var(--color-border)]">
               <span className="inline-flex items-center gap-1 text-[11px] font-black text-[var(--color-text-muted)] shrink-0 pr-1">
@@ -1191,6 +1450,42 @@ export default function StudentDersligPage() {
                               </>
                             )}
                           </div>
+                          {subjSummary.bySource.length > 0 && (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                              {subjSummary.bySource.map((src) => {
+                                const isActiveSrc = selectedSourceId === src.sourceId;
+                                return (
+                                  <span
+                                    key={src.sourceId}
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedSourceId(isActiveSrc ? 'all' : src.sourceId);
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        setSelectedSourceId(isActiveSrc ? 'all' : src.sourceId);
+                                      }
+                                    }}
+                                    title={`${src.sourceName} filtresi uygula`}
+                                    className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-extrabold transition ${
+                                      isActiveSrc
+                                        ? 'border-violet-600 bg-violet-600 text-white'
+                                        : 'border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-200 hover:border-indigo-400'
+                                    }`}
+                                  >
+                                    📚 <span className="max-w-[160px] truncate">{src.sourceName}</span>
+                                    <span className="opacity-85">
+                                      ({src.solvedCount}T · {src.totalQuestions}S · %{src.successPct ?? 0})
+                                    </span>
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
                       </button>
 
@@ -1269,6 +1564,40 @@ export default function StudentDersligPage() {
                                           </span>
                                         )}
                                       </div>
+                                      {tm.bySource.length > 0 ? (
+                                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                                          {tm.bySource.map((src) => (
+                                            <span
+                                              key={src.sourceId}
+                                              title={`${src.sourceName} — ${src.solvedCount} Test · ${src.totalQuestions} Soru · ${src.correct}D ${src.wrong}Y`}
+                                              className="inline-flex items-center gap-1 rounded-md border border-indigo-500/25 bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-extrabold text-indigo-700 dark:text-indigo-200"
+                                            >
+                                              📘 <span className="max-w-[155px] truncate">{src.sourceName}</span>
+                                              <span className="opacity-80">
+                                                ({src.correct}D/{src.wrong}Y)
+                                              </span>
+                                            </span>
+                                          ))}
+                                        </div>
+                                      ) : hasUnitOnlySolved && um.bySource.length > 0 ? (
+                                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                                          {um.bySource.slice(0, 2).map((src) => (
+                                            <span
+                                              key={src.sourceId}
+                                              className="inline-flex items-center gap-1 rounded-md border border-sky-500/25 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-200"
+                                            >
+                                              📘 <span className="max-w-[155px] truncate">{src.sourceName}</span>
+                                            </span>
+                                          ))}
+                                        </div>
+                                      ) : item.availableSourceNames?.length > 0 ? (
+                                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                                          <span className="inline-flex items-center gap-1 rounded-md bg-[var(--color-surface-hover)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-text-muted)]">
+                                            📚 {item.availableSourceNames.slice(0, 2).join(', ')}
+                                            {item.availableSourceNames.length > 2 ? ` +${item.availableSourceNames.length - 2}` : ''}
+                                          </span>
+                                        </div>
+                                      ) : null}
                                     </td>
                                     <td className="py-2.5 px-2 whitespace-nowrap">
                                       <button
@@ -1557,6 +1886,19 @@ export default function StudentDersligPage() {
                                           📝 {item.topicMetrics.totalQuestions} Soru · {item.topicMetrics.correct}D {item.topicMetrics.wrong}Y · %{item.topicMetrics.successPct ?? 0}
                                         </span>
                                       )}
+                                      {item.topicMetrics.bySource?.map((src) => (
+                                        <span
+                                          key={src.sourceId}
+                                          className="rounded-md border border-indigo-500/25 bg-indigo-500/10 px-2 py-0.5 text-indigo-700 dark:text-indigo-200"
+                                        >
+                                          📘 {src.sourceName} ({src.correct}D/{src.wrong}Y)
+                                        </span>
+                                      ))}
+                                      {item.topicMetrics.solvedCount === 0 && item.availableSourceNames?.length > 0 && (
+                                        <span className="rounded-md bg-[var(--color-surface-hover)] px-2 py-0.5 text-[var(--color-text-muted)]">
+                                          📚 {item.availableSourceNames.join(', ')}
+                                        </span>
+                                      )}
                                     </div>
                                   </div>
                                 </div>
@@ -1674,6 +2016,19 @@ export default function StudentDersligPage() {
       >
         {practiceModalTarget && (() => {
           const { exactTests = [], unitTests = [], subjectTests = [] } = practiceModalTarget.matches || {};
+          const modalSourcesMap = new Map();
+          [...exactTests, ...unitTests, ...subjectTests].forEach((it) => {
+            if (!it?.sourceId) return;
+            modalSourcesMap.set(it.sourceId, { sourceId: it.sourceId, sourceName: it.sourceName });
+          });
+          const modalSources = Array.from(modalSourcesMap.values());
+          const filterModalList = (arr) =>
+            modalSourceId === 'all' ? arr : arr.filter((it) => it.sourceId === modalSourceId);
+
+          const filteredExact = filterModalList(exactTests);
+          const filteredUnit = filterModalList(unitTests);
+          const filteredSubject = filterModalList(subjectTests);
+
           const renderTestGroup = (groupTitle, items) => {
             if (!items.length) return null;
             return (
@@ -1683,12 +2038,8 @@ export default function StudentDersligPage() {
                 </h4>
                 {items.map((item) => {
                   const solvedSub = getSolvedForTest(item.id);
-                  const scorePct =
-                    solvedSub?.scorePercentage ??
-                    solvedSub?.score ??
-                    (solvedSub?.correctCount !== undefined && item.questionCount > 0
-                      ? Math.round((solvedSub.correctCount / item.questionCount) * 100)
-                      : null);
+                  const subStats = extractSubStats(solvedSub);
+                  const scorePct = subStats?.pct ?? null;
 
                   return (
                     <div
@@ -1706,11 +2057,10 @@ export default function StudentDersligPage() {
                           >
                             {item.kind === 'question_bank' ? 'Soru Bankası' : 'Kitap Testi'}
                           </span>
-                          {item.bookTitle && (
-                            <span className="truncate text-[11px] font-bold text-[var(--color-text-muted)]">
-                              {item.bookTitle}
-                            </span>
-                          )}
+                          <span className="inline-flex items-center gap-1 rounded-md border border-violet-500/25 bg-violet-500/10 px-2 py-0.5 text-[10px] font-extrabold text-violet-700 dark:text-violet-200 truncate max-w-[260px]">
+                            📚 {item.sourceName}
+                            {item.publisher ? ` · ${item.publisher}` : ''}
+                          </span>
                         </div>
                         <div className="mt-1 text-xs sm:text-sm font-extrabold text-[var(--color-text)] truncate">
                           {item.title}
@@ -1718,12 +2068,13 @@ export default function StudentDersligPage() {
                         <div className="mt-0.5 text-[11px] font-bold text-[var(--color-text-muted)]">
                           📝 {item.questionCount} Soru
                           {item.topicName ? ` · ${item.topicName}` : ''}
+                          {subStats ? ` · ${subStats.correct}D ${subStats.wrong}Y` : ''}
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
                         {solvedSub && scorePct !== null && (
-                          <span className="rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs font-black text-emerald-600 dark:text-emerald-300">
+                          <span className={`rounded-lg px-2.5 py-1 text-xs font-black ${getSuccessMeta(scorePct).badgeClass}`}>
                             %{scorePct}
                           </span>
                         )}
@@ -1746,22 +2097,70 @@ export default function StudentDersligPage() {
             );
           };
 
-          const hasAnyMatch = exactTests.length > 0 || unitTests.length > 0 || subjectTests.length > 0;
+          const hasAnyMatch = filteredExact.length > 0 || filteredUnit.length > 0 || filteredSubject.length > 0;
 
           return (
             <div className="flex flex-col gap-4">
-              {exactTests.length === 0 && unitTests.length === 0 && (
+              {selectedSourceId !== 'all' && (
+                <div className="rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs font-bold text-violet-700 dark:text-violet-200 flex items-center justify-between gap-2">
+                  <span>📚 Aktif Soru Bankası Filtresi: <strong>{activeSourceLabel}</strong></span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextMatches = allPracticePool.length > 0 ? practiceModalTarget : null;
+                      setSelectedSourceId('all');
+                      if (nextMatches) setPracticeModalTarget(null);
+                    }}
+                    className="cursor-pointer underline font-extrabold"
+                  >
+                    Filtreyi Kaldır
+                  </button>
+                </div>
+              )}
+
+              {modalSources.length > 1 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-black text-[var(--color-text-muted)] mr-1">Kaynak Seç:</span>
+                  <button
+                    type="button"
+                    onClick={() => setModalSourceId('all')}
+                    className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-extrabold border ${
+                      modalSourceId === 'all'
+                        ? 'bg-violet-600 text-white border-violet-600'
+                        : 'bg-[var(--color-surface-hover)] text-[var(--color-text)] border-[var(--color-border)]'
+                    }`}
+                  >
+                    Tümü ({exactTests.length + unitTests.length + subjectTests.length})
+                  </button>
+                  {modalSources.map((ms) => (
+                    <button
+                      key={ms.sourceId}
+                      type="button"
+                      onClick={() => setModalSourceId(ms.sourceId)}
+                      className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-extrabold border max-w-[200px] truncate ${
+                        modalSourceId === ms.sourceId
+                          ? 'bg-violet-600 text-white border-violet-600'
+                          : 'bg-[var(--color-surface-hover)] text-[var(--color-text)] border-[var(--color-border)]'
+                      }`}
+                    >
+                      {ms.sourceName}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {filteredExact.length === 0 && filteredUnit.length === 0 && (
                 <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs font-bold text-amber-700 dark:text-amber-300">
                   Bu alt başlık için henüz doğrudan etiketlenmiş bir Soru Bankası testi bulunamadı.
-                  {subjectTests.length > 0
+                  {filteredSubject.length > 0
                     ? ' Aşağıda aynı dersteki hazır testleri çözebilir veya Çalışma Odasında kendi soru hedefinizi başlatabilirsiniz.'
                     : ' Soru Bankasından bu konu adıyla test eklediğinizde burada otomatik olarak listelenir.'}
                 </div>
               )}
 
-              {renderTestGroup('🎯 Konuyla Tam Eşleşen Testler', exactTests)}
-              {renderTestGroup('📚 Aynı Bölüm / Ünite Testleri', unitTests)}
-              {renderTestGroup(`📖 ${practiceModalTarget.subject.name} Havuzundaki Diğer Testler`, subjectTests)}
+              {renderTestGroup('🎯 Konuyla Tam Eşleşen Testler', filteredExact)}
+              {renderTestGroup('📚 Aynı Bölüm / Ünite Testleri', filteredUnit)}
+              {renderTestGroup(`📖 ${practiceModalTarget.subject.name} Havuzundaki Diğer Testler`, filteredSubject)}
 
               {!hasAnyMatch && (
                 <div className="flex flex-wrap items-center justify-center gap-2 py-4">
