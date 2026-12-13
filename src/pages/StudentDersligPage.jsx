@@ -1010,8 +1010,8 @@ export default function StudentDersligPage() {
 
         {/* Filter, Search & Section Quick-Jump Bar */}
         <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3 shadow-sm">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="relative flex-1 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="relative flex-1 min-w-[240px]">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
               <input
                 type="text"
@@ -1072,7 +1072,7 @@ export default function StudentDersligPage() {
                 </div>
               )}
 
-              <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
+              <div className="flex flex-wrap bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
                 {[
                   { id: 'all', label: 'Tümü' },
                   { id: 'pending', label: 'Bekleyen' },
@@ -1218,16 +1218,16 @@ export default function StudentDersligPage() {
                       <div className="overflow-x-auto">
                         <table className="w-full border-collapse text-left text-xs">
                           <thead>
-                            <tr className="border-b border-[var(--color-border)] bg-[var(--color-bg)]/60 text-[11px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
-                              <th className="py-2.5 px-3 text-center w-10">#</th>
-                              <th className="py-2.5 px-3 min-w-[240px]">Bölüm &amp; Alt Başlık</th>
-                              <th className="py-2.5 px-3 whitespace-nowrap">Konu Çalışıldı mı?</th>
-                              <th className="py-2.5 px-3 whitespace-nowrap">Soru Çözüldü mü?</th>
-                              <th className="py-2.5 px-3 text-center whitespace-nowrap">Çözülen Soru</th>
-                              <th className="py-2.5 px-3 text-center whitespace-nowrap">Doğru</th>
-                              <th className="py-2.5 px-3 text-center whitespace-nowrap">Yanlış</th>
-                              <th className="py-2.5 px-3 min-w-[140px]">Başarı Durumu</th>
-                              <th className="py-2.5 px-3 text-right whitespace-nowrap">İşlem</th>
+                            <tr className="border-b border-[var(--color-border)] bg-[var(--color-bg)]/60 text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
+                              <th className="py-2.5 px-2 text-center w-9">#</th>
+                              <th className="py-2.5 px-2.5 min-w-[170px]">Bölüm &amp; Alt Başlık</th>
+                              <th className="py-2.5 px-2 whitespace-nowrap">Çalışıldı mı?</th>
+                              <th className="py-2.5 px-2 whitespace-nowrap">Çözüldü mü?</th>
+                              <th className="py-2.5 px-2 text-center whitespace-nowrap">Soru</th>
+                              <th className="py-2.5 px-2 text-center whitespace-nowrap">Doğru</th>
+                              <th className="py-2.5 px-2 text-center whitespace-nowrap">Yanlış</th>
+                              <th className="py-2.5 px-2 min-w-[105px]">Başarı</th>
+                              <th className="py-2.5 px-2.5 text-right whitespace-nowrap">İşlem</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[var(--color-border)]">
@@ -1254,27 +1254,27 @@ export default function StudentDersligPage() {
                                       isStudied ? 'bg-emerald-500/[0.03]' : ''
                                     }`}
                                   >
-                                    <td className="py-2.5 px-3 text-center font-black text-[var(--color-text-muted)]">
+                                    <td className="py-2.5 px-2 text-center font-black text-[var(--color-text-muted)]">
                                       {rowIdx + 1}
                                     </td>
-                                    <td className="py-2.5 px-3">
-                                      <div className="font-extrabold text-[var(--color-text)] text-xs sm:text-[13px]">
+                                    <td className="py-2.5 px-2.5">
+                                      <div className="font-extrabold text-[var(--color-text)] text-xs sm:text-[13px] leading-snug">
                                         {item.topicName}
                                       </div>
                                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[var(--color-text-muted)]">
                                         <span>{unit.name}</span>
                                         {item.matches.exactTests.length > 0 && (
                                           <span className="rounded bg-indigo-500/12 px-1.5 py-0.2 text-[10px] font-bold text-indigo-600 dark:text-indigo-300">
-                                            🎯 {item.matches.exactTests.length} Konu Testi
+                                            🎯 {item.matches.exactTests.length} Test
                                           </span>
                                         )}
                                       </div>
                                     </td>
-                                    <td className="py-2.5 px-3 whitespace-nowrap">
+                                    <td className="py-2.5 px-2 whitespace-nowrap">
                                       <button
                                         type="button"
                                         onClick={() => updateTopicStatus(item.topicKey, isStudied ? null : 'studied')}
-                                        className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                                        className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-extrabold transition ${
                                           isStudied
                                             ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30'
                                             : isStudying
@@ -1283,51 +1283,51 @@ export default function StudentDersligPage() {
                                         }`}
                                         title="Konu çalışma durumunu değiştir"
                                       >
-                                        {isStudied ? '✓ Çalışıldı' : isStudying ? '⏳ Çalışılıyor' : '○ Çalışılmadı'}
+                                        {isStudied ? '✓ Çalışıldı' : isStudying ? '⏳ Sürüyor' : '○ Çalışılmadı'}
                                       </button>
                                     </td>
-                                    <td className="py-2.5 px-3 whitespace-nowrap">
+                                    <td className="py-2.5 px-2 whitespace-nowrap">
                                       {hasTopicSolved ? (
-                                        <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/15 px-2.5 py-1 text-[11px] font-extrabold text-indigo-600 dark:text-indigo-300">
-                                          ✓ Çözüldü ({tm.solvedCount} Test)
+                                        <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/15 px-2 py-1 text-[11px] font-extrabold text-indigo-600 dark:text-indigo-300">
+                                          ✓ Çözüldü ({tm.solvedCount})
                                         </span>
                                       ) : hasUnitOnlySolved ? (
-                                        <span className="inline-flex items-center gap-1 rounded-lg bg-sky-500/15 px-2.5 py-1 text-[11px] font-extrabold text-sky-600 dark:text-sky-300">
-                                          📚 Bölüm Testi Çözüldü
+                                        <span className="inline-flex items-center gap-1 rounded-lg bg-sky-500/15 px-2 py-1 text-[11px] font-extrabold text-sky-600 dark:text-sky-300">
+                                          📚 Bölüm Testi
                                         </span>
                                       ) : (
-                                        <span className="inline-flex items-center rounded-lg bg-[var(--color-surface-hover)] px-2.5 py-1 text-[11px] font-bold text-[var(--color-text-muted)]">
+                                        <span className="inline-flex items-center rounded-lg bg-[var(--color-surface-hover)] px-2 py-1 text-[11px] font-bold text-[var(--color-text-muted)]">
                                           ○ Çözülmedi
                                         </span>
                                       )}
                                     </td>
-                                    <td className="py-2.5 px-3 text-center font-black text-[var(--color-text)] whitespace-nowrap">
+                                    <td className="py-2.5 px-2 text-center font-black text-[var(--color-text)] whitespace-nowrap">
                                       {hasTopicSolved ? tm.totalQuestions : '—'}
                                     </td>
-                                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                                    <td className="py-2.5 px-2 text-center whitespace-nowrap">
                                       {hasTopicSolved ? (
-                                        <span className="inline-flex min-w-[28px] justify-center rounded-md bg-emerald-500/15 px-2 py-0.5 font-black text-emerald-600 dark:text-emerald-300">
+                                        <span className="inline-flex min-w-[26px] justify-center rounded-md bg-emerald-500/15 px-1.5 py-0.5 font-black text-emerald-600 dark:text-emerald-300">
                                           {tm.correct}
                                         </span>
                                       ) : (
                                         <span className="text-[var(--color-text-muted)]">—</span>
                                       )}
                                     </td>
-                                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                                    <td className="py-2.5 px-2 text-center whitespace-nowrap">
                                       {hasTopicSolved ? (
-                                        <span className="inline-flex min-w-[28px] justify-center rounded-md bg-rose-500/15 px-2 py-0.5 font-black text-rose-600 dark:text-rose-300">
+                                        <span className="inline-flex min-w-[26px] justify-center rounded-md bg-rose-500/15 px-1.5 py-0.5 font-black text-rose-600 dark:text-rose-300">
                                           {tm.wrong}
-                                          {tm.blank > 0 ? <span className="ml-1 text-[10px] opacity-75">+{tm.blank}B</span> : null}
+                                          {tm.blank > 0 ? <span className="ml-0.5 text-[10px] opacity-75">+{tm.blank}B</span> : null}
                                         </span>
                                       ) : (
                                         <span className="text-[var(--color-text-muted)]">—</span>
                                       )}
                                     </td>
-                                    <td className="py-2.5 px-3">
+                                    <td className="py-2.5 px-2">
                                       {hasTopicSolved && tm.successPct !== null ? (
                                         <div className="flex flex-col gap-1">
-                                          <div className="flex items-center justify-between gap-2">
-                                            <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${successMeta.badgeClass}`}>
+                                          <div className="flex items-center justify-between gap-1">
+                                            <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${successMeta.badgeClass}`}>
                                               %{tm.successPct} {successMeta.label}
                                             </span>
                                           </div>
@@ -1339,16 +1339,16 @@ export default function StudentDersligPage() {
                                           </div>
                                         </div>
                                       ) : hasUnitOnlySolved && um.successPct !== null ? (
-                                        <span className="text-[11px] font-bold text-sky-600 dark:text-sky-300">
-                                          Bölüm ort. %{um.successPct}
+                                        <span className="text-[11px] font-bold text-sky-600 dark:text-sky-300 whitespace-nowrap">
+                                          Bölüm %{um.successPct}
                                         </span>
                                       ) : (
-                                        <span className="text-[11px] font-semibold text-[var(--color-text-muted)]">
-                                          Henüz çözülmedi
+                                        <span className="text-[11px] font-semibold text-[var(--color-text-muted)] whitespace-nowrap">
+                                          —
                                         </span>
                                       )}
                                     </td>
-                                    <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                    <td className="py-2.5 px-2.5 text-right whitespace-nowrap">
                                       <div className="inline-flex items-center gap-1">
                                         <button
                                           type="button"
@@ -1363,10 +1363,10 @@ export default function StudentDersligPage() {
                                           onClick={() =>
                                             handleOpenPracticeModal(tblSubj, theme, unit, item.topicName, item.topicKey)
                                           }
-                                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-2.5 py-1 text-[11px] font-extrabold text-white hover:brightness-110"
+                                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-2 py-1 text-[11px] font-extrabold text-white hover:brightness-110"
                                         >
                                           <PlayCircle size={11} />
-                                          {hasTopicSolved ? 'İncele / Çöz' : 'Çöz'}
+                                          {hasTopicSolved ? 'İncele' : 'Çöz'}
                                         </button>
                                       </div>
                                     </td>
@@ -1378,32 +1378,32 @@ export default function StudentDersligPage() {
                           {rows.length > 0 && (
                             <tfoot>
                               <tr className="border-t-2 border-[var(--color-border)] bg-[var(--color-surface-hover)]/80 font-black text-xs">
-                                <td className="py-2.5 px-3 text-center">—</td>
-                                <td className="py-2.5 px-3 text-[var(--color-text)]">
-                                  {tblSubj.name} Ders Toplamı
+                                <td className="py-2.5 px-2 text-center">—</td>
+                                <td className="py-2.5 px-2.5 text-[var(--color-text)]">
+                                  {tblSubj.name} Toplam
                                 </td>
-                                <td className="py-2.5 px-3 text-emerald-600 dark:text-emerald-300 whitespace-nowrap">
-                                  {studiedInRows} / {rows.length} Çalışıldı
+                                <td className="py-2.5 px-2 text-emerald-600 dark:text-emerald-300 whitespace-nowrap">
+                                  {studiedInRows}/{rows.length}
                                 </td>
-                                <td className="py-2.5 px-3 text-indigo-600 dark:text-indigo-300 whitespace-nowrap">
+                                <td className="py-2.5 px-2 text-indigo-600 dark:text-indigo-300 whitespace-nowrap">
                                   {subjSummary.solvedCount} Test ({solvedTopicInRows} Konu)
                                 </td>
-                                <td className="py-2.5 px-3 text-center text-[var(--color-text)]">
+                                <td className="py-2.5 px-2 text-center text-[var(--color-text)]">
                                   {subjSummary.totalQuestions}
                                 </td>
-                                <td className="py-2.5 px-3 text-center text-emerald-600 dark:text-emerald-300">
+                                <td className="py-2.5 px-2 text-center text-emerald-600 dark:text-emerald-300">
                                   {subjSummary.correct}
                                 </td>
-                                <td className="py-2.5 px-3 text-center text-rose-500">
+                                <td className="py-2.5 px-2 text-center text-rose-500">
                                   {subjSummary.wrong}
                                   {subjSummary.blank > 0 ? `+${subjSummary.blank}B` : ''}
                                 </td>
-                                <td className="py-2.5 px-3">
-                                  <span className={`rounded-md px-2 py-0.5 text-[11px] font-black ${subjSuccess.badgeClass}`}>
+                                <td className="py-2.5 px-2 whitespace-nowrap">
+                                  <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-black ${subjSuccess.badgeClass}`}>
                                     {subjSummary.successPct !== null ? `%${subjSummary.successPct} ${subjSuccess.label}` : '—'}
                                   </span>
                                 </td>
-                                <td className="py-2.5 px-3" />
+                                <td className="py-2.5 px-2.5" />
                               </tr>
                             </tfoot>
                           )}
