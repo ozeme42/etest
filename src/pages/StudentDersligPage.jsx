@@ -21,7 +21,10 @@ import {
   Table2,
   LayoutGrid,
   Library,
-  CalendarPlus
+  CalendarPlus,
+  FileSpreadsheet,
+  Printer,
+  Download
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useUser } from '../context/UserContext';
@@ -39,11 +42,17 @@ import { showToast } from '../components/ui/Toast';
 import { DERSLIG_5_OVERVIEW_URL, DERSLIG_5_SUBJECTS } from '../data/derslig5Curriculum';
 import BookshelfCarousel from '../components/derslig/BookshelfCarousel';
 import AddToStudyPlanModal from '../components/derslig/AddToStudyPlanModal';
+import DersligExcelPrintModal from '../components/derslig/DersligExcelPrintModal';
 import {
+  computeTopicCompletionInfo,
   isExactSubtopicMatch,
   isSubmissionInPracticePool,
   resolveTestsInPool
 } from '../utils/dersligPoolHelpers';
+import {
+  buildSubjectExcelStats,
+  downloadDersligExcelWorkbook
+} from '../utils/dersligReportExporter';
 
 function normalizeTr(str = '') {
   return String(str || '')
@@ -358,6 +367,7 @@ export default function StudentDersligPage() {
   const [collapsedTables, setCollapsedTables] = useState({});
   const [practiceModalTarget, setPracticeModalTarget] = useState(null);
   const [planModalTarget, setPlanModalTarget] = useState(null);
+  const [isExcelModalOpen, setIsExcelModalOpen] = useState(false);
 
   // Build curriculum lookup maps once
   const curMaps = useMemo(() => {
@@ -897,6 +907,12 @@ export default function StudentDersligPage() {
               topicName,
               matches
             );
+            const completionInfo = computeTopicCompletionInfo(
+              matches,
+              topicMetrics,
+              unitMetrics,
+              getSolvedForTest
+            );
 
             if (topicMetrics.solvedCount > 0) {
               topicsWithSolvedCount += 1;
@@ -912,6 +928,7 @@ export default function StudentDersligPage() {
               readyCount,
               topicMetrics,
               unitMetrics,
+              completionInfo,
               availableSourceNames
             };
           });
@@ -1300,6 +1317,41 @@ export default function StudentDersligPage() {
           backLabel="Ana Sayfa"
           actions={
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsExcelModalOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3.5 py-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 transition hover:bg-emerald-500/20"
+                title="Excel ızgara formatında öğrenci raporu görüntüle ve yazdır"
+              >
+                <Printer size={14} /> Excel Tablosu / Yazdır
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const exportSubjects = enrichedSubjects.map((subj) => {
+                    const rows = [];
+                    subj.themes.forEach((th) => {
+                      th.units.forEach((u) => {
+                        u.enrichedTopics.forEach((item) => rows.push({ theme: th, unit: u, item }));
+                      });
+                    });
+                    return { subject: subj, rows };
+                  });
+                  downloadDersligExcelWorkbook({
+                    studentName: activeStudent?.name || 'Öğrenci',
+                    className: activeStudent?.className || '',
+                    sourceFilterLabel: activeSourceLabel,
+                    statusFilterLabel: 'Tüm Alt Başlıklar',
+                    scopeLabel: '6 Ders Tüm Müfredat',
+                    tableSubjects: exportSubjects
+                  });
+                  showToast(`${activeStudent?.name || 'Öğrenci'} için Excel (.xls) raporu indirildi.`, 'success');
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700"
+                title="Tüm 6 dersin konu çalışma ve soru çözüm raporunu Excel (.xls) olarak indir"
+              >
+                <FileSpreadsheet size={14} /> Excel İndir
+              </button>
               <a
                 href={DERSLIG_5_OVERVIEW_URL}
                 target="_blank"
@@ -1536,26 +1588,52 @@ export default function StudentDersligPage() {
               </div>
 
               {viewMode === 'table' && (
-                <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
+                <>
+                  <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setTableScope('all')}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
+                        tableScope === 'all' ? 'bg-violet-600 text-white' : 'text-[var(--color-text-muted)]'
+                      }`}
+                    >
+                      6 Ders Ayrı Tablo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTableScope('selected')}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
+                        tableScope === 'selected' ? 'bg-violet-600 text-white' : 'text-[var(--color-text-muted)]'
+                      }`}
+                    >
+                      Sadece {currentSubject.name}
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setTableScope('all')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
-                      tableScope === 'all' ? 'bg-violet-600 text-white' : 'text-[var(--color-text-muted)]'
-                    }`}
+                    onClick={() => setIsExcelModalOpen(true)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-1.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
                   >
-                    6 Ders Ayrı Tablo
+                    <Printer size={13} /> Yazdır / Önizle
                   </button>
                   <button
                     type="button"
-                    onClick={() => setTableScope('selected')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
-                      tableScope === 'selected' ? 'bg-violet-600 text-white' : 'text-[var(--color-text-muted)]'
-                    }`}
+                    onClick={() => {
+                      downloadDersligExcelWorkbook({
+                        studentName: activeStudent?.name || 'Öğrenci',
+                        className: activeStudent?.className || '',
+                        sourceFilterLabel: activeSourceLabel,
+                        statusFilterLabel: statusFilter === 'all' ? 'Tümü' : statusFilter,
+                        scopeLabel: tableScope === 'all' ? '6 Ders Ayrı Tablo' : `Sadece ${currentSubject.name}`,
+                        tableSubjects
+                      });
+                      showToast('Görüntülenen tablo Excel (.xls) olarak indirildi.', 'success');
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs font-extrabold text-white hover:bg-emerald-700"
                   >
-                    Sadece {currentSubject.name}
+                    <Download size={13} /> Excel (.xls)
                   </button>
-                </div>
+                </>
               )}
 
               <div className="flex flex-wrap bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
@@ -1643,10 +1721,11 @@ export default function StudentDersligPage() {
             <div className="flex flex-col gap-5">
               {tableSubjects.map(({ subject: tblSubj, rows }) => {
                 const isTableCollapsed = collapsedTables[tblSubj.id] === true;
+                const tblStats = buildSubjectExcelStats(tblSubj, rows);
                 const subjSummary = tblSubj.subjectQuizSummary;
                 const subjSuccess = getSuccessMeta(subjSummary.successPct);
-                const studiedInRows = rows.filter((r) => r.item.status === 'studied').length;
-                const solvedTopicInRows = rows.filter((r) => r.item.topicMetrics.solvedCount > 0).length;
+                const studiedInRows = tblStats.studiedCount;
+                const solvedTopicInRows = tblStats.solvedTopicCount;
 
                 return (
                   <section
@@ -1760,6 +1839,7 @@ export default function StudentDersligPage() {
                               <th className="py-2.5 px-2.5 min-w-[170px]">Bölüm &amp; Alt Başlık</th>
                               <th className="py-2.5 px-2 whitespace-nowrap">Çalışıldı mı?</th>
                               <th className="py-2.5 px-2 whitespace-nowrap">Çözüldü mü?</th>
+                              <th className="py-2.5 px-2 whitespace-nowrap">Tüm Sorular</th>
                               <th className="py-2.5 px-2 text-center whitespace-nowrap">Soru</th>
                               <th className="py-2.5 px-2 text-center whitespace-nowrap">Doğru</th>
                               <th className="py-2.5 px-2 text-center whitespace-nowrap">Yanlış</th>
@@ -1770,7 +1850,7 @@ export default function StudentDersligPage() {
                           <tbody className="divide-y divide-[var(--color-border)]">
                             {rows.length === 0 ? (
                               <tr>
-                                <td colSpan={9} className="py-8 text-center text-xs font-bold text-[var(--color-text-muted)]">
+                                <td colSpan={10} className="py-8 text-center text-xs font-bold text-[var(--color-text-muted)]">
                                   Bu filtreye uyan alt başlık bulunamadı.
                                 </td>
                               </tr>
@@ -1780,6 +1860,13 @@ export default function StudentDersligPage() {
                                 const isStudying = item.status === 'studying';
                                 const tm = item.topicMetrics;
                                 const um = item.unitMetrics;
+                                const comp = item.completionInfo || {
+                                  state: 'no_tests',
+                                  shortLabel: '— Test Yok',
+                                  isAllSolved: false,
+                                  isPartialSolved: false,
+                                  remainingSources: []
+                                };
                                 const hasTopicSolved = tm.solvedCount > 0;
                                 const hasUnitOnlySolved = !hasTopicSolved && um.solvedCount > 0;
                                 const successMeta = getSuccessMeta(tm.successPct);
@@ -1871,6 +1958,29 @@ export default function StudentDersligPage() {
                                           ○ Çözülmedi
                                         </span>
                                       )}
+                                    </td>
+                                    <td className="py-2.5 px-2 whitespace-nowrap">
+                                      <div className="flex flex-col gap-0.5">
+                                        <span
+                                          className={`inline-flex w-fit items-center rounded-lg px-2 py-1 text-[11px] font-extrabold ${
+                                            comp.isAllSolved
+                                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                                              : comp.isPartialSolved || comp.state === 'direct_extra'
+                                              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                                              : comp.state === 'unit_only'
+                                              ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300'
+                                              : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                                          }`}
+                                          title={comp.excelLabel}
+                                        >
+                                          {comp.shortLabel}
+                                        </span>
+                                        {comp.remainingSources?.length > 0 && comp.solvedPoolTests > 0 && (
+                                          <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-300 max-w-[165px] truncate">
+                                            Kalan: {comp.remainingSources.map((s) => `${s.sourceName} (${s.count})`).join(', ')}
+                                          </span>
+                                        )}
+                                      </div>
                                     </td>
                                     <td className="py-2.5 px-2 text-center font-black text-[var(--color-text)] whitespace-nowrap">
                                       {hasTopicSolved ? tm.totalQuestions : '—'}
@@ -1968,6 +2078,9 @@ export default function StudentDersligPage() {
                                 </td>
                                 <td className="py-2.5 px-2 text-indigo-600 dark:text-indigo-300 whitespace-nowrap">
                                   {subjSummary.solvedCount} Test ({solvedTopicInRows} Konu)
+                                </td>
+                                <td className="py-2.5 px-2 text-emerald-600 dark:text-emerald-300 whitespace-nowrap">
+                                  {tblStats.allSolvedTopicCount}/{tblStats.topicsWithPoolTests} Tümü
                                 </td>
                                 <td className="py-2.5 px-2 text-center text-[var(--color-text)]">
                                   {subjSummary.totalQuestions}
@@ -2124,9 +2237,24 @@ export default function StudentDersligPage() {
                                       )}
 
                                       {item.matches.exactTests.length > 0 ? (
-                                        <span className="rounded-md bg-indigo-500/12 px-2 py-0.5 text-indigo-600 dark:text-indigo-300">
-                                          🎯 {item.matches.exactTests.length} Doğrudan Test
-                                        </span>
+                                        <>
+                                          <span className="rounded-md bg-indigo-500/12 px-2 py-0.5 text-indigo-600 dark:text-indigo-300">
+                                            🎯 {item.matches.exactTests.length} Doğrudan Test
+                                          </span>
+                                          {item.completionInfo?.totalPoolTests > 0 && (
+                                            <span
+                                              className={`rounded-md px-2 py-0.5 font-extrabold ${
+                                                item.completionInfo.isAllSolved
+                                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                                                  : item.completionInfo.isPartialSolved
+                                                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                                                  : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                                              }`}
+                                            >
+                                              {item.completionInfo.shortLabel}
+                                            </span>
+                                          )}
+                                        </>
                                       ) : item.matches.unitTests.length > 0 ? (
                                         <span className="rounded-md bg-sky-500/12 px-2 py-0.5 text-sky-600 dark:text-sky-300">
                                           📚 {item.matches.unitTests.length} Bölüm Testi
@@ -2476,6 +2604,17 @@ export default function StudentDersligPage() {
         onGoToProgram={() =>
           navigate(isTeacherPreview && studentId ? `/my-program?studentId=${studentId}` : '/my-program')
         }
+      />
+
+      {/* Printable Excel Grid Preview & Export Modal */}
+      <DersligExcelPrintModal
+        isOpen={isExcelModalOpen}
+        onClose={() => setIsExcelModalOpen(false)}
+        studentName={activeStudent?.name || 'Öğrenci'}
+        className={activeStudent?.className || ''}
+        enrichedSubjects={enrichedSubjects}
+        currentSubject={currentSubject}
+        sourceFilterLabel={activeSourceLabel}
       />
     </PageShell>
   );

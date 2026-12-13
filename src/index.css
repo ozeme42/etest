@@ -591,3 +591,56 @@ body {
   scrollbar-width: thin;
 }
 
+/* Dedicated A4 Landscape Excel-Grid Print Portal */
+#derslig-excel-print-portal {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm 9mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    height: auto !important;
+    overflow: visible !important;
+    font-size: 9pt !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body > *:not(#derslig-excel-print-portal) {
+    display: none !important;
+  }
+
+  #derslig-excel-print-portal {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    background: #ffffff !important;
+  }
+
+  #derslig-excel-print-portal table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  #derslig-excel-print-portal thead {
+    display: table-header-group !important;
+  }
+
+  #derslig-excel-print-portal tfoot {
+    display: table-footer-group !important;
+  }
+
+  #derslig-excel-print-portal tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}
+
+

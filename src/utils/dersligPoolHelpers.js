@@ -701,3 +701,111 @@ export function buildSolvedSubmissionMap(studentSubmissions = []) {
   });
   return map;
 }
+
+/**
+ * Computes whether all matched subtopic tests in the active pool were solved,
+ * plus remaining test counts grouped by source book.
+ */
+export function computeTopicCompletionInfo(matches, topicMetrics, unitMetrics, getSolvedForTest) {
+  const exactTests = matches?.exactTests || [];
+  const unitTests = matches?.unitTests || [];
+  const totalPoolTests = exactTests.length;
+  const unitPoolTests = unitTests.length;
+
+  let solvedPoolTests = 0;
+  let solvedUnitPoolTests = 0;
+  let totalPoolQuestions = 0;
+  const bySourceMap = new Map();
+  const remainingSourceMap = new Map();
+
+  exactTests.forEach((t) => {
+    totalPoolQuestions += Number(t.questionCount) || 0;
+    const isSolved = Boolean(getSolvedForTest?.(t.id));
+    if (isSolved) solvedPoolTests += 1;
+
+    const srcKey = t.sourceId || makeSourceId(t.sourceName || 'Kaynak');
+    const srcName = t.sourceName || 'Soru Bankası';
+    const prev = bySourceMap.get(srcKey) || { sourceId: srcKey, sourceName: srcName, total: 0, solved: 0, remaining: 0 };
+    prev.total += 1;
+    if (isSolved) prev.solved += 1;
+    else prev.remaining += 1;
+    bySourceMap.set(srcKey, prev);
+
+    if (!isSolved) {
+      const remPrev = remainingSourceMap.get(srcKey) || { sourceId: srcKey, sourceName: srcName, count: 0 };
+      remPrev.count += 1;
+      remainingSourceMap.set(srcKey, remPrev);
+    }
+  });
+
+  unitTests.forEach((t) => {
+    if (getSolvedForTest?.(t.id)) solvedUnitPoolTests += 1;
+  });
+
+  const remainingPoolTests = Math.max(0, totalPoolTests - solvedPoolTests);
+  const directSolvedCount = topicMetrics?.solvedCount || 0;
+  const unitSolvedCount = unitMetrics?.solvedCount || 0;
+  const sourceBreakdown = Array.from(bySourceMap.values());
+  const remainingSources = Array.from(remainingSourceMap.values());
+
+  let state = 'no_tests';
+  let label = '— Konu Testi Yok';
+  let shortLabel = '— Test Yok';
+  let excelLabel = 'Konuya Özel Test Yok';
+
+  if (totalPoolTests > 0) {
+    if (remainingPoolTests === 0) {
+      state = 'all_solved';
+      label = '✓ Tümü Çözüldü';
+      shortLabel = `✓ Tümü (${solvedPoolTests}/${totalPoolTests})`;
+      excelLabel = `Evet - Tümü Çözüldü (${solvedPoolTests}/${totalPoolTests} Test)`;
+    } else if (solvedPoolTests > 0) {
+      state = 'partial';
+      label = '◐ Kısmen Çözüldü';
+      shortLabel = `◐ ${solvedPoolTests}/${totalPoolTests} (${remainingPoolTests} Kalan)`;
+      excelLabel = `Hayır - Kısmen (${solvedPoolTests}/${totalPoolTests} Test · ${remainingPoolTests} Kalan)`;
+    } else if (directSolvedCount > 0) {
+      state = 'direct_extra';
+      label = `✓ ${directSolvedCount} Test Çözüldü`;
+      shortLabel = `✓ ${directSolvedCount}T · ${totalPoolTests} Havuz Kalan`;
+      excelLabel = `Kısmen - ${directSolvedCount} Doğrudan Test (${totalPoolTests} Havuz Testi Kalan)`;
+    } else if (unitSolvedCount > 0) {
+      state = 'unit_only';
+      label = '📚 Yalnızca Bölüm Testi';
+      shortLabel = `📚 Bölüm (${solvedUnitPoolTests}/${unitPoolTests}) · 0/${totalPoolTests}`;
+      excelLabel = `Hayır - Yalnızca Bölüm Testi (0/${totalPoolTests} Konu Testi)`;
+    } else {
+      state = 'none';
+      label = '○ Çözülmedi';
+      shortLabel = `○ 0/${totalPoolTests} Test`;
+      excelLabel = `Hayır (0/${totalPoolTests} Test)`;
+    }
+  } else if (directSolvedCount > 0) {
+    state = 'direct_extra';
+    label = `✓ Çözüldü (${directSolvedCount} Test)`;
+    shortLabel = `✓ ${directSolvedCount} Test`;
+    excelLabel = `Evet (${directSolvedCount} Kayıtlı Test)`;
+  } else if (unitSolvedCount > 0) {
+    state = 'unit_only';
+    label = '📚 Yalnızca Bölüm Testi';
+    shortLabel = `📚 Bölüm (${solvedUnitPoolTests}/${unitPoolTests || unitSolvedCount})`;
+    excelLabel = `Yalnızca Bölüm Testi (${unitSolvedCount} Test)`;
+  }
+
+  return {
+    state,
+    label,
+    shortLabel,
+    excelLabel,
+    totalPoolTests,
+    solvedPoolTests,
+    remainingPoolTests,
+    totalPoolQuestions,
+    unitPoolTests,
+    solvedUnitPoolTests,
+    isAllSolved: state === 'all_solved',
+    isPartialSolved: state === 'partial',
+    sourceBreakdown,
+    remainingSources
+  };
+}
