@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Printer, X, FileSpreadsheet, Filter } from 'lucide-react';
 import { getSuccessMeta } from '../../utils/dersligPoolHelpers';
@@ -364,6 +364,15 @@ export default function DersligExcelPrintModal({
       .filter((entry) => entry.rows.length > 0 || rowMode === 'all');
   }, [scope, rowMode, enrichedSubjects, currentSubject]);
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const scopeLabel = scope === 'all' ? '6 Ders Tüm Müfredat' : `Sadece ${currentSubject?.name || ''}`;
@@ -389,16 +398,20 @@ export default function DersligExcelPrintModal({
     setTimeout(() => window.print(), 80);
   };
 
-  return (
-    <>
-      {/* On-screen Interactive Excel Preview & Controls (hidden during printing) */}
-      <div
-        className="fixed inset-0 z-50 flex flex-col bg-slate-900/80 backdrop-blur-xs p-2 sm:p-4 print:hidden"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Excel Tablosu Önizleme ve Yazdırma"
-      >
-        <div className="mx-auto flex h-full w-full max-w-[1440px] flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-2xl">
+  return typeof document !== 'undefined'
+    ? createPortal(
+        <>
+          {/* On-screen Interactive Excel Preview & Controls (hidden during printing) */}
+          <div
+            className="fixed inset-0 z-[99999] flex flex-col bg-slate-950/75 backdrop-blur-sm p-2 sm:p-4 print:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Excel Tablosu Önizleme ve Yazdırma"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) onClose?.();
+            }}
+          >
+            <div className="mx-auto flex h-full w-full max-w-[1440px] flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-2xl">
           {/* Modal Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-100 px-4 py-3 text-slate-900">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -495,22 +508,20 @@ export default function DersligExcelPrintModal({
         </div>
       </div>
 
-      {/* Dedicated Print-Only Root Portal directly inside document.body */}
-      {typeof document !== 'undefined' &&
-        createPortal(
-          <div id="derslig-excel-print-portal">
-            <ExcelSheetTable
-              studentName={studentName}
-              className={className}
-              sourceFilterLabel={sourceFilterLabel}
-              reportFilterLabel={reportFilterLabel}
-              scopeLabel={scopeLabel}
-              reportSubjects={reportSubjects}
-              isPrintMode
-            />
-          </div>,
-          document.body
-        )}
-    </>
-  );
+      {/* Dedicated Print-Only Root directly inside document.body */}
+      <div id="derslig-excel-print-portal">
+        <ExcelSheetTable
+          studentName={studentName}
+          className={className}
+          sourceFilterLabel={sourceFilterLabel}
+          reportFilterLabel={reportFilterLabel}
+          scopeLabel={scopeLabel}
+          reportSubjects={reportSubjects}
+          isPrintMode
+        />
+      </div>
+    </>,
+    document.body
+  )
+    : null;
 }
