@@ -94,7 +94,7 @@ export default function AddToStudyPlanModal({
   // Reset modal defaults cleanly when opening a new topic
   useEffect(() => {
     if (!isOpen || !target) return;
-    setSelectedYMD(quickDates[0]?.ymd || toYMD(new Date()));
+    setSelectedYMD(target.suggestedYMD || quickDates[0]?.ymd || toYMD(new Date()));
     setIncludeStudyTask(true);
 
     // Pre-select active bookshelf source if one is chosen, otherwise sources that have exact tests

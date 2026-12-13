@@ -1102,6 +1102,14 @@ export default function TeacherDashboard() {
                   <BookOpen size={15} />
                   <span>Yeni Ödev Ver</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/meb-curriculum')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/12 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-extrabold hover:bg-emerald-500/20 cursor-pointer"
+                >
+                  <Calendar size={15} />
+                  <span>5. Sınıf MEB Haftalık Plan</span>
+                </button>
               </div>
             }
           />

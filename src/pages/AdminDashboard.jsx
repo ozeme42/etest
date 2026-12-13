@@ -155,6 +155,14 @@ export default function AdminDashboard() {
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
               <div className="admin-desktop-flex" style={{ alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
                 <button
+                  type="button"
+                  onClick={() => navigate('/meb-curriculum')}
+                  title="2026-2027 MEB 5. Sınıf Haftalık Müfredat Rehberini açar"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3.5 py-2 text-xs font-black text-white shadow-sm transition hover:brightness-105 cursor-pointer"
+                >
+                  <Clock size={14} /> MEB 5. Sınıf Haftalık Plan
+                </button>
+                <button
                   onClick={handleDownloadBackup}
                   disabled={isBackingUp}
                   title="Tüm verilerin (66 sınav, sorular, kullanıcılar, ödevler) eksiksiz .json yedeğini bilgisayara indirir"

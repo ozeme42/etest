@@ -57,6 +57,7 @@ const ScalePage = lazy(() => import('./pages/ScalePage'));
 const SummaryManagerPage = lazy(() => import('./pages/SummaryManagerPage'));
 const StudentSummaryPage = lazy(() => import('./pages/StudentSummaryPage'));
 const StudentDersligPage = lazy(() => import('./pages/StudentDersligPage'));
+const MebWeeklyCurriculumPage = lazy(() => import('./pages/MebWeeklyCurriculumPage'));
 const StudentHomeworksPage = lazy(() => import('./pages/StudentHomeworksPage'));
 const StudyRoomPage = lazy(() => import('./pages/StudyRoomPage'));
 const PdfQuestionSlicerPage = lazy(() => import('./pages/PdfQuestionSlicerPage'));
@@ -142,6 +143,7 @@ const MOBILE_ROUTE_LABELS = [
   ['/summaries', 'Ders Özetleri'],
   ['/reading', 'Kitap Okuma'],
   ['/study-plans', 'Yol Haritası'],
+  ['/meb-curriculum', 'MEB Haftalık Plan'],
   ['/scales', 'Ölçek & Takip'],
   ['/statistics', 'İstatistik & Analiz'],
   ['/coaching/', 'Öğrenci Koçluğu'],
@@ -695,6 +697,17 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
               </NavLink>
 
               <NavLink 
+                to="/meb-curriculum" 
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="MEB Haftalık Müfredat"
+                data-tone="indigo"
+              >
+                <div className="tready-nav-icon"><Calendar size={17} /></div>
+                <span className="tready-nav-label">MEB Haftalık Plan</span>
+              </NavLink>
+
+              <NavLink 
                 to="/scales" 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
@@ -969,6 +982,7 @@ function AppContent() {
               <Route path="/books/:id" element={<RequireRole roles={['teacher', 'admin']}><BookContentManager /></RequireRole>} />
               <Route path="/study-plans" element={<RequireRole roles={['teacher', 'admin']}><StudyPlanManager /></RequireRole>} />
               <Route path="/study-plans/:id" element={<RequireRole roles={['teacher', 'admin']}><StudyPlanDetail /></RequireRole>} />
+              <Route path="/meb-curriculum" element={<RequireRole roles={['teacher', 'admin']}><MebWeeklyCurriculumPage /></RequireRole>} />
               <Route path="/student/roadmap" element={<RequireAuth><StudentStudyPlanView /></RequireAuth>} />
               <Route path="/student/study-plan/:assignmentId" element={<RequireAuth><StudentStudyPlanView /></RequireAuth>} />
               <Route path="/student/study-plans" element={<Navigate to="/student/roadmap" replace />} />
