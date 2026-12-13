@@ -17,7 +17,9 @@ import {
   Headphones,
   PlusCircle,
   Eye,
-  Compass
+  Compass,
+  Table2,
+  LayoutGrid
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useUser } from '../context/UserContext';
@@ -88,6 +90,144 @@ function topicStorageKey(studentId) {
   return `etest_derslig5_progress_${studentId || 'guest'}`;
 }
 
+function getSubTimestamp(sub) {
+  const raw = sub?.submittedAt || sub?.completedAt || sub?.updatedAt || sub?.createdAt || sub?.date;
+  const ms = raw ? new Date(raw).getTime() : 0;
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function extractSubStats(sub) {
+  if (!sub) return null;
+  let correct = sub.correctCount ?? sub.correct;
+  let wrong = sub.wrongCount ?? sub.wrong;
+  let blank = sub.blankCount ?? sub.emptyCount ?? sub.blank ?? sub.empty;
+
+  if ((correct === undefined || wrong === undefined) && Array.isArray(sub.answers) && sub.answers.length > 0) {
+    let c = 0;
+    let w = 0;
+    let b = 0;
+    sub.answers.forEach((a) => {
+      if (!a) return;
+      if (a.isCorrect === true || a.status === 'correct') c += 1;
+      else if (a.isWrong === true || a.status === 'wrong') w += 1;
+      else b += 1;
+    });
+    if (correct === undefined) correct = c;
+    if (wrong === undefined) wrong = w;
+    if (blank === undefined) blank = b;
+  }
+
+  const cNum = Number(correct || 0);
+  const wNum = Number(wrong || 0);
+  const bNum = Number(blank || 0);
+  const sumParts = cNum + wNum + bNum;
+  const totalQ = Number(sub.totalQuestions || sub.questionCount || 0) || sumParts;
+
+  let pct = null;
+  if (Number.isFinite(Number(sub.scorePercentage)) && sub.scorePercentage !== null && sub.scorePercentage !== '') {
+    pct = Math.round(Number(sub.scorePercentage));
+  } else if (totalQ > 0) {
+    pct = Math.round((cNum / totalQ) * 100);
+  } else if (Number.isFinite(Number(sub.score)) && Number(sub.score) >= 0 && Number(sub.score) <= 100) {
+    pct = Math.round(Number(sub.score));
+  }
+
+  return {
+    correct: cNum,
+    wrong: wNum,
+    blank: bNum,
+    totalQuestions: totalQ,
+    pct
+  };
+}
+
+function summarizeSubmissionsList(subs = []) {
+  if (!subs.length) {
+    return { solvedCount: 0, totalQuestions: 0, correct: 0, wrong: 0, blank: 0, successPct: null, submissions: [] };
+  }
+  const uniqueSubs = [];
+  const seenSubIds = new Set();
+  subs.forEach((sub, idx) => {
+    const uid = String(sub?.id || sub?.supabaseId || `${sub?.testId || sub?.bookTestId || 'sub'}_${idx}`);
+    if (seenSubIds.has(uid)) return;
+    seenSubIds.add(uid);
+    uniqueSubs.push(sub);
+  });
+
+  let totalQuestions = 0;
+  let correct = 0;
+  let wrong = 0;
+  let blank = 0;
+  let pctSum = 0;
+  let pctCount = 0;
+
+  uniqueSubs.forEach((sub) => {
+    const st = extractSubStats(sub);
+    if (!st) return;
+    totalQuestions += st.totalQuestions;
+    correct += st.correct;
+    wrong += st.wrong;
+    blank += st.blank;
+    if (st.pct !== null) {
+      pctSum += st.pct;
+      pctCount += 1;
+    }
+  });
+
+  const successPct =
+    totalQuestions > 0
+      ? Math.round((correct / totalQuestions) * 100)
+      : pctCount > 0
+      ? Math.round(pctSum / pctCount)
+      : null;
+
+  return {
+    solvedCount: uniqueSubs.length,
+    totalQuestions,
+    correct,
+    wrong,
+    blank,
+    successPct,
+    submissions: uniqueSubs
+  };
+}
+
+function getSuccessMeta(pct) {
+  if (pct === null || pct === undefined) {
+    return {
+      label: 'Çözülmedi',
+      badgeClass: 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]',
+      barClass: 'bg-slate-400/40'
+    };
+  }
+  if (pct >= 85) {
+    return {
+      label: 'Mükemmel',
+      badgeClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300',
+      barClass: 'bg-emerald-500'
+    };
+  }
+  if (pct >= 70) {
+    return {
+      label: 'İyi',
+      badgeClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
+      barClass: 'bg-sky-500'
+    };
+  }
+  if (pct >= 50) {
+    return {
+      label: 'Geliştirilmeli',
+      badgeClass: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
+      barClass: 'bg-amber-500'
+    };
+  }
+  return {
+    label: 'Tekrar Gerekli',
+    badgeClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-300',
+    barClass: 'bg-rose-500'
+  };
+}
+
 export default function StudentDersligPage() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
@@ -156,8 +296,11 @@ export default function StudentDersligPage() {
 
   const [selectedSubjectId, setSelectedSubjectId] = useState(DERSLIG_5_SUBJECTS[0].id);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'studied' | 'with_tests'
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'studied' | 'with_tests' | 'solved'
+  const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
+  const [tableScope, setTableScope] = useState('all'); // 'all' (6 ayrı tablo) | 'selected' (tek ders tablosu)
   const [collapsedUnits, setCollapsedUnits] = useState({});
+  const [collapsedTables, setCollapsedTables] = useState({});
   const [practiceModalTarget, setPracticeModalTarget] = useState(null);
 
   // Build curriculum lookup maps once
@@ -173,17 +316,33 @@ export default function StudentDersligPage() {
     return { grades, subjects, units, topics };
   }, [curData]);
 
-  // Index completed submissions for active student
-  const solvedMap = useMemo(() => {
-    const map = new Map();
+  // Active student's completed submissions (sorted newest first)
+  const studentSubmissions = useMemo(() => {
     const sIdStr = String(studentId || '');
     const sUuidStr = toUUID(sIdStr);
-    (submissions || []).forEach((sub) => {
-      if (!sub || sub.status === 'in_progress' || sub.status === 'draft') return;
-      const subSid = String(sub.studentId || sub.userId || sub.student_id || '');
-      if (sIdStr && subSid !== sIdStr && subSid !== sUuidStr && toUUID(subSid) !== sUuidStr) return;
+    return (submissions || [])
+      .filter((sub) => {
+        if (!sub || sub.status === 'in_progress' || sub.status === 'draft') return false;
+        if (sub.isManual && (sub.approvalStatus === 'pending' || sub.approvalStatus === 'rejected')) return false;
+        const subSid = String(sub.studentId || sub.userId || sub.student_id || '');
+        if (!sIdStr) return true;
+        return subSid === sIdStr || (sUuidStr && (subSid === sUuidStr || toUUID(subSid) === sUuidStr));
+      })
+      .sort((a, b) => getSubTimestamp(b) - getSubTimestamp(a));
+  }, [submissions, studentId]);
 
-      [sub.testId, sub.realTestId, sub.bookTestId, sub.id].forEach((id) => {
+  // Index latest completed submission per test ID (including bookTestIds)
+  const solvedMap = useMemo(() => {
+    const map = new Map();
+    studentSubmissions.forEach((sub) => {
+      const idList = [
+        sub.testId,
+        sub.realTestId,
+        sub.bookTestId,
+        sub.id,
+        ...(Array.isArray(sub.bookTestIds) ? sub.bookTestIds : [])
+      ];
+      idList.forEach((id) => {
         if (!id) return;
         const raw = String(id);
         const clean = raw.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
@@ -194,7 +353,7 @@ export default function StudentDersligPage() {
       });
     });
     return map;
-  }, [submissions, studentId]);
+  }, [studentSubmissions]);
 
   const getSolvedForTest = useCallback(
     (testId) => {
@@ -205,6 +364,20 @@ export default function StudentDersligPage() {
     },
     [solvedMap]
   );
+
+  // Direct student submissions indexed by canonical subject key for fallback matching (e.g. manual tests or untagged titles)
+  const directSubsBySubject = useMemo(() => {
+    const grouped = new Map();
+    studentSubmissions.forEach((sub) => {
+      if (sub.isExam || sub.isPhysicalExam) return;
+      const subjRaw = sub.subjectName || sub.subject || '';
+      const sk = canonicalSubjectKey(subjRaw || sub.testTitle || sub.fullTitle || sub.title || '');
+      if (!sk) return;
+      if (!grouped.has(sk)) grouped.set(sk, []);
+      grouped.get(sk).push(sub);
+    });
+    return grouped;
+  }, [studentSubmissions]);
 
   // Prepare searchable pool of QuestionBank tests (5. Sınıf or unspecified grade) + 5. Sınıf Tracked Book tests
   const practicePool = useMemo(() => {
@@ -343,39 +516,156 @@ export default function StudentDersligPage() {
     [practicePool]
   );
 
+  // Resolve solved question metrics (toplam soru, doğru, yanlış, boş, başarı %) for an alt başlık & bölüm
+  const resolveSolvedForTopic = useCallback(
+    (subjectId, unitName, topicName, matches) => {
+      const exactSubs = [];
+      (matches?.exactTests || []).forEach((t) => {
+        const sub = getSolvedForTest(t.id);
+        if (sub) exactSubs.push(sub);
+      });
+
+      const subjSubs = directSubsBySubject.get(subjectId) || [];
+      if (topicName && subjSubs.length > 0) {
+        const topicNorm = normalizeTr(topicName);
+        const topicKw = extractKeywords(topicName);
+        subjSubs.forEach((sub) => {
+          const blob = `${sub.topicName || ''} ${sub.unitTopic || ''} ${sub.topic || ''} ${sub.testName || ''} ${sub.title || ''}`;
+          const blobNorm = normalizeTr(blob);
+          const isMatch =
+            (topicNorm && blobNorm && (blobNorm.includes(topicNorm) || topicNorm.includes(blobNorm))) ||
+            (topicKw.length > 0 && scoreMatch(topicKw, blob) >= Math.min(2, topicKw.length));
+          if (isMatch) exactSubs.push(sub);
+        });
+      }
+
+      const unitSubs = [];
+      (matches?.unitTests || []).forEach((t) => {
+        const sub = getSolvedForTest(t.id);
+        if (sub) unitSubs.push(sub);
+      });
+
+      return {
+        topicMetrics: summarizeSubmissionsList(exactSubs),
+        unitMetrics: summarizeSubmissionsList(unitSubs)
+      };
+    },
+    [getSolvedForTest, directSubsBySubject]
+  );
+
+  // Build rich subject dataset once (themes -> units -> enrichedTopics with solved stats + subject-level non-duplicated totals)
+  const searchNorm = normalizeTr(searchQuery);
+
+  const enrichedSubjects = useMemo(() => {
+    return DERSLIG_5_SUBJECTS.map((subj) => {
+      let totalTopics = 0;
+      let totalUnits = 0;
+      let studiedCount = 0;
+      let topicsWithSolvedCount = 0;
+      const subjectLevelSubs = [];
+      const subjDirectSubs = directSubsBySubject.get(subj.id) || [];
+
+      const themes = subj.themes.map((theme) => {
+        const units = theme.units.map((unit) => {
+          totalUnits += 1;
+          const unitMatches = resolveTestsForNode(subj.id, unit.name, '');
+          const unitTestPoolCount = unitMatches.unitTests.length + unitMatches.exactTests.length;
+          const unitSolvedSubs = [];
+          [...unitMatches.exactTests, ...unitMatches.unitTests].forEach((t) => {
+            const s = getSolvedForTest(t.id);
+            if (s) {
+              unitSolvedSubs.push(s);
+              subjectLevelSubs.push(s);
+            }
+          });
+
+          const enrichedTopics = unit.topics.map((topicName, idx) => {
+            totalTopics += 1;
+            const topicKey = `${unit.id}__${idx}`;
+            const status = topicStatusMap[topicKey] || 'pending';
+            if (status === 'studied') studiedCount += 1;
+
+            const matches = resolveTestsForNode(subj.id, unit.name, topicName);
+            const readyCount = matches.exactTests.length + matches.unitTests.length;
+            const { topicMetrics, unitMetrics } = resolveSolvedForTopic(subj.id, unit.name, topicName, matches);
+
+            if (topicMetrics.solvedCount > 0) {
+              topicsWithSolvedCount += 1;
+              topicMetrics.submissions.forEach((s) => subjectLevelSubs.push(s));
+            }
+
+            return {
+              index: idx + 1,
+              topicName,
+              topicKey,
+              status,
+              matches,
+              readyCount,
+              topicMetrics,
+              unitMetrics
+            };
+          });
+
+          const unitStudiedCount = enrichedTopics.filter((t) => t.status === 'studied').length;
+          const unitSummary = summarizeSubmissionsList(unitSolvedSubs);
+
+          return {
+            ...unit,
+            unitTestPoolCount,
+            unitStudiedCount,
+            unitSummary,
+            enrichedTopics
+          };
+        });
+
+        return { ...theme, units };
+      });
+
+      // Include any direct subject submissions so overall subject totals reflect all solved tests in that subject
+      subjDirectSubs.forEach((s) => subjectLevelSubs.push(s));
+      const subjectQuizSummary = summarizeSubmissionsList(subjectLevelSubs);
+
+      return {
+        ...subj,
+        totalTopics,
+        totalUnits,
+        studiedCount,
+        topicsWithSolvedCount,
+        subjectQuizSummary,
+        themes
+      };
+    });
+  }, [topicStatusMap, resolveTestsForNode, resolveSolvedForTopic, getSolvedForTest, directSubsBySubject]);
+
   // Aggregate counts across all 6 subjects
   const subjectStats = useMemo(() => {
     let totalTopics = 0;
     let totalUnits = 0;
     let totalStudied = 0;
+    const totalSolvedSubs = [];
     const perSubject = {};
 
-    DERSLIG_5_SUBJECTS.forEach((subj) => {
-      let sTopics = 0;
-      let sUnits = 0;
-      let sStudied = 0;
-      subj.themes.forEach((theme) => {
-        theme.units.forEach((u) => {
-          sUnits += 1;
-          u.topics.forEach((tp, idx) => {
-            sTopics += 1;
-            const key = `${u.id}__${idx}`;
-            if (topicStatusMap[key] === 'studied') sStudied += 1;
-          });
-        });
-      });
-      totalTopics += sTopics;
-      totalUnits += sUnits;
-      totalStudied += sStudied;
-      perSubject[subj.id] = { totalTopics: sTopics, totalUnits: sUnits, studiedCount: sStudied };
+    enrichedSubjects.forEach((subj) => {
+      totalTopics += subj.totalTopics;
+      totalUnits += subj.totalUnits;
+      totalStudied += subj.studiedCount;
+      perSubject[subj.id] = {
+        totalTopics: subj.totalTopics,
+        totalUnits: subj.totalUnits,
+        studiedCount: subj.studiedCount,
+        topicsWithSolvedCount: subj.topicsWithSolvedCount,
+        quizSummary: subj.subjectQuizSummary
+      };
+      subj.subjectQuizSummary.submissions.forEach((s) => totalSolvedSubs.push(s));
     });
 
-    return { totalTopics, totalUnits, totalStudied, perSubject };
-  }, [topicStatusMap]);
+    const overallQuizSummary = summarizeSubmissionsList(totalSolvedSubs);
+    return { totalTopics, totalUnits, totalStudied, perSubject, overallQuizSummary };
+  }, [enrichedSubjects]);
 
   const currentSubject = useMemo(
-    () => DERSLIG_5_SUBJECTS.find((s) => s.id === selectedSubjectId) || DERSLIG_5_SUBJECTS[0],
-    [selectedSubjectId]
+    () => enrichedSubjects.find((s) => s.id === selectedSubjectId) || enrichedSubjects[0],
+    [enrichedSubjects, selectedSubjectId]
   );
 
   // Next unstudied topic spotlight for active subject
@@ -428,51 +718,66 @@ export default function StudentDersligPage() {
     });
   };
 
-  const searchNorm = normalizeTr(searchQuery);
-
-  const visibleThemes = useMemo(() => {
-    return currentSubject.themes
-      .map((theme) => {
-        const units = theme.units
-          .map((unit) => {
-            const unitMatch = !searchNorm || normalizeTr(`${theme.name} ${unit.name}`).includes(searchNorm);
-            const enrichedTopics = unit.topics
-              .map((topicName, idx) => {
-                const topicKey = `${unit.id}__${idx}`;
-                const status = topicStatusMap[topicKey] || 'pending';
-                const matches = resolveTestsForNode(currentSubject.id, unit.name, topicName);
-                const readyCount = matches.exactTests.length + matches.unitTests.length;
-                return {
-                  topicName,
-                  topicKey,
-                  status,
-                  matches,
-                  readyCount
-                };
-              })
-              .filter((t) => {
+  const filterSubjectThemes = useCallback(
+    (subj) => {
+      if (!subj) return [];
+      return subj.themes
+        .map((theme) => {
+          const units = theme.units
+            .map((unit) => {
+              const unitMatch = !searchNorm || normalizeTr(`${theme.name} ${unit.name}`).includes(searchNorm);
+              const filteredTopics = unit.enrichedTopics.filter((t) => {
                 if (searchNorm && !unitMatch && !normalizeTr(t.topicName).includes(searchNorm)) return false;
                 if (statusFilter === 'pending' && t.status === 'studied') return false;
                 if (statusFilter === 'studied' && t.status !== 'studied') return false;
                 if (statusFilter === 'with_tests' && t.readyCount === 0) return false;
+                if (statusFilter === 'solved' && t.topicMetrics.solvedCount === 0 && t.unitMetrics.solvedCount === 0) return false;
                 return true;
               });
 
-            if (enrichedTopics.length === 0) return null;
-            const unitStudiedCount = unit.topics.filter((_, idx) => topicStatusMap[`${unit.id}__${idx}`] === 'studied').length;
-            return {
-              ...unit,
-              enrichedTopics,
-              unitStudiedCount
-            };
-          })
-          .filter(Boolean);
+              if (filteredTopics.length === 0) return null;
+              return {
+                ...unit,
+                enrichedTopics: filteredTopics
+              };
+            })
+            .filter(Boolean);
 
-        if (units.length === 0) return null;
-        return { ...theme, units };
+          if (units.length === 0) return null;
+          return { ...theme, units };
+        })
+        .filter(Boolean);
+    },
+    [searchNorm, statusFilter]
+  );
+
+  const visibleThemes = useMemo(() => filterSubjectThemes(currentSubject), [filterSubjectThemes, currentSubject]);
+
+  const tableSubjects = useMemo(() => {
+    const list = tableScope === 'all' ? enrichedSubjects : [currentSubject];
+    return list
+      .map((subj) => {
+        const themes = filterSubjectThemes(subj);
+        const rows = [];
+        themes.forEach((th) => {
+          th.units.forEach((u) => {
+            u.enrichedTopics.forEach((item) => {
+              rows.push({
+                theme: th,
+                unit: u,
+                item
+              });
+            });
+          });
+        });
+        return { subject: subj, themes, rows };
       })
-      .filter(Boolean);
-  }, [currentSubject, searchNorm, statusFilter, topicStatusMap, resolveTestsForNode]);
+      .filter((entry) => tableScope === 'selected' || (!searchNorm && statusFilter === 'all') || entry.rows.length > 0);
+  }, [tableScope, enrichedSubjects, currentSubject, filterSubjectThemes, searchNorm, statusFilter]);
+
+  const toggleTableCollapse = (subjId) => {
+    setCollapsedTables((prev) => ({ ...prev, [subjId]: !prev[subjId] }));
+  };
 
   const jumpUnits = useMemo(() => {
     const arr = [];
@@ -585,11 +890,20 @@ export default function StudentDersligPage() {
             tone="sky"
           />
           <StatCard
-            label="Çalışma Adımı"
-            value="2 Adım"
-            subtext="1. Derslig Anlatım → 2. Soru Çöz"
+            label="Çözülen Soru & Başarı"
+            value={
+              subjectStats.overallQuizSummary.totalQuestions > 0
+                ? `${subjectStats.overallQuizSummary.totalQuestions} Soru`
+                : '0 Soru'
+            }
+            subtext={
+              subjectStats.overallQuizSummary.totalQuestions > 0
+                ? `${subjectStats.overallQuizSummary.correct}D · ${subjectStats.overallQuizSummary.wrong}Y · %${subjectStats.overallQuizSummary.successPct ?? 0} Başarı`
+                : '1. Derslig Anlatım → 2. Soru Çöz'
+            }
             icon={<Sparkles size={18} />}
             tone="rose"
+            progressPct={subjectStats.overallQuizSummary.successPct ?? undefined}
           />
         </div>
 
@@ -602,7 +916,13 @@ export default function StudentDersligPage() {
               <button
                 key={subj.id}
                 type="button"
-                onClick={() => setSelectedSubjectId(subj.id)}
+                onClick={() => {
+                  setSelectedSubjectId(subj.id);
+                  if (viewMode === 'table' && tableScope === 'all') {
+                    const el = document.getElementById(`derslig-table-${subj.id}`);
+                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }
+                }}
                 className={`flex cursor-pointer items-center gap-2.5 rounded-2xl border p-3 text-left transition-all ${
                   isSel
                     ? `border-transparent bg-gradient-to-r ${subj.gradient} text-white shadow-md`
@@ -697,17 +1017,67 @@ export default function StudentDersligPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`${currentSubject.name} içinde bölüm veya alt başlık ara...`}
+                placeholder={
+                  viewMode === 'table' && tableScope === 'all'
+                    ? 'Tüm derslerde bölüm veya alt başlık ara...'
+                    : `${currentSubject.name} içinde bölüm veya alt başlık ara...`
+                }
                 className="w-full pl-9 pr-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] text-xs sm:text-sm font-bold outline-none focus:border-indigo-500"
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {/* View Mode Switcher: Kart vs Tablo */}
+              <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('cards')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
+                    viewMode === 'cards' ? 'bg-indigo-600 text-white shadow-xs' : 'text-[var(--color-text-muted)]'
+                  }`}
+                >
+                  <LayoutGrid size={13} /> Kartlar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('table')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
+                    viewMode === 'table' ? 'bg-indigo-600 text-white shadow-xs' : 'text-[var(--color-text-muted)]'
+                  }`}
+                >
+                  <Table2 size={13} /> Tablo Görünümü
+                </button>
+              </div>
+
+              {viewMode === 'table' && (
+                <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setTableScope('all')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
+                      tableScope === 'all' ? 'bg-violet-600 text-white' : 'text-[var(--color-text-muted)]'
+                    }`}
+                  >
+                    6 Ders Ayrı Tablo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTableScope('selected')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
+                      tableScope === 'selected' ? 'bg-violet-600 text-white' : 'text-[var(--color-text-muted)]'
+                    }`}
+                  >
+                    Sadece {currentSubject.name}
+                  </button>
+                </div>
+              )}
+
               <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
                 {[
                   { id: 'all', label: 'Tümü' },
                   { id: 'pending', label: 'Bekleyen' },
                   { id: 'studied', label: 'Çalıştım' },
+                  { id: 'solved', label: 'Soru Çözülen' },
                   { id: 'with_tests', label: 'Hazır Testli' }
                 ].map((f) => (
                   <button
@@ -733,7 +1103,7 @@ export default function StudentDersligPage() {
             </div>
           </div>
 
-          {jumpUnits.length >= 2 && (
+          {viewMode === 'cards' && jumpUnits.length >= 2 && (
             <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-[var(--color-border)]">
               <span className="inline-flex items-center gap-1 text-[11px] font-black text-[var(--color-text-muted)] shrink-0 pr-1">
                 <Compass size={12} className="text-indigo-500" /> Bölümler:
@@ -755,8 +1125,297 @@ export default function StudentDersligPage() {
           )}
         </div>
 
-        {/* Theme -> Bölüm -> Alt Başlıklar List */}
-        {visibleThemes.length === 0 ? (
+        {/* Table View (Separate Table Per Subject) OR Card View */}
+        {viewMode === 'table' ? (
+          tableSubjects.length === 0 ? (
+            <EmptyState
+              icon="📊"
+              title="Tabloda Eşleşen Kayıt Bulunamadı"
+              description="Arama metnini veya durum filtresini temizleyerek tüm ders tablolarını görebilirsiniz."
+              actionLabel="Filtreleri Temizle"
+              onAction={() => {
+                setSearchQuery('');
+                setStatusFilter('all');
+              }}
+            />
+          ) : (
+            <div className="flex flex-col gap-5">
+              {tableSubjects.map(({ subject: tblSubj, rows }) => {
+                const isTableCollapsed = collapsedTables[tblSubj.id] === true;
+                const subjSummary = tblSubj.subjectQuizSummary;
+                const subjSuccess = getSuccessMeta(subjSummary.successPct);
+                const studiedInRows = rows.filter((r) => r.item.status === 'studied').length;
+                const solvedTopicInRows = rows.filter((r) => r.item.topicMetrics.solvedCount > 0).length;
+
+                return (
+                  <section
+                    key={tblSubj.id}
+                    id={`derslig-table-${tblSubj.id}`}
+                    className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden shadow-sm scroll-mt-4"
+                  >
+                    {/* Subject Table Header */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-[var(--color-border)] bg-[var(--color-surface-hover)]/75">
+                      <button
+                        type="button"
+                        onClick={() => toggleTableCollapse(tblSubj.id)}
+                        className="flex items-center gap-3 cursor-pointer text-left min-w-0 flex-1"
+                      >
+                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${tblSubj.gradient} text-lg text-white shadow-xs`}>
+                          {tblSubj.emoji}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="m-0 text-sm sm:text-base font-black text-[var(--color-text)]">
+                              {tblSubj.name} Müfredat &amp; Başarı Tablosu
+                            </h2>
+                            <span className="rounded-md bg-[var(--color-bg)] border border-[var(--color-border)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--color-text-muted)]">
+                              {rows.length} Alt Başlık
+                            </span>
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-bold text-[var(--color-text-muted)]">
+                            <span className="text-emerald-600 dark:text-emerald-300">
+                              ✓ {tblSubj.studiedCount}/{tblSubj.totalTopics} Konu Çalışıldı
+                            </span>
+                            <span>·</span>
+                            <span>
+                              📝 {subjSummary.solvedCount} Test ({subjSummary.totalQuestions} Soru)
+                            </span>
+                            {subjSummary.totalQuestions > 0 && (
+                              <>
+                                <span>·</span>
+                                <span className="text-emerald-600 dark:text-emerald-300">{subjSummary.correct} Doğru</span>
+                                <span className="text-rose-500">{subjSummary.wrong} Yanlış</span>
+                                <span className={`rounded-md px-1.5 py-0.5 font-black ${subjSuccess.badgeClass}`}>
+                                  %{subjSummary.successPct} {subjSuccess.label}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <a
+                          href={tblSubj.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-xl border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 text-xs font-extrabold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20"
+                        >
+                          <ExternalLink size={12} /> Derslig
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => toggleTableCollapse(tblSubj.id)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-extrabold text-[var(--color-text)]"
+                        >
+                          {isTableCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                          {isTableCollapsed ? 'Aç' : 'Gizle'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {!isTableCollapsed && (
+                      <div className="overflow-x-auto">
+                        <table className="w-full border-collapse text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-[var(--color-border)] bg-[var(--color-bg)]/60 text-[11px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
+                              <th className="py-2.5 px-3 text-center w-10">#</th>
+                              <th className="py-2.5 px-3 min-w-[240px]">Bölüm &amp; Alt Başlık</th>
+                              <th className="py-2.5 px-3 whitespace-nowrap">Konu Çalışıldı mı?</th>
+                              <th className="py-2.5 px-3 whitespace-nowrap">Soru Çözüldü mü?</th>
+                              <th className="py-2.5 px-3 text-center whitespace-nowrap">Çözülen Soru</th>
+                              <th className="py-2.5 px-3 text-center whitespace-nowrap">Doğru</th>
+                              <th className="py-2.5 px-3 text-center whitespace-nowrap">Yanlış</th>
+                              <th className="py-2.5 px-3 min-w-[140px]">Başarı Durumu</th>
+                              <th className="py-2.5 px-3 text-right whitespace-nowrap">İşlem</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[var(--color-border)]">
+                            {rows.length === 0 ? (
+                              <tr>
+                                <td colSpan={9} className="py-8 text-center text-xs font-bold text-[var(--color-text-muted)]">
+                                  Bu filtreye uyan alt başlık bulunamadı.
+                                </td>
+                              </tr>
+                            ) : (
+                              rows.map(({ theme, unit, item }, rowIdx) => {
+                                const isStudied = item.status === 'studied';
+                                const isStudying = item.status === 'studying';
+                                const tm = item.topicMetrics;
+                                const um = item.unitMetrics;
+                                const hasTopicSolved = tm.solvedCount > 0;
+                                const hasUnitOnlySolved = !hasTopicSolved && um.solvedCount > 0;
+                                const successMeta = getSuccessMeta(tm.successPct);
+
+                                return (
+                                  <tr
+                                    key={item.topicKey}
+                                    className={`transition-colors hover:bg-[var(--color-surface-hover)]/60 ${
+                                      isStudied ? 'bg-emerald-500/[0.03]' : ''
+                                    }`}
+                                  >
+                                    <td className="py-2.5 px-3 text-center font-black text-[var(--color-text-muted)]">
+                                      {rowIdx + 1}
+                                    </td>
+                                    <td className="py-2.5 px-3">
+                                      <div className="font-extrabold text-[var(--color-text)] text-xs sm:text-[13px]">
+                                        {item.topicName}
+                                      </div>
+                                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[var(--color-text-muted)]">
+                                        <span>{unit.name}</span>
+                                        {item.matches.exactTests.length > 0 && (
+                                          <span className="rounded bg-indigo-500/12 px-1.5 py-0.2 text-[10px] font-bold text-indigo-600 dark:text-indigo-300">
+                                            🎯 {item.matches.exactTests.length} Konu Testi
+                                          </span>
+                                        )}
+                                      </div>
+                                    </td>
+                                    <td className="py-2.5 px-3 whitespace-nowrap">
+                                      <button
+                                        type="button"
+                                        onClick={() => updateTopicStatus(item.topicKey, isStudied ? null : 'studied')}
+                                        className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                                          isStudied
+                                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30'
+                                            : isStudying
+                                            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30'
+                                            : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)] border border-[var(--color-border)] hover:border-emerald-500/50'
+                                        }`}
+                                        title="Konu çalışma durumunu değiştir"
+                                      >
+                                        {isStudied ? '✓ Çalışıldı' : isStudying ? '⏳ Çalışılıyor' : '○ Çalışılmadı'}
+                                      </button>
+                                    </td>
+                                    <td className="py-2.5 px-3 whitespace-nowrap">
+                                      {hasTopicSolved ? (
+                                        <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/15 px-2.5 py-1 text-[11px] font-extrabold text-indigo-600 dark:text-indigo-300">
+                                          ✓ Çözüldü ({tm.solvedCount} Test)
+                                        </span>
+                                      ) : hasUnitOnlySolved ? (
+                                        <span className="inline-flex items-center gap-1 rounded-lg bg-sky-500/15 px-2.5 py-1 text-[11px] font-extrabold text-sky-600 dark:text-sky-300">
+                                          📚 Bölüm Testi Çözüldü
+                                        </span>
+                                      ) : (
+                                        <span className="inline-flex items-center rounded-lg bg-[var(--color-surface-hover)] px-2.5 py-1 text-[11px] font-bold text-[var(--color-text-muted)]">
+                                          ○ Çözülmedi
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="py-2.5 px-3 text-center font-black text-[var(--color-text)] whitespace-nowrap">
+                                      {hasTopicSolved ? tm.totalQuestions : '—'}
+                                    </td>
+                                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                                      {hasTopicSolved ? (
+                                        <span className="inline-flex min-w-[28px] justify-center rounded-md bg-emerald-500/15 px-2 py-0.5 font-black text-emerald-600 dark:text-emerald-300">
+                                          {tm.correct}
+                                        </span>
+                                      ) : (
+                                        <span className="text-[var(--color-text-muted)]">—</span>
+                                      )}
+                                    </td>
+                                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                                      {hasTopicSolved ? (
+                                        <span className="inline-flex min-w-[28px] justify-center rounded-md bg-rose-500/15 px-2 py-0.5 font-black text-rose-600 dark:text-rose-300">
+                                          {tm.wrong}
+                                          {tm.blank > 0 ? <span className="ml-1 text-[10px] opacity-75">+{tm.blank}B</span> : null}
+                                        </span>
+                                      ) : (
+                                        <span className="text-[var(--color-text-muted)]">—</span>
+                                      )}
+                                    </td>
+                                    <td className="py-2.5 px-3">
+                                      {hasTopicSolved && tm.successPct !== null ? (
+                                        <div className="flex flex-col gap-1">
+                                          <div className="flex items-center justify-between gap-2">
+                                            <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${successMeta.badgeClass}`}>
+                                              %{tm.successPct} {successMeta.label}
+                                            </span>
+                                          </div>
+                                          <div className="h-1.5 w-full rounded-full bg-[var(--color-surface-hover)] overflow-hidden">
+                                            <div
+                                              className={`h-full rounded-full ${successMeta.barClass}`}
+                                              style={{ width: `${Math.min(100, Math.max(4, tm.successPct))}%` }}
+                                            />
+                                          </div>
+                                        </div>
+                                      ) : hasUnitOnlySolved && um.successPct !== null ? (
+                                        <span className="text-[11px] font-bold text-sky-600 dark:text-sky-300">
+                                          Bölüm ort. %{um.successPct}
+                                        </span>
+                                      ) : (
+                                        <span className="text-[11px] font-semibold text-[var(--color-text-muted)]">
+                                          Henüz çözülmedi
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                      <div className="inline-flex items-center gap-1">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleOpenDerslig(unit.url, item.topicKey, item.topicName)}
+                                          title="Derslig'de konuyu aç"
+                                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[11px] font-extrabold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20"
+                                        >
+                                          <ExternalLink size={11} /> Ders
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleOpenPracticeModal(tblSubj, theme, unit, item.topicName, item.topicKey)
+                                          }
+                                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-2.5 py-1 text-[11px] font-extrabold text-white hover:brightness-110"
+                                        >
+                                          <PlayCircle size={11} />
+                                          {hasTopicSolved ? 'İncele / Çöz' : 'Çöz'}
+                                        </button>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                );
+                              })
+                            )}
+                          </tbody>
+                          {rows.length > 0 && (
+                            <tfoot>
+                              <tr className="border-t-2 border-[var(--color-border)] bg-[var(--color-surface-hover)]/80 font-black text-xs">
+                                <td className="py-2.5 px-3 text-center">—</td>
+                                <td className="py-2.5 px-3 text-[var(--color-text)]">
+                                  {tblSubj.name} Ders Toplamı
+                                </td>
+                                <td className="py-2.5 px-3 text-emerald-600 dark:text-emerald-300 whitespace-nowrap">
+                                  {studiedInRows} / {rows.length} Çalışıldı
+                                </td>
+                                <td className="py-2.5 px-3 text-indigo-600 dark:text-indigo-300 whitespace-nowrap">
+                                  {subjSummary.solvedCount} Test ({solvedTopicInRows} Konu)
+                                </td>
+                                <td className="py-2.5 px-3 text-center text-[var(--color-text)]">
+                                  {subjSummary.totalQuestions}
+                                </td>
+                                <td className="py-2.5 px-3 text-center text-emerald-600 dark:text-emerald-300">
+                                  {subjSummary.correct}
+                                </td>
+                                <td className="py-2.5 px-3 text-center text-rose-500">
+                                  {subjSummary.wrong}
+                                  {subjSummary.blank > 0 ? `+${subjSummary.blank}B` : ''}
+                                </td>
+                                <td className="py-2.5 px-3">
+                                  <span className={`rounded-md px-2 py-0.5 text-[11px] font-black ${subjSuccess.badgeClass}`}>
+                                    {subjSummary.successPct !== null ? `%${subjSummary.successPct} ${subjSuccess.label}` : '—'}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3" />
+                              </tr>
+                            </tfoot>
+                          )}
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          )
+        ) : visibleThemes.length === 0 ? (
           <EmptyState
             icon="🔍"
             title="Eşleşen Alt Başlık Bulunamadı"
@@ -892,6 +1551,12 @@ export default function StudentDersligPage() {
                                           📚 {item.matches.unitTests.length} Bölüm Testi
                                         </span>
                                       ) : null}
+
+                                      {item.topicMetrics.solvedCount > 0 && (
+                                        <span className={`rounded-md px-2 py-0.5 font-black ${getSuccessMeta(item.topicMetrics.successPct).badgeClass}`}>
+                                          📝 {item.topicMetrics.totalQuestions} Soru · {item.topicMetrics.correct}D {item.topicMetrics.wrong}Y · %{item.topicMetrics.successPct ?? 0}
+                                        </span>
+                                      )}
                                     </div>
                                   </div>
                                 </div>
