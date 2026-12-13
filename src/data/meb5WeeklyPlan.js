@@ -170,10 +170,23 @@ function allocateUnitsToWeeks(subject, totalInstructionalWeeks) {
         w === spanWeeks - 1
           ? topics.length
           : Math.max(startTopic + (topics.length > spanWeeks ? 1 : 0), Math.floor(((w + 1) / spanWeeks) * topics.length));
-      const topicsThisWeek =
+      const sliceFromIdx =
         topics.slice(startTopic, endTopic).length > 0
-          ? topics.slice(startTopic, endTopic)
-          : topics.slice(Math.min(w, Math.max(0, topics.length - 1)), Math.min(w, Math.max(0, topics.length - 1)) + 1);
+          ? startTopic
+          : Math.min(w, Math.max(0, topics.length - 1));
+      const sliceToIdx =
+        topics.slice(startTopic, endTopic).length > 0
+          ? endTopic
+          : sliceFromIdx + 1;
+      const topicEntriesThisWeek = [];
+      for (let tIdx = sliceFromIdx; tIdx < sliceToIdx && tIdx < topics.length; tIdx++) {
+        topicEntriesThisWeek.push({
+          name: topics[tIdx],
+          key: `${entry.unit.id}__${tIdx}`,
+          index: tIdx
+        });
+      }
+      const topicsThisWeek = topicEntriesThisWeek.map((t) => t.name);
 
       perWeekAssignments.push({
         themeId: entry.theme.id,
@@ -185,6 +198,7 @@ function allocateUnitsToWeeks(subject, totalInstructionalWeeks) {
         weekInUnit: w + 1,
         unitSpanWeeks: spanWeeks,
         topicsThisWeek,
+        topicEntriesThisWeek,
         allUnitTopics: topics
       });
     }

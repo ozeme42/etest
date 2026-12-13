@@ -298,3 +298,346 @@ export function resolveTestsInPool(pool = [], subjectId, unitName = '', topicNam
   const subjectTests = sameSubject.filter((it) => !seen.has(String(it.id))).slice(0, 12);
   return { exactTests, unitTests, subjectTests };
 }
+
+export function getSubTimestamp(sub) {
+  const raw = sub?.submittedAt || sub?.completedAt || sub?.updatedAt || sub?.createdAt || sub?.date;
+  const ms = raw ? new Date(raw).getTime() : 0;
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+export function extractSubStats(sub) {
+  if (!sub) return null;
+  let correct = sub.correctCount ?? sub.correct;
+  let wrong = sub.wrongCount ?? sub.wrong;
+  let blank = sub.blankCount ?? sub.emptyCount ?? sub.blank ?? sub.empty;
+
+  if ((correct === undefined || wrong === undefined) && Array.isArray(sub.answers) && sub.answers.length > 0) {
+    let c = 0;
+    let w = 0;
+    let b = 0;
+    sub.answers.forEach((a) => {
+      if (!a) return;
+      if (a.isCorrect === true || a.status === 'correct') c += 1;
+      else if (a.isWrong === true || a.status === 'wrong') w += 1;
+      else b += 1;
+    });
+    if (correct === undefined) correct = c;
+    if (wrong === undefined) wrong = w;
+    if (blank === undefined) blank = b;
+  }
+
+  const cNum = Number(correct || 0);
+  const wNum = Number(wrong || 0);
+  const bNum = Number(blank || 0);
+  const sumParts = cNum + wNum + bNum;
+  const totalQ = Number(sub.totalQuestions || sub.questionCount || 0) || sumParts;
+
+  let pct = null;
+  if (Number.isFinite(Number(sub.scorePercentage)) && sub.scorePercentage !== null && sub.scorePercentage !== '') {
+    pct = Math.round(Number(sub.scorePercentage));
+  } else if (totalQ > 0) {
+    pct = Math.round((cNum / totalQ) * 100);
+  } else if (Number.isFinite(Number(sub.score)) && sub.score >= 0 && sub.score <= 100) {
+    pct = Math.round(Number(sub.score));
+  }
+
+  return {
+    correct: cNum,
+    wrong: wNum,
+    blank: bNum,
+    totalQuestions: totalQ,
+    pct
+  };
+}
+
+export function summarizeSubmissionsList(subs = [], resolveSource = null) {
+  if (!subs.length) {
+    return {
+      solvedCount: 0,
+      totalQuestions: 0,
+      correct: 0,
+      wrong: 0,
+      blank: 0,
+      successPct: null,
+      submissions: [],
+      bySource: []
+    };
+  }
+  const uniqueSubs = [];
+  const seenSubIds = new Set();
+  subs.forEach((sub, idx) => {
+    const uid = String(sub?.id || sub?.supabaseId || `${sub?.testId || sub?.bookTestId || 'sub'}_${idx}`);
+    if (seenSubIds.has(uid)) return;
+    seenSubIds.add(uid);
+    uniqueSubs.push(sub);
+  });
+
+  let totalQuestions = 0;
+  let correct = 0;
+  let wrong = 0;
+  let blank = 0;
+  let pctSum = 0;
+  let pctCount = 0;
+  const sourceMap = new Map();
+
+  uniqueSubs.forEach((sub) => {
+    const st = extractSubStats(sub);
+    if (!st) return;
+    totalQuestions += st.totalQuestions;
+    correct += st.correct;
+    wrong += st.wrong;
+    blank += st.blank;
+    if (st.pct !== null) {
+      pctSum += st.pct;
+      pctCount += 1;
+    }
+
+    if (resolveSource) {
+      const src = resolveSource(sub);
+      if (src) {
+        const prev = sourceMap.get(src.sourceId) || {
+          sourceId: src.sourceId,
+          sourceName: src.sourceName,
+          publisher: src.publisher || '',
+          solvedCount: 0,
+          totalQuestions: 0,
+          correct: 0,
+          wrong: 0,
+          blank: 0
+        };
+        prev.solvedCount += 1;
+        prev.totalQuestions += st.totalQuestions;
+        prev.correct += st.correct;
+        prev.wrong += st.wrong;
+        prev.blank += st.blank;
+        sourceMap.set(src.sourceId, prev);
+      }
+    }
+  });
+
+  const successPct =
+    totalQuestions > 0
+      ? Math.round((correct / totalQuestions) * 100)
+      : pctCount > 0
+      ? Math.round(pctSum / pctCount)
+      : null;
+
+  const bySource = Array.from(sourceMap.values())
+    .map((entry) => ({
+      ...entry,
+      successPct: entry.totalQuestions > 0 ? Math.round((entry.correct / entry.totalQuestions) * 100) : null
+    }))
+    .sort((a, b) => b.totalQuestions - a.totalQuestions || b.solvedCount - a.solvedCount);
+
+  return {
+    solvedCount: uniqueSubs.length,
+    totalQuestions,
+    correct,
+    wrong,
+    blank,
+    successPct,
+    submissions: uniqueSubs,
+    bySource
+  };
+}
+
+export function getSuccessMeta(pct) {
+  if (pct === null || pct === undefined) {
+    return {
+      label: 'Çözülmedi',
+      badgeClass: 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]',
+      barClass: 'bg-slate-400/40'
+    };
+  }
+  if (pct >= 85) {
+    return {
+      label: 'Mükemmel',
+      badgeClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300',
+      barClass: 'bg-emerald-500'
+    };
+  }
+  if (pct >= 70) {
+    return {
+      label: 'İyi',
+      badgeClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
+      barClass: 'bg-sky-500'
+    };
+  }
+  if (pct >= 50) {
+    return {
+      label: 'Geliştirilmeli',
+      badgeClass: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
+      barClass: 'bg-amber-500'
+    };
+  }
+  return {
+    label: 'Tekrar Gerekli',
+    badgeClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-300',
+    barClass: 'bg-rose-500'
+  };
+}
+
+export function resolveSubmissionSourceFromPool(sub, practicePoolById, booksById) {
+  if (!sub) return null;
+  const candidateIds = [
+    sub.bookTestId,
+    sub.realTestId,
+    sub.testId,
+    ...(Array.isArray(sub.bookTestIds) ? sub.bookTestIds : [])
+  ];
+  for (const id of candidateIds) {
+    if (!id) continue;
+    const raw = String(id);
+    const clean = cleanTestId(raw);
+    const hit = practicePoolById.get(raw) || practicePoolById.get(clean) || practicePoolById.get(toUUID(clean || raw));
+    if (hit) {
+      return {
+        sourceId: hit.sourceId,
+        sourceName: hit.sourceName,
+        publisher: hit.publisher || ''
+      };
+    }
+  }
+
+  if (sub.bookId) {
+    const b = booksById.get(String(sub.bookId)) || booksById.get(toUUID(String(sub.bookId)));
+    if (b) {
+      return {
+        sourceId: makeSourceId(b.title),
+        sourceName: String(b.title || '').trim(),
+        publisher: b.publisher || ''
+      };
+    }
+  }
+
+  const explicitTitle = String(sub.bookTitle || '').trim();
+  if (explicitTitle && explicitTitle !== 'Kitap') {
+    return {
+      sourceId: makeSourceId(explicitTitle),
+      sourceName: explicitTitle,
+      publisher: sub.publisher || ''
+    };
+  }
+
+  const full = String(sub.fullTitle || sub.testTitle || '').trim();
+  if (full.includes(' — ')) {
+    const prefix = full.split(' — ')[0].trim();
+    if (prefix && prefix !== 'Kitap') {
+      return {
+        sourceId: makeSourceId(prefix),
+        sourceName: prefix,
+        publisher: ''
+      };
+    }
+  }
+
+  return {
+    sourceId: makeSourceId('Dijital Soru Bankası'),
+    sourceName: 'Dijital Soru Bankası',
+    publisher: ''
+  };
+}
+
+export function filterActive5StudentSubmissions({
+  submissions = [],
+  studentId,
+  practicePoolById,
+  booksById,
+  activeBookSourceIds,
+  deletedBookKeys
+}) {
+  const sIdStr = String(studentId || '');
+  const sUuidStr = toUUID(sIdStr);
+
+  const findPoolHit = (sub) => {
+    const candidateIds = [
+      sub.bookTestId,
+      sub.realTestId,
+      sub.testId,
+      ...(Array.isArray(sub.bookTestIds) ? sub.bookTestIds : [])
+    ];
+    for (const id of candidateIds) {
+      if (!id) continue;
+      const raw = String(id);
+      const clean = cleanTestId(raw);
+      const hit = practicePoolById.get(raw) || practicePoolById.get(clean) || practicePoolById.get(toUUID(clean || raw));
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  return (submissions || [])
+    .filter((sub) => {
+      if (!sub || sub.status === 'in_progress' || sub.status === 'draft') return false;
+      if (sub.isManual && (sub.approvalStatus === 'pending' || sub.approvalStatus === 'rejected')) return false;
+      const subSid = String(sub.studentId || sub.userId || sub.student_id || '');
+      if (sIdStr && subSid !== sIdStr && (!sUuidStr || (subSid !== sUuidStr && toUUID(subSid) !== sUuidStr))) {
+        return false;
+      }
+
+      const metaBlob = `${sub.bookTitle || ''} ${sub.testTitle || ''} ${sub.fullTitle || ''} ${sub.title || ''}`;
+      if (!isGrade5Entity(sub.grade || sub.gradeName, metaBlob)) return false;
+
+      if (sub.bookId) {
+        const bid = String(sub.bookId);
+        const buid = String(toUUID(bid) || '');
+        if (deletedBookKeys.has(bid) || (buid && deletedBookKeys.has(buid))) return false;
+      }
+      const rawTitle = String(sub.bookTitle || '').trim();
+      if (rawTitle && (deletedBookKeys.has(rawTitle) || deletedBookKeys.has(normalizeTr(rawTitle)))) {
+        return false;
+      }
+      const fullPrefix = String(sub.fullTitle || sub.testTitle || '').split(' — ')[0].trim();
+      if (fullPrefix && (deletedBookKeys.has(fullPrefix) || deletedBookKeys.has(normalizeTr(fullPrefix)))) {
+        return false;
+      }
+
+      const poolHit = findPoolHit(sub);
+      if (poolHit) return true;
+
+      const isBookBacked =
+        sub.type === 'book' ||
+        sub.typeKey === 'book' ||
+        sub.sourceType === 'trackedBook' ||
+        Boolean(sub.bookId) ||
+        Boolean(sub.bookTestId) ||
+        Boolean(Array.isArray(sub.bookTestIds) && sub.bookTestIds.length > 0) ||
+        (rawTitle && rawTitle !== 'Kitap');
+
+      if (isBookBacked) {
+        if (sub.bookId) {
+          const b = booksById.get(String(sub.bookId)) || booksById.get(toUUID(String(sub.bookId)));
+          if (b) return true;
+        }
+        if (rawTitle && activeBookSourceIds.has(makeSourceId(rawTitle))) return true;
+        if (fullPrefix && activeBookSourceIds.has(makeSourceId(fullPrefix))) return true;
+        return false;
+      }
+
+      return true;
+    })
+    .sort((a, b) => getSubTimestamp(b) - getSubTimestamp(a));
+}
+
+export function buildSolvedSubmissionMap(studentSubmissions = []) {
+  const map = new Map();
+  studentSubmissions.forEach((sub) => {
+    const idList = [
+      sub.testId,
+      sub.realTestId,
+      sub.bookTestId,
+      sub.id,
+      ...(Array.isArray(sub.bookTestIds) ? sub.bookTestIds : [])
+    ];
+    idList.forEach((id) => {
+      if (!id) return;
+      const raw = String(id);
+      const clean = cleanTestId(raw);
+      if (!map.has(raw)) map.set(raw, sub);
+      if (!map.has(clean)) map.set(clean, sub);
+      const u = toUUID(clean || raw);
+      if (u && !map.has(u)) map.set(u, sub);
+    });
+  });
+  return map;
+}

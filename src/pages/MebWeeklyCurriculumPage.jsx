@@ -29,7 +29,16 @@ import { toUUID } from '../services/supabaseService';
 import {
   buildActive5PracticePool,
   resolveTestsInPool,
-  normalizeTr
+  canonicalSubjectKey,
+  normalizeTr,
+  extractKeywords,
+  scoreMatch,
+  cleanTestId,
+  filterActive5StudentSubmissions,
+  buildSolvedSubmissionMap,
+  resolveSubmissionSourceFromPool,
+  summarizeSubmissionsList,
+  getSuccessMeta
 } from '../utils/dersligPoolHelpers';
 import { DERSLIG_5_OVERVIEW_URL, DERSLIG_5_SUBJECTS } from '../data/derslig5Curriculum';
 import {
@@ -86,6 +95,7 @@ export default function MebWeeklyCurriculumPage() {
   const [selectedWeekId, setSelectedWeekId] = useState(() => activeWeekRow?.id || schedule.rows[0]?.id);
   const [viewMode, setViewMode] = useState('weekly'); // 'weekly' | 'annual'
   const [termFilter, setTermFilter] = useState('all'); // 'all' | '1' | '2'
+  const [progressFilter, setProgressFilter] = useState('all'); // 'all' | 'pending' | 'done'
   const [subjectFilter, setSubjectFilter] = useState('all'); // 'all' | subjectId
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedUnitsMap, setExpandedUnitsMap] = useState({});
@@ -111,6 +121,46 @@ export default function MebWeeklyCurriculumPage() {
 
   const targetStudentId = activeStudent?.id || '';
 
+  // Load & allow toggling target student's Derslig topic study progress (shared localStorage key)
+  const [topicStatusMap, setTopicStatusMap] = useState(() => {
+    if (!targetStudentId) return {};
+    try {
+      const saved = localStorage.getItem(`etest_derslig5_progress_${targetStudentId}`);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  React.useEffect(() => {
+    if (!targetStudentId) {
+      setTopicStatusMap({});
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(`etest_derslig5_progress_${targetStudentId}`);
+      setTopicStatusMap(saved ? JSON.parse(saved) : {});
+    } catch {
+      setTopicStatusMap({});
+    }
+  }, [targetStudentId]);
+
+  const toggleTopicStudied = useCallback(
+    (topicKey) => {
+      if (!topicKey || !targetStudentId) return;
+      setTopicStatusMap((prev) => {
+        const next = { ...prev };
+        if (next[topicKey] === 'studied') delete next[topicKey];
+        else next[topicKey] = 'studied';
+        try {
+          localStorage.setItem(`etest_derslig5_progress_${targetStudentId}`, JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+    },
+    [targetStudentId]
+  );
+
   const curMaps = useMemo(() => {
     const grades = new Map();
     const subjects = new Map();
@@ -123,7 +173,13 @@ export default function MebWeeklyCurriculumPage() {
     return { grades, subjects, units, topics };
   }, [curData]);
 
-  const { allPracticePool } = useMemo(
+  const {
+    allPracticePool,
+    practicePoolById,
+    booksById,
+    activeBookSourceIds,
+    deletedBookKeys
+  } = useMemo(
     () =>
       buildActive5PracticePool({
         allQuestions,
@@ -134,6 +190,90 @@ export default function MebWeeklyCurriculumPage() {
         deletedBookIds: getDeletedBookIds ? getDeletedBookIds() : new Set()
       }),
     [allQuestions, curMaps, books, bookTests, targetStudentId]
+  );
+
+  const studentSubmissions = useMemo(
+    () =>
+      filterActive5StudentSubmissions({
+        submissions,
+        studentId: targetStudentId,
+        practicePoolById,
+        booksById,
+        activeBookSourceIds,
+        deletedBookKeys
+      }),
+    [submissions, targetStudentId, practicePoolById, booksById, activeBookSourceIds, deletedBookKeys]
+  );
+
+  const solvedMap = useMemo(() => buildSolvedSubmissionMap(studentSubmissions), [studentSubmissions]);
+
+  const getSolvedForTest = useCallback(
+    (testId) => {
+      if (!testId) return null;
+      const raw = String(testId);
+      const clean = cleanTestId(raw);
+      return solvedMap.get(raw) || solvedMap.get(clean) || solvedMap.get(toUUID(clean || raw)) || null;
+    },
+    [solvedMap]
+  );
+
+  const resolveSubmissionSource = useCallback(
+    (sub) => resolveSubmissionSourceFromPool(sub, practicePoolById, booksById),
+    [practicePoolById, booksById]
+  );
+
+  const directSubsBySubject = useMemo(() => {
+    const grouped = new Map();
+    studentSubmissions.forEach((sub) => {
+      if (sub.isExam || sub.isPhysicalExam) return;
+      const subjRaw = sub.subjectName || sub.subject || '';
+      const sk = canonicalSubjectKey(subjRaw || sub.testTitle || sub.fullTitle || sub.title || '');
+      if (!sk) return;
+      if (!grouped.has(sk)) grouped.set(sk, []);
+      grouped.get(sk).push(sub);
+    });
+    return grouped;
+  }, [studentSubmissions]);
+
+  const resolveTopicAndUnitProgress = useCallback(
+    (subjId, unitName, topicName, topicKey) => {
+      const studyStatus = topicKey ? topicStatusMap[topicKey] || 'pending' : 'pending';
+      const matches = resolveTestsInPool(allPracticePool, subjId, unitName, topicName);
+
+      const exactSubs = [];
+      (matches.exactTests || []).forEach((t) => {
+        const sub = getSolvedForTest(t.id);
+        if (sub) exactSubs.push(sub);
+      });
+
+      const subjSubs = directSubsBySubject.get(subjId) || [];
+      if (topicName && subjSubs.length > 0) {
+        const topicNorm = normalizeTr(topicName);
+        const topicKw = extractKeywords(topicName);
+        subjSubs.forEach((sub) => {
+          const blob = `${sub.topicName || ''} ${sub.unitTopic || ''} ${sub.topic || ''} ${sub.testName || ''} ${sub.title || ''}`;
+          const blobNorm = normalizeTr(blob);
+          const isMatch =
+            (topicNorm && blobNorm && (blobNorm.includes(topicNorm) || topicNorm.includes(blobNorm))) ||
+            (topicKw.length > 0 && scoreMatch(topicKw, blob) >= Math.min(2, topicKw.length));
+          if (isMatch) exactSubs.push(sub);
+        });
+      }
+
+      const unitSubs = [];
+      (matches.unitTests || []).forEach((t) => {
+        const sub = getSolvedForTest(t.id);
+        if (sub) unitSubs.push(sub);
+      });
+
+      return {
+        studyStatus,
+        readyCount: matches.exactTests.length + matches.unitTests.length,
+        topicMetrics: summarizeSubmissionsList(exactSubs, resolveSubmissionSource),
+        unitMetrics: summarizeSubmissionsList(unitSubs, resolveSubmissionSource)
+      };
+    },
+    [topicStatusMap, allPracticePool, getSolvedForTest, directSubsBySubject, resolveSubmissionSource]
   );
 
   const availableSourcesBySubject = useMemo(() => {
@@ -154,28 +294,6 @@ export default function MebWeeklyCurriculumPage() {
     });
     return map;
   }, [allPracticePool]);
-
-  const solvedSetForStudent = useMemo(() => {
-    const set = new Set();
-    const sid = String(targetStudentId || '');
-    const suid = toUUID(sid);
-    (submissions || []).forEach((sub) => {
-      if (!sub || sub.status === 'in_progress' || sub.status === 'draft') return;
-      const s = String(sub.studentId || sub.userId || sub.student_id || '');
-      if (sid && s !== sid && (!suid || (s !== suid && toUUID(s) !== suid))) return;
-      [sub.testId, sub.realTestId, sub.bookTestId, ...(Array.isArray(sub.bookTestIds) ? sub.bookTestIds : [])].forEach(
-        (id) => {
-          if (id) set.add(String(id));
-        }
-      );
-    });
-    return set;
-  }, [submissions, targetStudentId]);
-
-  const getSolvedForTest = useCallback(
-    (testId) => (testId ? solvedSetForStudent.has(String(testId)) : false),
-    [solvedSetForStudent]
-  );
 
   const selectedWeekIdx = useMemo(() => {
     const idx = schedule.rows.findIndex((r) => r.id === selectedWeekId);
@@ -345,6 +463,22 @@ export default function MebWeeklyCurriculumPage() {
   const filteredAnnualRows = useMemo(() => {
     return schedule.rows.filter((row) => {
       if (termFilter !== 'all' && String(row.term) !== String(termFilter)) return false;
+
+      if (progressFilter !== 'all') {
+        if (row.isBreak) return false;
+        const hasAnyDone = visibleTableSubjects.some((subj) => {
+          const assign = row.subjects[subj.id];
+          if (!assign) return false;
+          const entries = assign.topicEntriesThisWeek || assign.topicsThisWeek.map((name) => ({ name, key: null }));
+          return entries.some((e) => {
+            const p = resolveTopicAndUnitProgress(subj.id, assign.unitName, e.name, e.key);
+            return p.studyStatus === 'studied' || p.topicMetrics.solvedCount > 0;
+          });
+        });
+        if (progressFilter === 'done' && !hasAnyDone) return false;
+        if (progressFilter === 'pending' && hasAnyDone) return false;
+      }
+
       if (!searchNorm) return true;
       if (row.isBreak) {
         return normalizeTr(`${row.breakTitle} ${row.dateRangeLabel}`).includes(searchNorm);
@@ -358,7 +492,7 @@ export default function MebWeeklyCurriculumPage() {
         return blob.includes(searchNorm);
       });
     });
-  }, [schedule.rows, termFilter, searchNorm, visibleTableSubjects]);
+  }, [schedule.rows, termFilter, progressFilter, searchNorm, visibleTableSubjects, resolveTopicAndUnitProgress]);
 
   const backTarget = currentUser?.role === 'admin' ? '/admin' : '/teacher';
 
@@ -571,6 +705,24 @@ export default function MebWeeklyCurriculumPage() {
                     </button>
                   ))}
                 </div>
+                <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
+                  {[
+                    { id: 'all', label: 'Tüm Durumlar' },
+                    { id: 'pending', label: 'Eksik / Bekleyen' },
+                    { id: 'done', label: 'Çalışılan / Çözülen' }
+                  ].map((pf) => (
+                    <button
+                      key={pf.id}
+                      type="button"
+                      onClick={() => setProgressFilter(pf.id)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${
+                        progressFilter === pf.id ? 'bg-emerald-600 text-white' : 'text-[var(--color-text-muted)]'
+                      }`}
+                    >
+                      {pf.label}
+                    </button>
+                  ))}
+                </div>
                 <select
                   value={subjectFilter}
                   onChange={(e) => setSubjectFilter(e.target.value)}
@@ -671,6 +823,15 @@ export default function MebWeeklyCurriculumPage() {
                   const weeklyHrs = MEB_5_WEEKLY_HOURS[subj.id] || 2;
                   const unitKey = `${selectedWeek.id}_${subj.id}`;
                   const isExpanded = Boolean(expandedUnitsMap[unitKey]);
+                  const topicEntries = assign
+                    ? assign.topicEntriesThisWeek || assign.topicsThisWeek.map((name) => ({ name, key: null }))
+                    : [];
+                  const enrichedEntries = topicEntries.map((entry) => ({
+                    ...entry,
+                    prog: resolveTopicAndUnitProgress(subj.id, assign.unitName, entry.name, entry.key)
+                  }));
+                  const studiedInWeekCount = enrichedEntries.filter((e) => e.prog.studyStatus === 'studied').length;
+                  const solvedInWeekCount = enrichedEntries.filter((e) => e.prog.topicMetrics.solvedCount > 0).length;
 
                   return (
                     <article
@@ -716,31 +877,99 @@ export default function MebWeeklyCurriculumPage() {
                                   Ünite {assign.weekInUnit}/{assign.unitSpanWeeks}. Haftası
                                 </span>
                               </div>
+                              {/* Student Weekly Progress Strip */}
+                              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold">
+                                <span
+                                  className={`rounded-md px-2 py-0.5 ${
+                                    studiedInWeekCount === enrichedEntries.length && enrichedEntries.length > 0
+                                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                                      : studiedInWeekCount > 0
+                                      ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                                      : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                                  }`}
+                                >
+                                  {studiedInWeekCount > 0 ? `✓ ${studiedInWeekCount}/${enrichedEntries.length} Konu Çalışıldı` : `○ 0/${enrichedEntries.length} Çalışıldı`}
+                                </span>
+                                <span
+                                  className={`rounded-md px-2 py-0.5 ${
+                                    solvedInWeekCount > 0
+                                      ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
+                                      : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                                  }`}
+                                >
+                                  {solvedInWeekCount > 0 ? `🎯 ${solvedInWeekCount}/${enrichedEntries.length} Konu Çözüldü` : '○ Test Çözülmedi'}
+                                </span>
+                              </div>
                             </div>
 
                             {/* Topics Paced This Week */}
                             <div className="flex flex-col gap-1.5">
                               <div className="text-[11px] font-black text-[var(--color-text-muted)]">
-                                Bu Haftanın Alt Başlıkları ({assign.topicsThisWeek.length}):
+                                Bu Haftanın Alt Başlıkları ({enrichedEntries.length}):
                               </div>
-                              {assign.topicsThisWeek.map((tp, tIdx) => (
-                                <div
-                                  key={`${tp}_${tIdx}`}
-                                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/60 px-2.5 py-2"
-                                >
-                                  <span className="text-xs font-extrabold text-[var(--color-text)] leading-snug">
-                                    {tp}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenPlanModalForTopic(subj, assign, tp)}
-                                    title="Bu konuyu + soru bankalarını öğrenci planına ekle"
-                                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2 py-1 text-[10px] font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
+                              {enrichedEntries.map((entry, tIdx) => {
+                                const { studyStatus, topicMetrics, unitMetrics } = entry.prog;
+                                const isStudied = studyStatus === 'studied';
+                                const isStudying = studyStatus === 'studying';
+                                const hasTopicSolved = topicMetrics.solvedCount > 0;
+                                const hasUnitSolved = !hasTopicSolved && unitMetrics.solvedCount > 0;
+                                const successMeta = getSuccessMeta(topicMetrics.successPct);
+
+                                return (
+                                  <div
+                                    key={`${entry.name}_${tIdx}`}
+                                    className={`flex flex-col gap-1.5 rounded-xl border px-2.5 py-2 ${
+                                      isStudied
+                                        ? 'border-emerald-500/35 bg-emerald-500/5'
+                                        : 'border-[var(--color-border)] bg-[var(--color-bg)]/60'
+                                    }`}
                                   >
-                                    <CalendarPlus size={11} /> Plan
-                                  </button>
-                                </div>
-                              ))}
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-xs font-extrabold text-[var(--color-text)] leading-snug">
+                                        {entry.name}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleOpenPlanModalForTopic(subj, assign, entry.name)}
+                                        title="Bu konuyu + soru bankalarını öğrenci planına ekle"
+                                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2 py-1 text-[10px] font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
+                                      >
+                                        <CalendarPlus size={11} /> Plan
+                                      </button>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                                      <button
+                                        type="button"
+                                        onClick={() => entry.key && toggleTopicStudied(entry.key)}
+                                        title="Öğrencinin konu çalışma durumunu değiştir"
+                                        className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 transition ${
+                                          isStudied
+                                            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                                            : isStudying
+                                            ? 'border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                                            : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-emerald-500/40'
+                                        }`}
+                                      >
+                                        {isStudied ? '✓ Çalışıldı' : isStudying ? '⏳ Çalışıyor' : '○ Çalışılmadı'}
+                                      </button>
+
+                                      {hasTopicSolved ? (
+                                        <span className={`rounded-md px-1.5 py-0.5 font-black ${successMeta.badgeClass}`}>
+                                          ✓ {topicMetrics.totalQuestions}S · {topicMetrics.correct}D/{topicMetrics.wrong}Y (%{topicMetrics.successPct ?? 0})
+                                        </span>
+                                      ) : hasUnitSolved ? (
+                                        <span className="rounded-md bg-sky-500/15 px-1.5 py-0.5 text-sky-600 dark:text-sky-300">
+                                          📚 Bölüm Testi (%{unitMetrics.successPct ?? 0})
+                                        </span>
+                                      ) : (
+                                        <span className="rounded-md bg-[var(--color-surface-hover)] px-1.5 py-0.5 text-[var(--color-text-muted)]">
+                                          ○ Soru Çözülmedi
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
                             </div>
 
                             {/* Expandable All Unit Topics */}
@@ -801,6 +1030,7 @@ export default function MebWeeklyCurriculumPage() {
               onAction={() => {
                 setSearchQuery('');
                 setTermFilter('all');
+                setProgressFilter('all');
                 setSubjectFilter('all');
               }}
             />
@@ -888,18 +1118,78 @@ export default function MebWeeklyCurriculumPage() {
                                 </td>
                               );
                             }
+                            const entries =
+                              assign.topicEntriesThisWeek ||
+                              assign.topicsThisWeek.map((name) => ({ name, key: null }));
+                            const enrichedEntries = entries.map((e) => ({
+                              ...e,
+                              prog: resolveTopicAndUnitProgress(s.id, assign.unitName, e.name, e.key)
+                            }));
+                            const studiedCnt = enrichedEntries.filter((e) => e.prog.studyStatus === 'studied').length;
+                            const topicSolvedCnt = enrichedEntries.filter(
+                              (e) => e.prog.topicMetrics.solvedCount > 0
+                            ).length;
+                            const anyUnitSolved = enrichedEntries.some(
+                              (e) => e.prog.unitMetrics.solvedCount > 0
+                            );
+                            const unitPct = enrichedEntries[0]?.prog?.unitMetrics?.successPct;
+
                             return (
                               <td key={s.id} className="py-3 px-3 align-top">
-                                <div className="text-[10px] font-black text-indigo-600 dark:text-indigo-300 truncate max-w-[210px]">
+                                <div className="text-[10px] font-black text-indigo-600 dark:text-indigo-300 truncate max-w-[215px]">
                                   {assign.unitName}
                                 </div>
-                                <ul className="m-0 mt-1 pl-3.5 text-[11px] font-bold text-[var(--color-text)] list-disc flex flex-col gap-0.5">
-                                  {assign.topicsThisWeek.slice(0, 3).map((tp, i) => (
-                                    <li key={`${tp}_${i}`}>{tp}</li>
-                                  ))}
-                                  {assign.topicsThisWeek.length > 3 && (
-                                    <li className="list-none text-[10px] text-[var(--color-text-muted)]">
-                                      +{assign.topicsThisWeek.length - 3} konu daha
+                                <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] font-extrabold">
+                                  <span
+                                    className={`rounded px-1.5 py-0.2 ${
+                                      studiedCnt === enrichedEntries.length && enrichedEntries.length > 0
+                                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                                        : studiedCnt > 0
+                                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                                        : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                                    }`}
+                                  >
+                                    {studiedCnt > 0 ? `✓ Konu ${studiedCnt}/${enrichedEntries.length}` : `○ Konu 0/${enrichedEntries.length}`}
+                                  </span>
+                                  {topicSolvedCnt > 0 ? (
+                                    <span className="rounded bg-indigo-500/15 px-1.5 py-0.2 text-indigo-600 dark:text-indigo-300">
+                                      🎯 {topicSolvedCnt} Çözüldü
+                                    </span>
+                                  ) : anyUnitSolved ? (
+                                    <span className="rounded bg-sky-500/15 px-1.5 py-0.2 text-sky-600 dark:text-sky-300">
+                                      📚 Bölüm %{unitPct ?? 0}
+                                    </span>
+                                  ) : (
+                                    <span className="rounded bg-[var(--color-surface-hover)] px-1.5 py-0.2 text-[var(--color-text-muted)]">
+                                      ○ Soru Yok
+                                    </span>
+                                  )}
+                                </div>
+                                <ul className="m-0 mt-1.5 pl-0 list-none flex flex-col gap-1">
+                                  {enrichedEntries.slice(0, 3).map((entry, i) => {
+                                    const isSt = entry.prog.studyStatus === 'studied';
+                                    const tm = entry.prog.topicMetrics;
+                                    const hasTm = tm.solvedCount > 0;
+                                    return (
+                                      <li
+                                        key={`${entry.name}_${i}`}
+                                        className="flex flex-wrap items-center gap-1 text-[11px] font-bold leading-snug"
+                                      >
+                                        <span className={isSt ? 'text-emerald-500 font-black' : 'text-[var(--color-text-muted)]'}>
+                                          {isSt ? '✓' : '○'}
+                                        </span>
+                                        <span className="text-[var(--color-text)]">{entry.name}</span>
+                                        {hasTm && (
+                                          <span className={`rounded px-1 py-0.2 text-[9px] font-black ${getSuccessMeta(tm.successPct).badgeClass}`}>
+                                            {tm.correct}D/{tm.wrong}Y · %{tm.successPct ?? 0}
+                                          </span>
+                                        )}
+                                      </li>
+                                    );
+                                  })}
+                                  {enrichedEntries.length > 3 && (
+                                    <li className="text-[10px] font-bold text-[var(--color-text-muted)]">
+                                      +{enrichedEntries.length - 3} konu daha
                                     </li>
                                   )}
                                 </ul>
