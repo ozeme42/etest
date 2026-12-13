@@ -146,7 +146,7 @@ function ExcelSheetTable({
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          {reportSubjects.map(({ subject, rows }) => {
+          {reportSubjects.map(({ subject, rows, unitBanners = [], extraBookGroups = [] }) => {
             const st = buildSubjectExcelStats(subject, rows);
             const sMeta = getSuccessMeta(st.subjSummary.successPct);
             const sourceSummary =
@@ -155,6 +155,63 @@ function ExcelSheetTable({
                     .map((s) => `${s.sourceName} (${s.solvedCount}T · ${s.totalQuestions}S · %${s.successPct ?? 0})`)
                     .join(' · ')
                 : 'Çözülmüş kaynak kaydı yok';
+
+            let lastUnitId = null;
+            const renderedUnitIds = new Set();
+
+            const renderUnitBannerRow = (theme, unit) => {
+              const us = unit.unitSummary || { solvedCount: 0, totalQuestions: 0, correct: 0, wrong: 0, blank: 0, successPct: null, bySource: [] };
+              const uc = unit.unitCompletion || { total: 0, solved: 0, remaining: 0, remainingSources: [] };
+              const uMeta = getSuccessMeta(us.successPct);
+              return (
+                <tr key={`banner_${unit.id}`} className="bg-sky-50 border-t-2 border-sky-300 text-[10.5px] font-bold">
+                  <td className="border border-slate-300 px-1.5 py-1 text-center text-sky-700">📂</td>
+                  <td className="border border-slate-300 px-2 py-1">
+                    <div className="font-black text-sky-900">{unit.name} · Bölüm Havuzu Özeti</div>
+                    <div className="text-[9.5px] text-sky-700">{theme.name} · Genel ünite testleri</div>
+                  </td>
+                  <td className="border border-slate-300 px-1.5 py-1 text-center text-emerald-700 whitespace-nowrap">
+                    {unit.unitStudiedCount}/{unit.topics.length} Konu
+                  </td>
+                  <td className="border border-slate-300 px-1.5 py-1 text-center text-sky-800 whitespace-nowrap">
+                    {us.solvedCount > 0 ? `📚 ${us.solvedCount} Bölüm Testi` : '○ Çözülmedi'}
+                  </td>
+                  <td className="border border-slate-300 px-1.5 py-1 whitespace-nowrap text-sky-900">
+                    {uc.total > 0
+                      ? uc.remaining === 0
+                        ? `✓ Tümü (${uc.solved}/${uc.total})`
+                        : `${uc.solved}/${uc.total} Test (${uc.remaining} Kalan)`
+                      : '—'}
+                  </td>
+                  <td className="border border-slate-300 px-2 py-1 text-[10px] text-slate-800">
+                    {us.bySource?.length > 0
+                      ? us.bySource
+                          .map((s) => `${s.sourceName} (${s.solvedCount}T · ${s.totalQuestions}S · %${s.successPct ?? 0})`)
+                          .join(' | ')
+                      : '—'}
+                  </td>
+                  <td className="border border-slate-300 px-2 py-1 text-[10px] text-slate-600">
+                    {uc.remainingSources?.length > 0
+                      ? uc.remainingSources.map((s) => `${s.sourceName} (${s.count} Test)`).join(' | ')
+                      : uc.total > 0 && uc.remaining === 0
+                      ? 'Tümü Tamamlandı'
+                      : '—'}
+                  </td>
+                  <td className="border border-slate-300 px-1.5 py-1 text-center font-black text-sky-950">
+                    {us.totalQuestions > 0 ? us.totalQuestions : '—'}
+                  </td>
+                  <td className="border border-slate-300 px-1.5 py-1 text-center font-black text-emerald-700">
+                    {us.totalQuestions > 0 ? us.correct : '—'}
+                  </td>
+                  <td className="border border-slate-300 px-1.5 py-1 text-center font-black text-rose-600">
+                    {us.totalQuestions > 0 ? `${us.wrong}${us.blank > 0 ? `+${us.blank}B` : ''}` : '—'}
+                  </td>
+                  <td className="border border-slate-300 px-1.5 py-1 text-center whitespace-nowrap text-sky-900">
+                    {us.successPct !== null ? `Bölüm %${us.successPct} (${uMeta.label})` : '—'}
+                  </td>
+                </tr>
+              );
+            };
 
             return (
               <div key={subject.id} className="border border-slate-300 rounded-sm overflow-hidden">
@@ -204,83 +261,168 @@ function ExcelSheetTable({
                     </thead>
                     <tbody>
                       {rows.map((entry, idx) => {
+                        let bannerRow = null;
+                        if (
+                          entry.unit.id !== lastUnitId &&
+                          ((entry.unit.unitTestPoolCount || 0) > 0 || (entry.unit.unitSummary?.solvedCount || 0) > 0)
+                        ) {
+                          bannerRow = renderUnitBannerRow(entry.theme, entry.unit);
+                          renderedUnitIds.add(entry.unit.id);
+                        }
+                        lastUnitId = entry.unit.id;
+
                         const r = buildReportRowData({ subject, ...entry }, idx + 1);
                         const rowBg = idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/80';
                         return (
-                          <tr key={entry.item.topicKey} className={`${rowBg} text-[10.5px] leading-snug`}>
-                            <td className="border border-slate-300 px-1.5 py-1 text-center font-bold text-slate-500">
-                              {r.rowNumber}
-                            </td>
-                            <td className="border border-slate-300 px-2 py-1">
-                              <div className="font-extrabold text-slate-900">{r.topicName}</div>
-                              <div className="text-[9.5px] text-slate-500">{r.unitName}</div>
-                            </td>
-                            <td className="border border-slate-300 px-1.5 py-1 text-center whitespace-nowrap">
-                              <span
-                                className={`inline-block rounded border px-1.5 py-0.5 text-[9.5px] font-bold ${
-                                  STATUS_BADGE_STYLES[r.studyStatus] || STATUS_BADGE_STYLES.pending
-                                }`}
-                              >
-                                {r.studyStatus === 'studied' ? '✓ Çalışıldı' : r.studyStatus === 'studying' ? '⏳ Sürüyor' : '○ Çalışılmadı'}
-                              </span>
-                            </td>
-                            <td className="border border-slate-300 px-1.5 py-1 text-center whitespace-nowrap font-bold">
-                              {r.hasTopicSolved ? (
-                                <span className="text-indigo-700">✓ {r.solvedText}</span>
-                              ) : r.hasUnitOnlySolved ? (
-                                <span className="text-sky-700">📚 {r.solvedText}</span>
-                              ) : (
-                                <span className="text-slate-400">○ Hayır</span>
-                              )}
-                            </td>
-                            <td className="border border-slate-300 px-1.5 py-1 whitespace-nowrap">
-                              <span
-                                className={`inline-block rounded border px-1.5 py-0.5 text-[9.5px] font-bold ${
-                                  COMPLETION_BADGE_STYLES[r.comp.state] || COMPLETION_BADGE_STYLES.none
-                                }`}
-                              >
-                                {r.comp.shortLabel}
-                              </span>
-                            </td>
-                            <td className="border border-slate-300 px-2 py-1 text-[10px] text-slate-800">
-                              {r.solvedSourcesText}
-                            </td>
-                            <td className="border border-slate-300 px-2 py-1 text-[10px] text-slate-600">
-                              {r.remainingSourcesText}
-                            </td>
-                            <td className="border border-slate-300 px-1.5 py-1 text-center font-black text-slate-900">
-                              {r.totalQuestions !== null ? r.totalQuestions : '—'}
-                            </td>
-                            <td className="border border-slate-300 px-1.5 py-1 text-center font-black text-emerald-700">
-                              {r.correct !== null ? r.correct : '—'}
-                            </td>
-                            <td className="border border-slate-300 px-1.5 py-1 text-center font-black text-rose-600">
-                              {r.wrong !== null ? `${r.wrong}${r.blank > 0 ? `+${r.blank}B` : ''}` : '—'}
-                            </td>
-                            <td className="border border-slate-300 px-1.5 py-1 text-center whitespace-nowrap font-bold">
-                              {r.hasTopicSolved && r.successPct !== null ? (
+                          <React.Fragment key={entry.item.topicKey}>
+                            {bannerRow}
+                            <tr className={`${rowBg} text-[10.5px] leading-snug`}>
+                              <td className="border border-slate-300 px-1.5 py-1 text-center font-bold text-slate-500">
+                                {r.rowNumber}
+                              </td>
+                              <td className="border border-slate-300 px-2 py-1">
+                                <div className="font-extrabold text-slate-900">{r.topicName}</div>
+                                <div className="text-[9.5px] text-slate-500">{r.unitName}</div>
+                              </td>
+                              <td className="border border-slate-300 px-1.5 py-1 text-center whitespace-nowrap">
                                 <span
-                                  className={
-                                    r.successPct >= 85
-                                      ? 'text-emerald-700'
-                                      : r.successPct >= 70
-                                      ? 'text-sky-700'
-                                      : r.successPct >= 50
-                                      ? 'text-amber-700'
-                                      : 'text-rose-700'
-                                  }
+                                  className={`inline-block rounded border px-1.5 py-0.5 text-[9.5px] font-bold ${
+                                    STATUS_BADGE_STYLES[r.studyStatus] || STATUS_BADGE_STYLES.pending
+                                  }`}
                                 >
-                                  %{r.successPct} ({r.successLabel})
+                                  {r.studyStatus === 'studied' ? '✓ Çalışıldı' : r.studyStatus === 'studying' ? '⏳ Sürüyor' : '○ Çalışılmadı'}
                                 </span>
-                              ) : r.hasUnitOnlySolved && r.successPct !== null ? (
-                                <span className="text-sky-700">Bölüm %{r.successPct}</span>
-                              ) : (
-                                <span className="text-slate-400">—</span>
-                              )}
-                            </td>
-                          </tr>
+                              </td>
+                              <td className="border border-slate-300 px-1.5 py-1 text-center whitespace-nowrap font-bold">
+                                {r.hasTopicSolved ? (
+                                  <span className="text-indigo-700">✓ {r.solvedText}</span>
+                                ) : r.comp.totalPoolTests > 0 ? (
+                                  <span className="text-slate-400">○ Hayır</span>
+                                ) : (
+                                  <span className="text-slate-400">— Konu Testi Yok</span>
+                                )}
+                              </td>
+                              <td className="border border-slate-300 px-1.5 py-1 whitespace-nowrap">
+                                <span
+                                  className={`inline-block rounded border px-1.5 py-0.5 text-[9.5px] font-bold ${
+                                    COMPLETION_BADGE_STYLES[r.comp.state] || COMPLETION_BADGE_STYLES.none
+                                  }`}
+                                >
+                                  {r.comp.shortLabel}
+                                </span>
+                              </td>
+                              <td className="border border-slate-300 px-2 py-1 text-[10px] text-slate-800">
+                                {r.solvedSourcesText}
+                              </td>
+                              <td className="border border-slate-300 px-2 py-1 text-[10px] text-slate-600">
+                                {r.remainingSourcesText}
+                              </td>
+                              <td className="border border-slate-300 px-1.5 py-1 text-center font-black text-slate-900">
+                                {r.totalQuestions !== null ? r.totalQuestions : '—'}
+                              </td>
+                              <td className="border border-slate-300 px-1.5 py-1 text-center font-black text-emerald-700">
+                                {r.correct !== null ? r.correct : '—'}
+                              </td>
+                              <td className="border border-slate-300 px-1.5 py-1 text-center font-black text-rose-600">
+                                {r.wrong !== null ? `${r.wrong}${r.blank > 0 ? `+${r.blank}B` : ''}` : '—'}
+                              </td>
+                              <td className="border border-slate-300 px-1.5 py-1 text-center whitespace-nowrap font-bold">
+                                {r.hasTopicSolved && r.successPct !== null ? (
+                                  <span
+                                    className={
+                                      r.successPct >= 85
+                                        ? 'text-emerald-700'
+                                        : r.successPct >= 70
+                                        ? 'text-sky-700'
+                                        : r.successPct >= 50
+                                        ? 'text-amber-700'
+                                        : 'text-rose-700'
+                                    }
+                                  >
+                                    %{r.successPct} ({r.successLabel})
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400">—</span>
+                                )}
+                              </td>
+                            </tr>
+                          </React.Fragment>
                         );
                       })}
+                      {(unitBanners || [])
+                        .filter((ub) => !renderedUnitIds.has(ub.unit.id))
+                        .map((ub) => renderUnitBannerRow(ub.theme, ub.unit))}
+                      {extraBookGroups.length > 0 && (
+                        <>
+                          <tr className="bg-violet-100 text-violet-950 text-[10px] font-black">
+                            <td className="border border-slate-300 px-2 py-1" colSpan={11}>
+                              📘 Konu / Tema Başlıkları Dışındaki Fasikül &amp; Kitap Testleri ({extraBookGroups.length} Grup)
+                            </td>
+                          </tr>
+                          {extraBookGroups.map((eg, eIdx) => {
+                            const eMeta = getSuccessMeta(eg.metrics.successPct);
+                            const isAll = eg.totalTests > 0 && eg.remainingTests === 0;
+                            return (
+                              <tr key={eg.id} className="bg-violet-50/40 text-[10.5px] leading-snug">
+                                <td className="border border-slate-300 px-1.5 py-1 text-center font-bold text-violet-700">
+                                  F{eIdx + 1}
+                                </td>
+                                <td className="border border-slate-300 px-2 py-1">
+                                  <div className="font-extrabold text-slate-900">{eg.unitLabel}</div>
+                                  <div className="text-[9.5px] text-violet-700">{eg.sourceName}</div>
+                                </td>
+                                <td className="border border-slate-300 px-1.5 py-1 text-center text-slate-500">—</td>
+                                <td className="border border-slate-300 px-1.5 py-1 text-center font-bold">
+                                  {eg.solvedTests > 0 ? (
+                                    <span className="text-indigo-700">✓ Evet ({eg.solvedTests} Test)</span>
+                                  ) : (
+                                    <span className="text-slate-400">○ Hayır</span>
+                                  )}
+                                </td>
+                                <td className="border border-slate-300 px-1.5 py-1 whitespace-nowrap">
+                                  <span
+                                    className={`inline-block rounded border px-1.5 py-0.5 text-[9.5px] font-bold ${
+                                      isAll
+                                        ? COMPLETION_BADGE_STYLES.all_solved
+                                        : eg.solvedTests > 0
+                                        ? COMPLETION_BADGE_STYLES.partial
+                                        : COMPLETION_BADGE_STYLES.none
+                                    }`}
+                                  >
+                                    {isAll
+                                      ? `✓ Tümü (${eg.solvedTests}/${eg.totalTests})`
+                                      : eg.solvedTests > 0
+                                      ? `◐ ${eg.solvedTests}/${eg.totalTests} (${eg.remainingTests} Kalan)`
+                                      : `○ 0/${eg.totalTests} Test`}
+                                  </span>
+                                </td>
+                                <td className="border border-slate-300 px-2 py-1 text-[10px] text-slate-800">
+                                  {eg.metrics.solvedCount > 0
+                                    ? `${eg.sourceName} (${eg.metrics.solvedCount}T · ${eg.metrics.totalQuestions}S · ${eg.metrics.correct}D/${eg.metrics.wrong}Y · %${eg.metrics.successPct ?? 0})`
+                                    : '—'}
+                                </td>
+                                <td className="border border-slate-300 px-2 py-1 text-[10px] text-slate-600">
+                                  {eg.remainingTests > 0 ? `${eg.sourceName} (${eg.remainingTests} Test)` : 'Tümü Tamamlandı'}
+                                </td>
+                                <td className="border border-slate-300 px-1.5 py-1 text-center font-black text-slate-900">
+                                  {eg.metrics.totalQuestions > 0 ? eg.metrics.totalQuestions : '—'}
+                                </td>
+                                <td className="border border-slate-300 px-1.5 py-1 text-center font-black text-emerald-700">
+                                  {eg.metrics.totalQuestions > 0 ? eg.metrics.correct : '—'}
+                                </td>
+                                <td className="border border-slate-300 px-1.5 py-1 text-center font-black text-rose-600">
+                                  {eg.metrics.totalQuestions > 0
+                                    ? `${eg.metrics.wrong}${eg.metrics.blank > 0 ? `+${eg.metrics.blank}B` : ''}`
+                                    : '—'}
+                                </td>
+                                <td className="border border-slate-300 px-1.5 py-1 text-center whitespace-nowrap font-bold">
+                                  {eg.metrics.successPct !== null ? `%${eg.metrics.successPct} (${eMeta.label})` : '—'}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </>
+                      )}
                     </tbody>
                     <tfoot>
                       <tr className="bg-slate-200 text-slate-900 font-black text-[10.5px]">
@@ -342,14 +484,24 @@ export default function DersligExcelPrintModal({
     return base
       .map((subject) => {
         const rows = [];
+        const unitBanners = [];
         subject.themes.forEach((theme) => {
           theme.units.forEach((unit) => {
+            const hasUnitActivity = (unit.unitSummary?.solvedCount || 0) > 0;
+            const hasUnitIncomplete = (unit.unitCompletion?.remaining || 0) > 0;
+            if (
+              ((unit.unitTestPoolCount || 0) > 0 || hasUnitActivity) &&
+              (rowMode === 'all' ||
+                (rowMode === 'activity' && hasUnitActivity) ||
+                (rowMode === 'incomplete' && hasUnitIncomplete))
+            ) {
+              unitBanners.push({ theme, unit });
+            }
             unit.enrichedTopics.forEach((item) => {
               const hasActivity =
                 item.status === 'studied' ||
                 item.status === 'studying' ||
-                (item.topicMetrics?.solvedCount || 0) > 0 ||
-                (item.unitMetrics?.solvedCount || 0) > 0;
+                (item.topicMetrics?.solvedCount || 0) > 0;
               const isIncomplete =
                 item.status !== 'studied' ||
                 ((item.completionInfo?.totalPoolTests || 0) > 0 && !item.completionInfo?.isAllSolved);
@@ -359,9 +511,22 @@ export default function DersligExcelPrintModal({
             });
           });
         });
-        return { subject, rows };
+
+        const extraBookGroups = (subject.extraBookGroups || []).filter((eg) => {
+          if (rowMode === 'activity') return eg.metrics.solvedCount > 0;
+          if (rowMode === 'incomplete') return eg.remainingTests > 0 || eg.metrics.solvedCount === 0;
+          return true;
+        });
+
+        return { subject, rows, unitBanners, extraBookGroups };
       })
-      .filter((entry) => entry.rows.length > 0 || rowMode === 'all');
+      .filter(
+        (entry) =>
+          entry.rows.length > 0 ||
+          entry.unitBanners.length > 0 ||
+          entry.extraBookGroups.length > 0 ||
+          rowMode === 'all'
+      );
   }, [scope, rowMode, enrichedSubjects, currentSubject]);
 
   useEffect(() => {

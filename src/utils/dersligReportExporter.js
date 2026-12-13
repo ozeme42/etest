@@ -18,7 +18,6 @@ function sanitizeFileSegment(str = '') {
 
 export function buildReportRowData({ subject, theme, unit, item }, rowNumber) {
   const tm = item.topicMetrics || { solvedCount: 0, totalQuestions: 0, correct: 0, wrong: 0, blank: 0, successPct: null, bySource: [] };
-  const um = item.unitMetrics || { solvedCount: 0, totalQuestions: 0, correct: 0, wrong: 0, blank: 0, successPct: null, bySource: [] };
   const comp = item.completionInfo || {
     state: 'no_tests',
     label: '— Konu Testi Yok',
@@ -31,7 +30,6 @@ export function buildReportRowData({ subject, theme, unit, item }, rowNumber) {
   };
 
   const hasTopicSolved = tm.solvedCount > 0;
-  const hasUnitOnlySolved = !hasTopicSolved && um.solvedCount > 0;
   const successMeta = getSuccessMeta(tm.successPct);
 
   const studyText =
@@ -43,9 +41,9 @@ export function buildReportRowData({ subject, theme, unit, item }, rowNumber) {
 
   const solvedText = hasTopicSolved
     ? `Evet (${tm.solvedCount} Test)`
-    : hasUnitOnlySolved
-    ? `Sadece Bölüm Testi (${um.solvedCount})`
-    : 'Hayır (Çözülmedi)';
+    : comp.totalPoolTests > 0
+    ? 'Hayır (Çözülmedi)'
+    : '— Konu Testi Yok';
 
   const solvedSourcesText =
     tm.bySource?.length > 0
@@ -57,10 +55,6 @@ export function buildReportRowData({ subject, theme, unit, item }, rowNumber) {
               } · %${s.successPct ?? 0})`
           )
           .join(' | ')
-      : hasUnitOnlySolved && um.bySource?.length > 0
-      ? `Bölüm Testi: ${um.bySource
-          .map((s) => `${s.sourceName} (${s.solvedCount}T · %${s.successPct ?? 0})`)
-          .join(' | ')}`
       : '—';
 
   const remainingSourcesText =
@@ -75,13 +69,11 @@ export function buildReportRowData({ subject, theme, unit, item }, rowNumber) {
       ? `${comp.solvedPoolTests} / ${comp.totalPoolTests}`
       : hasTopicSolved
       ? `${tm.solvedCount}`
-      : '0';
+      : '—';
 
   const successLabelText =
     hasTopicSolved && tm.successPct !== null
       ? `%${tm.successPct} (${successMeta.label})`
-      : hasUnitOnlySolved && um.successPct !== null
-      ? `Bölüm %${um.successPct}`
       : '—';
 
   return {
@@ -93,7 +85,6 @@ export function buildReportRowData({ subject, theme, unit, item }, rowNumber) {
     studyStatus: item.status,
     studyText,
     hasTopicSolved,
-    hasUnitOnlySolved,
     solvedText,
     comp,
     testFractionText,
@@ -103,8 +94,8 @@ export function buildReportRowData({ subject, theme, unit, item }, rowNumber) {
     correct: hasTopicSolved ? tm.correct : null,
     wrong: hasTopicSolved ? tm.wrong : null,
     blank: hasTopicSolved ? tm.blank : null,
-    successPct: hasTopicSolved ? tm.successPct : hasUnitOnlySolved ? um.successPct : null,
-    successLabel: hasTopicSolved ? successMeta.label : hasUnitOnlySolved ? 'Bölüm Testi' : '—',
+    successPct: hasTopicSolved ? tm.successPct : null,
+    successLabel: hasTopicSolved ? successMeta.label : '—',
     successLabelText
   };
 }
@@ -196,16 +187,14 @@ export function downloadDersligExcelWorkbook({
     return 'background:#f8fafc;color:#64748b;';
   };
 
-  const solvedCellStyle = (hasTopic, hasUnitOnly) => {
+  const solvedCellStyle = (hasTopic) => {
     if (hasTopic) return 'background:#e0e7ff;color:#3730a3;font-weight:bold;';
-    if (hasUnitOnly) return 'background:#e0f2fe;color:#075985;font-weight:bold;';
     return 'background:#f8fafc;color:#64748b;';
   };
 
   const completionCellStyle = (state) => {
     if (state === 'all_solved') return 'background:#dcfce7;color:#166534;font-weight:bold;';
     if (state === 'partial' || state === 'direct_extra') return 'background:#fef3c7;color:#92400e;font-weight:bold;';
-    if (state === 'unit_only') return 'background:#e0f2fe;color:#075985;';
     return 'background:#f8fafc;color:#64748b;';
   };
 
@@ -217,8 +206,44 @@ export function downloadDersligExcelWorkbook({
     return 'background:#ffe4e6;color:#9f1239;font-weight:bold;';
   };
 
+  const renderUnitBannerHtml = (subject, theme, unit) => {
+    const us = unit.unitSummary || { solvedCount: 0, totalQuestions: 0, correct: 0, wrong: 0, blank: 0, successPct: null, bySource: [] };
+    const uc = unit.unitCompletion || { total: 0, solved: 0, remaining: 0, remainingSources: [] };
+    const uMeta = getSuccessMeta(us.successPct);
+    const srcText = us.bySource?.length > 0
+      ? us.bySource.map((s) => `${s.sourceName} (${s.solvedCount}T · ${s.totalQuestions}S · ${s.correct}D/${s.wrong}Y · %${s.successPct ?? 0})`).join(' | ')
+      : 'Henüz bölüm testi çözülmedi';
+    const remText = uc.remainingSources?.length > 0
+      ? uc.remainingSources.map((s) => `${s.sourceName} (${s.count} Test)`).join(' | ')
+      : uc.total > 0 && uc.remaining === 0
+      ? 'Tümü Tamamlandı'
+      : '—';
+    const fracText = uc.total > 0 ? `${uc.solved} / ${uc.total}` : '—';
+    return `
+      <tr style="background:#e0f2fe;color:#0c4a6e;font-weight:bold;">
+        <td style="text-align:center;">📂</td>
+        <td>${escHtml(subject.name)}</td>
+        <td>${escHtml(theme.name)}</td>
+        <td>${escHtml(unit.name)}</td>
+        <td>BÖLÜM / TEMA HAVUZU ÖZETİ (Genel Ünite Testleri)</td>
+        <td style="text-align:center;">${unit.unitStudiedCount}/${unit.topics.length} Konu</td>
+        <td style="text-align:center;">${us.solvedCount > 0 ? `${us.solvedCount} Bölüm Testi` : 'Çözülmedi'}</td>
+        <td>${uc.total > 0 ? (uc.remaining === 0 ? `Evet - Tümü (${uc.solved}/${uc.total})` : `Kısmen (${uc.solved}/${uc.total} · ${uc.remaining} Kalan)`) : '—'}</td>
+        <td style="text-align:center;mso-number-format:'\\@';">${escHtml(fracText)}</td>
+        <td>${escHtml(srcText)}</td>
+        <td>${escHtml(remText)}</td>
+        <td style="text-align:center;">${us.totalQuestions > 0 ? us.totalQuestions : '—'}</td>
+        <td style="text-align:center;color:#166534;">${us.totalQuestions > 0 ? us.correct : '—'}</td>
+        <td style="text-align:center;color:#be123c;">${us.totalQuestions > 0 ? us.wrong : '—'}</td>
+        <td style="text-align:center;">${us.totalQuestions > 0 ? us.blank : '—'}</td>
+        <td style="text-align:center;">${us.successPct !== null ? `%${us.successPct}` : '—'}</td>
+        <td style="text-align:center;">${us.successPct !== null ? escHtml(uMeta.label) : '—'}</td>
+      </tr>
+    `;
+  };
+
   const sectionsHtml = tableSubjects
-    .map(({ subject, rows }) => {
+    .map(({ subject, rows, unitBanners = [], extraBookGroups = [] }) => {
       const st = buildSubjectExcelStats(subject, rows);
       const sMeta = getSuccessMeta(st.subjSummary.successPct);
       const sourceText =
@@ -228,11 +253,20 @@ export function downloadDersligExcelWorkbook({
               .join(' | ')
           : 'Henüz çözülmüş test kaydı yok';
 
+      let lastUnitId = null;
+      const renderedUnitIds = new Set();
       const rowsHtml = rows
         .map((entry, idx) => {
+          let prefixBanner = '';
+          if (entry.unit.id !== lastUnitId && ((entry.unit.unitTestPoolCount || 0) > 0 || (entry.unit.unitSummary?.solvedCount || 0) > 0)) {
+            prefixBanner = renderUnitBannerHtml(subject, entry.theme, entry.unit);
+            renderedUnitIds.add(entry.unit.id);
+          }
+          lastUnitId = entry.unit.id;
           const r = buildReportRowData({ subject, ...entry }, idx + 1);
           const bg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
           return `
+            ${prefixBanner}
             <tr style="background:${bg};">
               <td style="text-align:center;font-weight:bold;color:#475569;">${r.rowNumber}</td>
               <td style="font-weight:bold;color:#1e293b;">${escHtml(r.subjectName)}</td>
@@ -240,7 +274,7 @@ export function downloadDersligExcelWorkbook({
               <td style="color:#334155;">${escHtml(r.unitName)}</td>
               <td style="font-weight:bold;color:#0f172a;">${escHtml(r.topicName)}</td>
               <td style="${studyCellStyle(r.studyStatus)}text-align:center;">${escHtml(r.studyText)}</td>
-              <td style="${solvedCellStyle(r.hasTopicSolved, r.hasUnitOnlySolved)}text-align:center;">${escHtml(r.solvedText)}</td>
+              <td style="${solvedCellStyle(r.hasTopicSolved)}text-align:center;">${escHtml(r.solvedText)}</td>
               <td style="${completionCellStyle(r.comp.state)}">${escHtml(r.comp.excelLabel)}</td>
               <td style="text-align:center;mso-number-format:'\\@';font-weight:bold;">${escHtml(r.testFractionText)}</td>
               <td style="color:#1e293b;">${escHtml(r.solvedSourcesText)}</td>
@@ -250,13 +284,68 @@ export function downloadDersligExcelWorkbook({
               <td style="text-align:center;color:#be123c;font-weight:bold;">${r.wrong !== null ? r.wrong : '—'}</td>
               <td style="text-align:center;color:#64748b;">${r.blank !== null ? r.blank : '—'}</td>
               <td style="${successCellStyle(r.successPct, r.hasTopicSolved)}text-align:center;">${
-                r.hasTopicSolved && r.successPct !== null ? `%${r.successPct}` : r.hasUnitOnlySolved && r.successPct !== null ? `Bölüm %${r.successPct}` : '—'
+                r.hasTopicSolved && r.successPct !== null ? `%${r.successPct}` : '—'
               }</td>
               <td style="${successCellStyle(r.successPct, r.hasTopicSolved)}text-align:center;">${escHtml(r.successLabel)}</td>
             </tr>
           `;
         })
         .join('');
+
+      const remainingBannersHtml = (unitBanners || [])
+        .filter((ub) => !renderedUnitIds.has(ub.unit.id))
+        .map((ub) => renderUnitBannerHtml(subject, ub.theme, ub.unit))
+        .join('');
+
+      const extraGroupsHtml =
+        extraBookGroups.length > 0
+          ? `
+            <tr>
+              <td colspan="17" style="background:#ede9fe;color:#4c1d95;font-weight:bold;padding:6px;">
+                📘 Konu / Tema Başlıkları Dışındaki Fasikül &amp; Kitap Testleri (${extraBookGroups.length} Grup)
+              </td>
+            </tr>
+            ${extraBookGroups
+              .map((eg, eIdx) => {
+                const eMeta = getSuccessMeta(eg.metrics.successPct);
+                const isAll = eg.totalTests > 0 && eg.remainingTests === 0;
+                return `
+                  <tr style="background:#faf5ff;">
+                    <td style="text-align:center;font-weight:bold;color:#6d28d9;">F${eIdx + 1}</td>
+                    <td style="font-weight:bold;color:#1e293b;">${escHtml(subject.name)}</td>
+                    <td style="color:#475569;">${escHtml(eg.sourceName)}</td>
+                    <td style="color:#334155;">Kitap / Fasikül Havuzu</td>
+                    <td style="font-weight:bold;color:#0f172a;">${escHtml(eg.unitLabel)}</td>
+                    <td style="text-align:center;color:#64748b;">—</td>
+                    <td style="${solvedCellStyle(eg.solvedTests > 0)}text-align:center;">${
+                      eg.solvedTests > 0 ? `Evet (${eg.solvedTests} Test)` : 'Hayır'
+                    }</td>
+                    <td style="${completionCellStyle(isAll ? 'all_solved' : eg.solvedTests > 0 ? 'partial' : 'none')}">${
+                      isAll
+                        ? `Evet - Tümü (${eg.solvedTests}/${eg.totalTests})`
+                        : eg.solvedTests > 0
+                        ? `Hayır - Kısmen (${eg.solvedTests}/${eg.totalTests} · ${eg.remainingTests} Kalan)`
+                        : `Hayır (0/${eg.totalTests} Test)`
+                    }</td>
+                    <td style="text-align:center;mso-number-format:'\\@';font-weight:bold;">${eg.solvedTests} / ${eg.totalTests}</td>
+                    <td>${escHtml(eg.sourceName)}${eg.metrics.solvedCount > 0 ? ` (${eg.metrics.correct}D/${eg.metrics.wrong}Y)` : ''}</td>
+                    <td>${eg.remainingTests > 0 ? `${escHtml(eg.sourceName)} (${eg.remainingTests} Test)` : 'Tümü Tamamlandı'}</td>
+                    <td style="text-align:center;font-weight:bold;">${eg.metrics.totalQuestions > 0 ? eg.metrics.totalQuestions : '—'}</td>
+                    <td style="text-align:center;color:#166534;font-weight:bold;">${eg.metrics.totalQuestions > 0 ? eg.metrics.correct : '—'}</td>
+                    <td style="text-align:center;color:#be123c;font-weight:bold;">${eg.metrics.totalQuestions > 0 ? eg.metrics.wrong : '—'}</td>
+                    <td style="text-align:center;color:#64748b;">${eg.metrics.totalQuestions > 0 ? eg.metrics.blank : '—'}</td>
+                    <td style="${successCellStyle(eg.metrics.successPct, eg.metrics.solvedCount > 0)}text-align:center;">${
+                      eg.metrics.successPct !== null ? `%${eg.metrics.successPct}` : '—'
+                    }</td>
+                    <td style="${successCellStyle(eg.metrics.successPct, eg.metrics.solvedCount > 0)}text-align:center;">${
+                      eg.metrics.successPct !== null ? escHtml(eMeta.label) : '—'
+                    }</td>
+                  </tr>
+                `;
+              })
+              .join('')}
+          `
+          : '';
 
       return `
         <tr><td colspan="17" style="height:10px;border:none;background:#ffffff;"></td></tr>
@@ -295,6 +384,8 @@ export function downloadDersligExcelWorkbook({
           <th>Başarı Durumu</th>
         </tr>
         ${rowsHtml}
+        ${remainingBannersHtml}
+        ${extraGroupsHtml}
         <tr style="background:#e2e8f0;font-weight:bold;color:#0f172a;">
           <td colspan="5" style="text-align:right;">${escHtml(subject.name)} TOPLAM:</td>
           <td style="text-align:center;">${st.studiedCount} / ${rows.length} Çalışıldı</td>

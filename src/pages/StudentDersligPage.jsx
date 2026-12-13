@@ -672,6 +672,21 @@ export default function StudentDersligPage() {
     [solvedMap]
   );
 
+  // All non-exam student submissions indexed by canonical subject key (for true subject totals & unmapped book groups)
+  const allSubsBySubject = useMemo(() => {
+    const grouped = new Map();
+    studentSubmissions.forEach((sub) => {
+      if (sub.isExam || sub.isPhysicalExam) return;
+      const src = resolveSubmissionSourceFromPool(sub, practicePoolById, booksById);
+      const subjRaw = sub.subjectName || sub.subject || src?.sourceName || '';
+      const sk = canonicalSubjectKey(subjRaw || sub.testTitle || sub.fullTitle || sub.title || '');
+      if (!sk) return;
+      if (!grouped.has(sk)) grouped.set(sk, []);
+      grouped.get(sk).push(sub);
+    });
+    return grouped;
+  }, [studentSubmissions, practicePoolById, booksById]);
+
   // Direct student submissions not bound to an active practicePool entry (manual or untagged tests only)
   const directSubsBySubject = useMemo(() => {
     const grouped = new Map();
@@ -867,13 +882,19 @@ export default function StudentDersligPage() {
   const searchNorm = normalizeTr(searchQuery);
 
   const enrichedSubjects = useMemo(() => {
+    const getSubUniqueKey = (s) =>
+      String(s?.id || s?.submissionId || `${s?.testId || s?.bookTestId || ''}__${s?.submittedAt || s?.createdAt || ''}`);
+
     return DERSLIG_5_SUBJECTS.map((subj) => {
       let totalTopics = 0;
       let totalUnits = 0;
       let studiedCount = 0;
       let topicsWithSolvedCount = 0;
       const subjectLevelSubs = [];
-      const subjDirectSubs = (directSubsBySubject.get(subj.id) || []).filter((sub) => {
+      const claimedPoolTestIds = new Set();
+      const claimedSubKeys = new Set();
+
+      const subjAllSubs = (allSubsBySubject.get(subj.id) || []).filter((sub) => {
         if (selectedSourceId === 'all') return true;
         const src = resolveSubmissionSource(sub);
         return src && src.sourceId === selectedSourceId;
@@ -883,13 +904,29 @@ export default function StudentDersligPage() {
         const units = theme.units.map((unit) => {
           totalUnits += 1;
           const unitMatches = resolveTestsForNode(subj.id, unit.name, '');
-          const unitTestPoolCount = unitMatches.unitTests.length + unitMatches.exactTests.length;
-          const unitSolvedSubs = [];
+          const uniqueUnitMap = new Map();
           [...unitMatches.exactTests, ...unitMatches.unitTests].forEach((t) => {
+            const tid = String(t.id);
+            claimedPoolTestIds.add(tid);
+            if (!uniqueUnitMap.has(tid)) uniqueUnitMap.set(tid, t);
+          });
+          const uniqueUnitPool = Array.from(uniqueUnitMap.values());
+          const unitTestPoolCount = uniqueUnitPool.length;
+          const unitSolvedSubs = [];
+          let unitSolvedPoolCount = 0;
+          const unitRemainingMap = new Map();
+
+          uniqueUnitPool.forEach((t) => {
             const s = getSolvedForTest(t.id);
             if (s) {
+              unitSolvedPoolCount += 1;
               unitSolvedSubs.push(s);
               subjectLevelSubs.push(s);
+              claimedSubKeys.add(getSubUniqueKey(s));
+            } else {
+              const prev = unitRemainingMap.get(t.sourceId) || { sourceId: t.sourceId, sourceName: t.sourceName, count: 0 };
+              prev.count += 1;
+              unitRemainingMap.set(t.sourceId, prev);
             }
           });
 
@@ -900,6 +937,9 @@ export default function StudentDersligPage() {
             if (status === 'studied') studiedCount += 1;
 
             const matches = resolveTestsForNode(subj.id, unit.name, topicName);
+            matches.exactTests.forEach((t) => claimedPoolTestIds.add(String(t.id)));
+            matches.unitTests.forEach((t) => claimedPoolTestIds.add(String(t.id)));
+
             const readyCount = matches.exactTests.length + matches.unitTests.length;
             const { topicMetrics, unitMetrics, availableSourceNames } = resolveSolvedForTopic(
               subj.id,
@@ -916,7 +956,10 @@ export default function StudentDersligPage() {
 
             if (topicMetrics.solvedCount > 0) {
               topicsWithSolvedCount += 1;
-              topicMetrics.submissions.forEach((s) => subjectLevelSubs.push(s));
+              topicMetrics.submissions.forEach((s) => {
+                subjectLevelSubs.push(s);
+                claimedSubKeys.add(getSubUniqueKey(s));
+              });
             }
 
             return {
@@ -935,12 +978,19 @@ export default function StudentDersligPage() {
 
           const unitStudiedCount = enrichedTopics.filter((t) => t.status === 'studied').length;
           const unitSummary = summarizeSubmissionsList(unitSolvedSubs, resolveSubmissionSource);
+          const unitCompletion = {
+            total: unitTestPoolCount,
+            solved: unitSolvedPoolCount,
+            remaining: Math.max(0, unitTestPoolCount - unitSolvedPoolCount),
+            remainingSources: Array.from(unitRemainingMap.values())
+          };
 
           return {
             ...unit,
             unitTestPoolCount,
             unitStudiedCount,
             unitSummary,
+            unitCompletion,
             enrichedTopics
           };
         });
@@ -948,8 +998,76 @@ export default function StudentDersligPage() {
         return { ...theme, units };
       });
 
-      // Include any direct subject submissions so overall subject totals reflect all solved tests in that subject
-      subjDirectSubs.forEach((s) => subjectLevelSubs.push(s));
+      // Group any active pool tests in this subject that were NOT claimed by any MEB Bölüm/Alt Başlık
+      // (e.g. Fasikül-structured books like 5. Sınıf Türkçe CİLT-3 MAX)
+      const unclaimedGroupMap = new Map();
+      practicePool
+        .filter((it) => it.subjectKey === subj.id && !claimedPoolTestIds.has(String(it.id)))
+        .forEach((it) => {
+          const unitLabel = String(it.topicName || it.unitName || 'Konu Başlığı Dışı Kitap Testleri').trim();
+          const gKey = `${it.sourceId}__${normalizeTr(unitLabel)}`;
+          const group = unclaimedGroupMap.get(gKey) || {
+            id: gKey,
+            sourceId: it.sourceId,
+            sourceName: it.sourceName,
+            publisher: it.publisher || '',
+            unitLabel,
+            tests: [],
+            subs: []
+          };
+          group.tests.push(it);
+          const solvedSub = getSolvedForTest(it.id);
+          if (solvedSub) {
+            group.subs.push(solvedSub);
+            claimedSubKeys.add(getSubUniqueKey(solvedSub));
+          }
+          unclaimedGroupMap.set(gKey, group);
+        });
+
+      // Also include any solved subject submissions not matched to pool or subtopics (so totals match 100%)
+      subjAllSubs.forEach((sub) => {
+        subjectLevelSubs.push(sub);
+        const key = getSubUniqueKey(sub);
+        if (claimedSubKeys.has(key)) return;
+        const src = resolveSubmissionSource(sub);
+        const unitLabel = String(sub.unitTopic || sub.topicName || sub.topic || 'Diğer Çözülen Testler').trim();
+        const sourceId = src?.sourceId || 'diger';
+        const sourceName = src?.sourceName || 'Soru Bankası';
+        const gKey = `${sourceId}__${normalizeTr(unitLabel)}`;
+        const group = unclaimedGroupMap.get(gKey) || {
+          id: gKey,
+          sourceId,
+          sourceName,
+          publisher: src?.publisher || '',
+          unitLabel,
+          tests: [],
+          subs: []
+        };
+        group.subs.push(sub);
+        claimedSubKeys.add(key);
+        unclaimedGroupMap.set(gKey, group);
+      });
+
+      const extraBookGroups = Array.from(unclaimedGroupMap.values())
+        .map((g) => {
+          const metrics = summarizeSubmissionsList(g.subs, resolveSubmissionSource);
+          const solvedCount = g.tests.length > 0 ? g.tests.filter((t) => Boolean(getSolvedForTest(t.id))).length : metrics.solvedCount;
+          const totalTests = g.tests.length > 0 ? g.tests.length : metrics.solvedCount;
+          return {
+            id: g.id,
+            sourceId: g.sourceId,
+            sourceName: g.sourceName,
+            publisher: g.publisher,
+            unitLabel: g.unitLabel,
+            tests: g.tests,
+            totalTests,
+            solvedTests: solvedCount,
+            remainingTests: Math.max(0, totalTests - solvedCount),
+            metrics
+          };
+        })
+        .sort((a, b) => b.solvedTests - a.solvedTests || b.totalTests - a.totalTests || a.unitLabel.localeCompare(b.unitLabel, 'tr'));
+
       const subjectQuizSummary = summarizeSubmissionsList(subjectLevelSubs, resolveSubmissionSource);
 
       return {
@@ -959,6 +1077,7 @@ export default function StudentDersligPage() {
         studiedCount,
         topicsWithSolvedCount,
         subjectQuizSummary,
+        extraBookGroups,
         themes
       };
     });
@@ -967,7 +1086,8 @@ export default function StudentDersligPage() {
     resolveTestsForNode,
     resolveSolvedForTopic,
     getSolvedForTest,
-    directSubsBySubject,
+    allSubsBySubject,
+    practicePool,
     selectedSourceId,
     resolveSubmissionSource
   ]);
@@ -1224,6 +1344,21 @@ export default function StudentDersligPage() {
 
   const visibleThemes = useMemo(() => filterSubjectThemes(currentSubject), [filterSubjectThemes, currentSubject]);
 
+  const filterExtraBookGroups = useCallback(
+    (subj) => {
+      const groups = subj?.extraBookGroups || [];
+      return groups.filter((g) => {
+        if (searchNorm && !normalizeTr(`${g.unitLabel} ${g.sourceName}`).includes(searchNorm)) return false;
+        if (statusFilter === 'studied') return false;
+        if (statusFilter === 'solved' && g.metrics.solvedCount === 0) return false;
+        if (statusFilter === 'with_tests' && g.totalTests === 0) return false;
+        if (statusFilter === 'pending' && g.remainingTests === 0 && g.metrics.solvedCount > 0) return false;
+        return true;
+      });
+    },
+    [searchNorm, statusFilter]
+  );
+
   const tableSubjects = useMemo(() => {
     const list = tableScope === 'all' ? enrichedSubjects : [currentSubject];
     return list
@@ -1241,10 +1376,17 @@ export default function StudentDersligPage() {
             });
           });
         });
-        return { subject: subj, themes, rows };
+        const extraBookGroups = filterExtraBookGroups(subj);
+        return { subject: subj, themes, rows, extraBookGroups };
       })
-      .filter((entry) => tableScope === 'selected' || (!searchNorm && statusFilter === 'all') || entry.rows.length > 0);
-  }, [tableScope, enrichedSubjects, currentSubject, filterSubjectThemes, searchNorm, statusFilter]);
+      .filter(
+        (entry) =>
+          tableScope === 'selected' ||
+          (!searchNorm && statusFilter === 'all') ||
+          entry.rows.length > 0 ||
+          entry.extraBookGroups.length > 0
+      );
+  }, [tableScope, enrichedSubjects, currentSubject, filterSubjectThemes, filterExtraBookGroups, searchNorm, statusFilter]);
 
   const toggleTableCollapse = (subjId) => {
     setCollapsedTables((prev) => ({ ...prev, [subjId]: !prev[subjId] }));
@@ -1335,7 +1477,7 @@ export default function StudentDersligPage() {
                         u.enrichedTopics.forEach((item) => rows.push({ theme: th, unit: u, item }));
                       });
                     });
-                    return { subject: subj, rows };
+                    return { subject: subj, rows, extraBookGroups: subj.extraBookGroups || [] };
                   });
                   downloadDersligExcelWorkbook({
                     studentName: activeStudent?.name || 'Öğrenci',
@@ -1719,13 +1861,14 @@ export default function StudentDersligPage() {
             />
           ) : (
             <div className="flex flex-col gap-5">
-              {tableSubjects.map(({ subject: tblSubj, rows }) => {
+              {tableSubjects.map(({ subject: tblSubj, rows, extraBookGroups = [] }) => {
                 const isTableCollapsed = collapsedTables[tblSubj.id] === true;
                 const tblStats = buildSubjectExcelStats(tblSubj, rows);
                 const subjSummary = tblSubj.subjectQuizSummary;
                 const subjSuccess = getSuccessMeta(subjSummary.successPct);
                 const studiedInRows = tblStats.studiedCount;
                 const solvedTopicInRows = tblStats.solvedTopicCount;
+                let lastUnitId = null;
 
                 return (
                   <section
@@ -1848,225 +1991,418 @@ export default function StudentDersligPage() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[var(--color-border)]">
-                            {rows.length === 0 ? (
+                            {rows.length === 0 && extraBookGroups.length === 0 ? (
                               <tr>
                                 <td colSpan={10} className="py-8 text-center text-xs font-bold text-[var(--color-text-muted)]">
-                                  Bu filtreye uyan alt başlık bulunamadı.
+                                  Bu filtreye uyan alt başlık veya kitap testi bulunamadı.
                                 </td>
                               </tr>
                             ) : (
-                              rows.map(({ theme, unit, item }, rowIdx) => {
-                                const isStudied = item.status === 'studied';
-                                const isStudying = item.status === 'studying';
-                                const tm = item.topicMetrics;
-                                const um = item.unitMetrics;
-                                const comp = item.completionInfo || {
-                                  state: 'no_tests',
-                                  shortLabel: '— Test Yok',
-                                  isAllSolved: false,
-                                  isPartialSolved: false,
-                                  remainingSources: []
-                                };
-                                const hasTopicSolved = tm.solvedCount > 0;
-                                const hasUnitOnlySolved = !hasTopicSolved && um.solvedCount > 0;
-                                const successMeta = getSuccessMeta(tm.successPct);
+                              <>
+                                {rows.map(({ theme, unit, item }, rowIdx) => {
+                                  const showUnitBanner =
+                                    unit.id !== lastUnitId &&
+                                    (unit.unitTestPoolCount > 0 || (unit.unitSummary?.solvedCount || 0) > 0);
+                                  lastUnitId = unit.id;
 
-                                return (
-                                  <tr
-                                    key={item.topicKey}
-                                    className={`transition-colors hover:bg-[var(--color-surface-hover)]/60 ${
-                                      isStudied ? 'bg-emerald-500/[0.03]' : ''
-                                    }`}
-                                  >
-                                    <td className="py-2.5 px-2 text-center font-black text-[var(--color-text-muted)]">
-                                      {rowIdx + 1}
-                                    </td>
-                                    <td className="py-2.5 px-2.5">
-                                      <div className="font-extrabold text-[var(--color-text)] text-xs sm:text-[13px] leading-snug">
-                                        {item.topicName}
-                                      </div>
-                                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[var(--color-text-muted)]">
-                                        <span>{unit.name}</span>
-                                        {item.matches.exactTests.length > 0 && (
-                                          <span className="rounded bg-indigo-500/12 px-1.5 py-0.2 text-[10px] font-bold text-indigo-600 dark:text-indigo-300">
-                                            🎯 {item.matches.exactTests.length} Test
-                                          </span>
-                                        )}
-                                      </div>
-                                      {tm.bySource.length > 0 ? (
-                                        <div className="mt-1 flex flex-wrap items-center gap-1">
-                                          {tm.bySource.map((src) => (
-                                            <span
-                                              key={src.sourceId}
-                                              title={`${src.sourceName} — ${src.solvedCount} Test · ${src.totalQuestions} Soru · ${src.correct}D ${src.wrong}Y`}
-                                              className="inline-flex items-center gap-1 rounded-md border border-indigo-500/25 bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-extrabold text-indigo-700 dark:text-indigo-200"
-                                            >
-                                              📘 <span className="max-w-[155px] truncate">{src.sourceName}</span>
-                                              <span className="opacity-80">
-                                                ({src.correct}D/{src.wrong}Y)
+                                  const isStudied = item.status === 'studied';
+                                  const isStudying = item.status === 'studying';
+                                  const tm = item.topicMetrics;
+                                  const comp = item.completionInfo || {
+                                    state: 'no_tests',
+                                    shortLabel: '— Test Yok',
+                                    isAllSolved: false,
+                                    isPartialSolved: false,
+                                    remainingSources: []
+                                  };
+                                  const hasTopicSolved = tm.solvedCount > 0;
+                                  const successMeta = getSuccessMeta(tm.successPct);
+                                  const unitSummary = unit.unitSummary || {
+                                    solvedCount: 0,
+                                    totalQuestions: 0,
+                                    correct: 0,
+                                    wrong: 0,
+                                    blank: 0,
+                                    successPct: null,
+                                    bySource: []
+                                  };
+                                  const unitComp = unit.unitCompletion || { total: 0, solved: 0, remaining: 0 };
+                                  const unitSuccessMeta = getSuccessMeta(unitSummary.successPct);
+
+                                  return (
+                                    <React.Fragment key={item.topicKey}>
+                                      {showUnitBanner && (
+                                        <tr className="bg-sky-500/[0.06] border-t-2 border-sky-500/20">
+                                          <td className="py-2 px-2 text-center font-black text-sky-600 dark:text-sky-300">
+                                            📂
+                                          </td>
+                                          <td className="py-2 px-2.5">
+                                            <div className="font-black text-sky-800 dark:text-sky-200 text-xs">
+                                              {unit.name} · Bölüm / Tema Havuzu Özeti
+                                            </div>
+                                            <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                                              <span className="text-[10px] font-bold text-[var(--color-text-muted)]">
+                                                Alt başlığa özel olmayan genel ünite/bölüm testleri burada özetlenir
                                               </span>
-                                            </span>
-                                          ))}
-                                        </div>
-                                      ) : hasUnitOnlySolved && um.bySource.length > 0 ? (
-                                        <div className="mt-1 flex flex-wrap items-center gap-1">
-                                          {um.bySource.slice(0, 2).map((src) => (
+                                              {unitSummary.bySource?.map((src) => (
+                                                <span
+                                                  key={src.sourceId}
+                                                  className="inline-flex items-center gap-1 rounded-md border border-sky-500/25 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-extrabold text-sky-700 dark:text-sky-200"
+                                                >
+                                                  📘 {src.sourceName} ({src.solvedCount}T · {src.correct}D/{src.wrong}Y · %{src.successPct ?? 0})
+                                                </span>
+                                              ))}
+                                            </div>
+                                          </td>
+                                          <td className="py-2 px-2 whitespace-nowrap text-[11px] font-extrabold text-emerald-600 dark:text-emerald-300">
+                                            {unit.unitStudiedCount}/{unit.topics.length} Konu
+                                          </td>
+                                          <td className="py-2 px-2 whitespace-nowrap">
+                                            {unitSummary.solvedCount > 0 ? (
+                                              <span className="inline-flex items-center gap-1 rounded-lg bg-sky-500/15 px-2 py-0.5 text-[11px] font-extrabold text-sky-700 dark:text-sky-200">
+                                                📚 {unitSummary.solvedCount} Bölüm Testi
+                                              </span>
+                                            ) : (
+                                              <span className="text-[11px] font-bold text-[var(--color-text-muted)]">
+                                                ○ Çözülmedi
+                                              </span>
+                                            )}
+                                          </td>
+                                          <td className="py-2 px-2 whitespace-nowrap">
                                             <span
-                                              key={src.sourceId}
-                                              className="inline-flex items-center gap-1 rounded-md border border-sky-500/25 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-200"
+                                              className={`inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-extrabold ${
+                                                unitComp.total > 0 && unitComp.remaining === 0
+                                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                                                  : unitComp.solved > 0
+                                                  ? 'bg-sky-500/15 text-sky-700 dark:text-sky-200'
+                                                  : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                                              }`}
                                             >
-                                              📘 <span className="max-w-[155px] truncate">{src.sourceName}</span>
+                                              {unitComp.total > 0
+                                                ? unitComp.remaining === 0
+                                                  ? `✓ Tümü (${unitComp.solved}/${unitComp.total})`
+                                                  : `${unitComp.solved}/${unitComp.total} Test (${unitComp.remaining} Kalan)`
+                                                : '—'}
                                             </span>
-                                          ))}
-                                        </div>
-                                      ) : item.availableSourceNames?.length > 0 ? (
-                                        <div className="mt-1 flex flex-wrap items-center gap-1">
-                                          <span className="inline-flex items-center gap-1 rounded-md bg-[var(--color-surface-hover)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-text-muted)]">
-                                            📚 {item.availableSourceNames.slice(0, 2).join(', ')}
-                                            {item.availableSourceNames.length > 2 ? ` +${item.availableSourceNames.length - 2}` : ''}
-                                          </span>
-                                        </div>
-                                      ) : null}
-                                    </td>
-                                    <td className="py-2.5 px-2 whitespace-nowrap">
-                                      <button
-                                        type="button"
-                                        onClick={() => updateTopicStatus(item.topicKey, isStudied ? null : 'studied')}
-                                        className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-extrabold transition ${
-                                          isStudied
-                                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30'
-                                            : isStudying
-                                            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30'
-                                            : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)] border border-[var(--color-border)] hover:border-emerald-500/50'
+                                          </td>
+                                          <td className="py-2 px-2 text-center font-black text-sky-800 dark:text-sky-200 whitespace-nowrap">
+                                            {unitSummary.totalQuestions > 0 ? unitSummary.totalQuestions : '—'}
+                                          </td>
+                                          <td className="py-2 px-2 text-center font-black text-emerald-600 dark:text-emerald-300 whitespace-nowrap">
+                                            {unitSummary.totalQuestions > 0 ? unitSummary.correct : '—'}
+                                          </td>
+                                          <td className="py-2 px-2 text-center font-black text-rose-500 whitespace-nowrap">
+                                            {unitSummary.totalQuestions > 0
+                                              ? `${unitSummary.wrong}${unitSummary.blank > 0 ? `+${unitSummary.blank}B` : ''}`
+                                              : '—'}
+                                          </td>
+                                          <td className="py-2 px-2 whitespace-nowrap">
+                                            {unitSummary.successPct !== null ? (
+                                              <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${unitSuccessMeta.badgeClass}`}>
+                                                Bölüm %{unitSummary.successPct} ({unitSuccessMeta.label})
+                                              </span>
+                                            ) : (
+                                              <span className="text-[11px] text-[var(--color-text-muted)]">—</span>
+                                            )}
+                                          </td>
+                                          <td className="py-2 px-2.5 text-right whitespace-nowrap">
+                                            <button
+                                              type="button"
+                                              onClick={() => handleOpenPracticeModal(tblSubj, theme, unit, '', null)}
+                                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-500/35 bg-sky-500/12 px-2 py-1 text-[11px] font-extrabold text-sky-700 dark:text-sky-200 hover:bg-sky-500/20"
+                                            >
+                                              <PlayCircle size={11} /> Bölüm Testleri
+                                            </button>
+                                          </td>
+                                        </tr>
+                                      )}
+
+                                      <tr
+                                        className={`transition-colors hover:bg-[var(--color-surface-hover)]/60 ${
+                                          isStudied ? 'bg-emerald-500/[0.03]' : ''
                                         }`}
-                                        title="Konu çalışma durumunu değiştir"
                                       >
-                                        {isStudied ? '✓ Çalışıldı' : isStudying ? '⏳ Sürüyor' : '○ Çalışılmadı'}
-                                      </button>
-                                    </td>
-                                    <td className="py-2.5 px-2 whitespace-nowrap">
-                                      {hasTopicSolved ? (
-                                        <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/15 px-2 py-1 text-[11px] font-extrabold text-indigo-600 dark:text-indigo-300">
-                                          ✓ Çözüldü ({tm.solvedCount})
-                                        </span>
-                                      ) : hasUnitOnlySolved ? (
-                                        <span className="inline-flex items-center gap-1 rounded-lg bg-sky-500/15 px-2 py-1 text-[11px] font-extrabold text-sky-600 dark:text-sky-300">
-                                          📚 Bölüm Testi
-                                        </span>
-                                      ) : (
-                                        <span className="inline-flex items-center rounded-lg bg-[var(--color-surface-hover)] px-2 py-1 text-[11px] font-bold text-[var(--color-text-muted)]">
-                                          ○ Çözülmedi
-                                        </span>
-                                      )}
-                                    </td>
-                                    <td className="py-2.5 px-2 whitespace-nowrap">
-                                      <div className="flex flex-col gap-0.5">
-                                        <span
-                                          className={`inline-flex w-fit items-center rounded-lg px-2 py-1 text-[11px] font-extrabold ${
-                                            comp.isAllSolved
-                                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
-                                              : comp.isPartialSolved || comp.state === 'direct_extra'
-                                              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
-                                              : comp.state === 'unit_only'
-                                              ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300'
-                                              : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
-                                          }`}
-                                          title={comp.excelLabel}
-                                        >
-                                          {comp.shortLabel}
-                                        </span>
-                                        {comp.remainingSources?.length > 0 && comp.solvedPoolTests > 0 && (
-                                          <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-300 max-w-[165px] truncate">
-                                            Kalan: {comp.remainingSources.map((s) => `${s.sourceName} (${s.count})`).join(', ')}
-                                          </span>
-                                        )}
-                                      </div>
-                                    </td>
-                                    <td className="py-2.5 px-2 text-center font-black text-[var(--color-text)] whitespace-nowrap">
-                                      {hasTopicSolved ? tm.totalQuestions : '—'}
-                                    </td>
-                                    <td className="py-2.5 px-2 text-center whitespace-nowrap">
-                                      {hasTopicSolved ? (
-                                        <span className="inline-flex min-w-[26px] justify-center rounded-md bg-emerald-500/15 px-1.5 py-0.5 font-black text-emerald-600 dark:text-emerald-300">
-                                          {tm.correct}
-                                        </span>
-                                      ) : (
-                                        <span className="text-[var(--color-text-muted)]">—</span>
-                                      )}
-                                    </td>
-                                    <td className="py-2.5 px-2 text-center whitespace-nowrap">
-                                      {hasTopicSolved ? (
-                                        <span className="inline-flex min-w-[26px] justify-center rounded-md bg-rose-500/15 px-1.5 py-0.5 font-black text-rose-600 dark:text-rose-300">
-                                          {tm.wrong}
-                                          {tm.blank > 0 ? <span className="ml-0.5 text-[10px] opacity-75">+{tm.blank}B</span> : null}
-                                        </span>
-                                      ) : (
-                                        <span className="text-[var(--color-text-muted)]">—</span>
-                                      )}
-                                    </td>
-                                    <td className="py-2.5 px-2">
-                                      {hasTopicSolved && tm.successPct !== null ? (
-                                        <div className="flex flex-col gap-1">
-                                          <div className="flex items-center justify-between gap-1">
-                                            <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${successMeta.badgeClass}`}>
-                                              %{tm.successPct} {successMeta.label}
+                                        <td className="py-2.5 px-2 text-center font-black text-[var(--color-text-muted)]">
+                                          {rowIdx + 1}
+                                        </td>
+                                        <td className="py-2.5 px-2.5">
+                                          <div className="font-extrabold text-[var(--color-text)] text-xs sm:text-[13px] leading-snug">
+                                            {item.topicName}
+                                          </div>
+                                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[var(--color-text-muted)]">
+                                            <span>{unit.name}</span>
+                                            {item.matches.exactTests.length > 0 && (
+                                              <span className="rounded bg-indigo-500/12 px-1.5 py-0.2 text-[10px] font-bold text-indigo-600 dark:text-indigo-300">
+                                                🎯 {item.matches.exactTests.length} Doğrudan Test
+                                              </span>
+                                            )}
+                                          </div>
+                                          {tm.bySource.length > 0 ? (
+                                            <div className="mt-1 flex flex-wrap items-center gap-1">
+                                              {tm.bySource.map((src) => (
+                                                <span
+                                                  key={src.sourceId}
+                                                  title={`${src.sourceName} — ${src.solvedCount} Test · ${src.totalQuestions} Soru · ${src.correct}D ${src.wrong}Y`}
+                                                  className="inline-flex items-center gap-1 rounded-md border border-indigo-500/25 bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-extrabold text-indigo-700 dark:text-indigo-200"
+                                                >
+                                                  📘 <span className="max-w-[155px] truncate">{src.sourceName}</span>
+                                                  <span className="opacity-80">
+                                                    ({src.correct}D/{src.wrong}Y)
+                                                  </span>
+                                                </span>
+                                              ))}
+                                            </div>
+                                          ) : item.availableSourceNames?.length > 0 ? (
+                                            <div className="mt-1 flex flex-wrap items-center gap-1">
+                                              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--color-surface-hover)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-text-muted)]">
+                                                📚 {item.availableSourceNames.slice(0, 2).join(', ')}
+                                                {item.availableSourceNames.length > 2 ? ` +${item.availableSourceNames.length - 2}` : ''}
+                                              </span>
+                                            </div>
+                                          ) : null}
+                                        </td>
+                                        <td className="py-2.5 px-2 whitespace-nowrap">
+                                          <button
+                                            type="button"
+                                            onClick={() => updateTopicStatus(item.topicKey, isStudied ? null : 'studied')}
+                                            className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-extrabold transition ${
+                                              isStudied
+                                                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30'
+                                                : isStudying
+                                                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30'
+                                                : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)] border border-[var(--color-border)] hover:border-emerald-500/50'
+                                            }`}
+                                            title="Konu çalışma durumunu değiştir"
+                                          >
+                                            {isStudied ? '✓ Çalışıldı' : isStudying ? '⏳ Sürüyor' : '○ Çalışılmadı'}
+                                          </button>
+                                        </td>
+                                        <td className="py-2.5 px-2 whitespace-nowrap">
+                                          {hasTopicSolved ? (
+                                            <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/15 px-2 py-1 text-[11px] font-extrabold text-indigo-600 dark:text-indigo-300">
+                                              ✓ Çözüldü ({tm.solvedCount})
                                             </span>
+                                          ) : item.matches.exactTests.length > 0 ? (
+                                            <span className="inline-flex items-center rounded-lg bg-[var(--color-surface-hover)] px-2 py-1 text-[11px] font-bold text-[var(--color-text-muted)]">
+                                              ○ Çözülmedi
+                                            </span>
+                                          ) : (
+                                            <span className="inline-flex items-center rounded-lg bg-[var(--color-surface-hover)] px-2 py-1 text-[11px] font-semibold text-[var(--color-text-muted)]">
+                                              — Konu Testi Yok
+                                            </span>
+                                          )}
+                                        </td>
+                                        <td className="py-2.5 px-2 whitespace-nowrap">
+                                          <div className="flex flex-col gap-0.5">
+                                            <span
+                                              className={`inline-flex w-fit items-center rounded-lg px-2 py-1 text-[11px] font-extrabold ${
+                                                comp.isAllSolved
+                                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                                                  : comp.isPartialSolved || comp.state === 'direct_extra'
+                                                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                                                  : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                                              }`}
+                                              title={comp.excelLabel}
+                                            >
+                                              {comp.shortLabel}
+                                            </span>
+                                            {comp.remainingSources?.length > 0 && comp.solvedPoolTests > 0 && (
+                                              <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-300 max-w-[165px] truncate">
+                                                Kalan: {comp.remainingSources.map((s) => `${s.sourceName} (${s.count})`).join(', ')}
+                                              </span>
+                                            )}
                                           </div>
-                                          <div className="h-1.5 w-full rounded-full bg-[var(--color-surface-hover)] overflow-hidden">
-                                            <div
-                                              className={`h-full rounded-full ${successMeta.barClass}`}
-                                              style={{ width: `${Math.min(100, Math.max(4, tm.successPct))}%` }}
-                                            />
+                                        </td>
+                                        <td className="py-2.5 px-2 text-center font-black text-[var(--color-text)] whitespace-nowrap">
+                                          {hasTopicSolved ? tm.totalQuestions : '—'}
+                                        </td>
+                                        <td className="py-2.5 px-2 text-center whitespace-nowrap">
+                                          {hasTopicSolved ? (
+                                            <span className="inline-flex min-w-[26px] justify-center rounded-md bg-emerald-500/15 px-1.5 py-0.5 font-black text-emerald-600 dark:text-emerald-300">
+                                              {tm.correct}
+                                            </span>
+                                          ) : (
+                                            <span className="text-[var(--color-text-muted)]">—</span>
+                                          )}
+                                        </td>
+                                        <td className="py-2.5 px-2 text-center whitespace-nowrap">
+                                          {hasTopicSolved ? (
+                                            <span className="inline-flex min-w-[26px] justify-center rounded-md bg-rose-500/15 px-1.5 py-0.5 font-black text-rose-600 dark:text-rose-300">
+                                              {tm.wrong}
+                                              {tm.blank > 0 ? <span className="ml-0.5 text-[10px] opacity-75">+{tm.blank}B</span> : null}
+                                            </span>
+                                          ) : (
+                                            <span className="text-[var(--color-text-muted)]">—</span>
+                                          )}
+                                        </td>
+                                        <td className="py-2.5 px-2">
+                                          {hasTopicSolved && tm.successPct !== null ? (
+                                            <div className="flex flex-col gap-1">
+                                              <div className="flex items-center justify-between gap-1">
+                                                <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${successMeta.badgeClass}`}>
+                                                  %{tm.successPct} {successMeta.label}
+                                                </span>
+                                              </div>
+                                              <div className="h-1.5 w-full rounded-full bg-[var(--color-surface-hover)] overflow-hidden">
+                                                <div
+                                                  className={`h-full rounded-full ${successMeta.barClass}`}
+                                                  style={{ width: `${Math.min(100, Math.max(4, tm.successPct))}%` }}
+                                                />
+                                              </div>
+                                            </div>
+                                          ) : (
+                                            <span className="text-[11px] font-semibold text-[var(--color-text-muted)] whitespace-nowrap">
+                                              —
+                                            </span>
+                                          )}
+                                        </td>
+                                        <td className="py-2.5 px-2.5 text-right whitespace-nowrap">
+                                          <div className="inline-flex items-center gap-1">
+                                            <button
+                                              type="button"
+                                              onClick={() => handleOpenDerslig(unit.url, item.topicKey, item.topicName)}
+                                              title="Derslig'de konuyu aç"
+                                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[11px] font-extrabold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20"
+                                            >
+                                              <ExternalLink size={11} /> Ders
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                handleOpenAddToPlanModal(tblSubj, theme, unit, item.topicName, item.topicKey)
+                                              }
+                                              title="Konuyu ve seçilen soru bankalarını Çalışma Planına ekle"
+                                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-violet-500/35 bg-violet-500/10 px-2 py-1 text-[11px] font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
+                                            >
+                                              <CalendarPlus size={11} /> Plan
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                handleOpenPracticeModal(tblSubj, theme, unit, item.topicName, item.topicKey)
+                                              }
+                                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-2 py-1 text-[11px] font-extrabold text-white hover:brightness-110"
+                                            >
+                                              <PlayCircle size={11} />
+                                              {hasTopicSolved ? 'İncele' : 'Çöz'}
+                                            </button>
                                           </div>
-                                        </div>
-                                      ) : hasUnitOnlySolved && um.successPct !== null ? (
-                                        <span className="text-[11px] font-bold text-sky-600 dark:text-sky-300 whitespace-nowrap">
-                                          Bölüm %{um.successPct}
-                                        </span>
-                                      ) : (
-                                        <span className="text-[11px] font-semibold text-[var(--color-text-muted)] whitespace-nowrap">
-                                          —
-                                        </span>
-                                      )}
-                                    </td>
-                                    <td className="py-2.5 px-2.5 text-right whitespace-nowrap">
-                                      <div className="inline-flex items-center gap-1">
-                                        <button
-                                          type="button"
-                                          onClick={() => handleOpenDerslig(unit.url, item.topicKey, item.topicName)}
-                                          title="Derslig'de konuyu aç"
-                                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[11px] font-extrabold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20"
-                                        >
-                                          <ExternalLink size={11} /> Ders
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            handleOpenAddToPlanModal(tblSubj, theme, unit, item.topicName, item.topicKey)
-                                          }
-                                          title="Konuyu ve seçilen soru bankalarını Çalışma Planına ekle"
-                                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-violet-500/35 bg-violet-500/10 px-2 py-1 text-[11px] font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
-                                        >
-                                          <CalendarPlus size={11} /> Plan
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            handleOpenPracticeModal(tblSubj, theme, unit, item.topicName, item.topicKey)
-                                          }
-                                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-2 py-1 text-[11px] font-extrabold text-white hover:brightness-110"
-                                        >
-                                          <PlayCircle size={11} />
-                                          {hasTopicSolved ? 'İncele' : 'Çöz'}
-                                        </button>
-                                      </div>
-                                    </td>
-                                  </tr>
-                                );
-                              })
+                                        </td>
+                                      </tr>
+                                    </React.Fragment>
+                                  );
+                                })}
+
+                                {extraBookGroups.length > 0 && (
+                                  <>
+                                    <tr className="bg-violet-500/[0.08] border-t-2 border-violet-500/25">
+                                      <td colSpan={10} className="py-2 px-3 text-[11px] font-black text-violet-700 dark:text-violet-300">
+                                        📘 Konu / Tema Başlıkları Dışındaki Fasikül &amp; Kitap Testleri ({extraBookGroups.length} Grup)
+                                      </td>
+                                    </tr>
+                                    {extraBookGroups.map((eg, egIdx) => {
+                                      const egMeta = getSuccessMeta(eg.metrics.successPct);
+                                      const isAllEgSolved = eg.totalTests > 0 && eg.remainingTests === 0;
+                                      return (
+                                        <tr key={eg.id} className="bg-violet-500/[0.02] hover:bg-[var(--color-surface-hover)]/60">
+                                          <td className="py-2.5 px-2 text-center font-black text-violet-500">
+                                            F{egIdx + 1}
+                                          </td>
+                                          <td className="py-2.5 px-2.5">
+                                            <div className="font-extrabold text-[var(--color-text)] text-xs leading-snug">
+                                              {eg.unitLabel}
+                                            </div>
+                                            <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-bold text-violet-700 dark:text-violet-300">
+                                              <span>📘 {eg.sourceName}</span>
+                                              {eg.metrics.solvedCount > 0 && (
+                                                <span className="opacity-80">
+                                                  ({eg.metrics.correct}D/{eg.metrics.wrong}Y)
+                                                </span>
+                                              )}
+                                            </div>
+                                          </td>
+                                          <td className="py-2.5 px-2 whitespace-nowrap text-[11px] font-semibold text-[var(--color-text-muted)]">
+                                            — Fasikül / Kitap
+                                          </td>
+                                          <td className="py-2.5 px-2 whitespace-nowrap">
+                                            {eg.solvedTests > 0 ? (
+                                              <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/15 px-2 py-1 text-[11px] font-extrabold text-indigo-600 dark:text-indigo-300">
+                                                ✓ Çözüldü ({eg.solvedTests})
+                                              </span>
+                                            ) : (
+                                              <span className="inline-flex items-center rounded-lg bg-[var(--color-surface-hover)] px-2 py-1 text-[11px] font-bold text-[var(--color-text-muted)]">
+                                                ○ Çözülmedi
+                                              </span>
+                                            )}
+                                          </td>
+                                          <td className="py-2.5 px-2 whitespace-nowrap">
+                                            <span
+                                              className={`inline-flex items-center rounded-lg px-2 py-1 text-[11px] font-extrabold ${
+                                                isAllEgSolved
+                                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                                                  : eg.solvedTests > 0
+                                                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                                                  : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                                              }`}
+                                            >
+                                              {isAllEgSolved
+                                                ? `✓ Tümü (${eg.solvedTests}/${eg.totalTests})`
+                                                : eg.solvedTests > 0
+                                                ? `◐ ${eg.solvedTests}/${eg.totalTests} (${eg.remainingTests} Kalan)`
+                                                : `○ 0/${eg.totalTests} Test`}
+                                            </span>
+                                          </td>
+                                          <td className="py-2.5 px-2 text-center font-black text-[var(--color-text)] whitespace-nowrap">
+                                            {eg.metrics.totalQuestions > 0 ? eg.metrics.totalQuestions : '—'}
+                                          </td>
+                                          <td className="py-2.5 px-2 text-center font-black text-emerald-600 dark:text-emerald-300 whitespace-nowrap">
+                                            {eg.metrics.totalQuestions > 0 ? eg.metrics.correct : '—'}
+                                          </td>
+                                          <td className="py-2.5 px-2 text-center font-black text-rose-500 whitespace-nowrap">
+                                            {eg.metrics.totalQuestions > 0
+                                              ? `${eg.metrics.wrong}${eg.metrics.blank > 0 ? `+${eg.metrics.blank}B` : ''}`
+                                              : '—'}
+                                          </td>
+                                          <td className="py-2.5 px-2 whitespace-nowrap">
+                                            {eg.metrics.successPct !== null ? (
+                                              <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${egMeta.badgeClass}`}>
+                                                %{eg.metrics.successPct} {egMeta.label}
+                                              </span>
+                                            ) : (
+                                              <span className="text-[11px] text-[var(--color-text-muted)]">—</span>
+                                            )}
+                                          </td>
+                                          <td className="py-2.5 px-2.5 text-right whitespace-nowrap">
+                                            {eg.tests.length > 0 && (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setModalSourceId('all');
+                                                  setPracticeModalTarget({
+                                                    subject: tblSubj,
+                                                    theme: { name: eg.sourceName },
+                                                    unit: { id: eg.id, name: eg.unitLabel, url: tblSubj.url },
+                                                    topicName: eg.unitLabel,
+                                                    topicKey: null,
+                                                    matches: { exactTests: eg.tests, unitTests: [], subjectTests: [] }
+                                                  });
+                                                }}
+                                                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-2 py-1 text-[11px] font-extrabold text-white hover:brightness-110"
+                                              >
+                                                <PlayCircle size={11} />
+                                                {eg.solvedTests > 0 ? 'İncele / Çöz' : 'Çöz'}
+                                              </button>
+                                            )}
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </>
+                                )}
+                              </>
                             )}
                           </tbody>
-                          {rows.length > 0 && (
+                          {(rows.length > 0 || extraBookGroups.length > 0) && (
                             <tfoot>
                               <tr className="border-t-2 border-[var(--color-border)] bg-[var(--color-surface-hover)]/80 font-black text-xs">
                                 <td className="py-2.5 px-2 text-center">—</td>

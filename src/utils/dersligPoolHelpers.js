@@ -306,6 +306,14 @@ export function isExactSubtopicMatch(topicName = '', unitName = '', candidateTex
   return scoreMatch(topicKw, candNorm) >= Math.min(2, topicKw.length);
 }
 
+function isCompositeContainerLabel(str = '') {
+  const raw = String(str || '');
+  if (!raw) return false;
+  if (raw.includes('&') || raw.includes(',') || raw.includes(' / ')) return true;
+  if (/\b(?:fasik[üu]l|[üu]nite|tema)\b/i.test(raw) && raw.includes(':')) return true;
+  return false;
+}
+
 export function resolveTestsInPool(pool = [], subjectId, unitName = '', topicName = '') {
   const sameSubject = pool.filter((item) => item.subjectKey === subjectId);
   if (sameSubject.length === 0) {
@@ -320,11 +328,16 @@ export function resolveTestsInPool(pool = [], subjectId, unitName = '', topicNam
   const seen = new Set();
 
   sameSubject.forEach((item) => {
-    const candLabel = item.topicName || item.title || '';
-    if (topicName && isExactSubtopicMatch(topicName, unitName, candLabel)) {
-      seen.add(String(item.id));
-      exactTests.push(item);
-      return;
+    if (topicName) {
+      const topicIsComposite = isCompositeContainerLabel(item.topicName);
+      const titleMatch = item.title && isExactSubtopicMatch(topicName, unitName, item.title);
+      const containerMatch =
+        !topicIsComposite && item.topicName && isExactSubtopicMatch(topicName, unitName, item.topicName);
+      if (titleMatch || containerMatch) {
+        seen.add(String(item.id));
+        exactTests.push(item);
+        return;
+      }
     }
 
     if (unitKw.length > 0 && scoreMatch(unitKw, item.searchBlob) >= Math.min(2, unitKw.length)) {
@@ -706,7 +719,7 @@ export function buildSolvedSubmissionMap(studentSubmissions = []) {
  * Computes whether all matched subtopic tests in the active pool were solved,
  * plus remaining test counts grouped by source book.
  */
-export function computeTopicCompletionInfo(matches, topicMetrics, unitMetrics, getSolvedForTest) {
+export function computeTopicCompletionInfo(matches, topicMetrics, _unitMetrics, getSolvedForTest) {
   const exactTests = matches?.exactTests || [];
   const unitTests = matches?.unitTests || [];
   const totalPoolTests = exactTests.length;
@@ -744,7 +757,6 @@ export function computeTopicCompletionInfo(matches, topicMetrics, unitMetrics, g
 
   const remainingPoolTests = Math.max(0, totalPoolTests - solvedPoolTests);
   const directSolvedCount = topicMetrics?.solvedCount || 0;
-  const unitSolvedCount = unitMetrics?.solvedCount || 0;
   const sourceBreakdown = Array.from(bySourceMap.values());
   const remainingSources = Array.from(remainingSourceMap.values());
 
@@ -769,11 +781,6 @@ export function computeTopicCompletionInfo(matches, topicMetrics, unitMetrics, g
       label = `✓ ${directSolvedCount} Test Çözüldü`;
       shortLabel = `✓ ${directSolvedCount}T · ${totalPoolTests} Havuz Kalan`;
       excelLabel = `Kısmen - ${directSolvedCount} Doğrudan Test (${totalPoolTests} Havuz Testi Kalan)`;
-    } else if (unitSolvedCount > 0) {
-      state = 'unit_only';
-      label = '📚 Yalnızca Bölüm Testi';
-      shortLabel = `📚 Bölüm (${solvedUnitPoolTests}/${unitPoolTests}) · 0/${totalPoolTests}`;
-      excelLabel = `Hayır - Yalnızca Bölüm Testi (0/${totalPoolTests} Konu Testi)`;
     } else {
       state = 'none';
       label = '○ Çözülmedi';
@@ -785,11 +792,6 @@ export function computeTopicCompletionInfo(matches, topicMetrics, unitMetrics, g
     label = `✓ Çözüldü (${directSolvedCount} Test)`;
     shortLabel = `✓ ${directSolvedCount} Test`;
     excelLabel = `Evet (${directSolvedCount} Kayıtlı Test)`;
-  } else if (unitSolvedCount > 0) {
-    state = 'unit_only';
-    label = '📚 Yalnızca Bölüm Testi';
-    shortLabel = `📚 Bölüm (${solvedUnitPoolTests}/${unitPoolTests || unitSolvedCount})`;
-    excelLabel = `Yalnızca Bölüm Testi (${unitSolvedCount} Test)`;
   }
 
   return {
