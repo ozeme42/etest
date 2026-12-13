@@ -146,6 +146,11 @@ function cleanTestId(id) {
   return String(id || '').replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
 }
 
+function makeSourceId(name) {
+  const norm = normalizeTr(name);
+  return `src_${norm || 'dijital_soru_bankasi'}`;
+}
+
 function summarizeSubmissionsList(subs = [], resolveSource = null) {
   if (!subs.length) {
     return { solvedCount: 0, totalQuestions: 0, correct: 0, wrong: 0, blank: 0, successPct: null, submissions: [], bySource: [] };
@@ -422,10 +427,15 @@ export default function StudentDersligPage() {
     const items = [];
     const byId = new Map();
     const bMap = new Map();
+    const seenPoolKeys = new Set();
 
     // 1. Question Bank items (directly playable at /quiz/:id)
     (allQuestions || []).forEach((q) => {
       if (!q || !q.id) return;
+      const poolKey = `question_bank_${q.id}`;
+      if (seenPoolKeys.has(poolKey)) return;
+      seenPoolKeys.add(poolKey);
+
       const isRem =
         q.isRemedialTest ||
         q.isRemedial ||
@@ -452,9 +462,7 @@ export default function StudentDersligPage() {
       const bookTitleRaw = String(q.bookTitle || q.bookName || q.sourceBook || q.sourceName || '').trim();
       const pubRaw = String(q.publisher || '').trim();
       const sourceName = bookTitleRaw || pubRaw || 'Dijital Soru Bankası';
-      const sourceId = q.bookId
-        ? `book_${q.bookId}`
-        : `src_${normalizeTr(sourceName) || 'digital'}`;
+      const sourceId = makeSourceId(sourceName);
 
       const item = {
         kind: 'question_bank',
@@ -495,6 +503,10 @@ export default function StudentDersligPage() {
 
     (bookTests || []).forEach((bt) => {
       if (!bt || !bt.id) return;
+      const poolKey = `book_test_${bt.id}`;
+      if (seenPoolKeys.has(poolKey)) return;
+      seenPoolKeys.add(poolKey);
+
       const bId = String(bt.bookId || bt.book_id || '');
       const book = bMap.get(bId) || bMap.get(toUUID(bId));
       if (!book) return;
@@ -516,7 +528,7 @@ export default function StudentDersligPage() {
 
       const testTitle = bt.name || bt.title || 'Kitap Testi';
       const sourceName = String(book.title || 'Soru Bankası Kitabı').trim();
-      const sourceId = `book_${book.id}`;
+      const sourceId = makeSourceId(sourceName);
 
       const item = {
         kind: 'book_test',
@@ -573,8 +585,8 @@ export default function StudentDersligPage() {
         const b = booksById.get(String(sub.bookId)) || booksById.get(toUUID(String(sub.bookId)));
         if (b) {
           return {
-            sourceId: `book_${b.id}`,
-            sourceName: b.title,
+            sourceId: makeSourceId(b.title),
+            sourceName: String(b.title || '').trim(),
             publisher: b.publisher || ''
           };
         }
@@ -583,7 +595,7 @@ export default function StudentDersligPage() {
       const explicitTitle = String(sub.bookTitle || '').trim();
       if (explicitTitle && explicitTitle !== 'Kitap') {
         return {
-          sourceId: `src_${normalizeTr(explicitTitle)}`,
+          sourceId: makeSourceId(explicitTitle),
           sourceName: explicitTitle,
           publisher: sub.publisher || ''
         };
@@ -594,7 +606,7 @@ export default function StudentDersligPage() {
         const prefix = full.split(' — ')[0].trim();
         if (prefix && prefix !== 'Kitap') {
           return {
-            sourceId: `src_${normalizeTr(prefix)}`,
+            sourceId: makeSourceId(prefix),
             sourceName: prefix,
             publisher: ''
           };
@@ -602,7 +614,7 @@ export default function StudentDersligPage() {
       }
 
       return {
-        sourceId: 'src_digital',
+        sourceId: makeSourceId('Dijital Soru Bankası'),
         sourceName: 'Dijital Soru Bankası',
         publisher: ''
       };
@@ -2036,14 +2048,14 @@ export default function StudentDersligPage() {
                 <h4 className="m-0 text-xs font-black uppercase tracking-wider text-[var(--color-text-muted)]">
                   {groupTitle}
                 </h4>
-                {items.map((item) => {
+                {items.map((item, itemIdx) => {
                   const solvedSub = getSolvedForTest(item.id);
                   const subStats = extractSubStats(solvedSub);
                   const scorePct = subStats?.pct ?? null;
 
                   return (
                     <div
-                      key={`${item.kind}_${item.id}`}
+                      key={`${item.kind}_${item.id}_${itemIdx}`}
                       className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] p-3"
                     >
                       <div className="min-w-0">
