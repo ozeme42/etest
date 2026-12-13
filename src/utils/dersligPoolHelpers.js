@@ -893,6 +893,8 @@ export function buildAndScheduleStudyPlanTasks({
   endYMD,
   selectedTopics = [],
   includeStudyTask = true,
+  preferredStudySource = null,
+  remedialMode = false,
   selectedTests = [],
   manualSources = [],
   manualGoalQuestions = 20,
@@ -920,6 +922,7 @@ export function buildAndScheduleStudyPlanTasks({
       specificDate: assignedYMD,
       planStartDate: startYMD,
       planEndDate: effectiveEnd,
+      ...(remedialMode ? { isRemedial: true } : {}),
       done: false
     };
     if (!tasksByDayKey.has(dayKey)) tasksByDayKey.set(dayKey, []);
@@ -931,6 +934,9 @@ export function buildAndScheduleStudyPlanTasks({
       selectedTopics.length > 0
         ? selectedTopics
         : [target.topicName || target.unit.name];
+    const studySourceLabel = preferredStudySource?.title || (preferredStudySource?.type === 'derslig' || !preferredStudySource ? 'Derslig' : preferredStudySource?.type);
+    const studySourceUrl = preferredStudySource?.url || target.unit.url;
+    const studyPrefix = remedialMode ? 'Telafi Ek Konu' : (preferredStudySource?.labelShort || 'Konu Çalış');
 
     topicsToSchedule.forEach((topicTitle, idx) => {
       const dayIdx = Math.min(dayDates.length - 1, Math.floor((idx * dayDates.length) / topicsToSchedule.length));
@@ -939,11 +945,12 @@ export function buildAndScheduleStudyPlanTasks({
         taskType: 'konu',
         subject: target.subject.name,
         topic: topicTitle,
-        title: `Derslig Konu: ${topicTitle}`,
+        title: `${studyPrefix}: ${topicTitle}`,
         unitTopic: target.unit.name,
-        note: `${sourceTag} (${target.unit.name})${rangeLabel}`,
-        externalUrl: target.unit.url,
-        dersligUrl: target.unit.url
+        note: `${studySourceLabel ? `${studySourceLabel} · ` : ''}${sourceTag} (${target.unit.name})${rangeLabel}`,
+        externalUrl: studySourceUrl,
+        dersligUrl: studySourceUrl,
+        ...(preferredStudySource ? { studySourceType: preferredStudySource.type, studySourceTitle: preferredStudySource.title } : {})
       });
     });
   }

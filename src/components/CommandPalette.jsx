@@ -26,7 +26,7 @@ export default function CommandPalette() {
   const { users = [] } = useUser();
   const { theme, isDark, toggleTheme } = useTheme();
 
-  // Listen for Ctrl+K or Cmd+K
+  // Listen for Ctrl+K or Cmd+K and native Android back button
   useEffect(() => {
     const handleKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
@@ -38,9 +38,20 @@ export default function CommandPalette() {
       }
     };
 
+    const handleNativeBack = (e) => {
+      if (isOpen) {
+        e.preventDefault();
+        setIsOpen(false);
+      }
+    };
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+    window.addEventListener('native_back_press', handleNativeBack);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('native_back_press', handleNativeBack);
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -75,6 +86,7 @@ export default function CommandPalette() {
         { id: 'p-dash', title: 'Öğrenci Paneli', category: 'Sayfalar', url: '/student', icon: GraduationCap },
         { id: 'p-hw', title: 'Ödevlerim', category: 'Sayfalar', url: '/student/homeworks', icon: BookMarked },
         { id: 'p-study', title: 'Çalışma Odası', category: 'Sayfalar', url: '/study-room', icon: Headphones },
+        { id: 'p-derslig', title: 'Müfredat Merkezi (MEB · Konu · Telafi)', category: 'Sayfalar', url: '/student/derslig', icon: BookOpen },
         { id: 'p-sum', title: 'Ders Özetleri', category: 'Sayfalar', url: '/student/summaries', icon: BookOpen },
         { id: 'p-books', title: 'Kitaplarım', category: 'Sayfalar', url: '/student/books', icon: BookMarked },
         { id: 'p-exams', title: 'Denemelerim', category: 'Sayfalar', url: '/student/exams', icon: ClipboardCheck },
@@ -87,6 +99,7 @@ export default function CommandPalette() {
     // Core Pages for Teacher/Admin
     if (isTeacherOrAdmin) {
       items.push(
+        { id: 'p-tmeb', title: 'Müfredat & Takip Merkezi (MEB · Konu · Telafi)', category: 'Sayfalar', url: '/meb-curriculum', icon: Calendar },
         { id: 'p-tdash', title: 'Öğretmen Paneli', category: 'Sayfalar', url: '/teacher', icon: Users },
         { id: 'p-tapprovals', title: 'Onay Merkezi (Manuel Test & Yazılı)', category: 'Sayfalar', url: '/approvals', icon: ShieldCheck },
         { id: 'p-thw', title: 'Ödev Takip & Yönetim', category: 'Sayfalar', url: '/homeworks', icon: BookMarked },

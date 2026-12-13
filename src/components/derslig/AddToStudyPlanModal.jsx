@@ -70,8 +70,9 @@ function getQuickDateOptions() {
 export default function AddToStudyPlanModal({
   isOpen,
   onClose,
-  target, // { subject, theme, unit, topicName, topicKey, allMatches }
-  subjectSources = [], // active 5. sınıf sources for this subject
+  target, // { subject, theme, unit, topicName, topicKey, allMatches, remedialMode? }
+  subjectSources = [], // active grade sources for this subject
+  studyResources = [], // Derslig / YouTube / EBA / Konu Kitabı / Ders Özeti
   initialSelectedSourceId = 'all',
   studentName = '',
   getSolvedForTest,
@@ -82,11 +83,14 @@ export default function AddToStudyPlanModal({
   const [startYMD, setStartYMD] = useState(() => quickDates[0]?.ymd || toYMD(new Date()));
   const [endYMD, setEndYMD] = useState(() => quickDates[0]?.ymd || toYMD(new Date()));
   const [includeStudyTask, setIncludeStudyTask] = useState(true);
+  const [selectedStudyResId, setSelectedStudyResId] = useState('');
   const [selectedTopicNames, setSelectedTopicNames] = useState([]);
   const [selectedSourceIds, setSelectedSourceIds] = useState([]);
   const [selectedTestIds, setSelectedTestIds] = useState([]);
   const [manualGoalQuestions, setManualGoalQuestions] = useState(20);
   const [isSaving, setIsSaving] = useState(false);
+
+  const isRemedial = Boolean(target?.remedialMode);
 
   const isUnitPlan = Boolean(
     target && !target.topicName && Array.isArray(target.unit?.enrichedTopics) && target.unit.enrichedTopics.length > 0
@@ -125,6 +129,7 @@ export default function AddToStudyPlanModal({
     setStartYMD(baseStart);
     setEndYMD(resolvedEnd);
     setIncludeStudyTask(true);
+    setSelectedStudyResId(studyResources[0]?.id || '');
 
     if (unitMode) {
       const unstudied = target.unit.enrichedTopics
@@ -164,7 +169,7 @@ export default function AddToStudyPlanModal({
       pool.slice(0, maxAutoPerSource).forEach((t) => autoTests.push(String(t.id)));
     });
     setSelectedTestIds(autoTests);
-  }, [isOpen, target, initialSelectedSourceId, allCandidateTests, subjectSources, getSolvedForTest, quickDates]);
+  }, [isOpen, target, initialSelectedSourceId, allCandidateTests, subjectSources, studyResources, getSolvedForTest, quickDates]);
 
   const dayDates = useMemo(() => enumerateDatesYMD(startYMD, endYMD), [startYMD, endYMD]);
 
@@ -237,6 +242,8 @@ export default function AddToStudyPlanModal({
       const effectiveEnd = endYMD < startYMD ? startYMD : endYMD;
       const targetDayKey = dayKeyFromYMD(startYMD);
       const selectedTests = visibleTestsForSelectedSources.filter((t) => selectedTestIds.includes(String(t.id)));
+      const preferredStudySource =
+        studyResources.find((r) => String(r.id) === String(selectedStudyResId)) || studyResources[0] || null;
       await onConfirmAdd({
         target,
         startYMD,
@@ -245,6 +252,8 @@ export default function AddToStudyPlanModal({
         targetDayKey,
         selectedTopics: isUnitPlan ? selectedTopicNames : [],
         includeStudyTask,
+        preferredStudySource,
+        remedialMode: isRemedial,
         selectedTests,
         manualSources: sourcesWithoutCheckedTests,
         manualGoalQuestions
@@ -262,7 +271,13 @@ export default function AddToStudyPlanModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={isUnitPlan ? 'Bölümü Çalışma Planına Ekle' : 'Çalışma Planına Ekle'}
+      title={
+        isRemedial
+          ? '🎯 Ek Çalışma & Telafi Planına Ekle'
+          : isUnitPlan
+          ? 'Bölümü Çalışma Planına Ekle'
+          : 'Çalışma Planına Ekle'
+      }
       subtitle={`${target.subject.name} • ${target.unit.name}${studentName ? ` · 👤 ${studentName}` : ''}`}
       icon={CalendarPlus}
       iconGradient="from-indigo-500 to-emerald-500"
@@ -413,10 +428,11 @@ export default function AddToStudyPlanModal({
           </div>
         </div>
 
-        {/* Step 1: Derslig Konu Çalışması */}
+        {/* Step 1: Konu Çalışması (Çoklu Kaynak) */}
         <div className="flex flex-col gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--color-text)]">
-            <Sparkles size={14} className="text-sky-500" /> 1. Adım: Konu Çalışması (Derslig)
+            <Sparkles size={14} className="text-sky-500" />{' '}
+            {isRemedial ? '1. Adım: Ek Konu Çalışması (Eksik Giderme)' : '1. Adım: Konu Çalışması'}
           </span>
           <label
             className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3 transition ${
@@ -436,17 +452,41 @@ export default function AddToStudyPlanModal({
                 <div className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
                   {isUnitPlan
                     ? `Bölüm Alt Konularını Plana Ekle (${selectedTopicNames.length}/${unitEnrichedTopics.length} Seçili)`
-                    : `Derslig'de Çalış: ${target.topicName || target.unit.name}`}
+                    : `${isRemedial ? 'Ek Konu Tekrarı' : 'Konu Çalış'}: ${target.topicName || target.unit.name}`}
                 </div>
                 <div className="text-[11px] font-semibold text-[var(--color-text-muted)] truncate">
                   {isUnitPlan && spanDaysCount > 1
                     ? `Seçili alt konular ${spanDaysCount} gün boyunca dengeli dağıtılır`
-                    : 'Planda "Derslig ↗" butonuyla doğrudan bu bölüme gider'}
+                    : 'Planda seçili kaynağın linki veya notu doğrudan gösterilir'}
                 </div>
               </div>
             </div>
             <ExternalLink size={14} className="text-sky-500 shrink-0" />
           </label>
+
+          {includeStudyTask && studyResources.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 px-1">
+              <span className="text-[11px] font-extrabold text-[var(--color-text-muted)]">Çalışma Kaynağı:</span>
+              {studyResources.map((res) => {
+                const active = String(selectedStudyResId) === String(res.id);
+                return (
+                  <button
+                    key={res.id}
+                    type="button"
+                    onClick={() => setSelectedStudyResId(res.id)}
+                    className={`cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-extrabold transition max-w-[230px] truncate ${
+                      active
+                        ? 'border-sky-600 bg-sky-600 text-white'
+                        : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:border-sky-400'
+                    }`}
+                    title={res.title}
+                  >
+                    {res.title}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {isUnitPlan && includeStudyTask && (
             <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/60 p-2.5 flex flex-col gap-2">

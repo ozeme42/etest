@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ExternalLink,
   BookOpen,
@@ -24,7 +24,9 @@ import {
   CalendarPlus,
   FileSpreadsheet,
   Printer,
-  Download
+  Download,
+  CalendarDays,
+  AlertTriangle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useUser } from '../context/UserContext';
@@ -33,15 +35,19 @@ import { useQuestionBank } from '../context/QuestionBankContext';
 import { useTrackedBooks, getDeletedBookIds } from '../context/TrackedBookContext';
 import { useEvaluation } from '../context/EvaluationContext';
 import { useCoaching } from '../context/CoachingContext';
+import { useSummaries } from '../context/SummaryContext';
 import { toUUID } from '../services/supabaseService';
 import { PageShell, PageHeader, StatCard, EmptyState } from '../components/v2';
 import Modal from '../components/ui/Modal';
 import { showToast } from '../components/ui/Toast';
-import { DERSLIG_5_OVERVIEW_URL, DERSLIG_5_SUBJECTS } from '../data/derslig5Curriculum';
-import { DERSLIG_6_OVERVIEW_URL, buildGrade6SubjectsFromDb } from '../data/derslig6Curriculum';
+import { DERSLIG_5_SUBJECTS } from '../data/derslig5Curriculum';
+import { buildGrade6SubjectsFromDb } from '../data/derslig6Curriculum';
 import BookshelfCarousel from '../components/derslig/BookshelfCarousel';
 import AddToStudyPlanModal from '../components/derslig/AddToStudyPlanModal';
 import DersligExcelPrintModal from '../components/derslig/DersligExcelPrintModal';
+import TopicStudyResourceModal from '../components/derslig/TopicStudyResourceModal';
+import RemedialLoopTab from '../components/derslig/RemedialLoopTab';
+import MebWeeklyCurriculumPage from './MebWeeklyCurriculumPage';
 import {
   buildActivePracticePool,
   buildAndScheduleStudyPlanTasks,
@@ -55,6 +61,15 @@ import {
   resolveSubmissionSourceFromPool,
   resolveTestsInPool
 } from '../utils/dersligPoolHelpers';
+import {
+  buildRemedialCandidates,
+  getStudySourceTypeMeta,
+  loadGlobalStudyResources,
+  loadStudentStudyMetaMap,
+  resolveStudyResourcesForNode,
+  saveGlobalStudyResources,
+  saveStudentStudyMetaMap
+} from '../utils/curriculumCenterHelpers';
 import {
   buildSubjectExcelStats,
   downloadDersligExcelWorkbook
@@ -236,14 +251,16 @@ function getSuccessMeta(pct) {
   };
 }
 
-export default function StudentDersligPage() {
+export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { currentUser } = useAuth();
   const { users = [] } = useUser();
   const { data: curData } = useCurriculum();
   const { questions: allQuestions = [] } = useQuestionBank();
   const { books = [], bookTests = [] } = useTrackedBooks() || {};
   const { submissions = [] } = useEvaluation();
+  const { summaries = [] } = useSummaries() || {};
   const {
     coachingProfile,
     coachingProfiles = [],
@@ -251,6 +268,31 @@ export default function StudentDersligPage() {
     saveCoachingProfile,
     refreshCoaching
   } = useCoaching();
+
+  const urlTab = searchParams.get('tab');
+  const resolvedInitialTab =
+    urlTab && ['curriculum', 'meb', 'remedial', 'report'].includes(urlTab) ? urlTab : defaultTab;
+  const [hubTab, setHubTab] = useState(resolvedInitialTab);
+
+  useEffect(() => {
+    const next = urlTab && ['curriculum', 'meb', 'remedial', 'report'].includes(urlTab) ? urlTab : defaultTab;
+    setHubTab(next);
+  }, [urlTab, defaultTab]);
+
+  const handleChangeHubTab = useCallback(
+    (nextTab) => {
+      setHubTab(nextTab);
+      if (nextTab === 'report') {
+        setViewMode('table');
+        setTableScope('all');
+      }
+      const nextParams = new URLSearchParams(searchParams);
+      if (nextTab === defaultTab) nextParams.delete('tab');
+      else nextParams.set('tab', nextTab);
+      setSearchParams(nextParams, { replace: true });
+    },
+    [defaultTab, searchParams, setSearchParams]
+  );
 
   const isTeacherPreview = currentUser?.role === 'teacher' || currentUser?.role === 'admin';
   const studentMembers = useMemo(() => (users || []).filter((u) => u.role === 'student'), [users]);
@@ -288,7 +330,6 @@ export default function StudentDersligPage() {
     () => (activeGrade === 6 ? buildGrade6SubjectsFromDb(curData) : DERSLIG_5_SUBJECTS),
     [activeGrade, curData]
   );
-  const activeOverviewUrl = activeGrade === 6 ? DERSLIG_6_OVERVIEW_URL : DERSLIG_5_OVERVIEW_URL;
 
   const [topicStatusMap, setTopicStatusMap] = useState(() => {
     try {
@@ -298,19 +339,27 @@ export default function StudentDersligPage() {
       return {};
     }
   });
+  const [topicStudyMetaMap, setTopicStudyMetaMap] = useState(() => loadStudentStudyMetaMap(studentId));
+  const [customStudyResources, setCustomStudyResources] = useState(() => loadGlobalStudyResources(activeGrade));
+  const [studyModalTarget, setStudyModalTarget] = useState(null);
 
-  // Reload progress when switching preview student
-  React.useEffect(() => {
+  // Reload progress & study metadata when switching student or grade
+  useEffect(() => {
     try {
       const saved = localStorage.getItem(topicStorageKey(studentId));
       setTopicStatusMap(saved ? JSON.parse(saved) : {});
     } catch {
       setTopicStatusMap({});
     }
+    setTopicStudyMetaMap(loadStudentStudyMetaMap(studentId));
   }, [studentId]);
 
+  useEffect(() => {
+    setCustomStudyResources(loadGlobalStudyResources(activeGrade));
+  }, [activeGrade]);
+
   const updateTopicStatus = useCallback(
-    (topicKey, nextStatus) => {
+    (topicKey, nextStatus, sourceMeta = null) => {
       setTopicStatusMap((prev) => {
         const next = { ...prev };
         if (!nextStatus) delete next[topicKey];
@@ -320,8 +369,52 @@ export default function StudentDersligPage() {
         } catch {}
         return next;
       });
+      setTopicStudyMetaMap((prev) => {
+        const next = { ...prev };
+        if (!nextStatus) {
+          delete next[topicKey];
+        } else {
+          next[topicKey] = {
+            ...(prev[topicKey] || {}),
+            status: nextStatus,
+            ...(sourceMeta
+              ? {
+                  sourceType: sourceMeta.type || prev[topicKey]?.sourceType || 'derslig',
+                  sourceLabel: sourceMeta.title || prev[topicKey]?.sourceLabel || ''
+                }
+              : {}),
+            studiedAt: nextStatus === 'studied' ? new Date().toISOString() : prev[topicKey]?.studiedAt
+          };
+        }
+        saveStudentStudyMetaMap(studentId, next);
+        return next;
+      });
     },
     [studentId]
+  );
+
+  const handleAddCustomStudyResource = useCallback(
+    (newRes) => {
+      setCustomStudyResources((prev) => {
+        const next = [newRes, ...prev];
+        saveGlobalStudyResources(activeGrade, next);
+        return next;
+      });
+      showToast('Konu anlatım kaynağı eklendi!', 'success');
+    },
+    [activeGrade]
+  );
+
+  const handleDeleteCustomStudyResource = useCallback(
+    (resId) => {
+      setCustomStudyResources((prev) => {
+        const next = prev.filter((r) => r.id !== resId);
+        saveGlobalStudyResources(activeGrade, next);
+        return next;
+      });
+      showToast('Kaynak kaldırıldı.', 'info');
+    },
+    [activeGrade]
   );
 
   const [selectedSubjectId, setSelectedSubjectId] = useState(DERSLIG_5_SUBJECTS[0].id);
@@ -329,7 +422,7 @@ export default function StudentDersligPage() {
   const [modalSourceId, setModalSourceId] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'studied' | 'with_tests' | 'solved'
-  const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
+  const [viewMode, setViewMode] = useState(resolvedInitialTab === 'report' ? 'table' : 'cards'); // 'cards' | 'table'
   const [tableScope, setTableScope] = useState('all'); // 'all' (6 ayrı tablo) | 'selected' (tek ders tablosu)
   const [expandedUnits, setExpandedUnits] = useState({}); // default all collapsed
   const [collapsedTables, setCollapsedTables] = useState({});
@@ -935,7 +1028,22 @@ export default function StudentDersligPage() {
     });
   };
 
-  const handleOpenAddToPlanModal = (subject, theme, unit, topicName = '', topicKey = null) => {
+  const handleOpenStudyModal = useCallback(
+    (subject, theme, unit, topicName = '', topicKey = null, currentStatus = null) => {
+      setStudyModalTarget({
+        subject,
+        theme,
+        unit,
+        topicName,
+        topicKey,
+        status: currentStatus || (topicKey ? topicStatusMap[topicKey] || 'pending' : 'pending'),
+        studyMeta: topicKey ? topicStudyMetaMap[topicKey] || null : null
+      });
+    },
+    [topicStatusMap, topicStudyMetaMap]
+  );
+
+  const handleOpenAddToPlanModal = (subject, theme, unit, topicName = '', topicKey = null, remedialMode = false) => {
     const allMatches = resolveTestsInPool(allPracticePool, subject.id, unit.name, topicName);
     setPlanModalTarget({
       subject,
@@ -943,7 +1051,8 @@ export default function StudentDersligPage() {
       unit,
       topicName,
       topicKey,
-      allMatches
+      allMatches,
+      remedialMode
     });
   };
 
@@ -954,6 +1063,8 @@ export default function StudentDersligPage() {
     selectedYMD,
     selectedTopics = [],
     includeStudyTask,
+    preferredStudySource = null,
+    remedialMode = false,
     selectedTests = [],
     manualSources = [],
     manualGoalQuestions = 20
@@ -986,12 +1097,14 @@ export default function StudentDersligPage() {
       endYMD: effectiveEnd,
       selectedTopics,
       includeStudyTask,
+      preferredStudySource,
+      remedialMode,
       selectedTests,
       manualSources,
       manualGoalQuestions,
       existingWeeklyProgram: existingProfile?.weeklyProgram,
-      idPrefix: 'dl',
-      sourceTag: 'Derslig 5. Sınıf'
+      idPrefix: remedialMode ? 'rem' : 'dl',
+      sourceTag: `${activeGrade}. Sınıf Müfredat Merkezi`
     });
 
     await saveCoachingProfile({
@@ -1134,6 +1247,42 @@ export default function StudentDersligPage() {
     ? Math.round((subjectStats.totalStudied / subjectStats.totalTopics) * 100)
     : 0;
 
+  const remedialGapSummary = useMemo(
+    () =>
+      buildRemedialCandidates({
+        enrichedSubjects,
+        topicStudyMetaMap,
+        thresholdPct: 70
+      }),
+    [enrichedSubjects, topicStudyMetaMap]
+  );
+
+  const studyModalResources = useMemo(() => {
+    if (!studyModalTarget) return [];
+    return resolveStudyResourcesForNode({
+      subject: studyModalTarget.subject,
+      unit: studyModalTarget.unit,
+      topicName: studyModalTarget.topicName,
+      topicKey: studyModalTarget.topicKey,
+      customResources: customStudyResources,
+      summaries,
+      curData
+    });
+  }, [studyModalTarget, customStudyResources, summaries, curData]);
+
+  const planModalStudyResources = useMemo(() => {
+    if (!planModalTarget) return [];
+    return resolveStudyResourcesForNode({
+      subject: planModalTarget.subject,
+      unit: planModalTarget.unit,
+      topicName: planModalTarget.topicName,
+      topicKey: planModalTarget.topicKey,
+      customResources: customStudyResources,
+      summaries,
+      curData
+    });
+  }, [planModalTarget, customStudyResources, summaries, curData]);
+
   const subjectPoolCount = useMemo(
     () => practicePool.filter((it) => it.subjectKey === currentSubject.id).length,
     [practicePool, currentSubject.id]
@@ -1196,88 +1345,188 @@ export default function StudentDersligPage() {
         </div>
 
         <PageHeader
-          title={`Derslig ${activeGrade}. Sınıf · Konu Çalış & Soru Çöz`}
+          title={`MEB Müfredat & Başarı Merkezi · ${activeGrade}. Sınıf`}
           subtitle={
             activeGrade === 6
-              ? "Veritabanı 6. Sınıf Müfredatı • Konu takibini yap, hemen ardından Soru Bankasından çöz"
-              : "Türkiye Yüzyılı Maarif Modeli • Önce Derslig'de konuyu çalış, hemen ardından Soru Bankasından çöz"
+              ? 'Veritabanı Müfredatı · Çoklu Konu Kaynakları (Derslig/YouTube/EBA/Kitap) • Soru Bankası • MEB Takvimi • Eksik Telafi'
+              : 'Türkiye Yüzyılı Maarif Modeli · Çoklu Konu Kaynakları (Derslig/YouTube/EBA/Kitap) • Soru Bankası • MEB Takvimi • Eksik Telafi'
           }
           icon="🎓"
           iconGradient="from-indigo-500 via-violet-500 to-cyan-500"
-          backTo="/student-v2"
-          backLabel="Ana Sayfa"
+          backTo={isTeacherPreview ? (currentUser?.role === 'admin' ? '/admin' : '/teacher') : '/student-v2'}
+          backLabel={isTeacherPreview ? 'Yönetim Paneli' : 'Ana Sayfa'}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setIsExcelModalOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3.5 py-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 transition hover:bg-emerald-500/20"
-                title="Excel ızgara formatında öğrenci raporu görüntüle ve yazdır"
+                onClick={() => navigate(isTeacherPreview ? '/summaries' : '/student/summaries')}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-300 transition hover:bg-indigo-500/20"
               >
-                <Printer size={14} /> Excel Tablosu / Yazdır
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const exportSubjects = enrichedSubjects.map((subj) => {
-                    const rows = [];
-                    subj.themes.forEach((th) => {
-                      th.units.forEach((u) => {
-                        u.enrichedTopics.forEach((item) => rows.push({ theme: th, unit: u, item }));
-                      });
-                    });
-                    return { subject: subj, rows, extraBookGroups: subj.extraBookGroups || [] };
-                  });
-                  downloadDersligExcelWorkbook({
-                    studentName: activeStudent?.name || 'Öğrenci',
-                    className: activeStudent?.className || '',
-                    gradeLevel: activeGrade,
-                    sourceFilterLabel: activeSourceLabel,
-                    statusFilterLabel: 'Tüm Alt Başlıklar',
-                    scopeLabel: '6 Ders Tüm Müfredat',
-                    tableSubjects: exportSubjects
-                  });
-                  showToast(`${activeStudent?.name || 'Öğrenci'} için Excel (.xls) raporu indirildi.`, 'success');
-                }}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700"
-                title="Tüm 6 dersin konu çalışma ve soru çözüm raporunu Excel (.xls) olarak indir"
-              >
-                <FileSpreadsheet size={14} /> Excel İndir
-              </button>
-              <a
-                href={activeOverviewUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-300 transition hover:bg-indigo-500/20"
-              >
-                <ExternalLink size={14} /> Derslig {activeGrade}. Sınıf ↗
-              </a>
-              <button
-                type="button"
-                onClick={() => navigate('/student/meb-curriculum')}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-300 transition hover:bg-indigo-500/20"
-              >
-                <CalendarPlus size={14} /> MEB Haftalık Plan
+                <BookOpen size={14} /> Ders Özetleri
               </button>
               <button
                 type="button"
                 onClick={() =>
                   navigate(isTeacherPreview && studentId ? `/my-program?studentId=${studentId}` : '/my-program')
                 }
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3.5 py-2 text-xs font-extrabold text-emerald-600 dark:text-emerald-300 transition hover:bg-emerald-500/20"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3 py-2 text-xs font-extrabold text-emerald-600 dark:text-emerald-300 transition hover:bg-emerald-500/20"
               >
                 <CalendarPlus size={14} /> Çalışma Planım
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/study-room')}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:brightness-110"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:brightness-110"
               >
                 <Headphones size={14} /> Çalışma Odası
               </button>
             </div>
           }
         />
+
+        {/* Unified 4-Tab Center Navigation */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-sm">
+          <button
+            type="button"
+            onClick={() => handleChangeHubTab('curriculum')}
+            className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-black transition ${
+              hubTab === 'curriculum'
+                ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
+                : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]'
+            }`}
+          >
+            <BookOpen size={15} /> Müfredat &amp; Konu Çalış
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleChangeHubTab('meb')}
+            className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-black transition ${
+              hubTab === 'meb'
+                ? 'bg-gradient-to-r from-sky-600 to-indigo-600 text-white shadow-sm'
+                : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]'
+            }`}
+          >
+            <CalendarDays size={15} /> MEB Haftalık Plan
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleChangeHubTab('remedial')}
+            className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-black transition ${
+              hubTab === 'remedial'
+                ? 'bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-sm'
+                : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]'
+            }`}
+          >
+            <AlertTriangle size={15} /> Eksikler &amp; Telafi
+            {remedialGapSummary.counts.total > 0 && (
+              <span
+                className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
+                  hubTab === 'remedial'
+                    ? 'bg-white/25 text-white'
+                    : 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+                }`}
+              >
+                {remedialGapSummary.counts.total}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleChangeHubTab('report')}
+            className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-black transition ${
+              hubTab === 'report'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm'
+                : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]'
+            }`}
+          >
+            <FileSpreadsheet size={15} /> Excel &amp; Başarı Raporu
+          </button>
+        </div>
+
+        {hubTab === 'meb' ? (
+          <MebWeeklyCurriculumPage
+            embedded
+            externalGrade={activeGrade}
+            externalStudentId={studentId}
+            externalTopicStatusMap={topicStatusMap}
+            onExternalToggleTopicStatus={(tk) =>
+              updateTopicStatus(tk, topicStatusMap[tk] === 'studied' ? null : 'studied')
+            }
+            onOpenTopicStudy={handleOpenStudyModal}
+            onOpenTopicPractice={handleOpenPracticeModal}
+          />
+        ) : hubTab === 'remedial' ? (
+          <RemedialLoopTab
+            enrichedSubjects={enrichedSubjects}
+            topicStudyMetaMap={topicStudyMetaMap}
+            isTeacherPreview={isTeacherPreview}
+            onOpenStudyModal={handleOpenStudyModal}
+            onOpenPracticeModal={handleOpenPracticeModal}
+            onOpenRemedialPlanModal={(item) =>
+              handleOpenAddToPlanModal(
+                item.subject,
+                item.theme,
+                item.unit,
+                item.topicName,
+                item.topicKey,
+                true
+              )
+            }
+            onGoToTeacherRemedials={isTeacherPreview ? () => navigate('/remedials') : undefined}
+          />
+        ) : (
+          <>
+            {hubTab === 'report' && (
+              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/8 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs sm:text-sm font-black text-[var(--color-text)]">
+                    📊 {activeStudent?.name || 'Öğrenci'} · {activeGrade}. Sınıf Ders Bazlı Başarı &amp; Kaynak Raporu
+                  </div>
+                  <div className="text-[11px] font-bold text-[var(--color-text-muted)]">
+                    Konu çalışma durumu, çalışılan kaynak, çözülen soru bankaları ve başarı yüzdelerini tek tıkla yazdırın veya Excel indirin.
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsExcelModalOpen(true)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-[var(--color-surface)] px-3.5 py-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15"
+                  >
+                    <Printer size={14} /> A4 Önizle &amp; Yazdır
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const exportSubjects = enrichedSubjects.map((subj) => {
+                        const rows = [];
+                        subj.themes.forEach((th) => {
+                          th.units.forEach((u) => {
+                            u.enrichedTopics.forEach((item) => rows.push({ theme: th, unit: u, item }));
+                          });
+                        });
+                        return { subject: subj, rows, extraBookGroups: subj.extraBookGroups || [] };
+                      });
+                      downloadDersligExcelWorkbook({
+                        studentName: activeStudent?.name || 'Öğrenci',
+                        className: activeStudent?.className || '',
+                        gradeLevel: activeGrade,
+                        sourceFilterLabel: activeSourceLabel,
+                        statusFilterLabel: 'Tüm Alt Başlıklar',
+                        scopeLabel: `${enrichedSubjects.length} Ders Tüm Müfredat`,
+                        tableSubjects: exportSubjects
+                      });
+                      showToast(`${activeStudent?.name || 'Öğrenci'} için Excel (.xls) raporu indirildi.`, 'success');
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700"
+                  >
+                    <FileSpreadsheet size={14} /> Excel (.xls) İndir
+                  </button>
+                </div>
+              </div>
+            )}
 
         {/* 4 KPI StatCards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -1383,15 +1632,17 @@ export default function StudentDersligPage() {
               <button
                 type="button"
                 onClick={() =>
-                  handleOpenDerslig(
-                    nextRecommendedTopic.unit.url,
-                    nextRecommendedTopic.topicKey,
-                    nextRecommendedTopic.topic
+                  handleOpenStudyModal(
+                    nextRecommendedTopic.subject,
+                    nextRecommendedTopic.theme,
+                    nextRecommendedTopic.unit,
+                    nextRecommendedTopic.topic,
+                    nextRecommendedTopic.topicKey
                   )
                 }
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:brightness-110"
               >
-                <ExternalLink size={13} /> 1. Derslig&apos;de Çalış
+                <BookOpen size={13} /> 1. Konu Çalış (Kaynaklar)
               </button>
               <button
                 type="button"
@@ -1936,20 +2187,29 @@ export default function StudentDersligPage() {
                                           ) : null}
                                         </td>
                                         <td className="py-2.5 px-2 whitespace-nowrap">
-                                          <button
-                                            type="button"
-                                            onClick={() => updateTopicStatus(item.topicKey, isStudied ? null : 'studied')}
-                                            className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-extrabold transition ${
-                                              isStudied
-                                                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30'
-                                                : isStudying
-                                                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30'
-                                                : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)] border border-[var(--color-border)] hover:border-emerald-500/50'
-                                            }`}
-                                            title="Konu çalışma durumunu değiştir"
-                                          >
-                                            {isStudied ? '✓ Çalışıldı' : isStudying ? '⏳ Sürüyor' : '○ Çalışılmadı'}
-                                          </button>
+                                          <div className="flex flex-col gap-0.5">
+                                            <button
+                                              type="button"
+                                              onClick={() => updateTopicStatus(item.topicKey, isStudied ? null : 'studied')}
+                                              className={`inline-flex w-fit cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-extrabold transition ${
+                                                isStudied
+                                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30'
+                                                  : isStudying
+                                                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30'
+                                                  : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)] border border-[var(--color-border)] hover:border-emerald-500/50'
+                                              }`}
+                                              title="Konu çalışma durumunu değiştir"
+                                            >
+                                              {isStudied ? '✓ Çalışıldı' : isStudying ? '⏳ Sürüyor' : '○ Çalışılmadı'}
+                                            </button>
+                                            {topicStudyMetaMap[item.topicKey]?.sourceType && (
+                                              <span className="text-[10px] font-bold text-[var(--color-text-muted)] max-w-[140px] truncate">
+                                                {getStudySourceTypeMeta(topicStudyMetaMap[item.topicKey].sourceType).emoji}{' '}
+                                                {topicStudyMetaMap[item.topicKey].sourceLabel ||
+                                                  getStudySourceTypeMeta(topicStudyMetaMap[item.topicKey].sourceType).label}
+                                              </span>
+                                            )}
+                                          </div>
                                         </td>
                                         <td className="py-2.5 px-2 whitespace-nowrap">
                                           {hasTopicSolved ? (
@@ -2034,11 +2294,13 @@ export default function StudentDersligPage() {
                                           <div className="inline-flex items-center gap-1">
                                             <button
                                               type="button"
-                                              onClick={() => handleOpenDerslig(unit.url, item.topicKey, item.topicName)}
-                                              title="Derslig'de konuyu aç"
+                                              onClick={() =>
+                                                handleOpenStudyModal(tblSubj, theme, unit, item.topicName, item.topicKey, item.status)
+                                              }
+                                              title="Derslig / YouTube / EBA / Konu Kitabı kaynaklarını aç"
                                               className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[11px] font-extrabold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20"
                                             >
-                                              <ExternalLink size={11} /> Ders
+                                              <BookOpen size={11} /> Kaynak
                                             </button>
                                             <button
                                               type="button"
@@ -2452,10 +2714,19 @@ export default function StudentDersligPage() {
                                       {isStudied ? (
                                         <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-emerald-600 dark:text-emerald-300">
                                           ✓ Konu Çalışıldı
+                                          {topicStudyMetaMap[item.topicKey]?.sourceType
+                                            ? ` (${getStudySourceTypeMeta(topicStudyMetaMap[item.topicKey].sourceType).emoji} ${
+                                                topicStudyMetaMap[item.topicKey].sourceLabel ||
+                                                getStudySourceTypeMeta(topicStudyMetaMap[item.topicKey].sourceType).label
+                                              })`
+                                            : ''}
                                         </span>
                                       ) : isStudying ? (
                                         <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-amber-600 dark:text-amber-300">
-                                          ⏳ Derslig&apos;de Çalışılıyor
+                                          ⏳ Çalışılıyor
+                                          {topicStudyMetaMap[item.topicKey]?.sourceLabel
+                                            ? ` (${topicStudyMetaMap[item.topicKey].sourceLabel})`
+                                            : ''}
                                         </span>
                                       ) : (
                                         <span className="text-[var(--color-text-muted)]">Henüz çalışılmadı</span>
@@ -2511,10 +2782,19 @@ export default function StudentDersligPage() {
                                 <div className="flex flex-wrap items-center gap-1.5 justify-end shrink-0">
                                   <button
                                     type="button"
-                                    onClick={() => handleOpenDerslig(unit.url, item.topicKey, item.topicName)}
+                                    onClick={() =>
+                                      handleOpenStudyModal(
+                                        currentSubject,
+                                        theme,
+                                        unit,
+                                        item.topicName,
+                                        item.topicKey,
+                                        item.status
+                                      )
+                                    }
                                     className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 text-xs font-extrabold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20"
                                   >
-                                    <ExternalLink size={12} /> 1. Derslig&apos;de Çalış
+                                    <BookOpen size={12} /> 1. Konu Çalış
                                   </button>
 
                                   <button
@@ -2559,12 +2839,20 @@ export default function StudentDersligPage() {
                                         theme,
                                         unit,
                                         item.topicName,
-                                        item.topicKey
+                                        item.topicKey,
+                                        item.topicMetrics.solvedCount > 0 && (item.topicMetrics.successPct ?? 100) < 70
                                       )
                                     }
-                                    className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-violet-500/35 bg-violet-500/10 px-2.5 py-1.5 text-xs font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
+                                    className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-extrabold ${
+                                      item.topicMetrics.solvedCount > 0 && (item.topicMetrics.successPct ?? 100) < 70
+                                        ? 'border-rose-500/40 bg-rose-500/12 text-rose-600 dark:text-rose-300 hover:bg-rose-500/20'
+                                        : 'border-violet-500/35 bg-violet-500/10 text-violet-600 dark:text-violet-300 hover:bg-violet-500/20'
+                                    }`}
                                   >
-                                    <CalendarPlus size={13} /> Plana Ekle
+                                    <CalendarPlus size={13} />{' '}
+                                    {item.topicMetrics.solvedCount > 0 && (item.topicMetrics.successPct ?? 100) < 70
+                                      ? 'Telafi Planı'
+                                      : 'Plana Ekle'}
                                   </button>
                                 </div>
                               </div>
@@ -2578,6 +2866,8 @@ export default function StudentDersligPage() {
               </section>
             ))}
           </div>
+        )}
+          </>
         )}
       </div>
 
@@ -2812,7 +3102,7 @@ export default function StudentDersligPage() {
         })()}
       </Modal>
 
-      {/* Add Both Derslig Study + Multi-Book Practice to Student Study Plan */}
+      {/* Add Both Konu Study + Multi-Book Practice to Student Study Plan */}
       <AddToStudyPlanModal
         isOpen={Boolean(planModalTarget)}
         onClose={() => setPlanModalTarget(null)}
@@ -2822,6 +3112,7 @@ export default function StudentDersligPage() {
             ? availableSources.filter((s) => s.subjectKeys.has(planModalTarget.subject.id))
             : []
         }
+        studyResources={planModalStudyResources}
         initialSelectedSourceId={selectedSourceId}
         studentName={activeStudent?.name || ''}
         getSolvedForTest={getSolvedForTest}
@@ -2829,6 +3120,61 @@ export default function StudentDersligPage() {
         onGoToProgram={() =>
           navigate(isTeacherPreview && studentId ? `/my-program?studentId=${studentId}` : '/my-program')
         }
+      />
+
+      {/* Multi-Source Konu Çalışma & Kaynak Yönetimi Modal */}
+      <TopicStudyResourceModal
+        isOpen={Boolean(studyModalTarget)}
+        onClose={() => setStudyModalTarget(null)}
+        target={studyModalTarget}
+        resources={studyModalResources}
+        onOpenExternalSource={(res, t) => {
+          handleOpenDerslig(res.url, t.topicKey, t.topicName || res.title);
+          if (t.topicKey) {
+            setTopicStudyMetaMap((prev) => {
+              const next = {
+                ...prev,
+                [t.topicKey]: {
+                  ...(prev[t.topicKey] || {}),
+                  status: prev[t.topicKey]?.status === 'studied' ? 'studied' : 'studying',
+                  sourceType: res.type,
+                  sourceLabel: res.title
+                }
+              };
+              saveStudentStudyMetaMap(studentId, next);
+              return next;
+            });
+          }
+        }}
+        onNavigateInternalSummary={(res) => {
+          setStudyModalTarget(null);
+          navigate(res.route || '/student/summaries');
+        }}
+        onMarkStudiedWithSource={(t, res) => {
+          if (!t?.topicKey) return;
+          updateTopicStatus(t.topicKey, 'studied', res);
+          setStudyModalTarget((prev) =>
+            prev ? { ...prev, status: 'studied', studyMeta: { status: 'studied', sourceType: res.type, sourceLabel: res.title } } : prev
+          );
+          showToast(`"${t.topicName}" çalışıldı olarak işaretlendi (${res.title}).`, 'success');
+        }}
+        onUnmarkStudied={(tk) => {
+          if (!tk) return;
+          updateTopicStatus(tk, null);
+          setStudyModalTarget((prev) => (prev ? { ...prev, status: 'pending', studyMeta: null } : prev));
+        }}
+        onAddCustomResource={handleAddCustomStudyResource}
+        onDeleteCustomResource={handleDeleteCustomStudyResource}
+        onProceedToPractice={() => {
+          if (!studyModalTarget) return;
+          handleOpenPracticeModal(
+            studyModalTarget.subject,
+            studyModalTarget.theme,
+            studyModalTarget.unit,
+            studyModalTarget.topicName,
+            studyModalTarget.topicKey
+          );
+        }}
       />
 
       {/* Printable Excel Grid Preview & Export Modal */}

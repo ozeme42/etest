@@ -79,7 +79,15 @@ function getTargetDateFromSelectedWeek(weekRow) {
   return weekRow?.startYMD || todayYMD;
 }
 
-export default function MebWeeklyCurriculumPage() {
+export default function MebWeeklyCurriculumPage({
+  embedded = false,
+  externalGrade = null,
+  externalStudentId = null,
+  externalTopicStatusMap = null,
+  onExternalToggleTopicStatus = null,
+  onOpenTopicStudy = null,
+  onOpenTopicPractice = null
+} = {}) {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const { users = [] } = useUser();
@@ -115,15 +123,16 @@ export default function MebWeeklyCurriculumPage() {
 
   const activeStudent = useMemo(() => {
     if (isStudentRole && currentUser) return currentUser;
-    if (selectedStudentId) {
-      const found = studentMembers.find((s) => String(s.id) === String(selectedStudentId));
+    const effectiveId = externalStudentId || selectedStudentId;
+    if (effectiveId) {
+      const found = studentMembers.find((s) => String(s.id) === String(effectiveId));
       if (found) return found;
     }
     const grade5Student = studentMembers.find((s) => String(s.grade || s.className || '').includes('5'));
     return grade5Student || studentMembers[0] || null;
-  }, [isStudentRole, currentUser, studentMembers, selectedStudentId]);
+  }, [isStudentRole, currentUser, studentMembers, externalStudentId, selectedStudentId]);
 
-  const targetStudentId = activeStudent?.id || '';
+  const targetStudentId = externalStudentId || activeStudent?.id || '';
   const autoGrade = useMemo(
     () => detectStudentGradeLevel(activeStudent, curData?.grades),
     [activeStudent, curData?.grades]
@@ -132,7 +141,7 @@ export default function MebWeeklyCurriculumPage() {
   React.useEffect(() => {
     setManualGrade(null);
   }, [targetStudentId]);
-  const activeGrade = manualGrade || autoGrade;
+  const activeGrade = externalGrade || manualGrade || autoGrade;
 
   const gradeSubjects = useMemo(
     () => (activeGrade === 6 ? buildGrade6SubjectsFromDb(curData) : DERSLIG_5_SUBJECTS),
@@ -163,7 +172,7 @@ export default function MebWeeklyCurriculumPage() {
   }, [gradeSubjects]);
 
   // Load & allow toggling target student's Derslig topic study progress (shared localStorage key)
-  const [topicStatusMap, setTopicStatusMap] = useState(() => {
+  const [internalTopicStatusMap, setInternalTopicStatusMap] = useState(() => {
     if (!targetStudentId) return {};
     try {
       const saved = localStorage.getItem(`etest_derslig5_progress_${targetStudentId}`);
@@ -174,22 +183,29 @@ export default function MebWeeklyCurriculumPage() {
   });
 
   React.useEffect(() => {
+    if (externalTopicStatusMap) return;
     if (!targetStudentId) {
-      setTopicStatusMap({});
+      setInternalTopicStatusMap({});
       return;
     }
     try {
       const saved = localStorage.getItem(`etest_derslig5_progress_${targetStudentId}`);
-      setTopicStatusMap(saved ? JSON.parse(saved) : {});
+      setInternalTopicStatusMap(saved ? JSON.parse(saved) : {});
     } catch {
-      setTopicStatusMap({});
+      setInternalTopicStatusMap({});
     }
-  }, [targetStudentId]);
+  }, [targetStudentId, externalTopicStatusMap]);
+
+  const topicStatusMap = externalTopicStatusMap || internalTopicStatusMap;
 
   const toggleTopicStudied = useCallback(
     (topicKey) => {
       if (!topicKey || !targetStudentId) return;
-      setTopicStatusMap((prev) => {
+      if (onExternalToggleTopicStatus) {
+        onExternalToggleTopicStatus(topicKey);
+        return;
+      }
+      setInternalTopicStatusMap((prev) => {
         const next = { ...prev };
         if (next[topicKey] === 'studied') delete next[topicKey];
         else next[topicKey] = 'studied';
@@ -199,7 +215,7 @@ export default function MebWeeklyCurriculumPage() {
         return next;
       });
     },
-    [targetStudentId]
+    [targetStudentId, onExternalToggleTopicStatus]
   );
 
   const curMaps = useMemo(() => {
@@ -504,111 +520,115 @@ export default function MebWeeklyCurriculumPage() {
   const backTarget = isStudentRole ? '/student-v2' : currentUser?.role === 'admin' ? '/admin' : '/teacher';
   const backLabel = isStudentRole ? 'Ana Sayfa' : currentUser?.role === 'admin' ? 'Admin Paneli' : 'Öğretmen Paneli';
 
-  return (
-    <PageShell maxWidth="max-w-7xl">
-      <div className="flex flex-col gap-5 pb-12">
-        <PageHeader
-          title={`MEB 2026–2027 · ${activeGrade}. Sınıf Haftalık Müfredat Rehberi`}
-          subtitle={
-            activeGrade === 6
-              ? 'Veritabanı 6. Sınıf Müfredatı • 37 Eğitim Haftası, resmi ders saatleri ve ünite/konu dağılımı'
-              : 'Türkiye Yüzyılı Maarif Modeli • 37 Eğitim Haftası, resmi ders saatleri ve Derslig alt başlık dağılımı'
-          }
-          icon={CalendarDays}
-          iconGradient="from-indigo-500 via-violet-500 to-emerald-500"
-          backTo={backTarget}
-          backLabel={backLabel}
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              {isStudentRole && (
-                <button
-                  type="button"
-                  onClick={() => navigate('/my-program')}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3.5 py-2 text-xs font-extrabold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/20"
-                >
-                  <CalendarPlus size={14} /> Çalışma Planım
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => navigate('/student/derslig')}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20"
-              >
-                <GraduationCap size={14} /> Derslig {activeGrade}. Sınıf Stüdyosu
-              </button>
-              <a
-                href={activeOverviewUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-extrabold text-[var(--color-text)] hover:border-indigo-400"
-              >
-                <ExternalLink size={14} /> Derslig.com ↗
-              </a>
-            </div>
-          }
-        />
+  const innerContent = (
+    <>
+      <div className={embedded ? 'flex flex-col gap-5' : 'flex flex-col gap-5 pb-12'}>
+        {!embedded && (
+          <>
+            <PageHeader
+              title={`MEB 2026–2027 · ${activeGrade}. Sınıf Haftalık Müfredat Rehberi`}
+              subtitle={
+                activeGrade === 6
+                  ? 'Veritabanı 6. Sınıf Müfredatı • 37 Eğitim Haftası, resmi ders saatleri ve ünite/konu dağılımı'
+                  : 'Türkiye Yüzyılı Maarif Modeli • 37 Eğitim Haftası, resmi ders saatleri ve Derslig alt başlık dağılımı'
+              }
+              icon={CalendarDays}
+              iconGradient="from-indigo-500 via-violet-500 to-emerald-500"
+              backTo={backTarget}
+              backLabel={backLabel}
+              actions={
+                <div className="flex flex-wrap items-center gap-2">
+                  {isStudentRole && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('/my-program')}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3.5 py-2 text-xs font-extrabold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/20"
+                    >
+                      <CalendarPlus size={14} /> Çalışma Planım
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => navigate('/student/derslig')}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20"
+                  >
+                    <GraduationCap size={14} /> Derslig {activeGrade}. Sınıf Stüdyosu
+                  </button>
+                  <a
+                    href={activeOverviewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-extrabold text-[var(--color-text)] hover:border-indigo-400"
+                  >
+                    <ExternalLink size={14} /> Derslig.com ↗
+                  </a>
+                </div>
+              }
+            />
 
-        {/* Grade Level Switcher + Teacher Student Selector Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 px-4 py-2.5 shadow-xs">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">Sınıf Düzeyi:</span>
-            <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-0.5 rounded-xl">
-              {[5, 6].map((gNum) => (
-                <button
-                  key={gNum}
-                  type="button"
-                  onClick={() => setManualGrade(gNum)}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
-                    activeGrade === gNum
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-                  }`}
-                >
-                  {gNum}. Sınıf
-                </button>
-              ))}
-            </div>
-            {activeGrade === 6 && (
-              <span className="hidden sm:inline-block rounded-md bg-emerald-500/12 px-2 py-0.5 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-300">
-                Veritabanı Müfredatı Aktif
-              </span>
-            )}
-          </div>
+            {/* Grade Level Switcher + Teacher Student Selector Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 px-4 py-2.5 shadow-xs">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">Sınıf Düzeyi:</span>
+                <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-0.5 rounded-xl">
+                  {[5, 6].map((gNum) => (
+                    <button
+                      key={gNum}
+                      type="button"
+                      onClick={() => setManualGrade(gNum)}
+                      className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
+                        activeGrade === gNum
+                          ? 'bg-indigo-600 text-white shadow-xs'
+                          : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                      }`}
+                    >
+                      {gNum}. Sınıf
+                    </button>
+                  ))}
+                </div>
+                {activeGrade === 6 && (
+                  <span className="hidden sm:inline-block rounded-md bg-emerald-500/12 px-2 py-0.5 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-300">
+                    Veritabanı Müfredatı Aktif
+                  </span>
+                )}
+              </div>
 
-          {!isStudentRole && studentMembers.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 justify-end">
-              <Users size={15} className="text-indigo-500 shrink-0" />
-              <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">
-                Hedef Öğrenci:
-              </span>
-              <select
-                value={targetStudentId}
-                onChange={(e) => {
-                  setSelectedStudentId(e.target.value);
-                  try {
-                    localStorage.setItem('etest_selected_student_id', e.target.value);
-                  } catch {}
-                }}
-                className="min-w-[160px] max-w-xs flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
-              >
-                {studentMembers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} {s.className ? `(${s.className})` : ''}
-                  </option>
-                ))}
-              </select>
-              {targetStudentId && (
-                <button
-                  type="button"
-                  onClick={() => navigate(`/my-program?studentId=${targetStudentId}`)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3 py-1.5 text-xs font-extrabold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/20"
-                >
-                  <CalendarPlus size={13} /> Öğrenci Çalışma Planını Gör
-                </button>
+              {!isStudentRole && studentMembers.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 justify-end">
+                  <Users size={15} className="text-indigo-500 shrink-0" />
+                  <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">
+                    Hedef Öğrenci:
+                  </span>
+                  <select
+                    value={targetStudentId}
+                    onChange={(e) => {
+                      setSelectedStudentId(e.target.value);
+                      try {
+                        localStorage.setItem('etest_selected_student_id', e.target.value);
+                      } catch {}
+                    }}
+                    className="min-w-[160px] max-w-xs flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
+                  >
+                    {studentMembers.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} {s.className ? `(${s.className})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                  {targetStudentId && (
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/my-program?studentId=${targetStudentId}`)}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3 py-1.5 text-xs font-extrabold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/20"
+                    >
+                      <CalendarPlus size={13} /> Öğrenci Çalışma Planını Gör
+                    </button>
+                  )}
+                </div>
               )}
             </div>
-          )}
-        </div>
+          </>
+        )}
 
         {/* 4 KPI StatCards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -978,14 +998,53 @@ export default function MebWeeklyCurriculumPage() {
                                       <span className="text-xs font-extrabold text-[var(--color-text)] leading-snug">
                                         {entry.name}
                                       </span>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleOpenPlanModalForTopic(subj, assign, entry.name)}
-                                        title="Bu konuyu + soru bankalarını öğrenci planına ekle"
-                                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2 py-1 text-[10px] font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
-                                      >
-                                        <CalendarPlus size={11} /> Plan
-                                      </button>
+                                      <div className="flex items-center gap-1 shrink-0">
+                                        {onOpenTopicStudy && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              onOpenTopicStudy(
+                                                subj,
+                                                { id: assign.themeId, name: assign.themeName },
+                                                { id: assign.unitId, name: assign.unitName, url: assign.unitUrl, hours: assign.unitHours },
+                                                entry.name,
+                                                entry.key,
+                                                studyStatus
+                                              )
+                                            }
+                                            title="Derslig / YouTube / EBA / Konu Kitabı kaynaklarını aç"
+                                            className="inline-flex cursor-pointer items-center gap-0.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-1.5 py-1 text-[10px] font-extrabold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20"
+                                          >
+                                            Kaynak
+                                          </button>
+                                        )}
+                                        {onOpenTopicPractice && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              onOpenTopicPractice(
+                                                subj,
+                                                { id: assign.themeId, name: assign.themeName },
+                                                { id: assign.unitId, name: assign.unitName, url: assign.unitUrl, hours: assign.unitHours },
+                                                entry.name,
+                                                entry.key
+                                              )
+                                            }
+                                            title="Soru bankasından bu konunun testlerini çöz"
+                                            className="inline-flex cursor-pointer items-center gap-0.5 rounded-lg bg-indigo-600 px-1.5 py-1 text-[10px] font-extrabold text-white hover:bg-indigo-700"
+                                          >
+                                            Çöz
+                                          </button>
+                                        )}
+                                        <button
+                                          type="button"
+                                          onClick={() => handleOpenPlanModalForTopic(subj, assign, entry.name)}
+                                          title="Bu konuyu + soru bankalarını öğrenci planına ekle"
+                                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2 py-1 text-[10px] font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
+                                        >
+                                          <CalendarPlus size={11} /> Plan
+                                        </button>
+                                      </div>
                                     </div>
                                     <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                                       <button
@@ -1275,6 +1334,9 @@ export default function MebWeeklyCurriculumPage() {
             : undefined
         }
       />
-    </PageShell>
+    </>
   );
+
+  if (embedded) return innerContent;
+  return <PageShell maxWidth="max-w-7xl">{innerContent}</PageShell>;
 }
