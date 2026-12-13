@@ -25,7 +25,6 @@ import {
   FileSpreadsheet,
   Printer,
   Download,
-  CalendarDays,
   AlertTriangle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -51,7 +50,6 @@ import AddToStudyPlanModal from '../components/derslig/AddToStudyPlanModal';
 import DersligExcelPrintModal from '../components/derslig/DersligExcelPrintModal';
 import TopicStudyResourceModal from '../components/derslig/TopicStudyResourceModal';
 import RemedialLoopTab from '../components/derslig/RemedialLoopTab';
-import MebWeeklyCurriculumPage from './MebWeeklyCurriculumPage';
 import {
   buildActivePracticePool,
   buildAndScheduleStudyPlanTasks,
@@ -275,11 +273,11 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
 
   const urlTab = searchParams.get('tab');
   const resolvedInitialTab =
-    urlTab && ['curriculum', 'meb', 'remedial', 'report'].includes(urlTab) ? urlTab : defaultTab;
+    urlTab && ['curriculum', 'remedial', 'report'].includes(urlTab) ? urlTab : defaultTab;
   const [hubTab, setHubTab] = useState(resolvedInitialTab);
 
   useEffect(() => {
-    const next = urlTab && ['curriculum', 'meb', 'remedial', 'report'].includes(urlTab) ? urlTab : defaultTab;
+    const next = urlTab && ['curriculum', 'remedial', 'report'].includes(urlTab) ? urlTab : defaultTab;
     setHubTab(next);
   }, [urlTab, defaultTab]);
 
@@ -1399,11 +1397,11 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
         </div>
 
         <PageHeader
-          title={`MEB Müfredat & Başarı Merkezi · ${activeGrade}. Sınıf`}
+          title={`Derslig ${activeGrade}. Sınıf Stüdyosu`}
           subtitle={
             activeGrade === 6
-              ? 'Veritabanı Müfredatı · Çoklu Konu Kaynakları (Derslig/YouTube/EBA/Kitap) • Soru Bankası • MEB Takvimi • Eksik Telafi'
-              : 'Türkiye Yüzyılı Maarif Modeli · Çoklu Konu Kaynakları (Derslig/YouTube/EBA/Kitap) • Soru Bankası • MEB Takvimi • Eksik Telafi'
+              ? 'Veritabanı Müfredatı · Konu Çalış • Soru Bankası • Telafi & Excel'
+              : 'Türkiye Yüzyılı Maarif Modeli · Konu Çalış • Soru Bankası • Telafi & Excel'
           }
           icon="🎓"
           iconGradient="from-indigo-500 via-violet-500 to-cyan-500"
@@ -1438,8 +1436,8 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
           }
         />
 
-        {/* Unified 4-Tab Center Navigation */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-sm">
+        {/* 3-Tab Derslig Study Center Navigation */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-sm">
           <button
             type="button"
             onClick={() => handleChangeHubTab('curriculum')}
@@ -1449,19 +1447,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                 : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]'
             }`}
           >
-            <BookOpen size={15} /> Müfredat &amp; Konu Çalış
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleChangeHubTab('meb')}
-            className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-black transition ${
-              hubTab === 'meb'
-                ? 'bg-gradient-to-r from-sky-600 to-indigo-600 text-white shadow-sm'
-                : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]'
-            }`}
-          >
-            <CalendarDays size={15} /> MEB Haftalık Plan
+            <BookOpen size={15} /> Konu Çalış &amp; Soru Çöz
           </button>
 
           <button
@@ -1500,19 +1486,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
           </button>
         </div>
 
-        {hubTab === 'meb' ? (
-          <MebWeeklyCurriculumPage
-            embedded
-            externalGrade={activeGrade}
-            externalStudentId={studentId}
-            externalTopicStatusMap={topicStatusMap}
-            onExternalToggleTopicStatus={(tk) =>
-              updateTopicStatus(tk, topicStatusMap[tk] === 'studied' ? null : 'studied')
-            }
-            onOpenTopicStudy={handleOpenStudyModal}
-            onOpenTopicPractice={handleOpenPracticeModal}
-          />
-        ) : hubTab === 'remedial' ? (
+        {hubTab === 'remedial' ? (
           <RemedialLoopTab
             enrichedSubjects={enrichedSubjects}
             topicStudyMetaMap={topicStudyMetaMap}

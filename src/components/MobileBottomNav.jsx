@@ -150,7 +150,7 @@ export default function MobileBottomNav() {
             { label: 'Çalışma Planım', path: '/my-program', icon: Calendar, grad: 'from-indigo-500 to-violet-600' },
             { label: 'Kitaplarım', path: '/student/books', icon: BookOpen, grad: 'from-sky-400 to-blue-600' },
             { label: 'Ödevlerim', path: '/student/homeworks', icon: BookMarked, grad: 'from-rose-500 to-pink-600', badge: studentOverdueBadgeCount },
-            { label: 'Müfredat Merkezi', path: '/student/derslig', icon: BookOpen, grad: 'from-violet-500 to-indigo-600' },
+            { label: 'MEB Konu Takip', path: '/student/meb-curriculum', icon: Calendar, grad: 'from-violet-500 to-indigo-600' },
             { label: 'Ders Özetleri', path: '/student/summaries', icon: FileText, grad: 'from-cyan-500 to-teal-600' },
             { label: 'Kitap Okuma', path: '/student/reading', icon: BookMarked, grad: 'from-amber-400 to-orange-500' },
             { label: 'Hedeflerim', path: '/goals', icon: Target, grad: 'from-emerald-400 to-teal-600' },
@@ -188,7 +188,7 @@ export default function MobileBottomNav() {
         items: [
           { label: 'Soru Bankası', path: '/questions', icon: Database, grad: 'from-cyan-500 to-blue-600' },
           { label: 'Kitap Takip', path: '/books', icon: BookOpen, grad: 'from-sky-500 to-indigo-600' },
-          { label: 'Müfredat Merkezi', path: '/meb-curriculum', icon: Compass, grad: 'from-indigo-500 to-violet-600' },
+          { label: 'MEB Konu Takip', path: '/meb-curriculum', icon: Compass, grad: 'from-indigo-500 to-violet-600' },
           { label: 'Ders Özetleri', path: '/summaries', icon: FileText, grad: 'from-fuchsia-500 to-pink-600' },
           { label: 'Kitap Okuma', path: '/reading', icon: BookMarked, grad: 'from-amber-500 to-orange-600' },
           { label: 'Yol Haritası', path: '/study-plans', icon: Compass, grad: 'from-violet-500 to-indigo-600' },

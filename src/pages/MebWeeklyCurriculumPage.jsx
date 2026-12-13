@@ -1,52 +1,29 @@
-import React, { useState, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Calendar,
   CalendarDays,
+  Check,
+  CheckCheck,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   Clock,
+  Coffee,
   Layers,
   Search,
   Sparkles,
-  CalendarPlus,
   Table2,
   LayoutGrid,
-  Users,
-  GraduationCap,
-  Coffee
+  Users
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useUser } from '../context/UserContext';
 import { useCurriculum } from '../context/CurriculumContext';
-import { useQuestionBank } from '../context/QuestionBankContext';
-import { useTrackedBooks, getDeletedBookIds } from '../context/TrackedBookContext';
-import { useEvaluation } from '../context/EvaluationContext';
 import { useCoaching } from '../context/CoachingContext';
 import { toUUID } from '../services/supabaseService';
-import {
-  buildAndScheduleStudyPlanTasks,
-  buildActivePracticePool,
-  detectStudentGradeLevel,
-  resolveTestsInPool,
-  isExactSubtopicMatch,
-  isSubmissionInPracticePool,
-  canonicalSubjectKey,
-  normalizeTr,
-  cleanTestId,
-  filterActiveStudentSubmissions,
-  buildSolvedSubmissionMap,
-  resolveSubmissionSourceFromPool,
-  summarizeSubmissionsList,
-  getSuccessMeta
-} from '../utils/dersligPoolHelpers';
-import { DERSLIG_5_OVERVIEW_URL, DERSLIG_5_SUBJECTS } from '../data/derslig5Curriculum';
-import {
-  DERSLIG_6_OVERVIEW_URL,
-  MEB_6_WEEKLY_HOURS,
-  buildGrade6SubjectsFromDb
-} from '../data/derslig6Curriculum';
+import { detectStudentGradeLevel, normalizeTr } from '../utils/dersligPoolHelpers';
+import { DERSLIG_5_SUBJECTS } from '../data/derslig5Curriculum';
+import { MEB_6_WEEKLY_HOURS, buildGrade6SubjectsFromDb } from '../data/derslig6Curriculum';
 import {
   MEB_5_WEEKLY_HOURS,
   MEB_2026_2027_CALENDAR_META,
@@ -54,8 +31,28 @@ import {
   findActiveMebWeek
 } from '../data/meb5WeeklyPlan';
 import { PageShell, PageHeader, StatCard, EmptyState } from '../components/v2';
-import { showToast } from '../components/ui/Toast';
-import AddToStudyPlanModal from '../components/derslig/AddToStudyPlanModal';
+
+function mebStorageKey(studentId) {
+  return `etest_meb_studied_${studentId || 'guest'}`;
+}
+
+function loadLocalMebMap(studentId) {
+  if (!studentId) return {};
+  try {
+    const raw = localStorage.getItem(mebStorageKey(studentId));
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalMebMap(studentId, mapObj) {
+  if (!studentId) return;
+  try {
+    localStorage.setItem(mebStorageKey(studentId), JSON.stringify(mapObj || {}));
+  } catch {}
+}
 
 function computeNextMilestone(todayYMD) {
   const milestones = [
@@ -67,40 +64,17 @@ function computeNextMilestone(todayYMD) {
   return milestones.find((m) => todayYMD <= m.start) || milestones[milestones.length - 1];
 }
 
-function getTargetDateFromSelectedWeek(weekRow) {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  const todayYMD = `${y}-${m}-${day}`;
-  if (weekRow && !weekRow.isBreak && todayYMD >= weekRow.startYMD && todayYMD <= weekRow.endYMD) {
-    return todayYMD;
-  }
-  return weekRow?.startYMD || todayYMD;
-}
-
-export default function MebWeeklyCurriculumPage({
-  embedded = false,
-  externalGrade = null,
-  externalStudentId = null,
-  externalTopicStatusMap = null,
-  onExternalToggleTopicStatus = null,
-  onOpenTopicStudy = null,
-  onOpenTopicPractice = null
-} = {}) {
+export default function MebWeeklyCurriculumPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { currentUser } = useAuth();
   const { users = [] } = useUser();
   const { data: curData } = useCurriculum();
-  const { questions: allQuestions = [] } = useQuestionBank();
-  const { books = [], bookTests = [] } = useTrackedBooks() || {};
-  const { submissions = [] } = useEvaluation();
   const {
     coachingProfile,
     coachingProfiles = [],
     getCoachingProfileForStudent,
-    saveCoachingProfile,
-    refreshCoaching
+    saveCoachingProfile
   } = useCoaching();
 
   const [viewMode, setViewMode] = useState('weekly'); // 'weekly' | 'annual'
@@ -109,11 +83,15 @@ export default function MebWeeklyCurriculumPage({
   const [subjectFilter, setSubjectFilter] = useState('all'); // 'all' | subjectId
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedUnitsMap, setExpandedUnitsMap] = useState({});
-  const [planModalTarget, setPlanModalTarget] = useState(null);
 
   const isStudentRole = currentUser?.role === 'student';
+  const isTeacherOrAdmin = currentUser?.role === 'teacher' || currentUser?.role === 'admin';
   const studentMembers = useMemo(() => (users || []).filter((u) => u.role === 'student'), [users]);
+  const urlStudentId = searchParams.get('studentId');
+
   const [selectedStudentId, setSelectedStudentId] = useState(() => {
+    if (currentUser?.role === 'student') return currentUser.id;
+    if (urlStudentId) return urlStudentId;
     try {
       return localStorage.getItem('etest_selected_student_id') || '';
     } catch {
@@ -121,34 +99,43 @@ export default function MebWeeklyCurriculumPage({
     }
   });
 
+  useEffect(() => {
+    if (isTeacherOrAdmin && urlStudentId) {
+      setSelectedStudentId(urlStudentId);
+      try {
+        localStorage.setItem('etest_selected_student_id', urlStudentId);
+      } catch {}
+    }
+  }, [isTeacherOrAdmin, urlStudentId]);
+
   const activeStudent = useMemo(() => {
     if (isStudentRole && currentUser) return currentUser;
-    const effectiveId = externalStudentId || selectedStudentId;
-    if (effectiveId) {
-      const found = studentMembers.find((s) => String(s.id) === String(effectiveId));
+    if (selectedStudentId) {
+      const found = studentMembers.find((s) => String(s.id) === String(selectedStudentId));
       if (found) return found;
     }
     const grade5Student = studentMembers.find((s) => String(s.grade || s.className || '').includes('5'));
-    return grade5Student || studentMembers[0] || null;
-  }, [isStudentRole, currentUser, studentMembers, externalStudentId, selectedStudentId]);
+    return grade5Student || studentMembers[0] || currentUser || null;
+  }, [isStudentRole, currentUser, studentMembers, selectedStudentId]);
 
-  const targetStudentId = externalStudentId || activeStudent?.id || '';
+  const targetStudentId = activeStudent?.id || '';
   const autoGrade = useMemo(
     () => detectStudentGradeLevel(activeStudent, curData?.grades),
     [activeStudent, curData?.grades]
   );
   const [manualGrade, setManualGrade] = useState(null);
-  React.useEffect(() => {
+  useEffect(() => {
     setManualGrade(null);
   }, [targetStudentId]);
-  const activeGrade = isStudentRole ? autoGrade : externalGrade || manualGrade || autoGrade;
+
+  // Students always see ONLY their own grade level; teachers/admins can switch freely
+  const activeGrade = isStudentRole ? autoGrade : manualGrade || autoGrade;
 
   const gradeSubjects = useMemo(
     () => (activeGrade === 6 ? buildGrade6SubjectsFromDb(curData) : DERSLIG_5_SUBJECTS),
     [activeGrade, curData]
   );
   const activeWeeklyHours = activeGrade === 6 ? MEB_6_WEEKLY_HOURS : MEB_5_WEEKLY_HOURS;
-  const activeOverviewUrl = activeGrade === 6 ? DERSLIG_6_OVERVIEW_URL : DERSLIG_5_OVERVIEW_URL;
 
   const schedule = useMemo(
     () => getMebWeeklyScheduleForSubjects(gradeSubjects, activeWeeklyHours),
@@ -157,199 +144,142 @@ export default function MebWeeklyCurriculumPage({
   const activeWeekRow = useMemo(() => findActiveMebWeek(schedule.rows, new Date()), [schedule]);
   const [selectedWeekId, setSelectedWeekId] = useState(() => activeWeekRow?.id || schedule.rows[0]?.id);
 
-  const curriculumCounts = useMemo(() => {
-    let unitCnt = 0;
-    let topicCnt = 0;
-    gradeSubjects.forEach((s) => {
-      (s.themes || []).forEach((th) => {
-        (th.units || []).forEach((u) => {
-          unitCnt += 1;
-          topicCnt += (u.topics || []).length;
-        });
-      });
-    });
-    return { unitCnt, topicCnt };
-  }, [gradeSubjects]);
-
-  // Load & allow toggling target student's Derslig topic study progress (shared localStorage key)
-  const [internalTopicStatusMap, setInternalTopicStatusMap] = useState(() => {
-    if (!targetStudentId) return {};
-    try {
-      const saved = localStorage.getItem(`etest_derslig5_progress_${targetStudentId}`);
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
+  // Keep selectedWeekId valid when schedule switches between grades
+  useEffect(() => {
+    if (!schedule.rows.some((r) => r.id === selectedWeekId)) {
+      setSelectedWeekId(activeWeekRow?.id || schedule.rows[0]?.id);
     }
-  });
+  }, [schedule.rows, selectedWeekId, activeWeekRow]);
 
-  React.useEffect(() => {
-    if (externalTopicStatusMap) return;
+  // Resolve target student's coachingProfile for Supabase sync of mebStudiedMap
+  const targetCoachingProfile = useMemo(() => {
+    if (!targetStudentId) return null;
+    const sidStr = String(targetStudentId);
+    const sidUuid = String(toUUID(sidStr) || '');
+    if (
+      coachingProfile &&
+      (String(coachingProfile.studentId || coachingProfile.userId || '') === sidStr ||
+        (sidUuid && toUUID(coachingProfile.studentId || coachingProfile.userId) === sidUuid))
+    ) {
+      return coachingProfile;
+    }
+    const found = (coachingProfiles || []).find((p) => {
+      if (!p) return false;
+      const pSid = String(p.studentId || p.userId || p.id || '');
+      return pSid === sidStr || (sidUuid && (pSid === sidUuid || toUUID(pSid) === sidUuid));
+    });
+    return found || getCoachingProfileForStudent?.(targetStudentId) || null;
+  }, [targetStudentId, coachingProfile, coachingProfiles, getCoachingProfileForStudent]);
+
+  const [mebStudiedMap, setMebStudiedMap] = useState(() => loadLocalMebMap(targetStudentId));
+
+  // Hydrate & merge localStorage + Supabase profile map when student changes
+  useEffect(() => {
     if (!targetStudentId) {
-      setInternalTopicStatusMap({});
+      setMebStudiedMap({});
       return;
     }
-    try {
-      const saved = localStorage.getItem(`etest_derslig5_progress_${targetStudentId}`);
-      setInternalTopicStatusMap(saved ? JSON.parse(saved) : {});
-    } catch {
-      setInternalTopicStatusMap({});
-    }
-  }, [targetStudentId, externalTopicStatusMap]);
+    const localMap = loadLocalMebMap(targetStudentId);
+    const remoteMap =
+      targetCoachingProfile?.mebStudiedMap && typeof targetCoachingProfile.mebStudiedMap === 'object'
+        ? targetCoachingProfile.mebStudiedMap
+        : {};
+    const merged = { ...remoteMap, ...localMap };
+    setMebStudiedMap(merged);
+  }, [targetStudentId, targetCoachingProfile?.mebStudiedMap]);
 
-  const topicStatusMap = externalTopicStatusMap || internalTopicStatusMap;
+  const persistMebMap = useCallback(
+    (nextMap) => {
+      if (!targetStudentId) return;
+      saveLocalMebMap(targetStudentId, nextMap);
+      if (saveCoachingProfile) {
+        const baseProfile = targetCoachingProfile || { studentId: targetStudentId, weeklyProgram: [], topicPool: [] };
+        Promise.resolve(
+          saveCoachingProfile({
+            ...baseProfile,
+            studentId: targetStudentId,
+            mebStudiedMap: nextMap
+          })
+        ).catch(() => {});
+      }
+    },
+    [targetStudentId, targetCoachingProfile, saveCoachingProfile]
+  );
 
   const toggleTopicStudied = useCallback(
     (topicKey) => {
       if (!topicKey || !targetStudentId) return;
-      if (onExternalToggleTopicStatus) {
-        onExternalToggleTopicStatus(topicKey);
-        return;
+      const next = { ...mebStudiedMap };
+      if (next[topicKey] === true || next[topicKey] === 'studied') {
+        delete next[topicKey];
+      } else {
+        next[topicKey] = true;
       }
-      setInternalTopicStatusMap((prev) => {
-        const next = { ...prev };
-        if (next[topicKey] === 'studied') delete next[topicKey];
-        else next[topicKey] = 'studied';
-        try {
-          localStorage.setItem(`etest_derslig5_progress_${targetStudentId}`, JSON.stringify(next));
-        } catch {}
-        return next;
-      });
+      setMebStudiedMap(next);
+      persistMebMap(next);
     },
-    [targetStudentId, onExternalToggleTopicStatus]
+    [targetStudentId, mebStudiedMap, persistMebMap]
   );
 
-  const curMaps = useMemo(() => {
-    const grades = new Map();
-    const subjects = new Map();
-    const units = new Map();
-    const topics = new Map();
-    (curData?.grades || []).forEach((g) => grades.set(String(g.id), g));
-    (curData?.subjects || []).forEach((s) => subjects.set(String(s.id), s));
-    (curData?.units || []).forEach((u) => units.set(String(u.id), u));
-    (curData?.topics || []).forEach((t) => topics.set(String(t.id), t));
-    return { grades, subjects, units, topics };
-  }, [curData]);
-
-  const {
-    allPracticePool,
-    practicePoolById,
-    booksById,
-    activeBookSourceIds,
-    deletedBookKeys
-  } = useMemo(
-    () =>
-      buildActivePracticePool({
-        allQuestions,
-        curMaps,
-        books,
-        bookTests,
-        studentId: targetStudentId,
-        deletedBookIds: getDeletedBookIds ? getDeletedBookIds() : new Set(),
-        targetGrade: activeGrade
-      }),
-    [allQuestions, curMaps, books, bookTests, targetStudentId, activeGrade]
-  );
-
-  const studentSubmissions = useMemo(
-    () =>
-      filterActiveStudentSubmissions({
-        submissions,
-        studentId: targetStudentId,
-        practicePoolById,
-        booksById,
-        activeBookSourceIds,
-        deletedBookKeys,
-        targetGrade: activeGrade
-      }),
-    [submissions, targetStudentId, practicePoolById, booksById, activeBookSourceIds, deletedBookKeys, activeGrade]
-  );
-
-  const solvedMap = useMemo(() => buildSolvedSubmissionMap(studentSubmissions), [studentSubmissions]);
-
-  const getSolvedForTest = useCallback(
-    (testId) => {
-      if (!testId) return null;
-      const raw = String(testId);
-      const clean = cleanTestId(raw);
-      return solvedMap.get(raw) || solvedMap.get(clean) || solvedMap.get(toUUID(clean || raw)) || null;
-    },
-    [solvedMap]
-  );
-
-  const resolveSubmissionSource = useCallback(
-    (sub) => resolveSubmissionSourceFromPool(sub, practicePoolById, booksById),
-    [practicePoolById, booksById]
-  );
-
-  const directSubsBySubject = useMemo(() => {
-    const grouped = new Map();
-    studentSubmissions.forEach((sub) => {
-      if (sub.isExam || sub.isPhysicalExam) return;
-      if (isSubmissionInPracticePool(sub, practicePoolById)) return;
-      const subjRaw = sub.subjectName || sub.subject || '';
-      const sk = canonicalSubjectKey(subjRaw || sub.testTitle || sub.fullTitle || sub.title || '');
-      if (!sk) return;
-      if (!grouped.has(sk)) grouped.set(sk, []);
-      grouped.get(sk).push(sub);
-    });
-    return grouped;
-  }, [studentSubmissions, practicePoolById]);
-
-  const resolveTopicAndUnitProgress = useCallback(
-    (subjId, unitName, topicName, topicKey) => {
-      const studyStatus = topicKey ? topicStatusMap[topicKey] || 'pending' : 'pending';
-      const matches = resolveTestsInPool(allPracticePool, subjId, unitName, topicName);
-
-      const exactSubs = [];
-      (matches.exactTests || []).forEach((t) => {
-        const sub = getSolvedForTest(t.id);
-        if (sub) exactSubs.push(sub);
+  const toggleWeekUnitStudied = useCallback(
+    (keys = [], markAllStudied = true) => {
+      const validKeys = keys.filter(Boolean);
+      if (validKeys.length === 0 || !targetStudentId) return;
+      const next = { ...mebStudiedMap };
+      validKeys.forEach((k) => {
+        if (markAllStudied) next[k] = true;
+        else delete next[k];
       });
-
-      const subjSubs = directSubsBySubject.get(subjId) || [];
-      if (topicName && subjSubs.length > 0) {
-        subjSubs.forEach((sub) => {
-          const candText = sub.topicName || sub.topic || sub.testName || sub.title || '';
-          if (isExactSubtopicMatch(topicName, unitName, candText)) {
-            exactSubs.push(sub);
-          }
-        });
-      }
-
-      const unitSubs = [];
-      (matches.unitTests || []).forEach((t) => {
-        const sub = getSolvedForTest(t.id);
-        if (sub) unitSubs.push(sub);
-      });
-
-      return {
-        studyStatus,
-        readyCount: matches.exactTests.length + matches.unitTests.length,
-        topicMetrics: summarizeSubmissionsList(exactSubs, resolveSubmissionSource),
-        unitMetrics: summarizeSubmissionsList(unitSubs, resolveSubmissionSource)
-      };
+      setMebStudiedMap(next);
+      persistMebMap(next);
     },
-    [topicStatusMap, allPracticePool, getSolvedForTest, directSubsBySubject, resolveSubmissionSource]
+    [targetStudentId, mebStudiedMap, persistMebMap]
   );
 
-  const availableSourcesBySubject = useMemo(() => {
+  const isTopicStudied = useCallback(
+    (topicKey) => {
+      if (!topicKey) return false;
+      const val = mebStudiedMap[topicKey];
+      return val === true || val === 'studied';
+    },
+    [mebStudiedMap]
+  );
+
+  // Build lookup of unitId -> unit topic keys so expanded unit topics can also be toggled individually
+  const unitTopicKeysMap = useMemo(() => {
     const map = new Map();
-    allPracticePool.forEach((it) => {
-      if (!it.subjectKey || !it.sourceId) return;
-      if (!map.has(it.subjectKey)) map.set(it.subjectKey, new Map());
-      const subMap = map.get(it.subjectKey);
-      const prev = subMap.get(it.sourceId) || {
-        sourceId: it.sourceId,
-        sourceName: it.sourceName,
-        publisher: it.publisher || '',
-        testCount: 0,
-        subjectKeys: new Set([it.subjectKey])
-      };
-      prev.testCount += 1;
-      subMap.set(it.sourceId, prev);
+    gradeSubjects.forEach((s) => {
+      (s.themes || []).forEach((th) => {
+        (th.units || []).forEach((u) => {
+          const entries = (u.topics || []).map((name, idx) => ({
+            name,
+            key: `${u.id}__${idx}`
+          }));
+          map.set(u.id, entries);
+        });
+      });
     });
     return map;
-  }, [allPracticePool]);
+  }, [gradeSubjects]);
+
+  const curriculumCounts = useMemo(() => {
+    let unitCnt = 0;
+    let topicCnt = 0;
+    let studiedTotal = 0;
+    gradeSubjects.forEach((s) => {
+      (s.themes || []).forEach((th) => {
+        (th.units || []).forEach((u) => {
+          unitCnt += 1;
+          (u.topics || []).forEach((_, idx) => {
+            topicCnt += 1;
+            if (isTopicStudied(`${u.id}__${idx}`)) studiedTotal += 1;
+          });
+        });
+      });
+    });
+    const overallPct = topicCnt > 0 ? Math.round((studiedTotal / topicCnt) * 100) : 0;
+    return { unitCnt, topicCnt, studiedTotal, overallPct };
+  }, [gradeSubjects, isTopicStudied]);
 
   const selectedWeekIdx = useMemo(() => {
     const idx = schedule.rows.findIndex((r) => r.id === selectedWeekId);
@@ -357,6 +287,28 @@ export default function MebWeeklyCurriculumPage({
   }, [schedule.rows, selectedWeekId]);
 
   const selectedWeek = schedule.rows[selectedWeekIdx] || schedule.rows[0];
+
+  const selectedWeekProgress = useMemo(() => {
+    if (!selectedWeek || selectedWeek.isBreak) {
+      return { total: 0, studied: 0, pct: 0 };
+    }
+    let total = 0;
+    let studied = 0;
+    gradeSubjects.forEach((subj) => {
+      const assign = selectedWeek.subjects?.[subj.id];
+      if (!assign) return;
+      const entries = assign.topicEntriesThisWeek || assign.topicsThisWeek.map((name) => ({ name, key: null }));
+      entries.forEach((entry) => {
+        total += 1;
+        if (isTopicStudied(entry.key)) studied += 1;
+      });
+    });
+    return {
+      total,
+      studied,
+      pct: total > 0 ? Math.round((studied / total) * 100) : 0
+    };
+  }, [selectedWeek, gradeSubjects, isTopicStudied]);
 
   const todayYMD = useMemo(() => {
     const d = new Date();
@@ -369,137 +321,33 @@ export default function MebWeeklyCurriculumPage({
     setExpandedUnitsMap((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleOpenPlanModalForTopic = (subj, weekAssign, topicName, enrichedEntries = null) => {
-    if (!targetStudentId) {
-      showToast('Plan eklemek için önce öğrenci listesinde en az 1 öğrenci olmalı.', 'error');
-      return;
-    }
-    const isWholeWeekUnit = !topicName && Array.isArray(enrichedEntries) && enrichedEntries.length > 0;
-    const unitObj = {
-      id: weekAssign.unitId,
-      name: weekAssign.unitName,
-      url: weekAssign.unitUrl,
-      hours: weekAssign.unitHours,
-      topics: weekAssign.allUnitTopics,
-      ...(isWholeWeekUnit
-        ? {
-            enrichedTopics: enrichedEntries.map((e, i) => ({
-              topicKey: e.key || `${weekAssign.unitId}__w_${i}`,
-              topicName: e.name,
-              status: e.prog?.studyStatus || 'pending'
-            }))
-          }
-        : {})
-    };
-    const themeObj = { id: weekAssign.themeId, name: weekAssign.themeName };
-    const allMatches = resolveTestsInPool(allPracticePool, subj.id, unitObj.name, topicName || '');
+  const visibleTableSubjects = useMemo(() => {
+    if (subjectFilter === 'all') return gradeSubjects;
+    return gradeSubjects.filter((s) => s.id === subjectFilter);
+  }, [subjectFilter, gradeSubjects]);
 
-    setPlanModalTarget({
-      subject: subj,
-      theme: themeObj,
-      unit: unitObj,
-      topicName: topicName || '',
-      topicKey: topicName ? `${weekAssign.unitId}__${topicName}` : null,
-      allMatches,
-      suggestedYMD: isWholeWeekUnit && !selectedWeek?.isBreak
-        ? selectedWeek?.startYMD || getTargetDateFromSelectedWeek(selectedWeek)
-        : getTargetDateFromSelectedWeek(selectedWeek),
-      ...(isWholeWeekUnit && !selectedWeek?.isBreak && selectedWeek?.endYMD
-        ? { suggestedEndYMD: selectedWeek.endYMD }
-        : {})
-    });
-  };
-
-  const handleConfirmAddToStudyPlan = async ({
-    target,
-    startYMD,
-    endYMD,
-    selectedYMD,
-    selectedTopics = [],
-    includeStudyTask,
-    selectedTests = [],
-    manualSources = [],
-    manualGoalQuestions = 20
-  }) => {
-    if (!saveCoachingProfile || !targetStudentId) {
-      showToast('Öğrenci çalışma profili bulunamadı.', 'error');
-      return;
-    }
-
-    const sidStr = String(targetStudentId);
-    const sidUuid = String(toUUID(sidStr) || '');
-    const existingProfile =
-      (coachingProfile &&
-        (String(coachingProfile.studentId || coachingProfile.userId || '') === sidStr ||
-          (sidUuid && toUUID(coachingProfile.studentId || coachingProfile.userId) === sidUuid))
-        ? coachingProfile
-        : null) ||
-      (coachingProfiles || []).find((p) => {
-        if (!p) return false;
-        const pSid = String(p.studentId || p.userId || p.id || '');
-        return pSid === sidStr || (sidUuid && (pSid === sidUuid || toUUID(pSid) === sidUuid));
-      }) ||
-      getCoachingProfileForStudent?.(targetStudentId) || { studentId: targetStudentId, weeklyProgram: [], topicPool: [] };
-
-    const effectiveStart = startYMD || selectedYMD;
-    const effectiveEnd = endYMD || effectiveStart;
-    const { updatedWeekly, createdCount } = buildAndScheduleStudyPlanTasks({
-      target,
-      startYMD: effectiveStart,
-      endYMD: effectiveEnd,
-      selectedTopics,
-      includeStudyTask,
-      selectedTests,
-      manualSources,
-      manualGoalQuestions,
-      existingWeeklyProgram: existingProfile?.weeklyProgram,
-      idPrefix: 'meb',
-      sourceTag: `MEB ${activeGrade}. Sınıf Haftalık Plan`
-    });
-
-    await saveCoachingProfile({
-      ...existingProfile,
-      studentId: targetStudentId,
-      weeklyProgram: updatedWeekly
-    });
-    refreshCoaching?.(true);
-
-    const rangeDesc = effectiveEnd && effectiveEnd !== effectiveStart
-      ? `${effectiveStart} → ${effectiveEnd}`
-      : effectiveStart;
-    showToast(
-      `${activeStudent?.name ? `${activeStudent.name} için ` : ''}${createdCount} MEB görevi (${rangeDesc}) Çalışma Planına eklendi!`,
-      'success'
-    );
-  };
-
-  const searchNorm = normalizeTr(searchQuery);
-
-  const visibleTableSubjects = useMemo(
-    () =>
-      subjectFilter === 'all'
-        ? gradeSubjects
-        : gradeSubjects.filter((s) => s.id === subjectFilter),
-    [subjectFilter, gradeSubjects]
-  );
+  const searchNorm = useMemo(() => normalizeTr(searchQuery), [searchQuery]);
 
   const filteredAnnualRows = useMemo(() => {
     return schedule.rows.filter((row) => {
-      if (termFilter !== 'all' && String(row.term) !== String(termFilter)) return false;
+      if (termFilter !== 'all' && String(row.term) !== termFilter) return false;
+      if (row.isBreak && progressFilter !== 'all') return false;
 
-      if (progressFilter !== 'all') {
-        if (row.isBreak) return false;
-        const hasAnyDone = visibleTableSubjects.some((subj) => {
-          const assign = row.subjects[subj.id];
+      if (!row.isBreak && progressFilter !== 'all') {
+        const hasAnyStudied = visibleTableSubjects.some((subj) => {
+          const assign = row.subjects?.[subj.id];
           if (!assign) return false;
-          const entries = assign.topicEntriesThisWeek || assign.topicsThisWeek.map((name) => ({ name, key: null }));
-          return entries.some((e) => {
-            const p = resolveTopicAndUnitProgress(subj.id, assign.unitName, e.name, e.key);
-            return p.studyStatus === 'studied' || p.topicMetrics.solvedCount > 0;
-          });
+          const entries = assign.topicEntriesThisWeek || [];
+          return entries.some((e) => isTopicStudied(e.key));
         });
-        if (progressFilter === 'done' && !hasAnyDone) return false;
-        if (progressFilter === 'pending' && hasAnyDone) return false;
+        const allStudied = visibleTableSubjects.every((subj) => {
+          const assign = row.subjects?.[subj.id];
+          if (!assign) return true;
+          const entries = assign.topicEntriesThisWeek || [];
+          return entries.length > 0 && entries.every((e) => isTopicStudied(e.key));
+        });
+        if (progressFilter === 'done' && !hasAnyStudied) return false;
+        if (progressFilter === 'pending' && allStudied) return false;
       }
 
       if (!searchNorm) return true;
@@ -515,128 +363,83 @@ export default function MebWeeklyCurriculumPage({
         return blob.includes(searchNorm);
       });
     });
-  }, [schedule.rows, termFilter, progressFilter, searchNorm, visibleTableSubjects, resolveTopicAndUnitProgress]);
+  }, [schedule.rows, termFilter, progressFilter, searchNorm, visibleTableSubjects, isTopicStudied]);
 
   const backTarget = isStudentRole ? '/student-v2' : currentUser?.role === 'admin' ? '/admin' : '/teacher';
   const backLabel = isStudentRole ? 'Ana Sayfa' : currentUser?.role === 'admin' ? 'Admin Paneli' : 'Öğretmen Paneli';
 
-  const innerContent = (
-    <>
-      <div className={embedded ? 'flex flex-col gap-5' : 'flex flex-col gap-5 pb-12'}>
-        {!embedded && (
-          <>
-            <PageHeader
-              title={`MEB 2026–2027 · ${activeGrade}. Sınıf Haftalık Müfredat Rehberi`}
-              subtitle={
-                activeGrade === 6
-                  ? 'Veritabanı 6. Sınıf Müfredatı • 37 Eğitim Haftası, resmi ders saatleri ve ünite/konu dağılımı'
-                  : 'Türkiye Yüzyılı Maarif Modeli • 37 Eğitim Haftası, resmi ders saatleri ve Derslig alt başlık dağılımı'
-              }
-              icon={CalendarDays}
-              iconGradient="from-indigo-500 via-violet-500 to-emerald-500"
-              backTo={backTarget}
-              backLabel={backLabel}
-              actions={
-                <div className="flex flex-wrap items-center gap-2">
-                  {isStudentRole && (
-                    <button
-                      type="button"
-                      onClick={() => navigate('/my-program')}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3.5 py-2 text-xs font-extrabold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/20"
-                    >
-                      <CalendarPlus size={14} /> Çalışma Planım
-                    </button>
-                  )}
+  return (
+    <PageShell maxWidth="max-w-7xl">
+      <div className="flex flex-col gap-5 pb-12">
+        <PageHeader
+          title={`MEB 2026–2027 · ${activeGrade}. Sınıf Konu Takibi`}
+          subtitle="MEB haftalık konu dağılımı üzerinden hangi konuların çalışıldığını adım adım işaretleyin ve takip edin"
+          icon={CalendarDays}
+          iconGradient="from-indigo-500 via-violet-500 to-emerald-500"
+          backTo={backTarget}
+          backLabel={backLabel}
+        />
+
+        {/* Top Control Bar: Locked Grade Badge (Students) OR Grade Switcher + Student Selector (Teachers/Admins) */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 px-4 py-2.5 shadow-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">Sınıf Düzeyi:</span>
+            {isStudentRole ? (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1 text-xs font-black text-white shadow-xs">
+                🎓 {activeGrade}. Sınıf MEB Müfredatı
+              </span>
+            ) : (
+              <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-0.5 rounded-xl">
+                {[5, 6].map((gNum) => (
                   <button
+                    key={gNum}
                     type="button"
-                    onClick={() => navigate('/student/derslig')}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20"
+                    onClick={() => setManualGrade(gNum)}
+                    className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
+                      activeGrade === gNum
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                    }`}
                   >
-                    <GraduationCap size={14} /> Derslig {activeGrade}. Sınıf Stüdyosu
+                    {gNum}. Sınıf
                   </button>
-                  <a
-                    href={activeOverviewUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-extrabold text-[var(--color-text)] hover:border-indigo-400"
-                  >
-                    <ExternalLink size={14} /> Derslig.com ↗
-                  </a>
-                </div>
-              }
-            />
-
-            {/* Grade Level Switcher + Teacher Student Selector Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 px-4 py-2.5 shadow-xs">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">Sınıf Düzeyi:</span>
-                {isStudentRole ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1 text-xs font-black text-white shadow-xs">
-                    🎓 {activeGrade}. Sınıf Müfredatı
-                  </span>
-                ) : (
-                  <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-0.5 rounded-xl">
-                    {[5, 6].map((gNum) => (
-                      <button
-                        key={gNum}
-                        type="button"
-                        onClick={() => setManualGrade(gNum)}
-                        className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
-                          activeGrade === gNum
-                            ? 'bg-indigo-600 text-white shadow-xs'
-                            : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-                        }`}
-                      >
-                        {gNum}. Sınıf
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {activeGrade === 6 && (
-                  <span className="hidden sm:inline-block rounded-md bg-emerald-500/12 px-2 py-0.5 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-300">
-                    Veritabanı Müfredatı Aktif
-                  </span>
-                )}
+                ))}
               </div>
+            )}
+            {isStudentRole && (
+              <span className="hidden sm:inline-block text-[11px] font-bold text-[var(--color-text-muted)]">
+                · Kayıtlı sınıfına göre gösterilir
+              </span>
+            )}
+          </div>
 
-              {!isStudentRole && studentMembers.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 justify-end">
-                  <Users size={15} className="text-indigo-500 shrink-0" />
-                  <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">
-                    Hedef Öğrenci:
-                  </span>
-                  <select
-                    value={targetStudentId}
-                    onChange={(e) => {
-                      setSelectedStudentId(e.target.value);
-                      try {
-                        localStorage.setItem('etest_selected_student_id', e.target.value);
-                      } catch {}
-                    }}
-                    className="min-w-[160px] max-w-xs flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
-                  >
-                    {studentMembers.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} {s.className ? `(${s.className})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                  {targetStudentId && (
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/my-program?studentId=${targetStudentId}`)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3 py-1.5 text-xs font-extrabold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/20"
-                    >
-                      <CalendarPlus size={13} /> Öğrenci Çalışma Planını Gör
-                    </button>
-                  )}
-                </div>
-              )}
+          {!isStudentRole && studentMembers.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 justify-end">
+              <Users size={15} className="text-indigo-500 shrink-0" />
+              <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">
+                Öğrenci Takibi:
+              </span>
+              <select
+                value={targetStudentId}
+                onChange={(e) => {
+                  setSelectedStudentId(e.target.value);
+                  try {
+                    localStorage.setItem('etest_selected_student_id', e.target.value);
+                  } catch {}
+                }}
+                className="min-w-[170px] max-w-xs flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
+              >
+                {studentMembers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({detectStudentGradeLevel(s, curData?.grades)}. Sınıf{s.className ? ` · ${s.className}` : ''})
+                  </option>
+                ))}
+              </select>
             </div>
-          </>
-        )}
+          )}
+        </div>
 
-        {/* 4 KPI StatCards */}
+        {/* 4 Pure MEB Study-Tracking KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <StatCard
             label="Bugünkü MEB Haftası"
@@ -650,29 +453,31 @@ export default function MebWeeklyCurriculumPage({
             tone="indigo"
           />
           <StatCard
-            label={`${activeGrade}. Sınıf Temel Dersler`}
-            value={`${gradeSubjects.length} Ders`}
-            subtext={`Haftada toplam ${schedule.weeklyHoursTotal} ders saati`}
-            icon={<Clock size={18} />}
+            label="Seçili Hafta Konuları"
+            value={`${selectedWeekProgress.studied} / ${selectedWeekProgress.total}`}
+            subtext={`Haftalık tamamlanma %${selectedWeekProgress.pct}`}
+            icon={<Check size={18} />}
             tone="sky"
+            progressPct={selectedWeekProgress.pct}
           />
           <StatCard
-            label="Yıllık Maarif Planı"
-            value={`${schedule.totalInstructionalWeeks} Hafta`}
-            subtext={`${curriculumCounts.unitCnt} Bölüm • ${curriculumCounts.topicCnt} Alt Başlık`}
+            label="Genel Yıllık İlerleme"
+            value={`${curriculumCounts.studiedTotal} / ${curriculumCounts.topicCnt}`}
+            subtext={`${curriculumCounts.unitCnt} Ünite · %${curriculumCounts.overallPct} Çalışıldı`}
             icon={<Layers size={18} />}
             tone="emerald"
+            progressPct={curriculumCounts.overallPct}
           />
           <StatCard
             label={`Yaklaşan: ${nextMilestone.label}`}
             value={nextMilestone.dateText}
-            subtext="MEB 2026–2027 Çalışma Takvimi"
+            subtext={`${gradeSubjects.length} Ders · ${schedule.weeklyHoursTotal} Ders Saati/Hafta`}
             icon={<Sparkles size={18} />}
             tone="rose"
           />
         </div>
 
-        {/* Main Toolbar: View Switcher + Week / Filter Controls */}
+        {/* Main Toolbar */}
         <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 sm:p-4 flex flex-col gap-3 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             {/* View Mode Toggle */}
@@ -684,7 +489,7 @@ export default function MebWeeklyCurriculumPage({
                   viewMode === 'weekly' ? 'bg-indigo-600 text-white shadow-xs' : 'text-[var(--color-text-muted)]'
                 }`}
               >
-                <LayoutGrid size={14} /> Seçili Hafta (6 Ders)
+                <LayoutGrid size={14} /> Seçili Hafta ({gradeSubjects.length} Ders)
               </button>
               <button
                 type="button"
@@ -749,13 +554,13 @@ export default function MebWeeklyCurriculumPage({
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
-                <div className="relative min-w-[210px] flex-1 max-w-sm">
+                <div className="relative min-w-[200px] flex-1 max-w-sm">
                   <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Konu, ünite veya hafta ara (ör. Kesirler)..."
+                    placeholder="Konu, ünite veya hafta ara..."
                     className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] text-xs font-bold outline-none focus:border-indigo-500"
                   />
                 </div>
@@ -779,9 +584,9 @@ export default function MebWeeklyCurriculumPage({
                 </div>
                 <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
                   {[
-                    { id: 'all', label: 'Tüm Durumlar' },
-                    { id: 'pending', label: 'Eksik / Bekleyen' },
-                    { id: 'done', label: 'Çalışılan / Çözülen' }
+                    { id: 'all', label: 'Tümü' },
+                    { id: 'pending', label: 'Bekleyen' },
+                    { id: 'done', label: 'Çalışılan' }
                   ].map((pf) => (
                     <button
                       key={pf.id}
@@ -800,7 +605,7 @@ export default function MebWeeklyCurriculumPage({
                   onChange={(e) => setSubjectFilter(e.target.value)}
                   className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-extrabold text-[var(--color-text)]"
                 >
-                  <option value="all">Tüm 6 Ders</option>
+                  <option value="all">Tüm Dersler</option>
                   {gradeSubjects.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.emoji} {s.name}
@@ -844,7 +649,7 @@ export default function MebWeeklyCurriculumPage({
           )}
         </div>
 
-        {/* WEEKLY 6-SUBJECT VIEW */}
+        {/* WEEKLY VIEW */}
         {viewMode === 'weekly' ? (
           selectedWeek?.isBreak ? (
             <div className="rounded-3xl border border-amber-500/35 bg-gradient-to-br from-amber-500/12 via-orange-500/8 to-transparent p-8 text-center flex flex-col items-center gap-3">
@@ -885,7 +690,7 @@ export default function MebWeeklyCurriculumPage({
                   )}
                 </div>
                 <span className="text-[11px] font-bold text-[var(--color-text-muted)]">
-                  Her alt başlığı doğrudan seçili öğrencinin planına ekleyebilirsiniz
+                  Çalıştığınız konunun üzerine dokunarak işaretleyebilirsiniz
                 </span>
               </div>
 
@@ -898,12 +703,10 @@ export default function MebWeeklyCurriculumPage({
                   const topicEntries = assign
                     ? assign.topicEntriesThisWeek || assign.topicsThisWeek.map((name) => ({ name, key: null }))
                     : [];
-                  const enrichedEntries = topicEntries.map((entry) => ({
-                    ...entry,
-                    prog: resolveTopicAndUnitProgress(subj.id, assign.unitName, entry.name, entry.key)
-                  }));
-                  const studiedInWeekCount = enrichedEntries.filter((e) => e.prog.studyStatus === 'studied').length;
-                  const solvedInWeekCount = enrichedEntries.filter((e) => e.prog.topicMetrics.solvedCount > 0).length;
+                  const weekKeys = topicEntries.map((e) => e.key).filter(Boolean);
+                  const studiedInWeekCount = topicEntries.filter((e) => isTopicStudied(e.key)).length;
+                  const isAllWeekStudied = topicEntries.length > 0 && studiedInWeekCount === topicEntries.length;
+                  const allUnitEntries = assign ? unitTopicKeysMap.get(assign.unitId) || [] : [];
 
                   return (
                     <article
@@ -911,32 +714,29 @@ export default function MebWeeklyCurriculumPage({
                       className="flex flex-col justify-between rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden shadow-xs"
                     >
                       <div>
-                        {/* Card Gradient Header */}
+                        {/* Subject Gradient Header */}
                         <div className={`bg-gradient-to-r ${subj.gradient} px-4 py-3 text-white flex items-center justify-between gap-2`}>
                           <div className="flex items-center gap-2 min-w-0">
                             <span className="text-xl leading-none shrink-0">{subj.emoji}</span>
                             <div className="min-w-0">
                               <h3 className="m-0 truncate text-sm font-black text-white">{subj.name}</h3>
-                              <div className="text-[10px] font-bold text-white/85">
-                                MEB Haftalık {weeklyHrs} Ders Saati
+                              <div className="text-[10px] font-bold text-white/85 flex items-center gap-1">
+                                <Clock size={10} /> Haftalık {weeklyHrs} Ders Saati
                               </div>
                             </div>
                           </div>
-                          {assign?.unitUrl && (
-                            <a
-                              href={assign.unitUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white/20 px-2.5 py-1 text-[11px] font-extrabold text-white hover:bg-white/30"
-                            >
-                              <ExternalLink size={11} /> Derslig
-                            </a>
+                          {assign && (
+                            <span className="rounded-lg bg-white/20 px-2.5 py-1 text-[11px] font-black text-white shrink-0">
+                              {isAllWeekStudied
+                                ? `✓ ${studiedInWeekCount}/${topicEntries.length}`
+                                : `${studiedInWeekCount}/${topicEntries.length}`}
+                            </span>
                           )}
                         </div>
 
                         {assign ? (
                           <div className="p-4 flex flex-col gap-3">
-                            {/* Active Theme & Unit */}
+                            {/* Theme & Unit Info */}
                             <div>
                               <div className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
                                 {assign.themeName}
@@ -949,142 +749,73 @@ export default function MebWeeklyCurriculumPage({
                                   Ünite {assign.weekInUnit}/{assign.unitSpanWeeks}. Haftası
                                 </span>
                               </div>
-                              {/* Student Weekly Progress Strip */}
-                              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold">
-                                <span
-                                  className={`rounded-md px-2 py-0.5 ${
-                                    studiedInWeekCount === enrichedEntries.length && enrichedEntries.length > 0
-                                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
-                                      : studiedInWeekCount > 0
-                                      ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
-                                      : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
-                                  }`}
-                                >
-                                  {studiedInWeekCount > 0 ? `✓ ${studiedInWeekCount}/${enrichedEntries.length} Konu Çalışıldı` : `○ 0/${enrichedEntries.length} Çalışıldı`}
-                                </span>
-                                <span
-                                  className={`rounded-md px-2 py-0.5 ${
-                                    solvedInWeekCount > 0
-                                      ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
-                                      : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
-                                  }`}
-                                >
-                                  {solvedInWeekCount > 0 ? `🎯 ${solvedInWeekCount}/${enrichedEntries.length} Konu Çözüldü` : '○ Konu Testi Çözülmedi'}
-                                </span>
-                                {(enrichedEntries[0]?.prog?.unitMetrics?.solvedCount || 0) > 0 && (
-                                  <span className="rounded-md bg-sky-500/15 px-2 py-0.5 text-sky-600 dark:text-sky-300">
-                                    📚 Bölüm Havuzu: %{enrichedEntries[0].prog.unitMetrics.successPct ?? 0}
-                                  </span>
-                                )}
-                              </div>
                             </div>
 
-                            {/* Topics Paced This Week */}
+                            {/* Weekly Topics Checklist */}
                             <div className="flex flex-col gap-1.5">
-                              <div className="text-[11px] font-black text-[var(--color-text-muted)]">
-                                Bu Haftanın Alt Başlıkları ({enrichedEntries.length}):
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-black text-[var(--color-text-muted)]">
+                                  Bu Haftanın Konuları ({topicEntries.length}):
+                                </span>
+                                {weekKeys.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleWeekUnitStudied(weekKeys, !isAllWeekStudied)}
+                                    className="inline-flex cursor-pointer items-center gap-1 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-300 hover:underline"
+                                  >
+                                    <CheckCheck size={12} />
+                                    {isAllWeekStudied ? 'İşaretleri Kaldır' : 'Tümünü Çalıştım'}
+                                  </button>
+                                )}
                               </div>
-                              {enrichedEntries.map((entry, tIdx) => {
-                                const { studyStatus, topicMetrics } = entry.prog;
-                                const isStudied = studyStatus === 'studied';
-                                const isStudying = studyStatus === 'studying';
-                                const hasTopicSolved = topicMetrics.solvedCount > 0;
-                                const successMeta = getSuccessMeta(topicMetrics.successPct);
 
+                              {topicEntries.map((entry, tIdx) => {
+                                const isStudied = isTopicStudied(entry.key);
                                 return (
-                                  <div
+                                  <button
                                     key={`${entry.name}_${tIdx}`}
-                                    className={`flex flex-col gap-1.5 rounded-xl border px-2.5 py-2 ${
+                                    type="button"
+                                    onClick={() => entry.key && toggleTopicStudied(entry.key)}
+                                    className={`w-full flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 text-left transition cursor-pointer ${
                                       isStudied
-                                        ? 'border-emerald-500/35 bg-emerald-500/5'
-                                        : 'border-[var(--color-border)] bg-[var(--color-bg)]/60'
+                                        ? 'border-emerald-500/45 bg-emerald-500/10'
+                                        : 'border-[var(--color-border)] bg-[var(--color-bg)]/60 hover:border-indigo-400'
                                     }`}
                                   >
-                                    <div className="flex items-center justify-between gap-2">
-                                      <span className="text-xs font-extrabold text-[var(--color-text)] leading-snug">
-                                        {entry.name}
-                                      </span>
-                                      <div className="flex items-center gap-1 shrink-0">
-                                        {onOpenTopicStudy && (
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              onOpenTopicStudy(
-                                                subj,
-                                                { id: assign.themeId, name: assign.themeName },
-                                                { id: assign.unitId, name: assign.unitName, url: assign.unitUrl, hours: assign.unitHours },
-                                                entry.name,
-                                                entry.key,
-                                                studyStatus
-                                              )
-                                            }
-                                            title="Derslig / YouTube / EBA / Konu Kitabı kaynaklarını aç"
-                                            className="inline-flex cursor-pointer items-center gap-0.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-1.5 py-1 text-[10px] font-extrabold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20"
-                                          >
-                                            Kaynak
-                                          </button>
-                                        )}
-                                        {onOpenTopicPractice && (
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              onOpenTopicPractice(
-                                                subj,
-                                                { id: assign.themeId, name: assign.themeName },
-                                                { id: assign.unitId, name: assign.unitName, url: assign.unitUrl, hours: assign.unitHours },
-                                                entry.name,
-                                                entry.key
-                                              )
-                                            }
-                                            title="Soru bankasından bu konunun testlerini çöz"
-                                            className="inline-flex cursor-pointer items-center gap-0.5 rounded-lg bg-indigo-600 px-1.5 py-1 text-[10px] font-extrabold text-white hover:bg-indigo-700"
-                                          >
-                                            Çöz
-                                          </button>
-                                        )}
-                                        <button
-                                          type="button"
-                                          onClick={() => handleOpenPlanModalForTopic(subj, assign, entry.name)}
-                                          title="Bu konuyu + soru bankalarını öğrenci planına ekle"
-                                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2 py-1 text-[10px] font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
-                                        >
-                                          <CalendarPlus size={11} /> Plan
-                                        </button>
-                                      </div>
-                                    </div>
-                                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-                                      <button
-                                        type="button"
-                                        onClick={() => entry.key && toggleTopicStudied(entry.key)}
-                                        title="Konu çalışma durumunu değiştir"
-                                        className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 transition ${
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <span
+                                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-black transition ${
                                           isStudied
-                                            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
-                                            : isStudying
-                                            ? 'border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-300'
-                                            : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-emerald-500/40'
+                                            ? 'bg-emerald-500 text-white'
+                                            : 'border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]'
                                         }`}
                                       >
-                                        {isStudied ? '✓ Çalışıldı' : isStudying ? '⏳ Çalışıyor' : '○ Çalışılmadı'}
-                                      </button>
-
-                                      {hasTopicSolved ? (
-                                        <span className={`rounded-md px-1.5 py-0.5 font-black ${successMeta.badgeClass}`}>
-                                          ✓ {topicMetrics.totalQuestions}S · {topicMetrics.correct}D/{topicMetrics.wrong}Y (%{topicMetrics.successPct ?? 0})
-                                        </span>
-                                      ) : (
-                                        <span className="rounded-md bg-[var(--color-surface-hover)] px-1.5 py-0.5 text-[var(--color-text-muted)]">
-                                          ○ Konu Testi Çözülmedi
-                                        </span>
-                                      )}
+                                        {isStudied ? <Check size={12} /> : ''}
+                                      </span>
+                                      <span
+                                        className={`text-xs font-extrabold leading-snug ${
+                                          isStudied ? 'text-emerald-700 dark:text-emerald-200' : 'text-[var(--color-text)]'
+                                        }`}
+                                      >
+                                        {entry.name}
+                                      </span>
                                     </div>
-                                  </div>
+                                    <span
+                                      className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-black ${
+                                        isStudied
+                                          ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-200'
+                                          : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                                      }`}
+                                    >
+                                      {isStudied ? 'Çalışıldı' : 'Çalışılmadı'}
+                                    </span>
+                                  </button>
                                 );
                               })}
                             </div>
 
-                            {/* Expandable All Unit Topics */}
-                            {assign.allUnitTopics.length > assign.topicsThisWeek.length && (
+                            {/* Expandable Full Unit Topic List */}
+                            {allUnitEntries.length > topicEntries.length && (
                               <div>
                                 <button
                                   type="button"
@@ -1092,15 +823,34 @@ export default function MebWeeklyCurriculumPage({
                                   className="cursor-pointer text-[11px] font-extrabold text-indigo-600 dark:text-indigo-300 hover:underline"
                                 >
                                   {isExpanded
-                                    ? 'Bölümün diğer alt başlıklarını gizle ▲'
-                                    : `Bölümün tüm alt başlıklarını gör (${assign.allUnitTopics.length}) ▼`}
+                                    ? 'Ünitenin tüm konularını gizle ▲'
+                                    : `Ünitenin tüm konularını gör (${allUnitEntries.length}) ▼`}
                                 </button>
                                 {isExpanded && (
-                                  <ul className="mt-2 pl-4 flex flex-col gap-1 text-[11px] font-semibold text-[var(--color-text-muted)] list-disc">
-                                    {assign.allUnitTopics.map((uTp, uIdx) => (
-                                      <li key={`${uTp}_${uIdx}`}>{uTp}</li>
-                                    ))}
-                                  </ul>
+                                  <div className="mt-2 flex flex-col gap-1">
+                                    {allUnitEntries.map((uItem, uIdx) => {
+                                      const uStudied = isTopicStudied(uItem.key);
+                                      return (
+                                        <button
+                                          key={`${uItem.key}_${uIdx}`}
+                                          type="button"
+                                          onClick={() => toggleTopicStudied(uItem.key)}
+                                          className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-[11px] font-bold transition cursor-pointer ${
+                                            uStudied
+                                              ? 'border-emerald-500/35 bg-emerald-500/8 text-emerald-700 dark:text-emerald-200'
+                                              : 'border-[var(--color-border)] bg-[var(--color-bg)]/40 text-[var(--color-text-muted)] hover:border-indigo-400'
+                                          }`}
+                                        >
+                                          <span className="truncate">
+                                            {uStudied ? '✓' : '○'} {uItem.name}
+                                          </span>
+                                          <span className="shrink-0 text-[10px] font-black">
+                                            {uStudied ? 'Çalışıldı' : 'Bekliyor'}
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
                                 )}
                               </div>
                             )}
@@ -1113,15 +863,11 @@ export default function MebWeeklyCurriculumPage({
                       </div>
 
                       {assign && (
-                        <div className="border-t border-[var(--color-border)] bg-[var(--color-surface-hover)]/50 px-4 py-2.5 flex items-center justify-between text-[11px] font-bold text-[var(--color-text-muted)]">
-                          <span>Ünite toplamı: {assign.unitHours} saat</span>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenPlanModalForTopic(subj, assign, '', enrichedEntries)}
-                            className="inline-flex cursor-pointer items-center gap-1 text-violet-600 dark:text-violet-300 font-extrabold hover:underline"
-                          >
-                            <CalendarPlus size={12} /> Haftayı Plana Ekle
-                          </button>
+                        <div className="border-t border-[var(--color-border)] bg-[var(--color-surface-hover)]/45 px-4 py-2 flex items-center justify-between text-[11px] font-bold text-[var(--color-text-muted)]">
+                          <span>Ünite süresi: {assign.unitHours} ders saati</span>
+                          <span className={isAllWeekStudied ? 'text-emerald-600 dark:text-emerald-300 font-black' : ''}>
+                            {isAllWeekStudied ? '✓ Hafta Tamamlandı' : `${studiedInWeekCount}/${topicEntries.length} Çalışıldı`}
+                          </span>
                         </div>
                       )}
                     </article>
@@ -1232,75 +978,50 @@ export default function MebWeeklyCurriculumPage({
                             const entries =
                               assign.topicEntriesThisWeek ||
                               assign.topicsThisWeek.map((name) => ({ name, key: null }));
-                            const enrichedEntries = entries.map((e) => ({
-                              ...e,
-                              prog: resolveTopicAndUnitProgress(s.id, assign.unitName, e.name, e.key)
-                            }));
-                            const studiedCnt = enrichedEntries.filter((e) => e.prog.studyStatus === 'studied').length;
-                            const topicSolvedCnt = enrichedEntries.filter(
-                              (e) => e.prog.topicMetrics.solvedCount > 0
-                            ).length;
-                            const anyUnitSolved = enrichedEntries.some(
-                              (e) => e.prog.unitMetrics.solvedCount > 0
-                            );
-                            const unitPct = enrichedEntries[0]?.prog?.unitMetrics?.successPct;
+                            const studiedCnt = entries.filter((e) => isTopicStudied(e.key)).length;
 
                             return (
                               <td key={s.id} className="py-3 px-3 align-top">
                                 <div className="text-[10px] font-black text-indigo-600 dark:text-indigo-300 truncate max-w-[215px]">
                                   {assign.unitName}
                                 </div>
-                                <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] font-extrabold">
+                                <div className="mt-1 flex items-center gap-1 text-[10px] font-extrabold">
                                   <span
                                     className={`rounded px-1.5 py-0.2 ${
-                                      studiedCnt === enrichedEntries.length && enrichedEntries.length > 0
+                                      studiedCnt === entries.length && entries.length > 0
                                         ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
                                         : studiedCnt > 0
                                         ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
                                         : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
                                     }`}
                                   >
-                                    {studiedCnt > 0 ? `✓ Konu ${studiedCnt}/${enrichedEntries.length}` : `○ Konu 0/${enrichedEntries.length}`}
+                                    {studiedCnt === entries.length && entries.length > 0
+                                      ? `✓ Tümü (${studiedCnt}/${entries.length})`
+                                      : studiedCnt > 0
+                                      ? `✓ ${studiedCnt}/${entries.length} Çalışıldı`
+                                      : `○ 0/${entries.length} Çalışıldı`}
                                   </span>
-                                  {topicSolvedCnt > 0 ? (
-                                    <span className="rounded bg-indigo-500/15 px-1.5 py-0.2 text-indigo-600 dark:text-indigo-300">
-                                      🎯 {topicSolvedCnt} Çözüldü
-                                    </span>
-                                  ) : anyUnitSolved ? (
-                                    <span className="rounded bg-sky-500/15 px-1.5 py-0.2 text-sky-600 dark:text-sky-300">
-                                      📚 Bölüm %{unitPct ?? 0}
-                                    </span>
-                                  ) : (
-                                    <span className="rounded bg-[var(--color-surface-hover)] px-1.5 py-0.2 text-[var(--color-text-muted)]">
-                                      ○ Soru Yok
-                                    </span>
-                                  )}
                                 </div>
                                 <ul className="m-0 mt-1.5 pl-0 list-none flex flex-col gap-1">
-                                  {enrichedEntries.slice(0, 3).map((entry, i) => {
-                                    const isSt = entry.prog.studyStatus === 'studied';
-                                    const tm = entry.prog.topicMetrics;
-                                    const hasTm = tm.solvedCount > 0;
+                                  {entries.slice(0, 3).map((entry, i) => {
+                                    const isSt = isTopicStudied(entry.key);
                                     return (
                                       <li
                                         key={`${entry.name}_${i}`}
-                                        className="flex flex-wrap items-center gap-1 text-[11px] font-bold leading-snug"
+                                        className="flex items-start gap-1 text-[11px] font-bold leading-snug"
                                       >
                                         <span className={isSt ? 'text-emerald-500 font-black' : 'text-[var(--color-text-muted)]'}>
                                           {isSt ? '✓' : '○'}
                                         </span>
-                                        <span className="text-[var(--color-text)]">{entry.name}</span>
-                                        {hasTm && (
-                                          <span className={`rounded px-1 py-0.2 text-[9px] font-black ${getSuccessMeta(tm.successPct).badgeClass}`}>
-                                            {tm.correct}D/{tm.wrong}Y · %{tm.successPct ?? 0}
-                                          </span>
-                                        )}
+                                        <span className={isSt ? 'text-emerald-700 dark:text-emerald-300' : 'text-[var(--color-text)]'}>
+                                          {entry.name}
+                                        </span>
                                       </li>
                                     );
                                   })}
-                                  {enrichedEntries.length > 3 && (
+                                  {entries.length > 3 && (
                                     <li className="text-[10px] font-bold text-[var(--color-text-muted)]">
-                                      +{enrichedEntries.length - 3} konu daha
+                                      +{entries.length - 3} konu daha
                                     </li>
                                   )}
                                 </ul>
@@ -1317,32 +1038,6 @@ export default function MebWeeklyCurriculumPage({
           )
         )}
       </div>
-
-      {/* Add MEB Week Topic + Selected Soru Bankası to Student Study Plan */}
-      <AddToStudyPlanModal
-        isOpen={Boolean(planModalTarget)}
-        onClose={() => setPlanModalTarget(null)}
-        target={planModalTarget}
-        subjectSources={
-          planModalTarget
-            ? Array.from((availableSourcesBySubject.get(planModalTarget.subject.id) || new Map()).values())
-            : []
-        }
-        initialSelectedSourceId="all"
-        studentName={activeStudent?.name || ''}
-        getSolvedForTest={getSolvedForTest}
-        onConfirmAdd={handleConfirmAddToStudyPlan}
-        onGoToProgram={
-          isStudentRole
-            ? () => navigate('/my-program')
-            : targetStudentId
-            ? () => navigate(`/my-program?studentId=${targetStudentId}`)
-            : undefined
-        }
-      />
-    </>
+    </PageShell>
   );
-
-  if (embedded) return innerContent;
-  return <PageShell maxWidth="max-w-7xl">{innerContent}</PageShell>;
 }
