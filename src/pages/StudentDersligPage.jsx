@@ -2692,13 +2692,6 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
             searchNorm={searchNorm}
             topicStudyMetaMap={topicStudyMetaMap}
             onToggleUnit={toggleUnit}
-            onOpenUnitTopic={(unitId, topicKey) => {
-              setExpandedUnits((prev) => ({ ...prev, [unitId]: true }));
-              setTimeout(() => {
-                const el = document.getElementById(`topic-row-${topicKey}`);
-                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }, 60);
-            }}
             onToggleTopicStudied={(tk, nextStatus, topicTitle) => {
               updateTopicStatus(tk, nextStatus);
               if (nextStatus === 'studied') {
