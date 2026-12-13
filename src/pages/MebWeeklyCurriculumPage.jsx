@@ -29,10 +29,10 @@ import { toUUID } from '../services/supabaseService';
 import {
   buildActive5PracticePool,
   resolveTestsInPool,
+  isExactSubtopicMatch,
+  isSubmissionInPracticePool,
   canonicalSubjectKey,
   normalizeTr,
-  extractKeywords,
-  scoreMatch,
   cleanTestId,
   filterActive5StudentSubmissions,
   buildSolvedSubmissionMap,
@@ -226,6 +226,7 @@ export default function MebWeeklyCurriculumPage() {
     const grouped = new Map();
     studentSubmissions.forEach((sub) => {
       if (sub.isExam || sub.isPhysicalExam) return;
+      if (isSubmissionInPracticePool(sub, practicePoolById)) return;
       const subjRaw = sub.subjectName || sub.subject || '';
       const sk = canonicalSubjectKey(subjRaw || sub.testTitle || sub.fullTitle || sub.title || '');
       if (!sk) return;
@@ -233,7 +234,7 @@ export default function MebWeeklyCurriculumPage() {
       grouped.get(sk).push(sub);
     });
     return grouped;
-  }, [studentSubmissions]);
+  }, [studentSubmissions, practicePoolById]);
 
   const resolveTopicAndUnitProgress = useCallback(
     (subjId, unitName, topicName, topicKey) => {
@@ -248,15 +249,11 @@ export default function MebWeeklyCurriculumPage() {
 
       const subjSubs = directSubsBySubject.get(subjId) || [];
       if (topicName && subjSubs.length > 0) {
-        const topicNorm = normalizeTr(topicName);
-        const topicKw = extractKeywords(topicName);
         subjSubs.forEach((sub) => {
-          const blob = `${sub.topicName || ''} ${sub.unitTopic || ''} ${sub.topic || ''} ${sub.testName || ''} ${sub.title || ''}`;
-          const blobNorm = normalizeTr(blob);
-          const isMatch =
-            (topicNorm && blobNorm && (blobNorm.includes(topicNorm) || topicNorm.includes(blobNorm))) ||
-            (topicKw.length > 0 && scoreMatch(topicKw, blob) >= Math.min(2, topicKw.length));
-          if (isMatch) exactSubs.push(sub);
+          const candText = sub.topicName || sub.topic || sub.testName || sub.title || '';
+          if (isExactSubtopicMatch(topicName, unitName, candText)) {
+            exactSubs.push(sub);
+          }
         });
       }
 

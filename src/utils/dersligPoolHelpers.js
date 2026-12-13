@@ -262,34 +262,75 @@ export function buildActive5PracticePool({
   };
 }
 
+/**
+ * Strictly checks whether a test/submission label represents a specific subtopic (Alt Başlık)
+ * rather than a broader Bölüm/Ünite title or sibling subtopic.
+ */
+export function isExactSubtopicMatch(topicName = '', unitName = '', candidateText = '') {
+  const topicNorm = normalizeTr(topicName);
+  const candNorm = normalizeTr(candidateText);
+  if (!topicNorm || !candNorm) return false;
+
+  const unitClean = normalizeTr(String(unitName || '').replace(/^bölüm\s*\d+\s*:\s*/i, ''));
+
+  // Literal full match or full-phrase containment (never backward topicNorm.includes(candNorm))
+  if (candNorm === topicNorm) return true;
+  if (candNorm.includes(topicNorm) && (!unitClean || topicNorm !== unitClean || candNorm.includes('genel'))) {
+    return true;
+  }
+
+  // If candidate is simply the bare Bölüm/Ünite name while topic is a narrower subtopic, keep in unitTests
+  if (unitClean && candNorm === unitClean && topicNorm !== unitClean) {
+    return false;
+  }
+
+  const unitKw = extractKeywords(unitClean);
+  const topicKw = extractKeywords(topicName);
+  if (topicKw.length === 0) return false;
+
+  // Words that distinguish THIS specific alt başlık from its parent Bölüm/Ünite name
+  const specificKw = topicKw.filter(
+    (w) => !unitKw.some((uk) => uk === w || (w.length >= 4 && uk.length >= 4 && (w.startsWith(uk) || uk.startsWith(w))))
+  );
+
+  // Topics without distinguishing keywords beyond unit name (e.g. "... Genel İçerikler") require full phrase match above
+  if (specificKw.length === 0) {
+    return false;
+  }
+
+  const requiredSpecificHits = specificKw.length === 1 ? 1 : Math.ceil(specificKw.length * 0.7);
+  if (scoreMatch(specificKw, candNorm) < requiredSpecificHits) {
+    return false;
+  }
+
+  return scoreMatch(topicKw, candNorm) >= Math.min(2, topicKw.length);
+}
+
 export function resolveTestsInPool(pool = [], subjectId, unitName = '', topicName = '') {
   const sameSubject = pool.filter((item) => item.subjectKey === subjectId);
   if (sameSubject.length === 0) {
     return { exactTests: [], unitTests: [], subjectTests: [] };
   }
 
-  const topicKw = extractKeywords(topicName);
-  const unitKw = extractKeywords(unitName.replace(/^bölüm\s*\d+\s*:\s*/i, ''));
-  const topicNorm = normalizeTr(topicName);
+  const unitClean = unitName.replace(/^bölüm\s*\d+\s*:\s*/i, '');
+  const unitKw = extractKeywords(unitClean);
 
   const exactTests = [];
   const unitTests = [];
   const seen = new Set();
 
   sameSubject.forEach((item) => {
-    const itemTopicNorm = normalizeTr(item.topicName || item.title);
-    const isExactTopic =
-      topicName &&
-      ((topicNorm && itemTopicNorm && (itemTopicNorm.includes(topicNorm) || topicNorm.includes(itemTopicNorm))) ||
-        (topicKw.length > 0 && scoreMatch(topicKw, item.topicName || item.title) >= Math.min(2, topicKw.length)));
-
-    if (isExactTopic) {
+    const candLabel = item.topicName || item.title || '';
+    if (topicName && isExactSubtopicMatch(topicName, unitName, candLabel)) {
       seen.add(String(item.id));
       exactTests.push(item);
       return;
     }
 
-    if (unitKw.length > 0 && scoreMatch(unitKw, item.searchBlob) >= 1) {
+    if (unitKw.length > 0 && scoreMatch(unitKw, item.searchBlob) >= Math.min(2, unitKw.length)) {
+      seen.add(String(item.id));
+      unitTests.push(item);
+    } else if (unitKw.length === 1 && scoreMatch(unitKw, item.searchBlob) >= 1) {
       seen.add(String(item.id));
       unitTests.push(item);
     }
@@ -297,6 +338,25 @@ export function resolveTestsInPool(pool = [], subjectId, unitName = '', topicNam
 
   const subjectTests = sameSubject.filter((it) => !seen.has(String(it.id))).slice(0, 12);
   return { exactTests, unitTests, subjectTests };
+}
+
+export function isSubmissionInPracticePool(sub, practicePoolById) {
+  if (!sub || !practicePoolById) return false;
+  const candidateIds = [
+    sub.bookTestId,
+    sub.realTestId,
+    sub.testId,
+    ...(Array.isArray(sub.bookTestIds) ? sub.bookTestIds : [])
+  ];
+  for (const id of candidateIds) {
+    if (!id) continue;
+    const raw = String(id);
+    const clean = cleanTestId(raw);
+    if (practicePoolById.has(raw) || practicePoolById.has(clean) || practicePoolById.has(toUUID(clean || raw))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function getSubTimestamp(sub) {

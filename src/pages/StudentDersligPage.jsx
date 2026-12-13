@@ -39,13 +39,11 @@ import { showToast } from '../components/ui/Toast';
 import { DERSLIG_5_OVERVIEW_URL, DERSLIG_5_SUBJECTS } from '../data/derslig5Curriculum';
 import BookshelfCarousel from '../components/derslig/BookshelfCarousel';
 import AddToStudyPlanModal from '../components/derslig/AddToStudyPlanModal';
-
-const STOPWORDS = new Set([
-  've', 'ile', 'veya', 'icin', 'için', 'olan', 'bolum', 'bölüm', 'tema', 'temasi', 'teması',
-  'unite', 'ünite', 'genel', 'icerik', 'içerik', 'icerikler', 'içerikler', 'calisma', 'çalışma',
-  'calismalari', 'çalışmaları', 'maarif', 'model', 'konu', 'kavram', 'islemleri', 'işlemleri',
-  'basit', 'temel', 'sinif', 'sınıf', 'arastirma', 'araştırma', 'sureci', 'süreci'
-]);
+import {
+  isExactSubtopicMatch,
+  isSubmissionInPracticePool,
+  resolveTestsInPool
+} from '../utils/dersligPoolHelpers';
 
 function normalizeTr(str = '') {
   return String(str || '')
@@ -61,14 +59,6 @@ function normalizeTr(str = '') {
     .trim();
 }
 
-function extractKeywords(str = '') {
-  const norm = normalizeTr(str);
-  if (!norm) return [];
-  return norm
-    .split(' ')
-    .filter((w) => w.length >= 3 && !STOPWORDS.has(w) && !/^\d+$/.test(w));
-}
-
 function canonicalSubjectKey(raw = '') {
   const n = normalizeTr(raw);
   if (!n) return '';
@@ -79,17 +69,6 @@ function canonicalSubjectKey(raw = '') {
   if (n.includes('ingilizce') || n.includes('english') || n.includes('yabanci dil')) return 'ingilizce';
   if (n.includes('din') || n.includes('ahlak')) return 'din-kulturu';
   return n;
-}
-
-function scoreMatch(keywords, candidateText) {
-  if (!keywords.length || !candidateText) return 0;
-  const hay = normalizeTr(candidateText);
-  if (!hay) return 0;
-  let hits = 0;
-  for (const kw of keywords) {
-    if (hay.includes(kw)) hits += 1;
-  }
-  return hits;
 }
 
 function topicStorageKey(studentId) {
@@ -683,11 +662,12 @@ export default function StudentDersligPage() {
     [solvedMap]
   );
 
-  // Direct student submissions indexed by canonical subject key for fallback matching (e.g. manual tests or untagged titles)
+  // Direct student submissions not bound to an active practicePool entry (manual or untagged tests only)
   const directSubsBySubject = useMemo(() => {
     const grouped = new Map();
     studentSubmissions.forEach((sub) => {
       if (sub.isExam || sub.isPhysicalExam) return;
+      if (isSubmissionInPracticePool(sub, practicePoolById)) return;
       const subjRaw = sub.subjectName || sub.subject || '';
       const sk = canonicalSubjectKey(subjRaw || sub.testTitle || sub.fullTitle || sub.title || '');
       if (!sk) return;
@@ -695,7 +675,7 @@ export default function StudentDersligPage() {
       grouped.get(sk).push(sub);
     });
     return grouped;
-  }, [studentSubmissions]);
+  }, [studentSubmissions, practicePoolById]);
 
   const resolveSubmissionSource = useCallback(
     (sub) => {
@@ -825,47 +805,10 @@ export default function StudentDersligPage() {
     return allPracticePool.filter((it) => it.sourceId === selectedSourceId);
   }, [allPracticePool, selectedSourceId]);
 
-  const resolveTestsInPool = useCallback((pool, subjectId, unitName, topicName = '') => {
-    const sameSubject = pool.filter((item) => item.subjectKey === subjectId);
-    if (sameSubject.length === 0) {
-      return { exactTests: [], unitTests: [], subjectTests: [] };
-    }
-
-    const topicKw = extractKeywords(topicName);
-    const unitKw = extractKeywords(unitName.replace(/^bölüm\s*\d+\s*:\s*/i, ''));
-    const topicNorm = normalizeTr(topicName);
-
-    const exactTests = [];
-    const unitTests = [];
-    const seen = new Set();
-
-    sameSubject.forEach((item) => {
-      const itemTopicNorm = normalizeTr(item.topicName || item.title);
-      const isExactTopic =
-        topicName &&
-        ((topicNorm && itemTopicNorm && (itemTopicNorm.includes(topicNorm) || topicNorm.includes(itemTopicNorm))) ||
-          (topicKw.length > 0 && scoreMatch(topicKw, item.topicName || item.title) >= Math.min(2, topicKw.length)));
-
-      if (isExactTopic) {
-        seen.add(String(item.id));
-        exactTests.push(item);
-        return;
-      }
-
-      if (unitKw.length > 0 && scoreMatch(unitKw, item.searchBlob) >= 1) {
-        seen.add(String(item.id));
-        unitTests.push(item);
-      }
-    });
-
-    const subjectTests = sameSubject.filter((it) => !seen.has(String(it.id))).slice(0, 12);
-    return { exactTests, unitTests, subjectTests };
-  }, []);
-
   const resolveTestsForNode = useCallback(
     (subjectId, unitName, topicName = '') =>
       resolveTestsInPool(practicePool, subjectId, unitName, topicName),
-    [resolveTestsInPool, practicePool]
+    [practicePool]
   );
 
   // Resolve solved question metrics (toplam soru, doğru, yanlış, boş, başarı %, kaynak dağılımı) for an alt başlık & bölüm
@@ -879,19 +822,15 @@ export default function StudentDersligPage() {
 
       const subjSubs = directSubsBySubject.get(subjectId) || [];
       if (topicName && subjSubs.length > 0) {
-        const topicNorm = normalizeTr(topicName);
-        const topicKw = extractKeywords(topicName);
         subjSubs.forEach((sub) => {
           if (selectedSourceId !== 'all') {
             const src = resolveSubmissionSource(sub);
             if (!src || src.sourceId !== selectedSourceId) return;
           }
-          const blob = `${sub.topicName || ''} ${sub.unitTopic || ''} ${sub.topic || ''} ${sub.testName || ''} ${sub.title || ''}`;
-          const blobNorm = normalizeTr(blob);
-          const isMatch =
-            (topicNorm && blobNorm && (blobNorm.includes(topicNorm) || topicNorm.includes(blobNorm))) ||
-            (topicKw.length > 0 && scoreMatch(topicKw, blob) >= Math.min(2, topicKw.length));
-          if (isMatch) exactSubs.push(sub);
+          const candText = sub.topicName || sub.topic || sub.testName || sub.title || '';
+          if (isExactSubtopicMatch(topicName, unitName, candText)) {
+            exactSubs.push(sub);
+          }
         });
       }
 
