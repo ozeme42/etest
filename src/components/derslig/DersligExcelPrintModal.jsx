@@ -26,6 +26,7 @@ const COMPLETION_BADGE_STYLES = {
 function ExcelSheetTable({
   studentName,
   className,
+  gradeLevel = 5,
   sourceFilterLabel,
   reportFilterLabel,
   scopeLabel,
@@ -91,7 +92,7 @@ function ExcelSheetTable({
       <div className="border border-slate-300 rounded-md overflow-hidden mb-3">
         <div className="bg-slate-900 text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="font-black tracking-tight text-sm sm:text-base">
-            E-TEST · 5. SINIF DERSLİG ÖĞRENCİ KONU ÇALIŞMA &amp; SORU ÇÖZÜM RAPORU
+            E-TEST · {gradeLevel}. SINIF DERSLİG ÖĞRENCİ KONU ÇALIŞMA &amp; SORU ÇÖZÜM RAPORU
           </div>
           <div className="text-[11px] font-bold text-slate-200">{nowStr}</div>
         </div>
@@ -472,6 +473,7 @@ export default function DersligExcelPrintModal({
   onClose,
   studentName,
   className,
+  gradeLevel = 5,
   enrichedSubjects,
   currentSubject,
   sourceFilterLabel
@@ -552,6 +554,7 @@ export default function DersligExcelPrintModal({
     downloadDersligExcelWorkbook({
       studentName,
       className,
+      gradeLevel,
       sourceFilterLabel,
       statusFilterLabel: reportFilterLabel,
       scopeLabel,
@@ -663,6 +666,7 @@ export default function DersligExcelPrintModal({
               <ExcelSheetTable
                 studentName={studentName}
                 className={className}
+                gradeLevel={gradeLevel}
                 sourceFilterLabel={sourceFilterLabel}
                 reportFilterLabel={reportFilterLabel}
                 scopeLabel={scopeLabel}
@@ -678,6 +682,7 @@ export default function DersligExcelPrintModal({
         <ExcelSheetTable
           studentName={studentName}
           className={className}
+          gradeLevel={gradeLevel}
           sourceFilterLabel={sourceFilterLabel}
           reportFilterLabel={reportFilterLabel}
           scopeLabel={scopeLabel}

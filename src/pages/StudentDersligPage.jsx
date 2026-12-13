@@ -34,17 +34,20 @@ import { useTrackedBooks, getDeletedBookIds } from '../context/TrackedBookContex
 import { useEvaluation } from '../context/EvaluationContext';
 import { useCoaching } from '../context/CoachingContext';
 import { toUUID } from '../services/supabaseService';
-import { isExamBook } from '../utils/testResolver';
 import { PageShell, PageHeader, StatCard, EmptyState } from '../components/v2';
 import Modal from '../components/ui/Modal';
 import { showToast } from '../components/ui/Toast';
 import { DERSLIG_5_OVERVIEW_URL, DERSLIG_5_SUBJECTS } from '../data/derslig5Curriculum';
+import { DERSLIG_6_OVERVIEW_URL, buildGrade6SubjectsFromDb } from '../data/derslig6Curriculum';
 import BookshelfCarousel from '../components/derslig/BookshelfCarousel';
 import AddToStudyPlanModal from '../components/derslig/AddToStudyPlanModal';
 import DersligExcelPrintModal from '../components/derslig/DersligExcelPrintModal';
 import {
+  buildActivePracticePool,
   buildAndScheduleStudyPlanTasks,
   computeTopicCompletionInfo,
+  detectStudentGradeLevel,
+  filterActiveStudentSubmissions,
   isExactSubtopicMatch,
   isSubmissionInPracticePool,
   resolveSubmissionSourceFromPool,
@@ -83,12 +86,6 @@ function canonicalSubjectKey(raw = '') {
 
 function topicStorageKey(studentId) {
   return `etest_derslig5_progress_${studentId || 'guest'}`;
-}
-
-function getSubTimestamp(sub) {
-  const raw = sub?.submittedAt || sub?.completedAt || sub?.updatedAt || sub?.createdAt || sub?.date;
-  const ms = raw ? new Date(raw).getTime() : 0;
-  return Number.isFinite(ms) ? ms : 0;
 }
 
 function extractSubStats(sub) {
@@ -143,27 +140,6 @@ function cleanTestId(id) {
 function makeSourceId(name) {
   const norm = normalizeTr(name);
   return `src_${norm || 'dijital_soru_bankasi'}`;
-}
-
-function isNonGrade5Text(text = '') {
-  const str = String(text || '');
-  if (!str) return false;
-  // Reject 1.-4., 6.-12. Sınıf (with or without space after dot) unless explicitly also tagged 5. Sınıf
-  const otherGradeMatch = str.match(/(?:^|[^0-9])([1-4]|[6-9]|1[0-2])\.?\s*s[ıi]n[ıi]f/i);
-  if (!otherGradeMatch) return false;
-  const hasGrade5 = /(?:^|[^0-9])5\.?\s*s[ıi]n[ıi]f/i.test(str);
-  return !hasGrade5;
-}
-
-function isGrade5Entity(gradeVal = '', textBlob = '') {
-  const gStr = String(gradeVal || '').trim();
-  if (gStr) {
-    const numMatch = gStr.match(/\d+/);
-    if (numMatch && numMatch[0] !== '5') return false;
-    if (!numMatch && !gStr.toLowerCase().includes('5')) return false;
-  }
-  if (isNonGrade5Text(textBlob)) return false;
-  return true;
 }
 
 function summarizeSubmissionsList(subs = [], resolveSource = null) {
@@ -322,6 +298,21 @@ export default function StudentDersligPage() {
   }, [currentUser, selectedStudentId, studentMembers]);
 
   const studentId = activeStudent?.id || currentUser?.id;
+  const autoGrade = useMemo(
+    () => detectStudentGradeLevel(activeStudent, curData?.grades),
+    [activeStudent, curData?.grades]
+  );
+  const [manualGrade, setManualGrade] = useState(null);
+  React.useEffect(() => {
+    setManualGrade(null);
+  }, [studentId]);
+  const activeGrade = manualGrade || autoGrade;
+
+  const gradeSubjectsCatalog = useMemo(
+    () => (activeGrade === 6 ? buildGrade6SubjectsFromDb(curData) : DERSLIG_5_SUBJECTS),
+    [activeGrade, curData]
+  );
+  const activeOverviewUrl = activeGrade === 6 ? DERSLIG_6_OVERVIEW_URL : DERSLIG_5_OVERVIEW_URL;
 
   const [topicStatusMap, setTopicStatusMap] = useState(() => {
     try {
@@ -383,261 +374,41 @@ export default function StudentDersligPage() {
     return { grades, subjects, units, topics };
   }, [curData]);
 
-  // Prepare searchable pool of active 5. Sınıf QuestionBank tests + active 5. Sınıf Tracked Book tests
+  // Prepare searchable pool of active target-grade (5 or 6) QuestionBank tests + Tracked Book tests
   const {
     allPracticePool,
     practicePoolById,
     booksById,
     activeBookSourceIds,
     deletedBookKeys
-  } = useMemo(() => {
-    const items = [];
-    const byId = new Map();
-    const bMap = new Map();
-    const sourceIdSet = new Set();
-    const seenPoolKeys = new Set();
+  } = useMemo(
+    () =>
+      buildActivePracticePool({
+        allQuestions,
+        curMaps,
+        books,
+        bookTests,
+        studentId,
+        deletedBookIds: getDeletedBookIds ? getDeletedBookIds() : new Set(),
+        targetGrade: activeGrade
+      }),
+    [allQuestions, curMaps, books, bookTests, studentId, activeGrade]
+  );
 
-    const rawDeleted = getDeletedBookIds ? getDeletedBookIds() : new Set();
-    const delKeys = new Set();
-    rawDeleted.forEach((k) => {
-      if (!k) return;
-      delKeys.add(String(k));
-      delKeys.add(normalizeTr(String(k)));
-    });
-
-    const isBookDeleted = (book) => {
-      if (!book) return true;
-      if (book.isDeleted || book.deleted || book.deleted_at) return true;
-      const bId = String(book.id || '');
-      const bUuid = toUUID(bId);
-      const bTitleNorm = normalizeTr(book.title || '');
-      return (
-        (bId && delKeys.has(bId)) ||
-        (bUuid && delKeys.has(String(bUuid))) ||
-        (book.title && delKeys.has(String(book.title))) ||
-        (bTitleNorm && delKeys.has(bTitleNorm))
-      );
-    };
-
-    // 1. Active Tracked Books for 5. Sınıf only (exclude deleted & non-5th-grade books)
-    (books || []).forEach((b) => {
-      if (!b || isExamBook(b) || isBookDeleted(b)) return;
-      if (!isGrade5Entity(b.grade || b.gradeName, `${b.title || ''} ${b.description || ''}`)) return;
-
-      bMap.set(String(b.id), b);
-      const bu = toUUID(b.id);
-      if (bu) bMap.set(bu, b);
-      sourceIdSet.add(makeSourceId(b.title));
-    });
-
-    // 2. Question Bank items (5. Sınıf or unspecified 5. Sınıf, non-deleted, non-remedial)
-    (allQuestions || []).forEach((q) => {
-      if (!q || !q.id || q.isDeleted || q.deleted || q.deleted_at) return;
-      const poolKey = `question_bank_${q.id}`;
-      if (seenPoolKeys.has(poolKey)) return;
-      seenPoolKeys.add(poolKey);
-
-      const isRem =
-        q.isRemedialTest ||
-        q.isRemedial ||
-        q.isTeacherRemedial ||
-        q.type === 'remedial' ||
-        q.type === 'remedialTest' ||
-        q.sourceType === 'pdfSlicerRemedial' ||
-        /telafi/i.test(q.title || q.name || '');
-      if (isRem) return;
-
-      if (q.bookId) {
-        const qbId = String(q.bookId);
-        if (delKeys.has(qbId) || delKeys.has(String(toUUID(qbId)))) return;
-      }
-
-      const gObj = curMaps.grades.get(String(q.gradeId || ''));
-      const gradeStr = String(gObj?.name || q.grade || '').trim();
-      const sObj = curMaps.subjects.get(String(q.subjectId || ''));
-      const uObj = curMaps.units.get(String(q.unitId || ''));
-      const tObj = curMaps.topics.get(String(q.topicId || ''));
-
-      const subjName = sObj?.name || q.subject || '';
-      const unitName = uObj?.name || q.unit || '';
-      const topicName = tObj?.name || q.topic || '';
-      const title = q.title || q.name || topicName || 'Soru Bankası Testi';
-
-      const bookTitleRaw = String(q.bookTitle || q.bookName || q.sourceBook || q.sourceName || '').trim();
-      if (bookTitleRaw && (delKeys.has(bookTitleRaw) || delKeys.has(normalizeTr(bookTitleRaw)))) return;
-      if (!isGrade5Entity(gradeStr, `${title} ${bookTitleRaw} ${unitName} ${topicName}`)) return;
-
-      const pubRaw = String(q.publisher || '').trim();
-      const sourceName = bookTitleRaw || pubRaw || 'Dijital Soru Bankası';
-      const sourceId = makeSourceId(sourceName);
-
-      const item = {
-        kind: 'question_bank',
-        id: q.id,
-        title,
-        bookTitle: bookTitleRaw || '',
-        publisher: pubRaw,
-        sourceId,
-        sourceName,
-        subjectKey: canonicalSubjectKey(subjName || title),
-        subjectName: subjName,
-        unitName,
-        topicName,
-        questionCount: q.questionCount || q.questionsList?.length || q.totalQuestions || 10,
-        searchBlob: `${sourceName} ${subjName} ${unitName} ${topicName} ${title}`,
-        route: `/quiz/${q.id}?studentId=${studentId || ''}`
-      };
-      items.push(item);
-      const raw = String(q.id);
-      const clean = cleanTestId(raw);
-      byId.set(raw, item);
-      byId.set(clean, item);
-      const u = toUUID(clean || raw);
-      if (u) byId.set(u, item);
-    });
-
-    // 3. Tracked Book tests strictly belonging to active 5. Sınıf books
-    (bookTests || []).forEach((bt) => {
-      if (!bt || !bt.id || bt.isDeleted || bt.deleted || bt.deleted_at) return;
-      const poolKey = `book_test_${bt.id}`;
-      if (seenPoolKeys.has(poolKey)) return;
-      seenPoolKeys.add(poolKey);
-
-      const bId = String(bt.bookId || bt.book_id || '');
-      const book = bMap.get(bId) || bMap.get(toUUID(bId));
-      if (!book) return;
-
-      let subjName = bt.subject || bt.subjectName || '';
-      let topicName = bt.unit || bt.unitName || bt.topicName || '';
-      if ((!subjName || !topicName) && Array.isArray(book.subjects)) {
-        for (const s of book.subjects) {
-          if (!s || s.__meta) continue;
-          if (bt.subjectId && String(s.id) === String(bt.subjectId)) subjName = s.name;
-          for (const tp of s.topics || []) {
-            if (bt.topicId && String(tp.id) === String(bt.topicId)) {
-              subjName = subjName || s.name;
-              topicName = tp.name;
-            }
-          }
-        }
-      }
-
-      const testTitle = bt.name || bt.title || 'Kitap Testi';
-      const sourceName = String(book.title || 'Soru Bankası Kitabı').trim();
-      const sourceId = makeSourceId(sourceName);
-
-      const item = {
-        kind: 'book_test',
-        id: bt.id,
-        title: testTitle,
-        bookTitle: sourceName,
-        publisher: String(book.publisher || '').trim(),
-        sourceId,
-        sourceName,
-        subjectKey: canonicalSubjectKey(subjName || book.title),
-        subjectName: subjName || book.subject || '',
-        unitName: topicName,
-        topicName,
-        questionCount: bt.questionCount || 20,
-        searchBlob: `${sourceName} ${book.publisher || ''} ${subjName} ${topicName} ${testTitle}`,
-        route: `/book-quiz/${bt.id}?studentId=${studentId || ''}`
-      };
-      items.push(item);
-      const raw = String(bt.id);
-      const clean = cleanTestId(raw);
-      byId.set(raw, item);
-      byId.set(clean, item);
-      const u = toUUID(clean || raw);
-      if (u) byId.set(u, item);
-    });
-
-    return {
-      allPracticePool: items,
-      practicePoolById: byId,
-      booksById: bMap,
-      activeBookSourceIds: sourceIdSet,
-      deletedBookKeys: delKeys
-    };
-  }, [allQuestions, curMaps, books, bookTests, studentId]);
-
-  // Active student's completed submissions (strictly excluding deleted books & non-5th-grade items)
-  const studentSubmissions = useMemo(() => {
-    const sIdStr = String(studentId || '');
-    const sUuidStr = toUUID(sIdStr);
-
-    const findPoolHit = (sub) => {
-      const candidateIds = [
-        sub.bookTestId,
-        sub.realTestId,
-        sub.testId,
-        ...(Array.isArray(sub.bookTestIds) ? sub.bookTestIds : [])
-      ];
-      for (const id of candidateIds) {
-        if (!id) continue;
-        const raw = String(id);
-        const clean = cleanTestId(raw);
-        const hit = practicePoolById.get(raw) || practicePoolById.get(clean) || practicePoolById.get(toUUID(clean || raw));
-        if (hit) return hit;
-      }
-      return null;
-    };
-
-    return (submissions || [])
-      .filter((sub) => {
-        if (!sub || sub.status === 'in_progress' || sub.status === 'draft') return false;
-        if (sub.isManual && (sub.approvalStatus === 'pending' || sub.approvalStatus === 'rejected')) return false;
-        const subSid = String(sub.studentId || sub.userId || sub.student_id || '');
-        if (sIdStr && subSid !== sIdStr && (!sUuidStr || (subSid !== sUuidStr && toUUID(subSid) !== sUuidStr))) {
-          return false;
-        }
-
-        // Grade check on submission metadata & titles
-        const metaBlob = `${sub.bookTitle || ''} ${sub.testTitle || ''} ${sub.fullTitle || ''} ${sub.title || ''}`;
-        if (!isGrade5Entity(sub.grade || sub.gradeName, metaBlob)) return false;
-
-        // Exclude deleted book IDs / titles explicitly
-        if (sub.bookId) {
-          const bid = String(sub.bookId);
-          const buid = String(toUUID(bid) || '');
-          if (deletedBookKeys.has(bid) || (buid && deletedBookKeys.has(buid))) return false;
-        }
-        const rawTitle = String(sub.bookTitle || '').trim();
-        if (rawTitle && (deletedBookKeys.has(rawTitle) || deletedBookKeys.has(normalizeTr(rawTitle)))) {
-          return false;
-        }
-        const fullPrefix = String(sub.fullTitle || sub.testTitle || '').split(' — ')[0].trim();
-        if (fullPrefix && (deletedBookKeys.has(fullPrefix) || deletedBookKeys.has(normalizeTr(fullPrefix)))) {
-          return false;
-        }
-
-        // If submission references a book / tracked book test, verify that book is still ACTIVE & 5. Sınıf
-        const poolHit = findPoolHit(sub);
-        if (poolHit) return true;
-
-        const isBookBacked =
-          sub.type === 'book' ||
-          sub.typeKey === 'book' ||
-          sub.sourceType === 'trackedBook' ||
-          Boolean(sub.bookId) ||
-          Boolean(sub.bookTestId) ||
-          Boolean(Array.isArray(sub.bookTestIds) && sub.bookTestIds.length > 0) ||
-          (rawTitle && rawTitle !== 'Kitap');
-
-        if (isBookBacked) {
-          if (sub.bookId) {
-            const b = booksById.get(String(sub.bookId)) || booksById.get(toUUID(String(sub.bookId)));
-            if (b) return true;
-          }
-          if (rawTitle && activeBookSourceIds.has(makeSourceId(rawTitle))) return true;
-          if (fullPrefix && activeBookSourceIds.has(makeSourceId(fullPrefix))) return true;
-          // Book not found among active 5. sınıf books => deleted or other grade -> hide
-          return false;
-        }
-
-        return true;
-      })
-      .sort((a, b) => getSubTimestamp(b) - getSubTimestamp(a));
-  }, [submissions, studentId, practicePoolById, booksById, activeBookSourceIds, deletedBookKeys]);
+  // Active student's completed submissions (strictly excluding deleted books & non-target-grade items)
+  const studentSubmissions = useMemo(
+    () =>
+      filterActiveStudentSubmissions({
+        submissions,
+        studentId,
+        practicePoolById,
+        booksById,
+        activeBookSourceIds,
+        deletedBookKeys,
+        targetGrade: activeGrade
+      }),
+    [submissions, studentId, practicePoolById, booksById, activeBookSourceIds, deletedBookKeys, activeGrade]
+  );
 
   // Index latest completed submission per test ID (including bookTestIds)
   const solvedMap = useMemo(() => {
@@ -886,7 +657,7 @@ export default function StudentDersligPage() {
     const getSubUniqueKey = (s) =>
       String(s?.id || s?.submissionId || `${s?.testId || s?.bookTestId || ''}__${s?.submittedAt || s?.createdAt || ''}`);
 
-    return DERSLIG_5_SUBJECTS.map((subj) => {
+    return gradeSubjectsCatalog.map((subj) => {
       let totalTopics = 0;
       let totalUnits = 0;
       let studiedCount = 0;
@@ -1088,6 +859,7 @@ export default function StudentDersligPage() {
     resolveSolvedForTopic,
     getSolvedForTest,
     allSubsBySubject,
+    gradeSubjectsCatalog,
     practicePool,
     selectedSourceId,
     resolveSubmissionSource
@@ -1394,35 +1166,66 @@ export default function StudentDersligPage() {
   return (
     <PageShell maxWidth="max-w-7xl">
       <div className="flex flex-col gap-5 pb-12">
-        {/* Teacher / Admin Student Preview Switcher */}
-        {isTeacherPreview && studentMembers.length > 0 && (
-          <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 px-3.5 py-2">
-            <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-extrabold text-indigo-500">
-              <Eye size={14} />
-              Öğrenci Önizleme:
-            </span>
-            <select
-              value={activeStudent?.id || ''}
-              onChange={(e) => {
-                setSelectedStudentId(e.target.value);
-                try {
-                  localStorage.setItem('etest_selected_student_id', e.target.value);
-                } catch {}
-              }}
-              className="min-w-0 flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text)] outline-none focus:border-indigo-500"
-            >
-              {studentMembers.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} {s.className ? `(${s.className})` : ''}
-                </option>
+        {/* Top Control Strip: Grade Selector (5. Sınıf / 6. Sınıf) + Teacher Preview Student Selector */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 px-3.5 py-2">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">Sınıf Düzeyi:</span>
+            <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-0.5 rounded-xl">
+              {[5, 6].map((gNum) => (
+                <button
+                  key={gNum}
+                  type="button"
+                  onClick={() => setManualGrade(gNum)}
+                  className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
+                    activeGrade === gNum
+                      ? 'bg-indigo-600 text-white shadow-xs'
+                      : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                  }`}
+                >
+                  {gNum}. Sınıf
+                </button>
               ))}
-            </select>
+            </div>
+            {activeGrade === 6 && (
+              <span className="hidden sm:inline-block rounded-md bg-emerald-500/12 px-2 py-0.5 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-300">
+                Veritabanı Müfredatı Aktif
+              </span>
+            )}
           </div>
-        )}
+
+          {isTeacherPreview && studentMembers.length > 0 && (
+            <div className="flex items-center gap-2 min-w-0 flex-1 max-w-md">
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-extrabold text-indigo-500">
+                <Eye size={14} />
+                Öğrenci Önizleme:
+              </span>
+              <select
+                value={activeStudent?.id || ''}
+                onChange={(e) => {
+                  setSelectedStudentId(e.target.value);
+                  try {
+                    localStorage.setItem('etest_selected_student_id', e.target.value);
+                  } catch {}
+                }}
+                className="min-w-0 flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text)] outline-none focus:border-indigo-500"
+              >
+                {studentMembers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} {s.className ? `(${s.className})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
 
         <PageHeader
-          title="Derslig 5. Sınıf · Konu Çalış & Soru Çöz"
-          subtitle="Türkiye Yüzyılı Maarif Modeli • Önce Derslig'de konuyu çalış, hemen ardından Soru Bankasından çöz"
+          title={`Derslig ${activeGrade}. Sınıf · Konu Çalış & Soru Çöz`}
+          subtitle={
+            activeGrade === 6
+              ? "Veritabanı 6. Sınıf Müfredatı • Konu takibini yap, hemen ardından Soru Bankasından çöz"
+              : "Türkiye Yüzyılı Maarif Modeli • Önce Derslig'de konuyu çalış, hemen ardından Soru Bankasından çöz"
+          }
           icon="🎓"
           iconGradient="from-indigo-500 via-violet-500 to-cyan-500"
           backTo="/student-v2"
@@ -1452,6 +1255,7 @@ export default function StudentDersligPage() {
                   downloadDersligExcelWorkbook({
                     studentName: activeStudent?.name || 'Öğrenci',
                     className: activeStudent?.className || '',
+                    gradeLevel: activeGrade,
                     sourceFilterLabel: activeSourceLabel,
                     statusFilterLabel: 'Tüm Alt Başlıklar',
                     scopeLabel: '6 Ders Tüm Müfredat',
@@ -1465,12 +1269,12 @@ export default function StudentDersligPage() {
                 <FileSpreadsheet size={14} /> Excel İndir
               </button>
               <a
-                href={DERSLIG_5_OVERVIEW_URL}
+                href={activeOverviewUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-300 transition hover:bg-indigo-500/20"
               >
-                <ExternalLink size={14} /> Derslig 5. Sınıf ↗
+                <ExternalLink size={14} /> Derslig {activeGrade}. Sınıf ↗
               </a>
               <button
                 type="button"
@@ -1502,8 +1306,8 @@ export default function StudentDersligPage() {
         {/* 4 KPI StatCards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <StatCard
-            label="5. Sınıf Müfredatı"
-            value={`${DERSLIG_5_SUBJECTS.length} Ders`}
+            label={`${activeGrade}. Sınıf Müfredatı`}
+            value={`${gradeSubjectsCatalog.length} Ders`}
             subtext={`${subjectStats.totalUnits} Bölüm • ${subjectStats.totalTopics} Alt Başlık`}
             icon={<BookOpen size={18} />}
             tone="indigo"
@@ -1519,7 +1323,7 @@ export default function StudentDersligPage() {
           <StatCard
             label={`${currentSubject.name} Hazır Test`}
             value={`${subjectPoolCount} Test`}
-            subtext="Soru Bankası + 5. Sınıf Kitapları"
+            subtext={`Soru Bankası + ${activeGrade}. Sınıf Kitapları`}
             icon={<FileQuestion size={18} />}
             tone="sky"
           />
@@ -1543,7 +1347,7 @@ export default function StudentDersligPage() {
 
         {/* Subject Tabs */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          {DERSLIG_5_SUBJECTS.map((subj) => {
+          {gradeSubjectsCatalog.map((subj) => {
             const isSel = subj.id === currentSubject.id;
             const st = subjectStats.perSubject[subj.id] || { totalTopics: 0, studiedCount: 0, totalUnits: 0 };
             return (
@@ -1741,6 +1545,7 @@ export default function StudentDersligPage() {
                       downloadDersligExcelWorkbook({
                         studentName: activeStudent?.name || 'Öğrenci',
                         className: activeStudent?.className || '',
+                        gradeLevel: activeGrade,
                         sourceFilterLabel: activeSourceLabel,
                         statusFilterLabel: statusFilter === 'all' ? 'Tümü' : statusFilter,
                         scopeLabel: tableScope === 'all' ? '6 Ders Ayrı Tablo' : `Sadece ${currentSubject.name}`,
@@ -3056,6 +2861,7 @@ export default function StudentDersligPage() {
         onClose={() => setIsExcelModalOpen(false)}
         studentName={activeStudent?.name || 'Öğrenci'}
         className={activeStudent?.className || ''}
+        gradeLevel={activeGrade}
         enrichedSubjects={enrichedSubjects}
         currentSubject={currentSubject}
         sourceFilterLabel={activeSourceLabel}

@@ -209,15 +209,13 @@ function allocateUnitsToWeeks(subject, totalInstructionalWeeks) {
 
 let _cachedSchedule = null;
 
-export function getMeb5WeeklySchedule() {
-  if (_cachedSchedule) return _cachedSchedule;
-
+export function getMebWeeklyScheduleForSubjects(subjects = DERSLIG_5_SUBJECTS, weeklyHoursMap = MEB_5_WEEKLY_HOURS) {
   const calendarWeeks = buildMeb2026Calendar();
   const instructionalWeeks = calendarWeeks.filter((w) => !w.isBreak);
   const totalInstructionalWeeks = instructionalWeeks.length;
 
   const subjectSchedules = {};
-  DERSLIG_5_SUBJECTS.forEach((subj) => {
+  subjects.forEach((subj) => {
     subjectSchedules[subj.id] = allocateUnitsToWeeks(subj, totalInstructionalWeeks);
   });
 
@@ -231,7 +229,7 @@ export function getMeb5WeeklySchedule() {
     }
 
     const subjMap = {};
-    DERSLIG_5_SUBJECTS.forEach((subj) => {
+    subjects.forEach((subj) => {
       subjMap[subj.id] = subjectSchedules[subj.id]?.[instIndex] || null;
     });
     instIndex += 1;
@@ -242,12 +240,17 @@ export function getMeb5WeeklySchedule() {
     };
   });
 
-  _cachedSchedule = {
+  return {
     rows,
     totalInstructionalWeeks,
     totalCalendarWeeks: calendarWeeks.length,
-    weeklyHoursTotal: Object.values(MEB_5_WEEKLY_HOURS).reduce((a, b) => a + b, 0)
+    weeklyHoursTotal: Object.values(weeklyHoursMap || MEB_5_WEEKLY_HOURS).reduce((a, b) => a + b, 0)
   };
+}
+
+export function getMeb5WeeklySchedule() {
+  if (_cachedSchedule) return _cachedSchedule;
+  _cachedSchedule = getMebWeeklyScheduleForSubjects(DERSLIG_5_SUBJECTS, MEB_5_WEEKLY_HOURS);
   return _cachedSchedule;
 }
 

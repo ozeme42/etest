@@ -143,6 +143,7 @@ export function buildSubjectExcelStats(subject, rows) {
 export function downloadDersligExcelWorkbook({
   studentName = 'Öğrenci',
   className = '',
+  gradeLevel = 5,
   sourceFilterLabel = 'Tüm Soru Bankaları',
   statusFilterLabel = 'Tümü',
   scopeLabel = '6 Ders Tüm Müfredat',
@@ -455,7 +456,7 @@ export function downloadDersligExcelWorkbook({
       <table>
         <tr>
           <td colspan="17" style="background:#0f172a;color:#ffffff;font-size:14pt;font-weight:bold;padding:10px;">
-            E-TEST · 5. SINIF DERSLİG ÖĞRENCİ KONU ÇALIŞMA VE SORU ÇÖZÜM RAPORU
+            E-TEST · ${gradeLevel}. SINIF DERSLİG ÖĞRENCİ KONU ÇALIŞMA VE SORU ÇÖZÜM RAPORU
           </td>
         </tr>
         <tr style="background:#f1f5f9;">

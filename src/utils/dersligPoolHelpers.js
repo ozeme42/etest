@@ -63,37 +63,60 @@ export function makeSourceId(name) {
   return `src_${norm || 'dijital_soru_bankasi'}`;
 }
 
-export function isNonGrade5Text(text = '') {
-  const str = String(text || '');
-  if (!str) return false;
-  const otherGradeMatch = str.match(/(?:^|[^0-9])([1-4]|[6-9]|1[0-2])\.?\s*s[ıi]n[ıi]f/i);
-  if (!otherGradeMatch) return false;
-  const hasGrade5 = /(?:^|[^0-9])5\.?\s*s[ıi]n[ıi]f/i.test(str);
-  return !hasGrade5;
+export function detectStudentGradeLevel(student, curGrades = []) {
+  if (!student) return 5;
+  const gMatch = (curGrades || []).find(
+    (g) => String(g.id) === String(student.gradeId || student.classId || '')
+  );
+  const raw = `${student.grade || ''} ${student.className || ''} ${gMatch?.name || ''}`.trim();
+  if (/(?:^|\D)6(?:\D|$)|6\s*\.?\s*s[ıi]n[ıi]f|alt[ıi]nc[ıi]/i.test(raw)) return 6;
+  return 5;
 }
 
-export function isGrade5Entity(gradeVal = '', textBlob = '') {
+export function isNonTargetGradeText(text = '', targetGrade = 5) {
+  const str = String(text || '');
+  if (!str) return false;
+  const tgt = String(Number(targetGrade) || 5);
+  const match = str.match(/(?:^|[^0-9])([1-9]|1[0-2])\.?\s*s[ıi]n[ıi]f/i);
+  if (!match) return false;
+  const targetRe = new RegExp(`(?:^|[^0-9])${tgt}\\.?\\s*s[ıi]n[ıi]f`, 'i');
+  return !targetRe.test(str);
+}
+
+export function isTargetGradeEntity(gradeVal = '', textBlob = '', targetGrade = 5) {
+  const tgt = String(Number(targetGrade) || 5);
   const gStr = String(gradeVal || '').trim();
   if (gStr) {
     const numMatch = gStr.match(/\d+/);
-    if (numMatch && numMatch[0] !== '5') return false;
-    if (!numMatch && !gStr.toLowerCase().includes('5')) return false;
+    if (numMatch && numMatch[0] !== tgt) return false;
+    if (!numMatch && !gStr.toLowerCase().includes(tgt)) return false;
   }
-  if (isNonGrade5Text(textBlob)) return false;
+  if (isNonTargetGradeText(textBlob, Number(tgt))) return false;
   return true;
 }
 
+export function isNonGrade5Text(text = '') {
+  return isNonTargetGradeText(text, 5);
+}
+
+export function isGrade5Entity(gradeVal = '', textBlob = '') {
+  return isTargetGradeEntity(gradeVal, textBlob, 5);
+}
+
 /**
- * Builds active 5. sınıf QuestionBank + TrackedBook test pool, filtering out deleted & non-5th-grade items.
+ * Builds active target-grade (5 or 6) QuestionBank + TrackedBook test pool,
+ * filtering out deleted & other-grade items.
  */
-export function buildActive5PracticePool({
+export function buildActivePracticePool({
   allQuestions = [],
   curMaps,
   books = [],
   bookTests = [],
   studentId = '',
-  deletedBookIds = new Set()
+  deletedBookIds = new Set(),
+  targetGrade = 5
 }) {
+  const gradeNum = Number(targetGrade) || 5;
   const items = [];
   const byId = new Map();
   const bMap = new Map();
@@ -122,7 +145,7 @@ export function buildActive5PracticePool({
 
   (books || []).forEach((b) => {
     if (!b || isExamBook(b) || isBookDeleted(b)) return;
-    if (!isGrade5Entity(b.grade || b.gradeName, `${b.title || ''} ${b.description || ''}`)) return;
+    if (!isTargetGradeEntity(b.grade || b.gradeName, `${b.title || ''} ${b.description || ''}`, gradeNum)) return;
 
     bMap.set(String(b.id), b);
     const bu = toUUID(b.id);
@@ -169,7 +192,7 @@ export function buildActive5PracticePool({
 
     const bookTitleRaw = String(q.bookTitle || q.bookName || q.sourceBook || q.sourceName || '').trim();
     if (bookTitleRaw && (delKeys.has(bookTitleRaw) || delKeys.has(normalizeTr(bookTitleRaw)))) return;
-    if (!isGrade5Entity(gradeStr, `${title} ${bookTitleRaw} ${unitName} ${topicName}`)) return;
+    if (!isTargetGradeEntity(gradeStr, `${title} ${bookTitleRaw} ${unitName} ${topicName}`, gradeNum)) return;
 
     const pubRaw = String(q.publisher || '').trim();
     const sourceName = bookTitleRaw || pubRaw || 'Dijital Soru Bankası';
@@ -263,6 +286,22 @@ export function buildActive5PracticePool({
   };
 }
 
+export function buildActive5PracticePool(args) {
+  return buildActivePracticePool({ ...args, targetGrade: 5 });
+}
+
+function isCompositeContainerLabel(str = '') {
+  const raw = String(str || '');
+  if (!raw) return false;
+  if (raw.includes('&') || raw.includes(',') || raw.includes(' / ')) return true;
+  if (/\b(?:fasik[üu]l|[üu]nite|tema)\b/i.test(raw) && raw.includes(':')) return true;
+  return false;
+}
+
+function stripUnitPrefix(unitName = '') {
+  return String(unitName || '').replace(/^(?:bölüm\s*\d+|\d+\.\s*(?:ünite|dönem|tema))\s*[:\-–—]\s*/i, '');
+}
+
 /**
  * Strictly checks whether a test/submission label represents a specific subtopic (Alt Başlık)
  * rather than a broader Bölüm/Ünite title or sibling subtopic.
@@ -272,7 +311,8 @@ export function isExactSubtopicMatch(topicName = '', unitName = '', candidateTex
   const candNorm = normalizeTr(candidateText);
   if (!topicNorm || !candNorm) return false;
 
-  const unitClean = normalizeTr(String(unitName || '').replace(/^bölüm\s*\d+\s*:\s*/i, ''));
+  const rawUnitStripped = stripUnitPrefix(unitName);
+  const unitClean = normalizeTr(rawUnitStripped);
 
   // Literal full match or full-phrase containment (never backward topicNorm.includes(candNorm))
   if (candNorm === topicNorm) return true;
@@ -285,7 +325,7 @@ export function isExactSubtopicMatch(topicName = '', unitName = '', candidateTex
     return false;
   }
 
-  const unitKw = extractKeywords(unitClean);
+  const unitKw = isCompositeContainerLabel(rawUnitStripped) ? [] : extractKeywords(unitClean);
   const topicKw = extractKeywords(topicName);
   if (topicKw.length === 0) return false;
 
@@ -307,21 +347,13 @@ export function isExactSubtopicMatch(topicName = '', unitName = '', candidateTex
   return scoreMatch(topicKw, candNorm) >= Math.min(2, topicKw.length);
 }
 
-function isCompositeContainerLabel(str = '') {
-  const raw = String(str || '');
-  if (!raw) return false;
-  if (raw.includes('&') || raw.includes(',') || raw.includes(' / ')) return true;
-  if (/\b(?:fasik[üu]l|[üu]nite|tema)\b/i.test(raw) && raw.includes(':')) return true;
-  return false;
-}
-
 export function resolveTestsInPool(pool = [], subjectId, unitName = '', topicName = '') {
   const sameSubject = pool.filter((item) => item.subjectKey === subjectId);
   if (sameSubject.length === 0) {
     return { exactTests: [], unitTests: [], subjectTests: [] };
   }
 
-  const unitClean = unitName.replace(/^bölüm\s*\d+\s*:\s*/i, '');
+  const unitClean = stripUnitPrefix(unitName);
   const unitKw = extractKeywords(unitClean);
 
   const exactTests = [];
@@ -612,14 +644,16 @@ export function resolveSubmissionSourceFromPool(sub, practicePoolById, booksById
   };
 }
 
-export function filterActive5StudentSubmissions({
+export function filterActiveStudentSubmissions({
   submissions = [],
   studentId,
   practicePoolById,
   booksById,
   activeBookSourceIds,
-  deletedBookKeys
+  deletedBookKeys,
+  targetGrade = 5
 }) {
+  const gradeNum = Number(targetGrade) || 5;
   const sIdStr = String(studentId || '');
   const sUuidStr = toUUID(sIdStr);
 
@@ -650,7 +684,7 @@ export function filterActive5StudentSubmissions({
       }
 
       const metaBlob = `${sub.bookTitle || ''} ${sub.testTitle || ''} ${sub.fullTitle || ''} ${sub.title || ''}`;
-      if (!isGrade5Entity(sub.grade || sub.gradeName, metaBlob)) return false;
+      if (!isTargetGradeEntity(sub.grade || sub.gradeName, metaBlob, gradeNum)) return false;
 
       if (sub.bookId) {
         const bid = String(sub.bookId);
@@ -691,6 +725,10 @@ export function filterActive5StudentSubmissions({
       return true;
     })
     .sort((a, b) => getSubTimestamp(b) - getSubTimestamp(a));
+}
+
+export function filterActive5StudentSubmissions(args) {
+  return filterActiveStudentSubmissions({ ...args, targetGrade: 5 });
 }
 
 export function buildSolvedSubmissionMap(studentSubmissions = []) {

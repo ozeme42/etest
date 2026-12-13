@@ -15,6 +15,7 @@ import { useTheme } from './context/ThemeContext';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { useNavBadges } from './hooks/useNavBadges';
 import { isDeviceOnline } from './services/offlineSyncService';
+import { detectStudentGradeLevel } from './utils/dersligPoolHelpers';
 
 import Landing from './pages/Landing';
 
@@ -207,6 +208,7 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
   const { currentUser, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent } = useNavBadges();
+  const studentGradeLevel = detectStudentGradeLevel(currentUser);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -486,11 +488,11 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 to="/student/derslig" 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Derslig 5. Sınıf"
+                data-tooltip={`Derslig ${studentGradeLevel}. Sınıf`}
                 data-tone="violet"
               >
                 <div className="tready-nav-icon"><GraduationCap size={17} /></div>
-                <span className="tready-nav-label">Derslig 5. Sınıf</span>
+                <span className="tready-nav-label">Derslig {studentGradeLevel}. Sınıf</span>
               </NavLink>
 
               <NavLink 

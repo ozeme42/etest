@@ -27,14 +27,15 @@ import { useCoaching } from '../context/CoachingContext';
 import { toUUID } from '../services/supabaseService';
 import {
   buildAndScheduleStudyPlanTasks,
-  buildActive5PracticePool,
+  buildActivePracticePool,
+  detectStudentGradeLevel,
   resolveTestsInPool,
   isExactSubtopicMatch,
   isSubmissionInPracticePool,
   canonicalSubjectKey,
   normalizeTr,
   cleanTestId,
-  filterActive5StudentSubmissions,
+  filterActiveStudentSubmissions,
   buildSolvedSubmissionMap,
   resolveSubmissionSourceFromPool,
   summarizeSubmissionsList,
@@ -42,9 +43,14 @@ import {
 } from '../utils/dersligPoolHelpers';
 import { DERSLIG_5_OVERVIEW_URL, DERSLIG_5_SUBJECTS } from '../data/derslig5Curriculum';
 import {
+  DERSLIG_6_OVERVIEW_URL,
+  MEB_6_WEEKLY_HOURS,
+  buildGrade6SubjectsFromDb
+} from '../data/derslig6Curriculum';
+import {
   MEB_5_WEEKLY_HOURS,
   MEB_2026_2027_CALENDAR_META,
-  getMeb5WeeklySchedule,
+  getMebWeeklyScheduleForSubjects,
   findActiveMebWeek
 } from '../data/meb5WeeklyPlan';
 import { PageShell, PageHeader, StatCard, EmptyState } from '../components/v2';
@@ -89,10 +95,6 @@ export default function MebWeeklyCurriculumPage() {
     refreshCoaching
   } = useCoaching();
 
-  const schedule = useMemo(() => getMeb5WeeklySchedule(), []);
-  const activeWeekRow = useMemo(() => findActiveMebWeek(schedule.rows, new Date()), [schedule]);
-
-  const [selectedWeekId, setSelectedWeekId] = useState(() => activeWeekRow?.id || schedule.rows[0]?.id);
   const [viewMode, setViewMode] = useState('weekly'); // 'weekly' | 'annual'
   const [termFilter, setTermFilter] = useState('all'); // 'all' | '1' | '2'
   const [progressFilter, setProgressFilter] = useState('all'); // 'all' | 'pending' | 'done'
@@ -122,6 +124,43 @@ export default function MebWeeklyCurriculumPage() {
   }, [isStudentRole, currentUser, studentMembers, selectedStudentId]);
 
   const targetStudentId = activeStudent?.id || '';
+  const autoGrade = useMemo(
+    () => detectStudentGradeLevel(activeStudent, curData?.grades),
+    [activeStudent, curData?.grades]
+  );
+  const [manualGrade, setManualGrade] = useState(null);
+  React.useEffect(() => {
+    setManualGrade(null);
+  }, [targetStudentId]);
+  const activeGrade = manualGrade || autoGrade;
+
+  const gradeSubjects = useMemo(
+    () => (activeGrade === 6 ? buildGrade6SubjectsFromDb(curData) : DERSLIG_5_SUBJECTS),
+    [activeGrade, curData]
+  );
+  const activeWeeklyHours = activeGrade === 6 ? MEB_6_WEEKLY_HOURS : MEB_5_WEEKLY_HOURS;
+  const activeOverviewUrl = activeGrade === 6 ? DERSLIG_6_OVERVIEW_URL : DERSLIG_5_OVERVIEW_URL;
+
+  const schedule = useMemo(
+    () => getMebWeeklyScheduleForSubjects(gradeSubjects, activeWeeklyHours),
+    [gradeSubjects, activeWeeklyHours]
+  );
+  const activeWeekRow = useMemo(() => findActiveMebWeek(schedule.rows, new Date()), [schedule]);
+  const [selectedWeekId, setSelectedWeekId] = useState(() => activeWeekRow?.id || schedule.rows[0]?.id);
+
+  const curriculumCounts = useMemo(() => {
+    let unitCnt = 0;
+    let topicCnt = 0;
+    gradeSubjects.forEach((s) => {
+      (s.themes || []).forEach((th) => {
+        (th.units || []).forEach((u) => {
+          unitCnt += 1;
+          topicCnt += (u.topics || []).length;
+        });
+      });
+    });
+    return { unitCnt, topicCnt };
+  }, [gradeSubjects]);
 
   // Load & allow toggling target student's Derslig topic study progress (shared localStorage key)
   const [topicStatusMap, setTopicStatusMap] = useState(() => {
@@ -183,28 +222,30 @@ export default function MebWeeklyCurriculumPage() {
     deletedBookKeys
   } = useMemo(
     () =>
-      buildActive5PracticePool({
+      buildActivePracticePool({
         allQuestions,
         curMaps,
         books,
         bookTests,
         studentId: targetStudentId,
-        deletedBookIds: getDeletedBookIds ? getDeletedBookIds() : new Set()
+        deletedBookIds: getDeletedBookIds ? getDeletedBookIds() : new Set(),
+        targetGrade: activeGrade
       }),
-    [allQuestions, curMaps, books, bookTests, targetStudentId]
+    [allQuestions, curMaps, books, bookTests, targetStudentId, activeGrade]
   );
 
   const studentSubmissions = useMemo(
     () =>
-      filterActive5StudentSubmissions({
+      filterActiveStudentSubmissions({
         submissions,
         studentId: targetStudentId,
         practicePoolById,
         booksById,
         activeBookSourceIds,
-        deletedBookKeys
+        deletedBookKeys,
+        targetGrade: activeGrade
       }),
-    [submissions, targetStudentId, practicePoolById, booksById, activeBookSourceIds, deletedBookKeys]
+    [submissions, targetStudentId, practicePoolById, booksById, activeBookSourceIds, deletedBookKeys, activeGrade]
   );
 
   const solvedMap = useMemo(() => buildSolvedSubmissionMap(studentSubmissions), [studentSubmissions]);
@@ -397,7 +438,7 @@ export default function MebWeeklyCurriculumPage() {
       manualGoalQuestions,
       existingWeeklyProgram: existingProfile?.weeklyProgram,
       idPrefix: 'meb',
-      sourceTag: 'MEB 5. Sınıf Haftalık Plan'
+      sourceTag: `MEB ${activeGrade}. Sınıf Haftalık Plan`
     });
 
     await saveCoachingProfile({
@@ -421,9 +462,9 @@ export default function MebWeeklyCurriculumPage() {
   const visibleTableSubjects = useMemo(
     () =>
       subjectFilter === 'all'
-        ? DERSLIG_5_SUBJECTS
-        : DERSLIG_5_SUBJECTS.filter((s) => s.id === subjectFilter),
-    [subjectFilter]
+        ? gradeSubjects
+        : gradeSubjects.filter((s) => s.id === subjectFilter),
+    [subjectFilter, gradeSubjects]
   );
 
   const filteredAnnualRows = useMemo(() => {
@@ -467,8 +508,12 @@ export default function MebWeeklyCurriculumPage() {
     <PageShell maxWidth="max-w-7xl">
       <div className="flex flex-col gap-5 pb-12">
         <PageHeader
-          title="MEB 2026–2027 · 5. Sınıf Haftalık Müfredat Rehberi"
-          subtitle="Türkiye Yüzyılı Maarif Modeli • 37 Eğitim Haftası, resmi ders saatleri ve Derslig alt başlık dağılımı"
+          title={`MEB 2026–2027 · ${activeGrade}. Sınıf Haftalık Müfredat Rehberi`}
+          subtitle={
+            activeGrade === 6
+              ? 'Veritabanı 6. Sınıf Müfredatı • 37 Eğitim Haftası, resmi ders saatleri ve ünite/konu dağılımı'
+              : 'Türkiye Yüzyılı Maarif Modeli • 37 Eğitim Haftası, resmi ders saatleri ve Derslig alt başlık dağılımı'
+          }
           icon={CalendarDays}
           iconGradient="from-indigo-500 via-violet-500 to-emerald-500"
           backTo={backTarget}
@@ -489,10 +534,10 @@ export default function MebWeeklyCurriculumPage() {
                 onClick={() => navigate('/student/derslig')}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20"
               >
-                <GraduationCap size={14} /> Derslig 5. Sınıf Stüdyosu
+                <GraduationCap size={14} /> Derslig {activeGrade}. Sınıf Stüdyosu
               </button>
               <a
-                href={DERSLIG_5_OVERVIEW_URL}
+                href={activeOverviewUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-extrabold text-[var(--color-text)] hover:border-indigo-400"
@@ -503,13 +548,38 @@ export default function MebWeeklyCurriculumPage() {
           }
         />
 
-        {/* Target Student Selector Bar (Teacher / Admin only) */}
-        {!isStudentRole && studentMembers.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 px-4 py-2.5 shadow-xs">
-            <div className="flex items-center gap-2 min-w-0 flex-1">
+        {/* Grade Level Switcher + Teacher Student Selector Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 px-4 py-2.5 shadow-xs">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">Sınıf Düzeyi:</span>
+            <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-0.5 rounded-xl">
+              {[5, 6].map((gNum) => (
+                <button
+                  key={gNum}
+                  type="button"
+                  onClick={() => setManualGrade(gNum)}
+                  className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
+                    activeGrade === gNum
+                      ? 'bg-indigo-600 text-white shadow-xs'
+                      : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                  }`}
+                >
+                  {gNum}. Sınıf
+                </button>
+              ))}
+            </div>
+            {activeGrade === 6 && (
+              <span className="hidden sm:inline-block rounded-md bg-emerald-500/12 px-2 py-0.5 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-300">
+                Veritabanı Müfredatı Aktif
+              </span>
+            )}
+          </div>
+
+          {!isStudentRole && studentMembers.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 justify-end">
               <Users size={15} className="text-indigo-500 shrink-0" />
               <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">
-                Hedef Öğrenci (Plana Ekleme İçin):
+                Hedef Öğrenci:
               </span>
               <select
                 value={targetStudentId}
@@ -519,7 +589,7 @@ export default function MebWeeklyCurriculumPage() {
                     localStorage.setItem('etest_selected_student_id', e.target.value);
                   } catch {}
                 }}
-                className="min-w-[180px] max-w-xs flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
+                className="min-w-[160px] max-w-xs flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
               >
                 {studentMembers.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -527,18 +597,18 @@ export default function MebWeeklyCurriculumPage() {
                   </option>
                 ))}
               </select>
+              {targetStudentId && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/my-program?studentId=${targetStudentId}`)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3 py-1.5 text-xs font-extrabold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/20"
+                >
+                  <CalendarPlus size={13} /> Öğrenci Çalışma Planını Gör
+                </button>
+              )}
             </div>
-            {targetStudentId && (
-              <button
-                type="button"
-                onClick={() => navigate(`/my-program?studentId=${targetStudentId}`)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3 py-1.5 text-xs font-extrabold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/20"
-              >
-                <CalendarPlus size={13} /> Öğrenci Çalışma Planını Gör
-              </button>
-            )}
-          </div>
-        )}
+          )}
+        </div>
 
         {/* 4 KPI StatCards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -554,8 +624,8 @@ export default function MebWeeklyCurriculumPage() {
             tone="indigo"
           />
           <StatCard
-            label="5. Sınıf Temel Dersler"
-            value={`${DERSLIG_5_SUBJECTS.length} Ders`}
+            label={`${activeGrade}. Sınıf Temel Dersler`}
+            value={`${gradeSubjects.length} Ders`}
             subtext={`Haftada toplam ${schedule.weeklyHoursTotal} ders saati`}
             icon={<Clock size={18} />}
             tone="sky"
@@ -563,7 +633,7 @@ export default function MebWeeklyCurriculumPage() {
           <StatCard
             label="Yıllık Maarif Planı"
             value={`${schedule.totalInstructionalWeeks} Hafta`}
-            subtext="60 Bölüm • 377 Alt Başlık"
+            subtext={`${curriculumCounts.unitCnt} Bölüm • ${curriculumCounts.topicCnt} Alt Başlık`}
             icon={<Layers size={18} />}
             tone="emerald"
           />
@@ -705,7 +775,7 @@ export default function MebWeeklyCurriculumPage() {
                   className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-extrabold text-[var(--color-text)]"
                 >
                   <option value="all">Tüm 6 Ders</option>
-                  {DERSLIG_5_SUBJECTS.map((s) => (
+                  {gradeSubjects.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.emoji} {s.name}
                     </option>
@@ -794,9 +864,9 @@ export default function MebWeeklyCurriculumPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {DERSLIG_5_SUBJECTS.map((subj) => {
+                {gradeSubjects.map((subj) => {
                   const assign = selectedWeek.subjects?.[subj.id];
-                  const weeklyHrs = MEB_5_WEEKLY_HOURS[subj.id] || 2;
+                  const weeklyHrs = activeWeeklyHours[subj.id] || 2;
                   const unitKey = `${selectedWeek.id}_${subj.id}`;
                   const isExpanded = Boolean(expandedUnitsMap[unitKey]);
                   const topicEntries = assign
@@ -1022,7 +1092,7 @@ export default function MebWeeklyCurriculumPage() {
                           <span className="inline-flex items-center gap-1">
                             <span>{s.emoji}</span>
                             <span>{s.name}</span>
-                            <span className="text-[10px] font-bold opacity-75">({MEB_5_WEEKLY_HOURS[s.id]}sa)</span>
+                            <span className="text-[10px] font-bold opacity-75">({activeWeeklyHours[s.id] || 2}sa)</span>
                           </span>
                         </th>
                       ))}
