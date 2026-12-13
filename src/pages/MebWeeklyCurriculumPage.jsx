@@ -24,9 +24,9 @@ import { useQuestionBank } from '../context/QuestionBankContext';
 import { useTrackedBooks, getDeletedBookIds } from '../context/TrackedBookContext';
 import { useEvaluation } from '../context/EvaluationContext';
 import { useCoaching } from '../context/CoachingContext';
-import { normalizeWeeklyProgram } from '../utils/programHelpers';
 import { toUUID } from '../services/supabaseService';
 import {
+  buildAndScheduleStudyPlanTasks,
   buildActive5PracticePool,
   resolveTestsInPool,
   isExactSubtopicMatch,
@@ -338,8 +338,10 @@ export default function MebWeeklyCurriculumPage() {
 
   const handleConfirmAddToStudyPlan = async ({
     target,
+    startYMD,
+    endYMD,
     selectedYMD,
-    targetDayKey,
+    selectedTopics = [],
     includeStudyTask,
     selectedTests = [],
     manualSources = [],
@@ -365,74 +367,21 @@ export default function MebWeeklyCurriculumPage() {
       }) ||
       getCoachingProfileForStudent?.(targetStudentId) || { studentId: targetStudentId, weeklyProgram: [], topicPool: [] };
 
-    const stamp = Date.now();
-    const newTasks = [];
-
-    if (includeStudyTask) {
-      newTasks.push({
-        id: `meb_konu_${stamp}_${Math.random().toString(36).slice(2, 6)}`,
-        taskType: 'konu',
-        subject: target.subject.name,
-        topic: target.topicName || target.unit.name,
-        title: `Derslig Konu: ${target.topicName || target.unit.name}`,
-        unitTopic: target.unit.name,
-        note: `MEB 5. Sınıf Haftalık Plan (${target.unit.name})`,
-        externalUrl: target.unit.url,
-        dersligUrl: target.unit.url,
-        repeatType: 'none',
-        singleDate: selectedYMD,
-        scheduledDate: selectedYMD,
-        done: false
-      });
-    }
-
-    selectedTests.forEach((t, idx) => {
-      const isBook = t.kind === 'book_test';
-      newTasks.push({
-        id: `meb_test_${stamp}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
-        taskType: isBook ? 'kitap' : 'soru',
-        isBookTask: isBook,
-        testId: t.id,
-        realTestId: t.id,
-        ...(isBook ? { bookTestId: t.id } : {}),
-        bookTitle: t.sourceName,
-        subject: target.subject.name,
-        topic: target.topicName || target.unit.name,
-        title: t.title,
-        unitTopic: target.unit.name,
-        questionCount: t.questionCount || 15,
-        note: `${t.sourceName} üzerinden çöz`,
-        repeatType: 'none',
-        singleDate: selectedYMD,
-        scheduledDate: selectedYMD,
-        done: false
-      });
+    const effectiveStart = startYMD || selectedYMD;
+    const effectiveEnd = endYMD || effectiveStart;
+    const { updatedWeekly, createdCount } = buildAndScheduleStudyPlanTasks({
+      target,
+      startYMD: effectiveStart,
+      endYMD: effectiveEnd,
+      selectedTopics,
+      includeStudyTask,
+      selectedTests,
+      manualSources,
+      manualGoalQuestions,
+      existingWeeklyProgram: existingProfile?.weeklyProgram,
+      idPrefix: 'meb',
+      sourceTag: 'MEB 5. Sınıf Haftalık Plan'
     });
-
-    manualSources.forEach((src, idx) => {
-      newTasks.push({
-        id: `meb_src_${stamp}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
-        taskType: 'soru',
-        bookTitle: src.sourceName,
-        subject: target.subject.name,
-        topic: target.topicName || target.unit.name,
-        title: `${src.sourceName} — ${target.topicName || target.unit.name}`,
-        unitTopic: target.unit.name,
-        questionCount: Number(manualGoalQuestions) || 20,
-        note: `${src.sourceName} kaynağından ${Number(manualGoalQuestions) || 20} soru çöz`,
-        repeatType: 'none',
-        singleDate: selectedYMD,
-        scheduledDate: selectedYMD,
-        done: false
-      });
-    });
-
-    const rawWeekly = normalizeWeeklyProgram(existingProfile?.weeklyProgram);
-    const updatedWeekly = rawWeekly.map((dayRow) =>
-      dayRow.day === targetDayKey
-        ? { ...dayRow, items: [...(dayRow.items || []), ...newTasks] }
-        : dayRow
-    );
 
     await saveCoachingProfile({
       ...existingProfile,
@@ -441,8 +390,11 @@ export default function MebWeeklyCurriculumPage() {
     });
     refreshCoaching?.(true);
 
+    const rangeDesc = effectiveEnd && effectiveEnd !== effectiveStart
+      ? `${effectiveStart} → ${effectiveEnd}`
+      : effectiveStart;
     showToast(
-      `${activeStudent?.name ? `${activeStudent.name} için ` : ''}${newTasks.length} MEB görevi (${selectedYMD}) Çalışma Planına eklendi!`,
+      `${activeStudent?.name ? `${activeStudent.name} için ` : ''}${createdCount} MEB görevi (${rangeDesc}) Çalışma Planına eklendi!`,
       'success'
     );
   };

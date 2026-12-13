@@ -1,4 +1,5 @@
 import { toUUID } from '../services/supabaseService';
+import { normalizeWeeklyProgram } from './programHelpers';
 import { isExamBook } from './testResolver';
 
 const STOPWORDS = new Set([
@@ -810,4 +811,148 @@ export function computeTopicCompletionInfo(matches, topicMetrics, _unitMetrics, 
     sourceBreakdown,
     remainingSources
   };
+}
+
+const TR_DAY_KEYS_SHORT = ['Paz', 'Pzt', 'Sal', 'Çrş', 'Prş', 'Cum', 'Cts'];
+
+export function dayKeyFromYMD(ymd) {
+  if (!ymd) return 'Pzt';
+  const [y, m, d] = String(ymd).split('-').map(Number);
+  if (!y || !m || !d) return 'Pzt';
+  const dt = new Date(y, m - 1, d, 12, 0, 0);
+  return TR_DAY_KEYS_SHORT[dt.getDay()] || 'Pzt';
+}
+
+export function enumerateDatesYMD(startYMD, endYMD) {
+  if (!startYMD) return [];
+  const end = !endYMD || endYMD < startYMD ? startYMD : endYMD;
+  const [sy, sm, sd] = String(startYMD).split('-').map(Number);
+  const [ey, em, ed] = String(end).split('-').map(Number);
+  if (!sy || !sm || !sd || !ey || !em || !ed) return [startYMD];
+
+  const startDt = new Date(sy, sm - 1, sd, 12, 0, 0);
+  const endDt = new Date(ey, em - 1, ed, 12, 0, 0);
+  const out = [];
+  for (let cur = new Date(startDt); cur <= endDt && out.length < 60; cur.setDate(cur.getDate() + 1)) {
+    const yy = cur.getFullYear();
+    const mm = String(cur.getMonth() + 1).padStart(2, '0');
+    const dd = String(cur.getDate()).padStart(2, '0');
+    out.push(`${yy}-${mm}-${dd}`);
+  }
+  return out.length > 0 ? out : [startYMD];
+}
+
+/**
+ * Distributes study topics, practice tests, and manual source goals across a
+ * start..end date range into `weeklyProgram`.
+ */
+export function buildAndScheduleStudyPlanTasks({
+  target,
+  startYMD,
+  endYMD,
+  selectedTopics = [],
+  includeStudyTask = true,
+  selectedTests = [],
+  manualSources = [],
+  manualGoalQuestions = 20,
+  existingWeeklyProgram,
+  idPrefix = 'dl',
+  sourceTag = 'Derslig 5. Sınıf'
+}) {
+  const dayDates = enumerateDatesYMD(startYMD, endYMD || startYMD);
+  const effectiveEnd = dayDates[dayDates.length - 1] || startYMD;
+  const isRange = dayDates.length > 1;
+  const rangeLabel = isRange ? ` (${startYMD} → ${effectiveEnd})` : '';
+  const stamp = Date.now();
+  const tasksByDayKey = new Map();
+
+  const pushTask = (assignedYMD, task) => {
+    const dayKey = dayKeyFromYMD(assignedYMD);
+    const stamped = {
+      ...task,
+      repeatType: 'none',
+      isRecurring: false,
+      singleDate: assignedYMD,
+      scheduledDate: assignedYMD,
+      date: assignedYMD,
+      targetDate: assignedYMD,
+      specificDate: assignedYMD,
+      planStartDate: startYMD,
+      planEndDate: effectiveEnd,
+      done: false
+    };
+    if (!tasksByDayKey.has(dayKey)) tasksByDayKey.set(dayKey, []);
+    tasksByDayKey.get(dayKey).push(stamped);
+  };
+
+  if (includeStudyTask) {
+    const topicsToSchedule =
+      selectedTopics.length > 0
+        ? selectedTopics
+        : [target.topicName || target.unit.name];
+
+    topicsToSchedule.forEach((topicTitle, idx) => {
+      const dayIdx = Math.min(dayDates.length - 1, Math.floor((idx * dayDates.length) / topicsToSchedule.length));
+      pushTask(dayDates[dayIdx], {
+        id: `${idPrefix}_konu_${stamp}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+        taskType: 'konu',
+        subject: target.subject.name,
+        topic: topicTitle,
+        title: `Derslig Konu: ${topicTitle}`,
+        unitTopic: target.unit.name,
+        note: `${sourceTag} (${target.unit.name})${rangeLabel}`,
+        externalUrl: target.unit.url,
+        dersligUrl: target.unit.url
+      });
+    });
+  }
+
+  selectedTests.forEach((t, idx) => {
+    const dayIdx = Math.min(dayDates.length - 1, Math.floor((idx * dayDates.length) / selectedTests.length));
+    const isBook = t.kind === 'book_test';
+    pushTask(dayDates[dayIdx], {
+      id: `${idPrefix}_test_${stamp}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+      taskType: isBook ? 'kitap' : 'soru',
+      isBookTask: isBook,
+      testId: t.id,
+      realTestId: t.id,
+      ...(isBook ? { bookTestId: t.id } : {}),
+      bookTitle: t.sourceName,
+      subject: target.subject.name,
+      topic: t.topicName || target.topicName || target.unit.name,
+      title: t.title,
+      unitTopic: target.unit.name,
+      questionCount: t.questionCount || 15,
+      note: `${t.sourceName} üzerinden çöz${rangeLabel}`
+    });
+  });
+
+  manualSources.forEach((src, idx) => {
+    const dayIdx = Math.min(dayDates.length - 1, Math.floor((idx * dayDates.length) / manualSources.length));
+    const labelTopic = target.topicName || target.unit.name;
+    pushTask(dayDates[dayIdx], {
+      id: `${idPrefix}_src_${stamp}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+      taskType: 'soru',
+      bookTitle: src.sourceName,
+      subject: target.subject.name,
+      topic: labelTopic,
+      title: `${src.sourceName} — ${labelTopic}`,
+      unitTopic: target.unit.name,
+      questionCount: Number(manualGoalQuestions) || 20,
+      note: `${src.sourceName} kaynağından ${Number(manualGoalQuestions) || 20} soru çöz${rangeLabel}`
+    });
+  });
+
+  const rawWeekly = normalizeWeeklyProgram(existingWeeklyProgram);
+  const updatedWeekly = rawWeekly.map((dayRow) => {
+    const additions = tasksByDayKey.get(dayRow.day);
+    return additions?.length ? { ...dayRow, items: [...(dayRow.items || []), ...additions] } : dayRow;
+  });
+
+  let createdCount = 0;
+  tasksByDayKey.forEach((arr) => {
+    createdCount += arr.length;
+  });
+
+  return { updatedWeekly, createdCount, dayDates, startYMD, endYMD: effectiveEnd };
 }

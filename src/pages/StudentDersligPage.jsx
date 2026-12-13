@@ -33,7 +33,6 @@ import { useQuestionBank } from '../context/QuestionBankContext';
 import { useTrackedBooks, getDeletedBookIds } from '../context/TrackedBookContext';
 import { useEvaluation } from '../context/EvaluationContext';
 import { useCoaching } from '../context/CoachingContext';
-import { normalizeWeeklyProgram } from '../utils/programHelpers';
 import { toUUID } from '../services/supabaseService';
 import { isExamBook } from '../utils/testResolver';
 import { PageShell, PageHeader, StatCard, EmptyState } from '../components/v2';
@@ -44,6 +43,7 @@ import BookshelfCarousel from '../components/derslig/BookshelfCarousel';
 import AddToStudyPlanModal from '../components/derslig/AddToStudyPlanModal';
 import DersligExcelPrintModal from '../components/derslig/DersligExcelPrintModal';
 import {
+  buildAndScheduleStudyPlanTasks,
   computeTopicCompletionInfo,
   isExactSubtopicMatch,
   isSubmissionInPracticePool,
@@ -364,7 +364,7 @@ export default function StudentDersligPage() {
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'studied' | 'with_tests' | 'solved'
   const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
   const [tableScope, setTableScope] = useState('all'); // 'all' (6 ayrı tablo) | 'selected' (tek ders tablosu)
-  const [collapsedUnits, setCollapsedUnits] = useState({});
+  const [expandedUnits, setExpandedUnits] = useState({}); // default all collapsed
   const [collapsedTables, setCollapsedTables] = useState({});
   const [practiceModalTarget, setPracticeModalTarget] = useState(null);
   const [planModalTarget, setPlanModalTarget] = useState(null);
@@ -1201,8 +1201,10 @@ export default function StudentDersligPage() {
 
   const handleConfirmAddToStudyPlan = async ({
     target,
+    startYMD,
+    endYMD,
     selectedYMD,
-    targetDayKey,
+    selectedTopics = [],
     includeStudyTask,
     selectedTests = [],
     manualSources = [],
@@ -1228,74 +1230,21 @@ export default function StudentDersligPage() {
       }) ||
       getCoachingProfileForStudent?.(studentId) || { studentId, weeklyProgram: [], topicPool: [] };
 
-    const stamp = Date.now();
-    const newTasks = [];
-
-    if (includeStudyTask) {
-      newTasks.push({
-        id: `dl_konu_${stamp}_${Math.random().toString(36).slice(2, 6)}`,
-        taskType: 'konu',
-        subject: target.subject.name,
-        topic: target.topicName || target.unit.name,
-        title: `Derslig Konu: ${target.topicName || target.unit.name}`,
-        unitTopic: target.unit.name,
-        note: `Derslig 5. Sınıf (${target.unit.name})`,
-        externalUrl: target.unit.url,
-        dersligUrl: target.unit.url,
-        repeatType: 'none',
-        singleDate: selectedYMD,
-        scheduledDate: selectedYMD,
-        done: false
-      });
-    }
-
-    selectedTests.forEach((t, idx) => {
-      const isBook = t.kind === 'book_test';
-      newTasks.push({
-        id: `dl_test_${stamp}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
-        taskType: isBook ? 'kitap' : 'soru',
-        isBookTask: isBook,
-        testId: t.id,
-        realTestId: t.id,
-        ...(isBook ? { bookTestId: t.id } : {}),
-        bookTitle: t.sourceName,
-        subject: target.subject.name,
-        topic: target.topicName || target.unit.name,
-        title: t.title,
-        unitTopic: target.unit.name,
-        questionCount: t.questionCount || 15,
-        note: `${t.sourceName} üzerinden çöz`,
-        repeatType: 'none',
-        singleDate: selectedYMD,
-        scheduledDate: selectedYMD,
-        done: false
-      });
+    const effectiveStart = startYMD || selectedYMD;
+    const effectiveEnd = endYMD || effectiveStart;
+    const { updatedWeekly, createdCount } = buildAndScheduleStudyPlanTasks({
+      target,
+      startYMD: effectiveStart,
+      endYMD: effectiveEnd,
+      selectedTopics,
+      includeStudyTask,
+      selectedTests,
+      manualSources,
+      manualGoalQuestions,
+      existingWeeklyProgram: existingProfile?.weeklyProgram,
+      idPrefix: 'dl',
+      sourceTag: 'Derslig 5. Sınıf'
     });
-
-    manualSources.forEach((src, idx) => {
-      newTasks.push({
-        id: `dl_src_${stamp}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
-        taskType: 'soru',
-        bookTitle: src.sourceName,
-        subject: target.subject.name,
-        topic: target.topicName || target.unit.name,
-        title: `${src.sourceName} — ${target.topicName || target.unit.name}`,
-        unitTopic: target.unit.name,
-        questionCount: Number(manualGoalQuestions) || 20,
-        note: `${src.sourceName} kaynağından ${Number(manualGoalQuestions) || 20} soru çöz`,
-        repeatType: 'none',
-        singleDate: selectedYMD,
-        scheduledDate: selectedYMD,
-        done: false
-      });
-    });
-
-    const rawWeekly = normalizeWeeklyProgram(existingProfile?.weeklyProgram);
-    const updatedWeekly = rawWeekly.map((dayRow) =>
-      dayRow.day === targetDayKey
-        ? { ...dayRow, items: [...(dayRow.items || []), ...newTasks] }
-        : dayRow
-    );
 
     await saveCoachingProfile({
       ...existingProfile,
@@ -1304,8 +1253,11 @@ export default function StudentDersligPage() {
     });
     refreshCoaching?.(true);
 
+    const rangeDesc = effectiveEnd && effectiveEnd !== effectiveStart
+      ? `${effectiveStart} → ${effectiveEnd}`
+      : effectiveStart;
     showToast(
-      `${activeStudent?.name ? `${activeStudent.name} için ` : ''}${newTasks.length} görev (${selectedYMD}) Çalışma Planına eklendi!`,
+      `${activeStudent?.name ? `${activeStudent.name} için ` : ''}${createdCount} görev (${rangeDesc}) Çalışma Planına eklendi!`,
       'success'
     );
   };
@@ -1402,15 +1354,32 @@ export default function StudentDersligPage() {
   }, [visibleThemes]);
 
   const toggleUnit = (unitId) => {
-    setCollapsedUnits((prev) => ({ ...prev, [unitId]: !prev[unitId] }));
+    setExpandedUnits((prev) => ({ ...prev, [unitId]: !prev[unitId] }));
   };
 
   const scrollToUnit = (unitId) => {
-    setCollapsedUnits((prev) => ({ ...prev, [unitId]: false }));
+    setExpandedUnits((prev) => ({ ...prev, [unitId]: true }));
     setTimeout(() => {
       const el = document.getElementById(`derslig-unit-${unitId}`);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 50);
+  };
+
+  const toggleAllVisibleUnits = () => {
+    const anyCollapsed = jumpUnits.some((ju) => !expandedUnits[ju.id]);
+    if (anyCollapsed) {
+      const allOpen = {};
+      jumpUnits.forEach((ju) => {
+        allOpen[ju.id] = true;
+      });
+      setExpandedUnits((prev) => ({ ...prev, ...allOpen }));
+    } else {
+      const allClosed = {};
+      jumpUnits.forEach((ju) => {
+        allClosed[ju.id] = false;
+      });
+      setExpandedUnits((prev) => ({ ...prev, ...allClosed }));
+    }
   };
 
   const progressPct = subjectStats.totalTopics > 0
@@ -1825,24 +1794,40 @@ export default function StudentDersligPage() {
             </div>
           )}
 
-          {viewMode === 'cards' && jumpUnits.length >= 2 && (
+          {viewMode === 'cards' && jumpUnits.length >= 1 && (
             <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-[var(--color-border)]">
               <span className="inline-flex items-center gap-1 text-[11px] font-black text-[var(--color-text-muted)] shrink-0 pr-1">
                 <Compass size={12} className="text-indigo-500" /> Bölümler:
               </span>
-              {jumpUnits.map((ju) => (
+              {jumpUnits.length >= 2 && (
                 <button
-                  key={ju.id}
                   type="button"
-                  onClick={() => scrollToUnit(ju.id)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--color-text)] whitespace-nowrap hover:border-indigo-400"
+                  onClick={toggleAllVisibleUnits}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-[11px] font-extrabold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20"
                 >
-                  <span className="max-w-[190px] truncate">{ju.name}</span>
-                  <span className="rounded-md bg-[var(--color-surface-hover)] px-1.5 py-0.5 text-[10px] text-[var(--color-text-muted)]">
-                    {ju.done}/{ju.total}
-                  </span>
+                  {jumpUnits.some((ju) => !expandedUnits[ju.id]) ? 'Tümünü Aç' : 'Tümünü Kapat'}
                 </button>
-              ))}
+              )}
+              {jumpUnits.map((ju) => {
+                const isUnitOpen = Boolean(expandedUnits[ju.id]);
+                return (
+                  <button
+                    key={ju.id}
+                    type="button"
+                    onClick={() => scrollToUnit(ju.id)}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap transition ${
+                      isUnitOpen
+                        ? 'border-indigo-500 bg-indigo-500/10 text-indigo-700 dark:text-indigo-200'
+                        : 'border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] hover:border-indigo-400'
+                    }`}
+                  >
+                    <span className="max-w-[190px] truncate">{ju.name}</span>
+                    <span className="rounded-md bg-[var(--color-surface-hover)] px-1.5 py-0.5 text-[10px] text-[var(--color-text-muted)]">
+                      {ju.done}/{ju.total}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
@@ -2469,9 +2454,16 @@ export default function StudentDersligPage() {
                 </div>
 
                 {theme.units.map((unit) => {
-                  const isOpen = collapsedUnits[unit.id] !== true;
+                  const isOpen = Boolean(searchNorm) || expandedUnits[unit.id] === true;
                   const unitMatches = resolveTestsForNode(currentSubject.id, unit.name, '');
                   const unitTestCount = unitMatches.unitTests.length + unitMatches.exactTests.length;
+                  const unitTopicsSolvedCount = unit.enrichedTopics.filter(
+                    (t) => (t.topicMetrics?.solvedCount || 0) > 0
+                  ).length;
+                  const unitStudiedPct =
+                    unit.topics.length > 0 ? Math.round((unit.unitStudiedCount / unit.topics.length) * 100) : 0;
+                  const unitSummary = unit.unitSummary || { totalQuestions: 0, correct: 0, wrong: 0, successPct: null };
+                  const unitComp = unit.unitCompletion || { total: 0, solved: 0, remaining: 0 };
 
                   return (
                     <div
@@ -2489,19 +2481,50 @@ export default function StudentDersligPage() {
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-500/12 text-indigo-500">
                             {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                           </span>
-                          <div className="min-w-0">
-                            <h3 className="m-0 truncate text-sm sm:text-base font-black text-[var(--color-text)]">
-                              {unit.name}
-                            </h3>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] font-bold text-[var(--color-text-muted)]">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="m-0 truncate text-sm sm:text-base font-black text-[var(--color-text)]">
+                                {unit.name}
+                              </h3>
+                              <span className="rounded-md bg-[var(--color-bg)] border border-[var(--color-border)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--color-text-muted)]">
+                                {isOpen ? 'Gizle' : 'Alt Konuları Aç'}
+                              </span>
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-bold text-[var(--color-text-muted)]">
                               <span>⏱️ {unit.hours} Saat</span>
                               <span>· {unit.topics.length} Alt Başlık</span>
-                              <span>· {unit.unitStudiedCount}/{unit.topics.length} Çalışıldı</span>
+                              <span className={unit.unitStudiedCount > 0 ? 'text-emerald-600 dark:text-emerald-300' : ''}>
+                                · ✓ {unit.unitStudiedCount}/{unit.topics.length} Çalışıldı (%{unitStudiedPct})
+                              </span>
+                              {unitTopicsSolvedCount > 0 && (
+                                <span className="text-indigo-600 dark:text-indigo-300">
+                                  · 🎯 {unitTopicsSolvedCount}/{unit.topics.length} Konuda Test
+                                </span>
+                              )}
+                              {unitSummary.totalQuestions > 0 && (
+                                <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${getSuccessMeta(unitSummary.successPct).badgeClass}`}>
+                                  📝 {unitComp.solved}/{unitComp.total || unitSummary.solvedCount} Test · {unitSummary.totalQuestions}S · {unitSummary.correct}D/{unitSummary.wrong}Y · %{unitSummary.successPct ?? 0}
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1.5 h-1.5 w-full max-w-md rounded-full bg-[var(--color-border)] overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all"
+                                style={{ width: `${unitStudiedPct}%` }}
+                              />
                             </div>
                           </div>
                         </button>
 
                         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenAddToPlanModal(currentSubject, theme, unit, '', null)}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-violet-500/35 bg-violet-500/12 px-3 py-1.5 text-xs font-extrabold text-violet-700 dark:text-violet-300 hover:bg-violet-500/20"
+                            title="Bu bölümü başlangıç ve bitiş tarihleriyle Çalışma Planına ekle"
+                          >
+                            <CalendarPlus size={13} /> Plana Ekle
+                          </button>
                           <a
                             href={unit.url}
                             target="_blank"
@@ -2520,6 +2543,83 @@ export default function StudentDersligPage() {
                             Bölüm Testleri {unitTestCount > 0 ? `(${unitTestCount})` : ''}
                           </button>
                         </div>
+                      </div>
+
+                      {/* Alt Konular Durum Şeridi (Bölüm kapalıyken de tek bakışta görünür) */}
+                      <div
+                        className={`px-4 sm:px-5 py-2.5 bg-[var(--color-bg)]/40 flex flex-wrap items-center gap-1.5 ${
+                          isOpen ? 'border-b border-[var(--color-border)]' : ''
+                        }`}
+                      >
+                        {unit.enrichedTopics.map((item, idx) => {
+                          const isStudied = item.status === 'studied';
+                          const isStudying = item.status === 'studying';
+                          const tm = item.topicMetrics || { solvedCount: 0, successPct: null };
+                          const hasSolved = tm.solvedCount > 0;
+                          const hasPool = (item.matches?.exactTests?.length || 0) > 0;
+                          const comp = item.completionInfo;
+
+                          let chipClass =
+                            'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-indigo-400';
+                          if (hasSolved && isStudied) {
+                            chipClass =
+                              'border-emerald-500/45 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300';
+                          } else if (hasSolved) {
+                            chipClass =
+                              tm.successPct !== null && tm.successPct < 50
+                                ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                                : 'border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-200';
+                          } else if (isStudied) {
+                            chipClass =
+                              'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+                          } else if (isStudying) {
+                            chipClass =
+                              'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+                          } else if (hasPool) {
+                            chipClass =
+                              'border-indigo-500/25 bg-indigo-500/[0.04] text-[var(--color-text)] hover:border-indigo-400';
+                          }
+
+                          const statusIcon = isStudied
+                            ? '✓'
+                            : isStudying
+                            ? '⏳'
+                            : hasSolved
+                            ? '📝'
+                            : hasPool
+                            ? '🎯'
+                            : '○';
+
+                          return (
+                            <button
+                              key={item.topicKey}
+                              type="button"
+                              onClick={() => setExpandedUnits((prev) => ({ ...prev, [unit.id]: true }))}
+                              title={`${item.topicName} — ${isStudied ? 'Çalışıldı' : isStudying ? 'Çalışılıyor' : 'Çalışılmadı'}${
+                                hasSolved
+                                  ? ` · ${tm.solvedCount} Test (%${tm.successPct ?? 0})`
+                                  : comp?.totalPoolTests > 0
+                                  ? ` · 0/${comp.totalPoolTests} Test`
+                                  : ''
+                              }`}
+                              className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold transition ${chipClass}`}
+                            >
+                              <span>{statusIcon}</span>
+                              <span className="max-w-[205px] truncate">
+                                {idx + 1}. {item.topicName}
+                              </span>
+                              {hasSolved && tm.successPct !== null ? (
+                                <span className="rounded bg-white/70 dark:bg-black/25 px-1 text-[10px] font-black">
+                                  %{tm.successPct}
+                                </span>
+                              ) : hasPool && comp?.totalPoolTests > 0 ? (
+                                <span className="text-[10px] opacity-75">
+                                  ({comp.solvedPoolTests}/{comp.totalPoolTests})
+                                </span>
+                              ) : null}
+                            </button>
+                          );
+                        })}
                       </div>
 
                       {/* Alt Başlıklar List */}

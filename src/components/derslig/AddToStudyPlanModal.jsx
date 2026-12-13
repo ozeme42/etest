@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import Modal from '../ui/Modal';
 
+import { dayKeyFromYMD, enumerateDatesYMD } from '../../utils/dersligPoolHelpers';
+
 const TR_DAY_KEYS = ['Paz', 'Pzt', 'Sal', 'Çrş', 'Prş', 'Cum', 'Cts'];
 const TR_DAY_NAMES = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 
@@ -20,11 +22,19 @@ function toYMD(dateObj) {
   return `${y}-${m}-${d}`;
 }
 
-function dayKeyFromYMD(ymd) {
-  if (!ymd) return 'Pzt';
-  const [y, m, d] = ymd.split('-').map(Number);
-  const dt = new Date(y, (m || 1) - 1, d || 1, 12, 0, 0);
-  return TR_DAY_KEYS[dt.getDay()] || 'Pzt';
+function addDaysYMD(ymd, daysToAdd = 0) {
+  if (!ymd) return toYMD(new Date());
+  const [y, m, d] = String(ymd).split('-').map(Number);
+  if (!y || !m || !d) return ymd;
+  const dt = new Date(y, m - 1, d + daysToAdd, 12, 0, 0);
+  return toYMD(dt);
+}
+
+function formatShortTrDate(ymd) {
+  if (!ymd) return '';
+  const [, m, d] = String(ymd).split('-');
+  if (!m || !d) return ymd;
+  return `${d}.${m}`;
 }
 
 function getQuickDateOptions() {
@@ -69,12 +79,22 @@ export default function AddToStudyPlanModal({
   onGoToProgram
 }) {
   const quickDates = useMemo(() => getQuickDateOptions(), []);
-  const [selectedYMD, setSelectedYMD] = useState(() => quickDates[0]?.ymd || toYMD(new Date()));
+  const [startYMD, setStartYMD] = useState(() => quickDates[0]?.ymd || toYMD(new Date()));
+  const [endYMD, setEndYMD] = useState(() => quickDates[0]?.ymd || toYMD(new Date()));
   const [includeStudyTask, setIncludeStudyTask] = useState(true);
+  const [selectedTopicNames, setSelectedTopicNames] = useState([]);
   const [selectedSourceIds, setSelectedSourceIds] = useState([]);
   const [selectedTestIds, setSelectedTestIds] = useState([]);
   const [manualGoalQuestions, setManualGoalQuestions] = useState(20);
   const [isSaving, setIsSaving] = useState(false);
+
+  const isUnitPlan = Boolean(
+    target && !target.topicName && Array.isArray(target.unit?.enrichedTopics) && target.unit.enrichedTopics.length > 0
+  );
+  const unitEnrichedTopics = useMemo(
+    () => (isUnitPlan ? target?.unit?.enrichedTopics || [] : []),
+    [isUnitPlan, target]
+  );
 
   // Tests from all sources matching this topic / unit
   const allCandidateTests = useMemo(() => {
@@ -91,38 +111,65 @@ export default function AddToStudyPlanModal({
     return out;
   }, [target]);
 
-  // Reset modal defaults cleanly when opening a new topic
+  // Reset modal defaults cleanly when opening a new topic or unit
   useEffect(() => {
     if (!isOpen || !target) return;
-    setSelectedYMD(target.suggestedYMD || quickDates[0]?.ymd || toYMD(new Date()));
+    const baseStart = target.suggestedYMD || quickDates[0]?.ymd || toYMD(new Date());
+    const unitMode = !target.topicName && Array.isArray(target.unit?.enrichedTopics) && target.unit.enrichedTopics.length > 0;
+    const defaultSpanDays = unitMode ? Math.min(4, Math.max(1, target.unit.enrichedTopics.length - 1)) : 0;
+    setStartYMD(baseStart);
+    setEndYMD(defaultSpanDays > 0 ? addDaysYMD(baseStart, defaultSpanDays) : baseStart);
     setIncludeStudyTask(true);
 
-    // Pre-select active bookshelf source if one is chosen, otherwise sources that have exact tests
+    if (unitMode) {
+      const unstudied = target.unit.enrichedTopics
+        .filter((t) => t.status !== 'studied')
+        .map((t) => t.topicName);
+      setSelectedTopicNames(
+        unstudied.length > 0 ? unstudied : target.unit.enrichedTopics.map((t) => t.topicName)
+      );
+    } else {
+      setSelectedTopicNames([]);
+    }
+
+    // Pre-select active bookshelf source if one is chosen, otherwise sources that have matching tests
     const exactSourceIds = Array.from(
       new Set(allCandidateTests.filter((t) => t.matchTier === 'exact').map((t) => t.sourceId))
     );
+    const anyMatchSourceIds = Array.from(new Set(allCandidateTests.map((t) => t.sourceId)));
     let initSources = [];
     if (initialSelectedSourceId && initialSelectedSourceId !== 'all') {
       initSources = [initialSelectedSourceId];
     } else if (exactSourceIds.length > 0) {
       initSources = exactSourceIds;
+    } else if (unitMode && anyMatchSourceIds.length > 0) {
+      initSources = anyMatchSourceIds;
     } else if (subjectSources.length > 0) {
       initSources = [subjectSources[0].sourceId];
     }
     setSelectedSourceIds(initSources);
 
-    // Pre-select up to 2 unsolved exact tests (or first unsolved unit test) across selected sources
+    // Pre-select unsolved tests across selected sources
     const autoTests = [];
+    const maxAutoPerSource = unitMode ? 5 : 2;
     initSources.forEach((srcId) => {
       const srcTests = allCandidateTests.filter((t) => t.sourceId === srcId);
       const unsolvedExact = srcTests.filter((t) => t.matchTier === 'exact' && !getSolvedForTest?.(t.id));
       const pool = unsolvedExact.length > 0 ? unsolvedExact : srcTests.filter((t) => !getSolvedForTest?.(t.id));
-      pool.slice(0, 2).forEach((t) => autoTests.push(String(t.id)));
+      pool.slice(0, maxAutoPerSource).forEach((t) => autoTests.push(String(t.id)));
     });
     setSelectedTestIds(autoTests);
   }, [isOpen, target, initialSelectedSourceId, allCandidateTests, subjectSources, getSolvedForTest, quickDates]);
 
+  const dayDates = useMemo(() => enumerateDatesYMD(startYMD, endYMD), [startYMD, endYMD]);
+
   if (!target) return null;
+
+  const toggleTopicName = (name) => {
+    setSelectedTopicNames((prev) =>
+      prev.includes(name) ? prev.filter((x) => x !== name) : [...prev, name]
+    );
+  };
 
   const toggleSource = (srcId) => {
     setSelectedSourceIds((prev) => {
@@ -168,19 +215,30 @@ export default function AddToStudyPlanModal({
   );
 
   const selectedTestsCount = visibleTestsForSelectedSources.filter((t) => selectedTestIds.includes(String(t.id))).length;
-  const totalTasksToCreate =
-    (includeStudyTask ? 1 : 0) + selectedTestsCount + sourcesWithoutCheckedTests.length;
+  const studyTaskCount = !includeStudyTask ? 0 : isUnitPlan ? selectedTopicNames.length : 1;
+  const practiceTaskCount = selectedTestsCount + sourcesWithoutCheckedTests.length;
+  const totalTasksToCreate = studyTaskCount + practiceTaskCount;
+
+  const handleStartChange = (newStart) => {
+    if (!newStart) return;
+    setStartYMD(newStart);
+    if (endYMD < newStart) setEndYMD(newStart);
+  };
 
   const handleSave = async () => {
     if (totalTasksToCreate === 0 || isSaving) return;
     setIsSaving(true);
     try {
-      const targetDayKey = dayKeyFromYMD(selectedYMD);
+      const effectiveEnd = endYMD < startYMD ? startYMD : endYMD;
+      const targetDayKey = dayKeyFromYMD(startYMD);
       const selectedTests = visibleTestsForSelectedSources.filter((t) => selectedTestIds.includes(String(t.id)));
       await onConfirmAdd({
         target,
-        selectedYMD,
+        startYMD,
+        endYMD: effectiveEnd,
+        selectedYMD: startYMD,
         targetDayKey,
+        selectedTopics: isUnitPlan ? selectedTopicNames : [],
         includeStudyTask,
         selectedTests,
         manualSources: sourcesWithoutCheckedTests,
@@ -192,11 +250,14 @@ export default function AddToStudyPlanModal({
     }
   };
 
+  const effectiveEnd = endYMD < startYMD ? startYMD : endYMD;
+  const spanDaysCount = dayDates.length;
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Çalışma Planına Ekle"
+      title={isUnitPlan ? 'Bölümü Çalışma Planına Ekle' : 'Çalışma Planına Ekle'}
       subtitle={`${target.subject.name} • ${target.unit.name}${studentName ? ` · 👤 ${studentName}` : ''}`}
       icon={CalendarPlus}
       iconGradient="from-indigo-500 to-emerald-500"
@@ -207,10 +268,13 @@ export default function AddToStudyPlanModal({
             {totalTasksToCreate > 0 ? (
               <span>
                 Plana eklenecek: <strong className="text-[var(--color-text)]">{totalTasksToCreate} görev</strong>
-                {includeStudyTask ? ' (1 Konu' : ' ('}
-                {selectedTestsCount + sourcesWithoutCheckedTests.length > 0
-                  ? `${includeStudyTask ? ' + ' : ''}${selectedTestsCount + sourcesWithoutCheckedTests.length} Soru Çözümü)`
-                  : ')'}
+                {' ('}
+                {studyTaskCount > 0 ? `${studyTaskCount} Konu` : ''}
+                {practiceTaskCount > 0
+                  ? `${studyTaskCount > 0 ? ' + ' : ''}${practiceTaskCount} Test/Kaynak`
+                  : ''}
+                {spanDaysCount > 1 ? ` · ${spanDaysCount} güne dağıtılacak` : ''}
+                {')'}
               </span>
             ) : (
               <span className="text-rose-500">En az 1 konu veya soru bankası seçin</span>
@@ -237,11 +301,11 @@ export default function AddToStudyPlanModal({
       }
     >
       <div className="flex flex-col gap-4">
-        {/* Selected Alt Başlık Summary */}
+        {/* Selected Bölüm / Alt Başlık Summary */}
         <div className="rounded-2xl border border-indigo-500/25 bg-indigo-500/8 p-3 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
-              Seçili Alt Başlık
+              {isUnitPlan ? `Seçili Bölüm (${unitEnrichedTopics.length} Alt Başlık)` : 'Seçili Alt Başlık'}
             </div>
             <div className="text-sm font-black text-[var(--color-text)] truncate">
               {target.topicName || target.unit.name}
@@ -261,32 +325,86 @@ export default function AddToStudyPlanModal({
           )}
         </div>
 
-        {/* Date / Day Picker */}
-        <div className="flex flex-col gap-2">
-          <label className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--color-text)]">
-            <Calendar size={14} className="text-indigo-500" /> Hangi Güne Eklensin?
-          </label>
+        {/* Date Range Picker: Başlangıç & Bitiş Tarihi */}
+        <div className="flex flex-col gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-hover)]/40 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--color-text)]">
+              <Calendar size={14} className="text-indigo-500" /> Başlangıç &amp; Bitiş Tarihi
+            </label>
+            <span className="rounded-lg bg-indigo-500/12 px-2 py-0.5 text-[11px] font-extrabold text-indigo-600 dark:text-indigo-300">
+              {formatShortTrDate(startYMD)}
+              {effectiveEnd !== startYMD ? ` → ${formatShortTrDate(effectiveEnd)} (${spanDaysCount} Gün)` : ' (Tek Gün)'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label className="flex flex-col gap-1">
+              <span className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
+                Başlangıç Tarihi
+              </span>
+              <input
+                type="date"
+                value={startYMD}
+                onChange={(e) => handleStartChange(e.target.value)}
+                className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
+                Bitiş Tarihi
+              </span>
+              <input
+                type="date"
+                value={effectiveEnd}
+                min={startYMD}
+                onChange={(e) => e.target.value && setEndYMD(e.target.value < startYMD ? startYMD : e.target.value)}
+                className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
+              />
+            </label>
+          </div>
+
           <div className="flex flex-wrap items-center gap-1.5">
-            {quickDates.map((qd) => (
+            {quickDates.slice(0, 4).map((qd) => (
               <button
                 key={qd.ymd}
                 type="button"
-                onClick={() => setSelectedYMD(qd.ymd)}
-                className={`cursor-pointer rounded-xl border px-2.5 py-1.5 text-xs font-extrabold transition ${
-                  selectedYMD === qd.ymd
-                    ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
-                    : 'border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text)] hover:border-indigo-400'
+                onClick={() => {
+                  const diff = Math.max(0, spanDaysCount - 1);
+                  setStartYMD(qd.ymd);
+                  setEndYMD(diff > 0 ? addDaysYMD(qd.ymd, diff) : qd.ymd);
+                }}
+                className={`cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-extrabold transition ${
+                  startYMD === qd.ymd
+                    ? 'border-indigo-600 bg-indigo-600 text-white'
+                    : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:border-indigo-400'
                 }`}
               >
-                {qd.label}
+                Başla: {qd.label}
               </button>
             ))}
-            <input
-              type="date"
-              value={selectedYMD}
-              onChange={(e) => e.target.value && setSelectedYMD(e.target.value)}
-              className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
-            />
+            <span className="text-[var(--color-text-muted)] px-0.5">|</span>
+            {[
+              { days: 1, label: 'Tek Gün' },
+              { days: 3, label: '3 Günlük' },
+              { days: 5, label: '5 Günlük' },
+              { days: 7, label: '1 Hafta' }
+            ].map((preset) => {
+              const isPresetActive = spanDaysCount === preset.days;
+              return (
+                <button
+                  key={preset.days}
+                  type="button"
+                  onClick={() => setEndYMD(preset.days === 1 ? startYMD : addDaysYMD(startYMD, preset.days - 1))}
+                  className={`cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-extrabold transition ${
+                    isPresetActive
+                      ? 'border-emerald-600 bg-emerald-600 text-white'
+                      : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:border-emerald-400'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -311,15 +429,75 @@ export default function AddToStudyPlanModal({
               />
               <div className="min-w-0">
                 <div className="text-xs sm:text-sm font-extrabold text-[var(--color-text)]">
-                  Derslig&apos;de Çalış: {target.topicName || target.unit.name}
+                  {isUnitPlan
+                    ? `Bölüm Alt Konularını Plana Ekle (${selectedTopicNames.length}/${unitEnrichedTopics.length} Seçili)`
+                    : `Derslig'de Çalış: ${target.topicName || target.unit.name}`}
                 </div>
                 <div className="text-[11px] font-semibold text-[var(--color-text-muted)] truncate">
-                  Planda &quot;Derslig ↗&quot; butonuyla doğrudan bu bölüme gider
+                  {isUnitPlan && spanDaysCount > 1
+                    ? `Seçili alt konular ${spanDaysCount} gün boyunca dengeli dağıtılır`
+                    : 'Planda "Derslig ↗" butonuyla doğrudan bu bölüme gider'}
                 </div>
               </div>
             </div>
             <ExternalLink size={14} className="text-sky-500 shrink-0" />
           </label>
+
+          {isUnitPlan && includeStudyTask && (
+            <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/60 p-2.5 flex flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-extrabold">
+                <span className="text-[var(--color-text-muted)]">Bölüm Alt Başlıkları:</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTopicNames(unitEnrichedTopics.map((t) => t.topicName))}
+                    className="cursor-pointer text-sky-600 dark:text-sky-300 hover:underline"
+                  >
+                    Tümü
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedTopicNames(
+                        unitEnrichedTopics.filter((t) => t.status !== 'studied').map((t) => t.topicName)
+                      )
+                    }
+                    className="cursor-pointer text-emerald-600 dark:text-emerald-300 hover:underline"
+                  >
+                    Çalışılmayanlar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTopicNames([])}
+                    className="cursor-pointer text-[var(--color-text-muted)] hover:underline"
+                  >
+                    Temizle
+                  </button>
+                </div>
+              </div>
+              <div className="flex max-h-[135px] flex-wrap gap-1.5 overflow-y-auto pr-1">
+                {unitEnrichedTopics.map((item, idx) => {
+                  const isSel = selectedTopicNames.includes(item.topicName);
+                  return (
+                    <button
+                      key={item.topicKey}
+                      type="button"
+                      onClick={() => toggleTopicName(item.topicName)}
+                      className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition ${
+                        isSel
+                          ? 'border-sky-500 bg-sky-500/15 text-sky-800 dark:text-sky-200'
+                          : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]'
+                      }`}
+                    >
+                      <span>{isSel ? '☑' : '☐'}</span>
+                      <span>{idx + 1}. {item.topicName}</span>
+                      {item.status === 'studied' && <span className="text-emerald-500">✓</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Step 2: Multi-Select Soru Bankası / Bankaları */}
