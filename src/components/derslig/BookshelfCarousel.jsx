@@ -43,7 +43,28 @@ export default function BookshelfCarousel({
 }) {
   const shelfRef = useRef(null);
 
-  if (!sources.length) return null;
+  if (!sources.length) {
+    return (
+      <section
+        aria-label="Atanan Soru Bankası Kitaplığı"
+        className="rounded-3xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)]/75 px-4 py-3.5 flex flex-wrap items-center justify-between gap-2"
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-500/12 text-violet-600 dark:text-violet-300">
+            <Library size={16} />
+          </span>
+          <div className="min-w-0">
+            <div className="text-xs sm:text-sm font-black text-[var(--color-text)]">
+              Soru Bankası Kitaplığım (0 Atanan Kaynak)
+            </div>
+            <div className="text-[11px] font-semibold text-[var(--color-text-muted)]">
+              Size atanmış bir soru bankası henüz yok. Öğretmeniniz kitap atadığında testleriniz burada otomatik listelenir.
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   const scrollShelf = (direction) => {
     const el = shelfRef.current;

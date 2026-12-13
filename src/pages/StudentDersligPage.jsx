@@ -33,6 +33,7 @@ import { useCurriculum } from '../context/CurriculumContext';
 import { useQuestionBank } from '../context/QuestionBankContext';
 import { useTrackedBooks, getDeletedBookIds } from '../context/TrackedBookContext';
 import { useEvaluation } from '../context/EvaluationContext';
+import { useHomework } from '../context/HomeworkContext';
 import { useCoaching } from '../context/CoachingContext';
 import { useSummaries } from '../context/SummaryContext';
 import {
@@ -261,6 +262,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
   const { data: curData } = useCurriculum();
   const { questions: allQuestions = [] } = useQuestionBank();
   const { books = [], bookTests = [] } = useTrackedBooks() || {};
+  const { homeworks = [] } = useHomework() || {};
   const { submissions = [] } = useEvaluation();
   const { summaries = [] } = useSummaries() || {};
   const {
@@ -452,6 +454,9 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
 
   const [selectedSubjectId, setSelectedSubjectId] = useState(DERSLIG_5_SUBJECTS[0].id);
   const [selectedSourceId, setSelectedSourceId] = useState('all'); // 'all' or specific Soru Bankası / Book sourceId
+  useEffect(() => {
+    setSelectedSourceId('all');
+  }, [studentId, activeGrade]);
   const [modalSourceId, setModalSourceId] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'studied' | 'with_tests' | 'solved'
@@ -476,7 +481,30 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
     return { grades, subjects, units, topics };
   }, [curData]);
 
-  // Prepare searchable pool of active target-grade (5 or 6) QuestionBank tests + Tracked Book tests
+  // Active student's coaching profile (for assigned plan tests/books & progress sync)
+  const activeStudentCoachingProfile = useMemo(() => {
+    if (!studentId) return null;
+    const sidStr = String(studentId);
+    const sidUuid = String(toUUID(sidStr) || '');
+    if (
+      coachingProfile &&
+      (String(coachingProfile.studentId || coachingProfile.userId || '') === sidStr ||
+        (sidUuid && toUUID(coachingProfile.studentId || coachingProfile.userId) === sidUuid))
+    ) {
+      return coachingProfile;
+    }
+    return (
+      (coachingProfiles || []).find((p) => {
+        if (!p) return false;
+        const pSid = String(p.studentId || p.userId || p.id || '');
+        return pSid === sidStr || (sidUuid && (pSid === sidUuid || toUUID(pSid) === sidUuid));
+      }) ||
+      getCoachingProfileForStudent?.(studentId) ||
+      null
+    );
+  }, [studentId, coachingProfile, coachingProfiles, getCoachingProfileForStudent]);
+
+  // Prepare searchable pool of active target-grade QuestionBank + ONLY student-assigned Tracked Books
   const {
     allPracticePool,
     practicePoolById,
@@ -491,10 +519,27 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
         books,
         bookTests,
         studentId,
+        activeStudent,
+        users,
+        homeworks,
+        grades: curData?.grades || [],
+        coachingProfile: activeStudentCoachingProfile,
         deletedBookIds: getDeletedBookIds ? getDeletedBookIds() : new Set(),
         targetGrade: activeGrade
       }),
-    [allQuestions, curMaps, books, bookTests, studentId, activeGrade]
+    [
+      allQuestions,
+      curMaps,
+      books,
+      bookTests,
+      studentId,
+      activeStudent,
+      users,
+      homeworks,
+      curData?.grades,
+      activeStudentCoachingProfile,
+      activeGrade
+    ]
   );
 
   // Active student's completed submissions (strictly excluding deleted books & non-target-grade items)
@@ -1172,6 +1217,12 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                 if (statusFilter === 'studied' && t.status !== 'studied') return false;
                 if (statusFilter === 'with_tests' && t.readyCount === 0) return false;
                 if (statusFilter === 'solved' && t.topicMetrics.solvedCount === 0 && t.unitMetrics.solvedCount === 0) return false;
+                if (
+                  statusFilter === 'low_score' &&
+                  !(t.topicMetrics.solvedCount > 0 && (t.topicMetrics.successPct ?? 100) < 70)
+                ) {
+                  return false;
+                }
                 return true;
               });
 
@@ -1600,11 +1651,52 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
           />
         </div>
 
-        {/* Subject Tabs */}
+        {/* 3-Step Guided Workflow Legend (Only on main curriculum tab) */}
+        {hubTab === 'curriculum' && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <div className="rounded-2xl border border-sky-500/25 bg-sky-500/[0.06] px-3.5 py-2.5 flex items-center gap-2.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-sky-600 text-xs font-black text-white">
+                1
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-black text-[var(--color-text)]">Kaynaktan Konu Çalış</div>
+                <div className="text-[10px] font-bold text-[var(--color-text-muted)] truncate">
+                  YouTube · EBA · Konu Kitabı · Ders Özeti ekle &amp; işaretle
+                </div>
+              </div>
+            </div>
+            <div className="rounded-2xl border border-indigo-500/25 bg-indigo-500/[0.06] px-3.5 py-2.5 flex items-center gap-2.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-xs font-black text-white">
+                2
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-black text-[var(--color-text)]">Atanan Soru Bankandan Çöz</div>
+                <div className="text-[10px] font-bold text-[var(--color-text-muted)] truncate">
+                  Sadece sana atanan kitaplardan konu testlerini çöz
+                </div>
+              </div>
+            </div>
+            <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.06] px-3.5 py-2.5 flex items-center gap-2.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-xs font-black text-white">
+                3
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-black text-[var(--color-text)]">Başarı &amp; Eksik Telafisi</div>
+                <div className="text-[10px] font-bold text-[var(--color-text-muted)] truncate">
+                  Netlerini gör, düşük puanları tek tıkla telafi planına ekle
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Subject Tabs with Live Progress Bars */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {gradeSubjectsCatalog.map((subj) => {
             const isSel = subj.id === currentSubject.id;
             const st = subjectStats.perSubject[subj.id] || { totalTopics: 0, studiedCount: 0, totalUnits: 0 };
+            const subjPct = st.totalTopics > 0 ? Math.round((st.studiedCount / st.totalTopics) * 100) : 0;
+            const subjTestCnt = practicePool.filter((it) => it.subjectKey === subj.id).length;
             return (
               <button
                 key={subj.id}
@@ -1616,19 +1708,39 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }
                 }}
-                className={`flex cursor-pointer items-center gap-2.5 rounded-2xl border p-3 text-left transition-all ${
+                className={`group flex flex-col gap-2 cursor-pointer rounded-2xl border p-3 text-left transition-all ${
                   isSel
-                    ? `border-transparent bg-gradient-to-r ${subj.gradient} text-white shadow-md`
-                    : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:border-indigo-400/50'
+                    ? `border-transparent bg-gradient-to-br ${subj.gradient} text-white shadow-md -translate-y-0.5`
+                    : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:border-indigo-400/60 hover:-translate-y-0.5 hover:shadow-sm'
                 }`}
               >
-                <span className="text-xl leading-none shrink-0">{subj.emoji}</span>
-                <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2 w-full">
+                  <span className="text-xl leading-none shrink-0">{subj.emoji}</span>
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
+                      isSel
+                        ? 'bg-white/20 text-white'
+                        : subjTestCnt > 0
+                        ? 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-300'
+                        : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                    }`}
+                  >
+                    {subjTestCnt > 0 ? `${subjTestCnt} Test` : `${st.totalUnits} Böl.`}
+                  </span>
+                </div>
+                <div className="min-w-0 w-full">
                   <div className={`truncate text-xs sm:text-sm font-black ${isSel ? 'text-white' : 'text-[var(--color-text)]'}`}>
                     {subj.name}
                   </div>
-                  <div className={`text-[10px] font-bold ${isSel ? 'text-white/85' : 'text-[var(--color-text-muted)]'}`}>
-                    {st.totalUnits} Bölüm · {st.studiedCount}/{st.totalTopics}
+                  <div className={`mt-0.5 flex items-center justify-between text-[10px] font-bold ${isSel ? 'text-white/90' : 'text-[var(--color-text-muted)]'}`}>
+                    <span>{st.studiedCount}/{st.totalTopics} Konu</span>
+                    <span>%{subjPct}</span>
+                  </div>
+                  <div className={`mt-1.5 h-1.5 w-full rounded-full overflow-hidden ${isSel ? 'bg-white/25' : 'bg-[var(--color-surface-hover)]'}`}>
+                    <div
+                      className={`h-full rounded-full transition-all ${isSel ? 'bg-white' : 'bg-gradient-to-r from-emerald-500 to-teal-400'}`}
+                      style={{ width: `${subjPct}%` }}
+                    />
                   </div>
                 </div>
               </button>
@@ -1823,6 +1935,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                   { id: 'pending', label: 'Bekleyen' },
                   { id: 'studied', label: 'Çalıştım' },
                   { id: 'solved', label: 'Soru Çözülen' },
+                  { id: 'low_score', label: '⚠️ Telafi Gereken' },
                   { id: 'with_tests', label: 'Hazır Testli' }
                 ].map((f) => (
                   <button
@@ -2666,7 +2779,13 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                             <button
                               key={item.topicKey}
                               type="button"
-                              onClick={() => setExpandedUnits((prev) => ({ ...prev, [unit.id]: true }))}
+                              onClick={() => {
+                                setExpandedUnits((prev) => ({ ...prev, [unit.id]: true }));
+                                setTimeout(() => {
+                                  const el = document.getElementById(`topic-row-${item.topicKey}`);
+                                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                }, 60);
+                              }}
                               title={`${item.topicName} — ${isStudied ? 'Çalışıldı' : isStudying ? 'Çalışılıyor' : 'Çalışılmadı'}${
                                 hasSolved
                                   ? ` · ${tm.solvedCount} Test (%${tm.successPct ?? 0})`
@@ -2704,6 +2823,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                             return (
                               <div
                                 key={item.topicKey}
+                                id={`topic-row-${item.topicKey}`}
                                 className={`flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 rounded-2xl border p-3 transition ${
                                   isStudied
                                     ? 'border-emerald-500/35 bg-emerald-500/5'

@@ -1,6 +1,6 @@
 import { toUUID } from '../services/supabaseService';
 import { normalizeWeeklyProgram } from './programHelpers';
-import { isExamBook } from './testResolver';
+import { isExamBook, isHomeworkForStudent } from './testResolver';
 
 const STOPWORDS = new Set([
   've', 'ile', 'veya', 'icin', 'için', 'olan', 'bolum', 'bölüm', 'tema', 'temasi', 'teması',
@@ -106,9 +106,47 @@ export function isGrade5Entity(gradeVal = '', textBlob = '') {
   return isTargetGradeEntity(gradeVal, textBlob, 5);
 }
 
+function buildAliasStudentIdSet(student, studentIdFallback = '', users = []) {
+  const ids = new Set();
+  const addId = (val) => {
+    if (!val) return;
+    const str = String(val).trim();
+    if (!str) return;
+    ids.add(str);
+    const u = toUUID(str);
+    if (u) ids.add(u);
+  };
+
+  if (student) {
+    addId(student.id);
+    addId(student.student_id);
+    addId(student.studentId);
+    addId(student.uuid);
+    const sName = String(student.name || '').trim().toLowerCase();
+    const sEmail = String(student.email || '').trim().toLowerCase();
+    (users || []).forEach((u) => {
+      if (!u) return;
+      const uName = String(u.name || '').trim().toLowerCase();
+      const uEmail = String(u.email || '').trim().toLowerCase();
+      const isNameMatch = sName && uName && sName === uName;
+      const isEmailMatch = sEmail && uEmail && (sEmail === uEmail || sEmail.split('@')[0] === uEmail.split('@')[0]);
+      if (isNameMatch || isEmailMatch) {
+        addId(u.id);
+        addId(u.student_id);
+        addId(u.studentId);
+        addId(u.uuid);
+      }
+    });
+  } else if (studentIdFallback) {
+    addId(studentIdFallback);
+  }
+  return ids;
+}
+
 /**
  * Builds active target-grade (5 or 6) QuestionBank + TrackedBook test pool,
- * filtering out deleted & other-grade items.
+ * filtering out deleted, other-grade, and non-assigned Soru Bankası items
+ * so each student sees ONLY the Soru Bankaları assigned to them.
  */
 export function buildActivePracticePool({
   allQuestions = [],
@@ -116,6 +154,11 @@ export function buildActivePracticePool({
   books = [],
   bookTests = [],
   studentId = '',
+  activeStudent = null,
+  users = [],
+  homeworks = [],
+  grades = [],
+  coachingProfile = null,
   deletedBookIds = new Set(),
   targetGrade = 5
 }) {
@@ -146,9 +189,138 @@ export function buildActivePracticePool({
     );
   };
 
+  // Strict per-student Soru Bankası assignment sets
+  const targetStudentObj = activeStudent || (studentId ? { id: studentId } : null);
+  const enforceStudentFilter = Boolean(targetStudentObj);
+  const studentIdSet = enforceStudentFilter ? buildAliasStudentIdSet(activeStudent, studentId, users) : new Set();
+
+  const matchesStudentSet = (val) => {
+    if (!val) return false;
+    const s = String(val).trim();
+    if (!s) return false;
+    const u = toUUID(s);
+    return studentIdSet.has(s) || (u && studentIdSet.has(u));
+  };
+
+  const assignedBookIds = new Set();
+  const assignedBookTitlesNorm = new Set();
+  const assignedTestIds = new Set();
+
+  const addAssignedBook = (bookObj) => {
+    if (!bookObj) return;
+    if (bookObj.id) {
+      assignedBookIds.add(String(bookObj.id));
+      const bu = toUUID(bookObj.id);
+      if (bu) assignedBookIds.add(bu);
+    }
+    if (bookObj.title) assignedBookTitlesNorm.add(normalizeTr(bookObj.title));
+  };
+
+  const addAssignedTestId = (tid) => {
+    if (!tid) return;
+    const raw = String(tid);
+    const clean = cleanTestId(raw);
+    assignedTestIds.add(raw);
+    if (clean) assignedTestIds.add(clean);
+    const u = toUUID(clean || raw);
+    if (u) assignedTestIds.add(u);
+  };
+
+  if (enforceStudentFilter) {
+    // 1. Direct ownership / assignedStudents / targetIds on Tracked Books
+    (books || []).forEach((b) => {
+      if (!b || isExamBook(b) || isBookDeleted(b)) return;
+      const isOwner = matchesStudentSet(b.studentId) || matchesStudentSet(b.userId) || matchesStudentSet(b.createdBy);
+      const isDirect =
+        (Array.isArray(b.assignedStudents) && b.assignedStudents.some(matchesStudentSet)) ||
+        (Array.isArray(b.targetIds) && b.targetIds.some(matchesStudentSet));
+      if (isOwner || isDirect) addAssignedBook(b);
+    });
+
+    // 2. Homework-based assignments matching this student
+    (homeworks || []).forEach((hw) => {
+      if (!hw || isExamBook(hw)) return;
+      if (!isHomeworkForStudent(hw, targetStudentObj, grades)) return;
+      const raw = hw.raw_data || {};
+      const hwBookId = String(hw.bookId || raw.bookId || '');
+      if (hwBookId) {
+        assignedBookIds.add(hwBookId);
+        const hbu = toUUID(hwBookId);
+        if (hbu) assignedBookIds.add(hbu);
+      }
+
+      const hwTestList = [
+        ...(Array.isArray(hw.tests) ? hw.tests : []),
+        ...(Array.isArray(raw.tests) ? raw.tests : []),
+        ...(Array.isArray(hw.bookTestIds) ? hw.bookTestIds : []),
+        hw.testId,
+        hw.bookTestId
+      ].filter(Boolean);
+      hwTestList.forEach(addAssignedTestId);
+
+      // Match book by bookId, hw.title, or hwTestList membership in bookTests
+      let matchedBook = (books || []).find((b) => {
+        if (!b || isExamBook(b) || isBookDeleted(b)) return false;
+        const bId = String(b.id || '');
+        return hwBookId && (bId === hwBookId || toUUID(bId) === hwBookId || (toUUID(hwBookId) && toUUID(bId) === toUUID(hwBookId)));
+      });
+      if (!matchedBook && hw.title) {
+        const cleanTitle = String(hw.title)
+          .replace(/\s*\(Tüm Kitap Görevi\)/gi, '')
+          .replace(/\s*\(Tüm Kitap\)/gi, '')
+          .replace(/\s*\(Kendi Eklediğim\)/gi, '')
+          .trim()
+          .toLowerCase();
+        matchedBook = (books || []).find((b) => {
+          if (!b || isExamBook(b) || isBookDeleted(b)) return false;
+          const bt = String(b.title || '').trim().toLowerCase();
+          return bt && (cleanTitle.includes(bt) || bt.includes(cleanTitle));
+        });
+      }
+      if (!matchedBook && hwTestList.length > 0) {
+        const matchedBt = (bookTests || []).find((bt) => {
+          const btId = String(bt.id || '');
+          const btUuid = toUUID(btId);
+          return hwTestList.some((tid) => String(tid) === btId || (btUuid && String(tid) === btUuid));
+        });
+        if (matchedBt) {
+          const mBId = String(matchedBt.bookId || matchedBt.book_id || '');
+          matchedBook = (books || []).find((b) => String(b.id) === mBId || (toUUID(b.id) && toUUID(b.id) === toUUID(mBId)));
+        }
+      }
+      if (matchedBook) addAssignedBook(matchedBook);
+      if (hw.bookTitle) assignedBookTitlesNorm.add(normalizeTr(hw.bookTitle));
+    });
+
+    // 3. Explicit tasks scheduled in this student's coaching weeklyProgram
+    const rawWeekly = normalizeWeeklyProgram(coachingProfile?.weeklyProgram);
+    rawWeekly.forEach((dayRow) => {
+      (dayRow?.items || []).forEach((task) => {
+        if (!task) return;
+        addAssignedTestId(task.testId);
+        addAssignedTestId(task.realTestId);
+        addAssignedTestId(task.bookTestId);
+        if (task.bookTitle) assignedBookTitlesNorm.add(normalizeTr(task.bookTitle));
+      });
+    });
+  }
+
+  const isBookAssignedToTargetStudent = (book) => {
+    if (!enforceStudentFilter) return true;
+    const bId = String(book.id || '');
+    const bu = toUUID(bId);
+    const bNorm = normalizeTr(book.title || '');
+    return (
+      (bId && assignedBookIds.has(bId)) ||
+      (bu && assignedBookIds.has(bu)) ||
+      (bNorm && assignedBookTitlesNorm.has(bNorm))
+    );
+  };
+
   (books || []).forEach((b) => {
     if (!b || isExamBook(b) || isBookDeleted(b)) return;
     if (!isTargetGradeEntity(b.grade || b.gradeName, `${b.title || ''} ${b.description || ''}`, gradeNum)) return;
+    if (!isBookAssignedToTargetStudent(b)) return;
 
     bMap.set(String(b.id), b);
     const bu = toUUID(b.id);
@@ -196,6 +368,42 @@ export function buildActivePracticePool({
     const bookTitleRaw = String(q.bookTitle || q.bookName || q.sourceBook || q.sourceName || '').trim();
     if (bookTitleRaw && (delKeys.has(bookTitleRaw) || delKeys.has(normalizeTr(bookTitleRaw)))) return;
     if (!isTargetGradeEntity(gradeStr, `${title} ${bookTitleRaw} ${unitName} ${topicName}`, gradeNum)) return;
+
+    if (enforceStudentFilter) {
+      // Explicit student restriction on QuestionBank item
+      const hasExplicitStudentTarget =
+        Boolean(q.studentId || q.userId) ||
+        (Array.isArray(q.assignedStudents) && q.assignedStudents.length > 0) ||
+        (Array.isArray(q.targetIds) && q.targetIds.length > 0);
+      if (hasExplicitStudentTarget) {
+        const directMatch =
+          matchesStudentSet(q.studentId) ||
+          matchesStudentSet(q.userId) ||
+          (Array.isArray(q.assignedStudents) && q.assignedStudents.some(matchesStudentSet)) ||
+          (Array.isArray(q.targetIds) && q.targetIds.some(matchesStudentSet));
+        if (!directMatch) return;
+      }
+
+      // If this test belongs to a Soru Bankası book (via bookId or bookTitle),
+      // ONLY expose it if that Soru Bankası book (or this exact test) is assigned to this student!
+      if (q.bookId || bookTitleRaw) {
+        const qbId = String(q.bookId || '');
+        const qbu = qbId ? toUUID(qbId) : '';
+        const qbTitleNorm = normalizeTr(bookTitleRaw);
+        const qIdStr = String(q.id);
+        const qIdClean = cleanTestId(qIdStr);
+        const qIdUuid = toUUID(qIdClean || qIdStr);
+
+        const isAssignedBookTest =
+          (qbId && (assignedBookIds.has(qbId) || (qbu && assignedBookIds.has(qbu)))) ||
+          (qbTitleNorm && assignedBookTitlesNorm.has(qbTitleNorm)) ||
+          assignedTestIds.has(qIdStr) ||
+          assignedTestIds.has(qIdClean) ||
+          (qIdUuid && assignedTestIds.has(qIdUuid));
+
+        if (!isAssignedBookTest) return;
+      }
+    }
 
     const pubRaw = String(q.publisher || '').trim();
     const sourceName = bookTitleRaw || pubRaw || 'Dijital Soru Bankası';
