@@ -45,11 +45,13 @@ import DersligExcelPrintModal from '../components/derslig/DersligExcelPrintModal
 import {
   buildActivePracticePool,
   buildAndScheduleStudyPlanTasks,
+  canonicalSubjectKey,
   computeTopicCompletionInfo,
   detectStudentGradeLevel,
   filterActiveStudentSubmissions,
   isExactSubtopicMatch,
   isSubmissionInPracticePool,
+  normalizeTr,
   resolveSubmissionSourceFromPool,
   resolveTestsInPool
 } from '../utils/dersligPoolHelpers';
@@ -57,32 +59,6 @@ import {
   buildSubjectExcelStats,
   downloadDersligExcelWorkbook
 } from '../utils/dersligReportExporter';
-
-function normalizeTr(str = '') {
-  return String(str || '')
-    .toLowerCase()
-    .replace(/ğ/g, 'g')
-    .replace(/ü/g, 'u')
-    .replace(/ş/g, 's')
-    .replace(/ı/g, 'i')
-    .replace(/ö/g, 'o')
-    .replace(/ç/g, 'c')
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function canonicalSubjectKey(raw = '') {
-  const n = normalizeTr(raw);
-  if (!n) return '';
-  if (n.includes('turkce') || n.includes('paragraf')) return 'turkce';
-  if (n.includes('matematik') || n.includes('geometri')) return 'matematik';
-  if (n.includes('fen')) return 'fen-bilimleri';
-  if (n.includes('sosyal') || n.includes('inkilap')) return 'sosyal-bilgiler';
-  if (n.includes('ingilizce') || n.includes('english') || n.includes('yabanci dil')) return 'ingilizce';
-  if (n.includes('din') || n.includes('ahlak')) return 'din-kulturu';
-  return n;
-}
 
 function topicStorageKey(studentId) {
   return `etest_derslig5_progress_${studentId || 'guest'}`;

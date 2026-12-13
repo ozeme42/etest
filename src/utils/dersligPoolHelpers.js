@@ -11,7 +11,10 @@ const STOPWORDS = new Set([
 
 export function normalizeTr(str = '') {
   return String(str || '')
+    .replace(/İ/g, 'i')
+    .replace(/I/g, 'i')
     .toLowerCase()
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/ğ/g, 'g')
     .replace(/ü/g, 'u')
     .replace(/ş/g, 's')
