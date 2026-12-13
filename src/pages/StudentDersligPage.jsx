@@ -47,6 +47,7 @@ import {
   computeTopicCompletionInfo,
   isExactSubtopicMatch,
   isSubmissionInPracticePool,
+  resolveSubmissionSourceFromPool,
   resolveTestsInPool
 } from '../utils/dersligPoolHelpers';
 import {
