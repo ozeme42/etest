@@ -1032,13 +1032,15 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
     return null;
   }, [currentSubject, topicStatusMap, resolveTestsForNode]);
 
-  const handleOpenDerslig = (url, topicKey = null, label = '') => {
+  const handleOpenExternalResource = (url, topicKey = null, label = '') => {
     if (topicKey && topicStatusMap[topicKey] !== 'studied') {
       updateTopicStatus(topicKey, 'studying');
     }
-    window.open(url, '_blank', 'noopener,noreferrer');
+    if (url) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
     showToast(
-      `${label ? `"${label}" için ` : ''}Derslig açıldı. Konuyu çalışınca "Çalıştım" işaretleyip soru çözebilirsiniz!`,
+      `${label ? `"${label}" için ` : ''}konu çalışma kaynağı açıldı. Çalışınca "Çalıştım" işaretleyip soru çözebilirsiniz!`,
       'info'
     );
   };
@@ -1397,11 +1399,11 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
         </div>
 
         <PageHeader
-          title={`Derslig ${activeGrade}. Sınıf Stüdyosu`}
+          title={`Konu, Kaynak & Başarı Takibi · ${activeGrade}. Sınıf`}
           subtitle={
             activeGrade === 6
-              ? 'Veritabanı Müfredatı · Konu Çalış • Soru Bankası • Telafi & Excel'
-              : 'Türkiye Yüzyılı Maarif Modeli · Konu Çalış • Soru Bankası • Telafi & Excel'
+              ? 'Veritabanı Müfredatı · Seçili kaynaktan konuyu çalış • Kendi Soru Bankandan çöz • Kaynak & Başarı durumunu takip et'
+              : 'Sınıf Müfredatı · Seçili kaynaktan konuyu çalış • Kendi Soru Bankandan çöz • Kaynak & Başarı durumunu takip et'
           }
           icon="🎓"
           iconGradient="from-indigo-500 via-violet-500 to-cyan-500"
@@ -1590,7 +1592,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
             subtext={
               subjectStats.overallQuizSummary.totalQuestions > 0
                 ? `${subjectStats.overallQuizSummary.correct}D · ${subjectStats.overallQuizSummary.wrong}Y · %${subjectStats.overallQuizSummary.successPct ?? 0} Başarı`
-                : '1. Derslig Anlatım → 2. Soru Çöz'
+                : '1. Konu Kaynağı → 2. Soru Bankasından Çöz'
             }
             icon={<Sparkles size={18} />}
             tone="rose"
@@ -1835,14 +1837,15 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                   </button>
                 ))}
               </div>
-              <a
-                href={currentSubject.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)] hover:border-indigo-400"
+              <button
+                type="button"
+                onClick={() =>
+                  handleOpenStudyModal(currentSubject, null, { id: currentSubject.id, name: currentSubject.name }, '', null, 'pending')
+                }
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)] hover:border-indigo-400"
               >
-                <ExternalLink size={13} /> {currentSubject.name} Derslig
-              </a>
+                <BookOpen size={13} /> {currentSubject.name} Kaynakları
+              </button>
             </div>
           </div>
 
@@ -2007,14 +2010,6 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                       </button>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        <a
-                          href={tblSubj.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-xl border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 text-xs font-extrabold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20"
-                        >
-                          <ExternalLink size={12} /> Derslig
-                        </a>
                         <button
                           type="button"
                           onClick={() => toggleTableCollapse(tblSubj.id)}
@@ -2603,15 +2598,14 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                           >
                             <CalendarPlus size={13} /> Plana Ekle
                           </button>
-                          <a
-                            href={unit.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => showToast(`"${unit.name}" Derslig'de açılıyor...`, 'info')}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/35 bg-sky-500/12 px-3 py-1.5 text-xs font-extrabold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20"
+                          <button
+                            type="button"
+                            onClick={() => handleOpenStudyModal(currentSubject, theme, unit, '', null, 'pending')}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-500/35 bg-sky-500/12 px-3 py-1.5 text-xs font-extrabold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20"
+                            title="Bu bölüm için YouTube / EBA / Konu Kitabı kaynaklarını görüntüle veya ekle"
                           >
-                            <ExternalLink size={13} /> Derslig Bölüm
-                          </a>
+                            <BookOpen size={13} /> Konu Kaynakları
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleOpenPracticeModal(currentSubject, theme, unit, '', null)}
@@ -2917,16 +2911,20 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
             <div className="flex flex-wrap items-center justify-between gap-2 w-full">
               <button
                 type="button"
-                onClick={() =>
-                  handleOpenDerslig(
-                    practiceModalTarget.unit.url,
-                    practiceModalTarget.topicKey,
-                    practiceModalTarget.topicName || practiceModalTarget.unit.name
-                  )
-                }
+                onClick={() => {
+                  const targetCopy = practiceModalTarget;
+                  setPracticeModalTarget(null);
+                  handleOpenStudyModal(
+                    targetCopy.subject,
+                    targetCopy.theme,
+                    targetCopy.unit,
+                    targetCopy.topicName,
+                    targetCopy.topicKey
+                  );
+                }}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs font-extrabold text-sky-600 dark:text-sky-300"
               >
-                <ExternalLink size={13} /> Derslig&apos;de Tekrar Et
+                <BookOpen size={13} /> Konu Kaynaklarını Aç
               </button>
               <div className="flex items-center gap-2">
                 {isTeacherPreview && (
@@ -3157,7 +3155,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
         target={studyModalTarget}
         resources={studyModalResources}
         onOpenExternalSource={(res, t) => {
-          handleOpenDerslig(res.url, t.topicKey, t.topicName || res.title);
+          handleOpenExternalResource(res.url, t.topicKey, t.topicName || res.title);
           if (t.topicKey) {
             setTopicStudyMetaMap((prev) => {
               const next = {

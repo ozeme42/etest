@@ -1105,10 +1105,18 @@ export default function TeacherDashboard() {
                 <button
                   type="button"
                   onClick={() => navigate('/meb-curriculum')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/12 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-extrabold hover:bg-emerald-500/20 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-500/12 border border-indigo-500/35 text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm font-extrabold hover:bg-indigo-500/20 cursor-pointer"
                 >
                   <Calendar size={15} />
                   <span>MEB Konu Takip</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/student/derslig')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/12 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-extrabold hover:bg-emerald-500/20 cursor-pointer"
+                >
+                  <BookOpen size={15} />
+                  <span>Konu &amp; Soru Takibi</span>
                 </button>
               </div>
             }
@@ -1181,7 +1189,8 @@ export default function TeacherDashboard() {
           {/* 4. HIZLI EYLEM KARTLARI */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {[
-              { title: 'MEB Konu Takip', desc: '5./6. Sınıf MEB konularını çalışıldı olarak takip et', emoji: '📅', tone: 'from-emerald-500 to-cyan-600', onClick: () => navigate('/meb-curriculum') },
+              { title: 'MEB Konu Takip', desc: '5./6. Sınıf MEB konularını çalışıldı olarak takip et', emoji: '📅', tone: 'from-indigo-500 to-violet-600', onClick: () => navigate('/meb-curriculum') },
+              { title: 'Konu & Soru Takibi', desc: 'Kaynak ekle, soru bankasından çöz ve başarıyı gör', emoji: '🎯', tone: 'from-emerald-500 to-teal-600', onClick: () => navigate('/student/derslig') },
               { title: 'Ödev Ver & Dağıt', desc: 'Sınıfa veya öğrenciye test ödevi ata', emoji: '📚', tone: 'from-amber-400 to-orange-500', onClick: () => navigate('/homeworks') },
               { title: 'Kitaplar & Soru Bankaları', desc: 'Bumerang ve takip kitaplarını yönet', emoji: '🗂️', tone: 'from-indigo-500 to-violet-600', onClick: () => navigate('/books') },
               { title: 'Soru Bankası Havuzu', desc: 'Merkezi soru havuzu ve soru arşivi', emoji: '📝', tone: 'from-sky-500 to-blue-600', onClick: () => navigate('/questions') },
@@ -1359,15 +1368,36 @@ export default function TeacherDashboard() {
                                   }}
                                   style={{
                                     padding: '0.35rem 0.65rem', borderRadius: '0.65rem',
+                                    border: '1px solid rgba(99, 102, 241, 0.35)',
+                                    background: 'rgba(99, 102, 241, 0.12)',
+                                    color: '#4f46e5',
+                                    fontSize: '0.74rem', fontWeight: 800, cursor: 'pointer',
+                                    display: 'inline-flex', alignItems: 'center', gap: 3
+                                  }}
+                                  title="Bu öğrencinin sadece MEB konu çalışma durumunu takip et"
+                                >
+                                  <Calendar size={13} /> MEB Takip
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    try {
+                                      localStorage.setItem('etest_selected_student_id', String(std.id));
+                                    } catch {}
+                                    navigate(`/student/derslig?studentId=${std.id}`);
+                                  }}
+                                  style={{
+                                    padding: '0.35rem 0.65rem', borderRadius: '0.65rem',
                                     border: '1px solid rgba(16, 185, 129, 0.35)',
                                     background: 'rgba(16, 185, 129, 0.12)',
                                     color: '#059669',
                                     fontSize: '0.74rem', fontWeight: 800, cursor: 'pointer',
                                     display: 'inline-flex', alignItems: 'center', gap: 3
                                   }}
-                                  title="Bu öğrencinin MEB konu çalışma durumunu takip et"
+                                  title="Bu öğrenci için kaynak ekle, soru bankası & başarı takibi yap"
                                 >
-                                  <Calendar size={13} /> MEB Takip
+                                  <BookOpen size={13} /> Kaynak &amp; Başarı
                                 </button>
 
                                 <button

@@ -36,6 +36,8 @@ export default function TopicStudyResourceModal({
 
   const activeTypeMeta = useMemo(() => getStudySourceTypeMeta(sourceType), [sourceType]);
 
+  const isAddFormVisible = showAddForm || resources.length === 0;
+
   if (!target) return null;
 
   const isStudied = target.status === 'studied';
@@ -144,7 +146,7 @@ export default function TopicStudyResourceModal({
           </div>
 
           {/* Add Custom Source Inline Form */}
-          {showAddForm && (
+          {isAddFormVisible && (
             <form
               onSubmit={handleAddSubmit}
               className="rounded-2xl border border-indigo-500/30 bg-indigo-500/6 p-3.5 flex flex-col gap-3"
@@ -225,6 +227,12 @@ export default function TopicStudyResourceModal({
                 </button>
               </div>
             </form>
+          )}
+
+          {resources.length === 0 && (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/8 px-3 py-2 text-xs font-bold text-amber-700 dark:text-amber-300">
+              Bu alt başlık için henüz kayıtlı bir çalışma kaynağı yok. Yukarıdan YouTube, EBA, Konu Kitabı veya başka bir bağlantı ekleyip doğrudan &quot;Bundan Çalıştım&quot; işaretleyebilirsiniz.
+            </div>
           )}
 
           {resources.map((res) => {

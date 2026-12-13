@@ -116,7 +116,7 @@ const MOBILE_ROUTE_LABELS = [
   ['/student/program', 'Çalışma Planım'],
   ['/my-program', 'Çalışma Planım'],
   ['/student/summaries', 'Ders Özetleri'],
-  ['/student/derslig', 'Derslig'],
+  ['/student/derslig', 'Konu & Soru Takibi'],
   ['/student/meb-curriculum', 'MEB Konu Takip'],
   ['/student/reading', 'Kitap Okuma'],
   ['/student/exams', 'Denemelerim'],
@@ -496,6 +496,17 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
               </NavLink>
 
               <NavLink 
+                to="/student/derslig" 
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip={`Konu & Soru Takibi (${studentGradeLevel}. Sınıf)`}
+                data-tone="emerald"
+              >
+                <div className="tready-nav-icon"><GraduationCap size={17} /></div>
+                <span className="tready-nav-label">Konu &amp; Soru Takibi ({studentGradeLevel}. Sınıf)</span>
+              </NavLink>
+
+              <NavLink 
                 to="/student/reading" 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
@@ -709,6 +720,17 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
               >
                 <div className="tready-nav-icon"><Calendar size={17} /></div>
                 <span className="tready-nav-label">MEB Konu Takip</span>
+              </NavLink>
+
+              <NavLink 
+                to="/student/derslig" 
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="Konu & Soru Takibi"
+                data-tone="emerald"
+              >
+                <div className="tready-nav-icon"><GraduationCap size={17} /></div>
+                <span className="tready-nav-label">Konu &amp; Soru Takibi</span>
               </NavLink>
 
               <NavLink 

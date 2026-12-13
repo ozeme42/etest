@@ -2,13 +2,6 @@ import { canonicalSubjectKey, extractKeywords, normalizeTr } from './dersligPool
 
 export const STUDY_SOURCE_TYPES = [
   {
-    id: 'derslig',
-    label: 'Derslig',
-    emoji: '🌐',
-    badgeClass: 'border-sky-500/30 bg-sky-500/12 text-sky-600 dark:text-sky-300',
-    placeholder: 'https://www.derslig.com/...'
-  },
-  {
     id: 'youtube',
     label: 'YouTube',
     emoji: '▶️',
@@ -42,6 +35,13 @@ export const STUDY_SOURCE_TYPES = [
     emoji: '🔗',
     badgeClass: 'border-slate-500/30 bg-slate-500/12 text-slate-600 dark:text-slate-300',
     placeholder: 'https://...'
+  },
+  {
+    id: 'derslig',
+    label: 'Derslig (Opsiyonel)',
+    emoji: '🌐',
+    badgeClass: 'border-sky-500/30 bg-sky-500/12 text-sky-600 dark:text-sky-300',
+    placeholder: 'https://www.derslig.com/...'
   }
 ];
 
@@ -214,18 +214,6 @@ export function resolveStudyResourcesForNode({
     topicName
   });
   summaryMatches.forEach(pushUnique);
-
-  // 3. Default Derslig link
-  if (unit?.url) {
-    pushUnique({
-      id: `default_derslig_${unit.id}`,
-      type: 'derslig',
-      title: `${unit.name} — Derslig Konu Anlatımı`,
-      subtitle: topicName ? `Derslig 5/6 · ${topicName}` : 'Derslig Ünite Sayfası',
-      url: unit.url,
-      isSystemDefault: true
-    });
-  }
 
   return list;
 }
