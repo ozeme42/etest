@@ -23,6 +23,7 @@ import SmartPullToRefresh from '../components/common/SmartPullToRefresh';
 import { PageHeader, PageShell, StatCard } from '../components/v2';
 import Modal from '../components/ui/Modal';
 import { Award } from 'lucide-react';
+import { buildDersligCurriculumImportJson } from '../data/derslig5Curriculum';
 import './AdminDashboard.css';
 
 const SUPABASE_FULL_BACKUP_SQL = `SELECT jsonb_build_object(
@@ -1327,15 +1328,24 @@ function CurriculumManager() {
         )}
       >
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between bg-[var(--color-surface-hover)] px-3 py-2 rounded-xl border border-[var(--color-border)]">
+          <div className="flex items-center justify-between gap-2 flex-wrap bg-[var(--color-surface-hover)] px-3 py-2 rounded-xl border border-[var(--color-border)]">
             <span className="text-[11px] font-extrabold text-[var(--color-text-muted)] uppercase">JSON Şablonu</span>
-            <button
-              type="button"
-              onClick={() => setJsonText('[\n  {\n    "grade": "5. Sınıf",\n    "subjects": [\n      {\n        "name": "Matematik",\n        "units": [\n          {\n            "name": "1. Ünite - Doğal Sayılar",\n            "topics": [\n              "Doğal Sayıların Okunuşu ve Yazılışı",\n              "Milyonlar Bölüğü"\n            ]\n          }\n        ]\n      }\n    ]\n  }\n]')}
-              className="text-xs px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-500 font-extrabold cursor-pointer"
-            >
-              Örnek Şablonu Doldur
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setJsonText(buildDersligCurriculumImportJson())}
+                className="text-xs px-2.5 py-1 rounded-lg bg-violet-500/15 border border-violet-500/30 text-violet-500 font-extrabold cursor-pointer"
+              >
+                Derslig 5. Sınıf (Tüm Bölümler)
+              </button>
+              <button
+                type="button"
+                onClick={() => setJsonText('[\n  {\n    "grade": "5. Sınıf",\n    "subjects": [\n      {\n        "name": "Matematik",\n        "units": [\n          {\n            "name": "1. Ünite - Doğal Sayılar",\n            "topics": [\n              "Doğal Sayıların Okunuşu ve Yazılışı",\n              "Milyonlar Bölüğü"\n            ]\n          }\n        ]\n      }\n    ]\n  }\n]')}
+                className="text-xs px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-500 font-extrabold cursor-pointer"
+              >
+                Örnek Şablonu Doldur
+              </button>
+            </div>
           </div>
 
           <textarea

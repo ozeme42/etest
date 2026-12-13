@@ -15,13 +15,13 @@ export default function StudentAreasGrid({
   const areas = [
     {
       title: 'Dersler & Ödevler',
-      subtitle: pendingHomeworksCount > 0 ? `${pendingHomeworksCount} açık ödev · Kitaplar & Özetler` : 'Kitaplar, Ödevler & Özetler',
+      subtitle: pendingHomeworksCount > 0 ? `${pendingHomeworksCount} açık ödev · Kitaplar & Derslig` : 'Kitaplar, Ödevler & Derslig',
       icon: BookOpen,
       cardTint: 'from-sky-500/10 via-blue-500/5 to-transparent border-sky-500/25 hover:border-sky-400/60',
       iconBox: 'from-sky-400 to-blue-600 shadow-sky-500/25',
       linkColor: 'text-sky-600 dark:text-sky-300',
       to: '/student/homeworks',
-      secondaryLink: { label: 'Ders Özetleri', to: '/student/summaries' }
+      secondaryLink: { label: 'Derslig 5. Sınıf', to: '/student/derslig' }
     },
     {
       title: 'Planım & Hedefler',
@@ -57,31 +57,31 @@ export default function StudentAreasGrid({
 
   return (
     <section>
-      <h3 className="mb-3 text-sm font-black text-[var(--color-text)]">🚀 Çalışma Alanların</h3>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <h3 className="mb-2.5 text-sm font-black text-[var(--color-text)]">🚀 Çalışma Alanların</h3>
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
         {areas.map((area) => {
           const Icon = area.icon;
           return (
             <div
               key={area.title}
-              className={`flex flex-col justify-between rounded-3xl border bg-gradient-to-br bg-[var(--color-surface)] p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${area.cardTint}`}
+              className={`flex flex-col justify-between rounded-2xl border bg-gradient-to-br bg-[var(--color-surface)] p-3 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:rounded-3xl sm:p-4 ${area.cardTint}`}
             >
               <button
                 type="button"
                 onClick={() => navigate(area.to)}
-                className="flex items-start gap-3 text-left"
+                className="flex items-start gap-2.5 text-left sm:gap-3"
               >
-                <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-md ${area.iconBox}`}>
-                  <Icon size={19} />
+                <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-md sm:h-10 sm:w-10 sm:rounded-2xl ${area.iconBox}`}>
+                  <Icon size={16} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="truncate text-sm font-black text-[var(--color-text)]">
+                    <span className="truncate text-xs font-black text-[var(--color-text)] sm:text-sm">
                       {area.title}
                     </span>
-                    <ChevronRight size={15} className="shrink-0 text-[var(--color-text-muted)]" />
+                    <ChevronRight size={13} className="shrink-0 text-[var(--color-text-muted)]" />
                   </div>
-                  <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">{area.subtitle}</p>
+                  <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-[var(--color-text-muted)] sm:text-xs">{area.subtitle}</p>
                 </div>
               </button>
 
@@ -89,7 +89,7 @@ export default function StudentAreasGrid({
                 <button
                   type="button"
                   onClick={() => navigate(area.secondaryLink.to)}
-                  className={`mt-3 border-t border-[var(--color-border)]/70 pt-2.5 text-left text-[11px] font-extrabold hover:underline ${area.linkColor}`}
+                  className={`mt-2.5 border-t border-[var(--color-border)]/70 pt-2 text-left text-[10px] font-extrabold hover:underline sm:mt-3 sm:pt-2.5 sm:text-[11px] ${area.linkColor}`}
                 >
                   {area.secondaryLink.label} →
                 </button>

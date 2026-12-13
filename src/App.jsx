@@ -7,12 +7,14 @@ import {
   GraduationCap, Users, Settings, Menu, X, BookOpen, 
   Target, BarChart2, ClipboardCheck, Database, BookMarked, Map, AlertCircle, LogIn, LogOut, ListTree, Award, AlertTriangle, Calendar,
   PanelLeftClose, PanelLeftOpen, Headphones, Search, Sparkles, Sun, Moon, Clock3, ShieldCheck, Scissors,
-  Compass, Rocket, Flame, ChevronRight, LayoutGrid, ChevronDown, FileText
+  Compass, Rocket, Flame, ChevronRight, LayoutGrid, ChevronDown, FileText, WifiOff
 } from 'lucide-react';
 import ToastContainer from './components/ui/Toast';
 import CommandPalette from './components/CommandPalette';
 import { useTheme } from './context/ThemeContext';
 import { useMediaQuery } from './hooks/useMediaQuery';
+import { useNavBadges } from './hooks/useNavBadges';
+import { isDeviceOnline } from './services/offlineSyncService';
 
 import Landing from './pages/Landing';
 
@@ -54,6 +56,7 @@ const LoginPage = lazy(() => import('./pages/LoginPage'));
 const ScalePage = lazy(() => import('./pages/ScalePage'));
 const SummaryManagerPage = lazy(() => import('./pages/SummaryManagerPage'));
 const StudentSummaryPage = lazy(() => import('./pages/StudentSummaryPage'));
+const StudentDersligPage = lazy(() => import('./pages/StudentDersligPage'));
 const StudentHomeworksPage = lazy(() => import('./pages/StudentHomeworksPage'));
 const StudyRoomPage = lazy(() => import('./pages/StudyRoomPage'));
 const PdfQuestionSlicerPage = lazy(() => import('./pages/PdfQuestionSlicerPage'));
@@ -101,12 +104,58 @@ function PageLoader() {
 }
 
 import { useAuth } from './context/AuthContext';
-import { useCoaching } from './context/CoachingContext';
-import { useEvaluation } from './context/EvaluationContext';
-import { useHomework } from './context/HomeworkContext';
-import { isHomeworkForStudent } from './utils/testResolver';
-import { toUUID } from './services/supabaseService';
 import './App.css';
+
+const MOBILE_ROUTE_LABELS = [
+  ['/student-v2', 'Ana Sayfa'],
+  ['/student/homeworks', 'Ödevlerim'],
+  ['/student/books/', 'Kitap Detayı'],
+  ['/student/books', 'Kitaplarım'],
+  ['/student/program', 'Çalışma Planım'],
+  ['/my-program', 'Çalışma Planım'],
+  ['/student/summaries', 'Ders Özetleri'],
+  ['/student/derslig', 'Derslig 5. Sınıf'],
+  ['/student/reading', 'Kitap Okuma'],
+  ['/student/exams', 'Denemelerim'],
+  ['/student-results', 'Sonuçlarım'],
+  ['/student/results', 'Sonuçlarım'],
+  ['/results', 'Sonuçlarım'],
+  ['/wrong-answers', 'Hatalarım & Boşlarım'],
+  ['/student/wrong-answers', 'Hatalarım & Boşlarım'],
+  ['/student/roadmap', 'Yol Haritası'],
+  ['/student/study-plan', 'Yol Haritası'],
+  ['/my-coaching', 'Koçluk Dosyam'],
+  ['/goals', 'Hedefler & Takvim'],
+  ['/student/goals', 'Hedefler & Takvim'],
+  ['/study-room', 'Çalışma Odası'],
+  ['/student/study-room', 'Çalışma Odası'],
+  ['/student', 'Öğrenci Paneli'],
+  ['/teacher', 'Öğretmen Paneli'],
+  ['/admin', 'Admin Kontrolü'],
+  ['/approvals', 'Onay Merkezi'],
+  ['/homeworks', 'Ödev Yönetimi'],
+  ['/remedials', 'Telafi & Ustalık'],
+  ['/evaluations', 'Değerlendirmeler'],
+  ['/physical-exam', 'Fiziki Deneme & Optik'],
+  ['/questions', 'Soru Bankası'],
+  ['/books', 'Kitap Takip'],
+  ['/summaries', 'Ders Özetleri'],
+  ['/reading', 'Kitap Okuma'],
+  ['/study-plans', 'Yol Haritası'],
+  ['/scales', 'Ölçek & Takip'],
+  ['/statistics', 'İstatistik & Analiz'],
+  ['/coaching/', 'Öğrenci Koçluğu'],
+  ['/exam-analysis', 'Deneme Analizi'],
+  ['/pdf-slicer', 'PDF Soru Kırpıcı'],
+];
+
+function getMobilePageSubtitle(pathname, role) {
+  const found = MOBILE_ROUTE_LABELS.find(([prefix]) => pathname.startsWith(prefix));
+  if (found) return found[1];
+  if (role === 'teacher') return 'Öğretmen Portalı';
+  if (role === 'admin') return 'Yönetim Paneli';
+  return '5. Sınıf Maarif Modeli';
+}
 
 // Defer role preloading until browser is truly idle so initial render never competes with Recharts/PDF chunks
 const preloadRolePages = (role) => {
@@ -118,6 +167,7 @@ const preloadRolePages = (role) => {
     } else {
       try { import('./pages/StudentBooksPage'); } catch {}
       try { import('./pages/StudentHomeworksPage'); } catch {}
+      try { import('./pages/StudentDersligPage'); } catch {}
     }
   };
   if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
@@ -149,10 +199,10 @@ function RequireRole({ roles, children }) {
 
 const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState(() => isDeviceOnline());
   const { currentUser, logout } = useAuth();
-  const { isStudentCoached, mockExams = [] } = useCoaching();
-  const { submissions = [] } = useEvaluation();
-  const { theme, isDark, toggleTheme } = useTheme();
+  const { isDark, toggleTheme } = useTheme();
+  const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent } = useNavBadges();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -163,6 +213,28 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
   useEffect(() => {
     setIsOpen(false);
   }, [location.pathname]);
+
+  // Close drawer on Android hardware back button & track network status
+  useEffect(() => {
+    const onNativeBack = (e) => {
+      if (isOpen) {
+        e.preventDefault();
+        setIsOpen(false);
+      }
+    };
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+
+    window.addEventListener('native_back_press', onNativeBack);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('native_back_press', onNativeBack);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [isOpen]);
+
   const toggleCollapse = () => {
     setIsCollapsed(prev => {
       const next = !prev;
@@ -176,105 +248,13 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
     });
   };
 
-  const { homeworks = [] } = useHomework();
-
-  const studentOverdueBadgeCount = React.useMemo(() => {
-    if (!currentUser || currentUser.role !== 'student') return 0;
-    const studentId = String(currentUser.id);
-    const studentUuid = String(toUUID(currentUser.id) || '');
-    const nowZero = new Date();
-    nowZero.setHours(0, 0, 0, 0);
-
-    // Pre-index student's solved test IDs in O(N) once, instead of nested O(N*M) .some() searches
-    const solvedSet = new Set();
-    (submissions || []).forEach(s => {
-      if (!s) return;
-      const sid = String(s.studentId || s.userId || '');
-      if (sid !== studentId && (studentUuid && sid !== studentUuid) && (studentUuid && toUUID(sid) !== studentUuid)) return;
-      if (s.status === 'in_progress' || s.status === 'draft') return;
-      if (s.isManual && (s.approvalStatus === 'pending' || s.approvalStatus === 'rejected')) return;
-
-      const ids = [s.testId, s.realTestId, s.bookTestId, s.homeworkId, s.hwId, s.id, s.supabaseId];
-      ids.forEach(id => {
-        if (id) {
-          const str = String(id);
-          solvedSet.add(str);
-          solvedSet.add(str.replace(/^bt_/, '').replace(/^q_/, ''));
-        }
-      });
-      if (Array.isArray(s.bookTestIds)) {
-        s.bookTestIds.forEach(id => {
-          if (id) {
-            const str = String(id);
-            solvedSet.add(str);
-            solvedSet.add(str.replace(/^bt_/, '').replace(/^q_/, ''));
-          }
-        });
-      }
-    });
-
-    const isTestSolved = (tId, hId) => {
-      if (tId && (solvedSet.has(String(tId)) || solvedSet.has(String(tId).replace(/^bt_/, '').replace(/^q_/, '')))) return true;
-      if (hId && (solvedSet.has(String(hId)) || solvedSet.has(String(hId).replace(/^hw_/, '')))) return true;
-      return false;
-    };
-
-    let count = 0;
-    const seen = new Set();
-
-    (homeworks || []).forEach(hw => {
-      if (!hw || !isHomeworkForStudent(hw, currentUser, [])) return;
-
-      if (Array.isArray(hw.tests) && hw.tests.length > 0) {
-        hw.tests.forEach(t => {
-          const tDate = t.dueDate || hw.dueDate;
-          if (!tDate) return;
-          const dObj = new Date(tDate);
-          if (isNaN(dObj.getTime()) || dObj >= nowZero) return;
-          const tId = t.testId || t.id;
-          if (!tId || isTestSolved(tId, hw.id)) return;
-          const k = `t_${tId}`;
-          if (!seen.has(k)) { seen.add(k); count++; }
-        });
-      } else {
-        const dObj = hw.dueDate ? new Date(hw.dueDate) : null;
-        if (!dObj || isNaN(dObj.getTime()) || dObj >= nowZero) return;
-        const hwKey = `hw_${hw.id}`;
-        if (!seen.has(hwKey) && !isTestSolved(hw.id, hw.id)) {
-          seen.add(hwKey);
-          count++;
-        }
-      }
-    });
-
-    return count;
-  }, [currentUser, homeworks, submissions]);
-
-  const pendingApprovalsCount = React.useMemo(() => {
-    if (!currentUser || (currentUser.role !== 'teacher' && currentUser.role !== 'admin')) return 0;
-    const manualTests = (submissions || []).filter(s => {
-      if (!s || s.status === 'draft' || s.status === 'in_progress') return false;
-      if (s.sourceType === 'trackedBook' || s.sourceType === 'online_quiz' || s.sourceType === 'modular_quiz' || s.sourceType === 'physical_exam' || s.sourceType === 'exam') return false;
-      const isManual = Boolean(s.isManual === true || s.sourceType === 'manual_test' || String(s.id || '').startsWith('sub_manual') || String(s.testId || '').startsWith('sub_manual'));
-      return isManual && (
-        s.approvalStatus === 'pending' ||
-        s.status === 'pending_approval' ||
-        (s.isApproved === false && s.approvalStatus !== 'rejected')
-      );
-    }).length;
-
-    const manualMocks = (mockExams || []).filter(m => {
-      return m.approvalStatus === 'pending' || (m.createdBy === 'student' && m.approvalStatus !== 'approved' && m.approvalStatus !== 'rejected');
-    }).length;
-
-    return manualTests + manualMocks;
-  }, [submissions, mockExams, currentUser]);
-
   const isMobile = useMediaQuery('(max-width: 1024px)');
 
   const openSearch = () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
   };
+
+  const mobileSubtitle = getMobilePageSubtitle(location.pathname, currentUser?.role);
 
   return (
     <>
@@ -284,12 +264,40 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
             <Rocket size={18} color="#ffffff" />
           </div>
           <div className="tready-brand-info">
-            <span className="tready-brand-title" style={{ fontSize: '1.1rem' }}>E-Test</span>
-            <span className="tready-brand-sub" style={{ fontSize: '0.72rem' }}>5. Sınıf Maarif Modeli</span>
+            <span className="tready-brand-title" style={{ fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+              E-Test
+              {!isOnline && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: '0.62rem', fontWeight: 800, padding: '1px 6px', borderRadius: 99, background: 'rgba(245, 158, 11, 0.16)', color: '#f59e0b' }}>
+                  <WifiOff size={10} /> Çevrimdışı
+                </span>
+              )}
+            </span>
+            <span className="tready-brand-sub" style={{ fontSize: '0.72rem' }}>{mobileSubtitle}</span>
           </div>
         </Link>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <button
+            type="button"
+            onClick={openSearch}
+            style={{
+              background: 'var(--sidebar-card-bg)',
+              border: '1px solid var(--sidebar-card-border)',
+              color: 'var(--sidebar-nav-color)',
+              borderRadius: '0.65rem',
+              width: 36,
+              height: 36,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer'
+            }}
+            title="Hızlı Ara"
+            aria-label="Hızlı Ara"
+          >
+            <Search size={17} />
+          </button>
           <button 
+            type="button"
             onClick={toggleTheme}
             style={{
               background: 'var(--sidebar-card-bg)',
@@ -304,10 +312,11 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
               cursor: 'pointer'
             }}
             title={isDark ? 'Açık Temaya Geç' : 'Koyu Temaya Geç'}
+            aria-label={isDark ? 'Açık Temaya Geç' : 'Koyu Temaya Geç'}
           >
             {isDark ? <Sun size={18} /> : <Moon size={18} />}
           </button>
-          <button className="mobile-menu-btn" onClick={toggleSidebar}>
+          <button type="button" className="mobile-menu-btn" onClick={toggleSidebar} aria-label="Menü">
             {isOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
         </div>
@@ -470,6 +479,17 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
               </NavLink>
 
               <NavLink 
+                to="/student/derslig" 
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="Derslig 5. Sınıf"
+                data-tone="violet"
+              >
+                <div className="tready-nav-icon"><GraduationCap size={17} /></div>
+                <span className="tready-nav-label">Derslig 5. Sınıf</span>
+              </NavLink>
+
+              <NavLink 
                 to="/student/reading" 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
@@ -526,7 +546,7 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 <span className="tready-nav-label">Yol Haritası</span>
               </NavLink>
 
-              {isStudentCoached(currentUser?.id) && (
+              {isCoachedStudent && (
                 <NavLink 
                   to="/my-coaching" 
                   className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
@@ -922,11 +942,13 @@ function AppContent() {
               <Route path="/study-room" element={<RequireAuth><StudyRoomPage /></RequireAuth>} />
               <Route path="/student/study-room" element={<RequireAuth><StudyRoomPage /></RequireAuth>} />
               <Route path="/student/summaries" element={<RequireAuth><StudentSummaryPage /></RequireAuth>} />
+              <Route path="/student/derslig" element={<RequireAuth><StudentDersligPage /></RequireAuth>} />
               <Route path="/summaries" element={<RequireRole roles={['teacher', 'admin']}><SummaryManagerPage /></RequireRole>} />
               <Route path="/student/reading" element={<RequireAuth><ReadingTrackerPage /></RequireAuth>} />
               <Route path="/reading" element={<RequireAuth><ReadingTrackerPage /></RequireAuth>} />
               <Route path="/student/books" element={<RequireAuth><StudentBooksPage /></RequireAuth>} />
               <Route path="/student/books/:bookId" element={<RequireAuth><StudentBookDetailsPage /></RequireAuth>} />
+              <Route path="/student-book-details/:bookId" element={<RequireAuth><StudentBookDetailsPage /></RequireAuth>} />
               <Route path="/book-details/:bookId" element={<RequireAuth><StudentBookDetailsPage /></RequireAuth>} />
               <Route path="/student/exams" element={<RequireAuth><StudentExamsPage /></RequireAuth>} />
               <Route path="/student/exams/:bookId" element={<RequireAuth><StudentBookDetailsPage /></RequireAuth>} />
@@ -940,6 +962,7 @@ function AppContent() {
               <Route path="/questions" element={<RequireRole roles={['teacher', 'admin']}><QuestionBank /></RequireRole>} />
               <Route path="/quiz/:testId" element={<RequireAuth><ModularQuizPage /></RequireAuth>} />
               <Route path="/book-quiz/:testId" element={<RequireAuth><TrackedBookQuizRunner /></RequireAuth>} />
+              <Route path="/quiz-tracked/:testId" element={<RequireAuth><TrackedBookQuizRunner /></RequireAuth>} />
               <Route path="/quiz-review/:testId" element={<RequireAuth><ModularQuizReviewPage /></RequireAuth>} />
               <Route path="/review/:submissionId" element={<RequireAuth><ModularQuizReviewPage /></RequireAuth>} />
               <Route path="/books" element={<RequireRole roles={['teacher', 'admin']}><BookManager /></RequireRole>} />
