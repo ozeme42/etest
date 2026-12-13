@@ -26,7 +26,7 @@ import { useAuth } from '../context/AuthContext';
 import { useUser } from '../context/UserContext';
 import { useCurriculum } from '../context/CurriculumContext';
 import { useQuestionBank } from '../context/QuestionBankContext';
-import { useTrackedBooks } from '../context/TrackedBookContext';
+import { useTrackedBooks, getDeletedBookIds } from '../context/TrackedBookContext';
 import { useEvaluation } from '../context/EvaluationContext';
 import { toUUID } from '../services/supabaseService';
 import { isExamBook } from '../utils/testResolver';
@@ -150,6 +150,27 @@ function cleanTestId(id) {
 function makeSourceId(name) {
   const norm = normalizeTr(name);
   return `src_${norm || 'dijital_soru_bankasi'}`;
+}
+
+function isNonGrade5Text(text = '') {
+  const str = String(text || '');
+  if (!str) return false;
+  // Reject 1.-4., 6.-12. Sınıf (with or without space after dot) unless explicitly also tagged 5. Sınıf
+  const otherGradeMatch = str.match(/(?:^|[^0-9])([1-4]|[6-9]|1[0-2])\.?\s*s[ıi]n[ıi]f/i);
+  if (!otherGradeMatch) return false;
+  const hasGrade5 = /(?:^|[^0-9])5\.?\s*s[ıi]n[ıi]f/i.test(str);
+  return !hasGrade5;
+}
+
+function isGrade5Entity(gradeVal = '', textBlob = '') {
+  const gStr = String(gradeVal || '').trim();
+  if (gStr) {
+    const numMatch = gStr.match(/\d+/);
+    if (numMatch && numMatch[0] !== '5') return false;
+    if (!numMatch && !gStr.toLowerCase().includes('5')) return false;
+  }
+  if (isNonGrade5Text(textBlob)) return false;
+  return true;
 }
 
 function summarizeSubmissionsList(subs = [], resolveSource = null) {
@@ -360,79 +381,56 @@ export default function StudentDersligPage() {
     return { grades, subjects, units, topics };
   }, [curData]);
 
-  // Active student's completed submissions (sorted newest first)
-  const studentSubmissions = useMemo(() => {
-    const sIdStr = String(studentId || '');
-    const sUuidStr = toUUID(sIdStr);
-    return (submissions || [])
-      .filter((sub) => {
-        if (!sub || sub.status === 'in_progress' || sub.status === 'draft') return false;
-        if (sub.isManual && (sub.approvalStatus === 'pending' || sub.approvalStatus === 'rejected')) return false;
-        const subSid = String(sub.studentId || sub.userId || sub.student_id || '');
-        if (!sIdStr) return true;
-        return subSid === sIdStr || (sUuidStr && (subSid === sUuidStr || toUUID(subSid) === sUuidStr));
-      })
-      .sort((a, b) => getSubTimestamp(b) - getSubTimestamp(a));
-  }, [submissions, studentId]);
-
-  // Index latest completed submission per test ID (including bookTestIds)
-  const solvedMap = useMemo(() => {
-    const map = new Map();
-    studentSubmissions.forEach((sub) => {
-      const idList = [
-        sub.testId,
-        sub.realTestId,
-        sub.bookTestId,
-        sub.id,
-        ...(Array.isArray(sub.bookTestIds) ? sub.bookTestIds : [])
-      ];
-      idList.forEach((id) => {
-        if (!id) return;
-        const raw = String(id);
-        const clean = raw.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
-        if (!map.has(raw)) map.set(raw, sub);
-        if (!map.has(clean)) map.set(clean, sub);
-        const u = toUUID(clean || raw);
-        if (u && !map.has(u)) map.set(u, sub);
-      });
-    });
-    return map;
-  }, [studentSubmissions]);
-
-  const getSolvedForTest = useCallback(
-    (testId) => {
-      if (!testId) return null;
-      const raw = String(testId);
-      const clean = raw.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
-      return solvedMap.get(raw) || solvedMap.get(clean) || solvedMap.get(toUUID(clean || raw)) || null;
-    },
-    [solvedMap]
-  );
-
-  // Direct student submissions indexed by canonical subject key for fallback matching (e.g. manual tests or untagged titles)
-  const directSubsBySubject = useMemo(() => {
-    const grouped = new Map();
-    studentSubmissions.forEach((sub) => {
-      if (sub.isExam || sub.isPhysicalExam) return;
-      const subjRaw = sub.subjectName || sub.subject || '';
-      const sk = canonicalSubjectKey(subjRaw || sub.testTitle || sub.fullTitle || sub.title || '');
-      if (!sk) return;
-      if (!grouped.has(sk)) grouped.set(sk, []);
-      grouped.get(sk).push(sub);
-    });
-    return grouped;
-  }, [studentSubmissions]);
-
-  // Prepare searchable pool of QuestionBank tests (5. Sınıf or unspecified grade) + 5. Sınıf Tracked Book tests
-  const { allPracticePool, practicePoolById, booksById } = useMemo(() => {
+  // Prepare searchable pool of active 5. Sınıf QuestionBank tests + active 5. Sınıf Tracked Book tests
+  const {
+    allPracticePool,
+    practicePoolById,
+    booksById,
+    activeBookSourceIds,
+    deletedBookKeys
+  } = useMemo(() => {
     const items = [];
     const byId = new Map();
     const bMap = new Map();
+    const sourceIdSet = new Set();
     const seenPoolKeys = new Set();
 
-    // 1. Question Bank items (directly playable at /quiz/:id)
+    const rawDeleted = getDeletedBookIds ? getDeletedBookIds() : new Set();
+    const delKeys = new Set();
+    rawDeleted.forEach((k) => {
+      if (!k) return;
+      delKeys.add(String(k));
+      delKeys.add(normalizeTr(String(k)));
+    });
+
+    const isBookDeleted = (book) => {
+      if (!book) return true;
+      if (book.isDeleted || book.deleted || book.deleted_at) return true;
+      const bId = String(book.id || '');
+      const bUuid = toUUID(bId);
+      const bTitleNorm = normalizeTr(book.title || '');
+      return (
+        (bId && delKeys.has(bId)) ||
+        (bUuid && delKeys.has(String(bUuid))) ||
+        (book.title && delKeys.has(String(book.title))) ||
+        (bTitleNorm && delKeys.has(bTitleNorm))
+      );
+    };
+
+    // 1. Active Tracked Books for 5. Sınıf only (exclude deleted & non-5th-grade books)
+    (books || []).forEach((b) => {
+      if (!b || isExamBook(b) || isBookDeleted(b)) return;
+      if (!isGrade5Entity(b.grade || b.gradeName, `${b.title || ''} ${b.description || ''}`)) return;
+
+      bMap.set(String(b.id), b);
+      const bu = toUUID(b.id);
+      if (bu) bMap.set(bu, b);
+      sourceIdSet.add(makeSourceId(b.title));
+    });
+
+    // 2. Question Bank items (5. Sınıf or unspecified 5. Sınıf, non-deleted, non-remedial)
     (allQuestions || []).forEach((q) => {
-      if (!q || !q.id) return;
+      if (!q || !q.id || q.isDeleted || q.deleted || q.deleted_at) return;
       const poolKey = `question_bank_${q.id}`;
       if (seenPoolKeys.has(poolKey)) return;
       seenPoolKeys.add(poolKey);
@@ -447,10 +445,13 @@ export default function StudentDersligPage() {
         /telafi/i.test(q.title || q.name || '');
       if (isRem) return;
 
+      if (q.bookId) {
+        const qbId = String(q.bookId);
+        if (delKeys.has(qbId) || delKeys.has(String(toUUID(qbId)))) return;
+      }
+
       const gObj = curMaps.grades.get(String(q.gradeId || ''));
       const gradeStr = String(gObj?.name || q.grade || '').trim();
-      if (gradeStr && !gradeStr.includes('5')) return;
-
       const sObj = curMaps.subjects.get(String(q.subjectId || ''));
       const uObj = curMaps.units.get(String(q.unitId || ''));
       const tObj = curMaps.topics.get(String(q.topicId || ''));
@@ -461,6 +462,9 @@ export default function StudentDersligPage() {
       const title = q.title || q.name || topicName || 'Soru Bankası Testi';
 
       const bookTitleRaw = String(q.bookTitle || q.bookName || q.sourceBook || q.sourceName || '').trim();
+      if (bookTitleRaw && (delKeys.has(bookTitleRaw) || delKeys.has(normalizeTr(bookTitleRaw)))) return;
+      if (!isGrade5Entity(gradeStr, `${title} ${bookTitleRaw} ${unitName} ${topicName}`)) return;
+
       const pubRaw = String(q.publisher || '').trim();
       const sourceName = bookTitleRaw || pubRaw || 'Dijital Soru Bankası';
       const sourceId = makeSourceId(sourceName);
@@ -490,20 +494,9 @@ export default function StudentDersligPage() {
       if (u) byId.set(u, item);
     });
 
-    // 2. Tracked Book tests for 5. Sınıf books (directly playable at /book-quiz/:id)
-    (books || []).forEach((b) => {
-      if (!b || isExamBook(b)) return;
-      const titleStr = String(b.title || '');
-      const gradeMatch = titleStr.match(/\b([5-9]|1[0-2])\.\s*sınıf/i);
-      const bGrade = b.grade ? String(b.grade) : gradeMatch?.[1] || '';
-      if (bGrade && !bGrade.includes('5')) return;
-      bMap.set(String(b.id), b);
-      const bu = toUUID(b.id);
-      if (bu) bMap.set(bu, b);
-    });
-
+    // 3. Tracked Book tests strictly belonging to active 5. Sınıf books
     (bookTests || []).forEach((bt) => {
-      if (!bt || !bt.id) return;
+      if (!bt || !bt.id || bt.isDeleted || bt.deleted || bt.deleted_at) return;
       const poolKey = `book_test_${bt.id}`;
       if (seenPoolKeys.has(poolKey)) return;
       seenPoolKeys.add(poolKey);
@@ -556,8 +549,141 @@ export default function StudentDersligPage() {
       if (u) byId.set(u, item);
     });
 
-    return { allPracticePool: items, practicePoolById: byId, booksById: bMap };
+    return {
+      allPracticePool: items,
+      practicePoolById: byId,
+      booksById: bMap,
+      activeBookSourceIds: sourceIdSet,
+      deletedBookKeys: delKeys
+    };
   }, [allQuestions, curMaps, books, bookTests, studentId]);
+
+  // Active student's completed submissions (strictly excluding deleted books & non-5th-grade items)
+  const studentSubmissions = useMemo(() => {
+    const sIdStr = String(studentId || '');
+    const sUuidStr = toUUID(sIdStr);
+
+    const findPoolHit = (sub) => {
+      const candidateIds = [
+        sub.bookTestId,
+        sub.realTestId,
+        sub.testId,
+        ...(Array.isArray(sub.bookTestIds) ? sub.bookTestIds : [])
+      ];
+      for (const id of candidateIds) {
+        if (!id) continue;
+        const raw = String(id);
+        const clean = cleanTestId(raw);
+        const hit = practicePoolById.get(raw) || practicePoolById.get(clean) || practicePoolById.get(toUUID(clean || raw));
+        if (hit) return hit;
+      }
+      return null;
+    };
+
+    return (submissions || [])
+      .filter((sub) => {
+        if (!sub || sub.status === 'in_progress' || sub.status === 'draft') return false;
+        if (sub.isManual && (sub.approvalStatus === 'pending' || sub.approvalStatus === 'rejected')) return false;
+        const subSid = String(sub.studentId || sub.userId || sub.student_id || '');
+        if (sIdStr && subSid !== sIdStr && (!sUuidStr || (subSid !== sUuidStr && toUUID(subSid) !== sUuidStr))) {
+          return false;
+        }
+
+        // Grade check on submission metadata & titles
+        const metaBlob = `${sub.bookTitle || ''} ${sub.testTitle || ''} ${sub.fullTitle || ''} ${sub.title || ''}`;
+        if (!isGrade5Entity(sub.grade || sub.gradeName, metaBlob)) return false;
+
+        // Exclude deleted book IDs / titles explicitly
+        if (sub.bookId) {
+          const bid = String(sub.bookId);
+          const buid = String(toUUID(bid) || '');
+          if (deletedBookKeys.has(bid) || (buid && deletedBookKeys.has(buid))) return false;
+        }
+        const rawTitle = String(sub.bookTitle || '').trim();
+        if (rawTitle && (deletedBookKeys.has(rawTitle) || deletedBookKeys.has(normalizeTr(rawTitle)))) {
+          return false;
+        }
+        const fullPrefix = String(sub.fullTitle || sub.testTitle || '').split(' — ')[0].trim();
+        if (fullPrefix && (deletedBookKeys.has(fullPrefix) || deletedBookKeys.has(normalizeTr(fullPrefix)))) {
+          return false;
+        }
+
+        // If submission references a book / tracked book test, verify that book is still ACTIVE & 5. Sınıf
+        const poolHit = findPoolHit(sub);
+        if (poolHit) return true;
+
+        const isBookBacked =
+          sub.type === 'book' ||
+          sub.typeKey === 'book' ||
+          sub.sourceType === 'trackedBook' ||
+          Boolean(sub.bookId) ||
+          Boolean(sub.bookTestId) ||
+          Boolean(Array.isArray(sub.bookTestIds) && sub.bookTestIds.length > 0) ||
+          (rawTitle && rawTitle !== 'Kitap');
+
+        if (isBookBacked) {
+          if (sub.bookId) {
+            const b = booksById.get(String(sub.bookId)) || booksById.get(toUUID(String(sub.bookId)));
+            if (b) return true;
+          }
+          if (rawTitle && activeBookSourceIds.has(makeSourceId(rawTitle))) return true;
+          if (fullPrefix && activeBookSourceIds.has(makeSourceId(fullPrefix))) return true;
+          // Book not found among active 5. sınıf books => deleted or other grade -> hide
+          return false;
+        }
+
+        return true;
+      })
+      .sort((a, b) => getSubTimestamp(b) - getSubTimestamp(a));
+  }, [submissions, studentId, practicePoolById, booksById, activeBookSourceIds, deletedBookKeys]);
+
+  // Index latest completed submission per test ID (including bookTestIds)
+  const solvedMap = useMemo(() => {
+    const map = new Map();
+    studentSubmissions.forEach((sub) => {
+      const idList = [
+        sub.testId,
+        sub.realTestId,
+        sub.bookTestId,
+        sub.id,
+        ...(Array.isArray(sub.bookTestIds) ? sub.bookTestIds : [])
+      ];
+      idList.forEach((id) => {
+        if (!id) return;
+        const raw = String(id);
+        const clean = raw.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
+        if (!map.has(raw)) map.set(raw, sub);
+        if (!map.has(clean)) map.set(clean, sub);
+        const u = toUUID(clean || raw);
+        if (u && !map.has(u)) map.set(u, sub);
+      });
+    });
+    return map;
+  }, [studentSubmissions]);
+
+  const getSolvedForTest = useCallback(
+    (testId) => {
+      if (!testId) return null;
+      const raw = String(testId);
+      const clean = raw.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
+      return solvedMap.get(raw) || solvedMap.get(clean) || solvedMap.get(toUUID(clean || raw)) || null;
+    },
+    [solvedMap]
+  );
+
+  // Direct student submissions indexed by canonical subject key for fallback matching (e.g. manual tests or untagged titles)
+  const directSubsBySubject = useMemo(() => {
+    const grouped = new Map();
+    studentSubmissions.forEach((sub) => {
+      if (sub.isExam || sub.isPhysicalExam) return;
+      const subjRaw = sub.subjectName || sub.subject || '';
+      const sk = canonicalSubjectKey(subjRaw || sub.testTitle || sub.fullTitle || sub.title || '');
+      if (!sk) return;
+      if (!grouped.has(sk)) grouped.set(sk, []);
+      grouped.get(sk).push(sub);
+    });
+    return grouped;
+  }, [studentSubmissions]);
 
   const resolveSubmissionSource = useCallback(
     (sub) => {
@@ -675,6 +801,12 @@ export default function StudentDersligPage() {
         (a, b) => b.solvedCount - a.solvedCount || b.testCount - a.testCount || a.sourceName.localeCompare(b.sourceName, 'tr')
       );
   }, [allPracticePool, studentSubmissions, resolveSubmissionSource]);
+
+  React.useEffect(() => {
+    if (selectedSourceId !== 'all' && !availableSources.some((s) => s.sourceId === selectedSourceId)) {
+      setSelectedSourceId('all');
+    }
+  }, [availableSources, selectedSourceId]);
 
   const practicePool = useMemo(() => {
     if (selectedSourceId === 'all') return allPracticePool;
