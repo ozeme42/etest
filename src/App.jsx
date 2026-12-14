@@ -217,7 +217,7 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
   const [isOnline, setIsOnline] = useState(() => isDeviceOnline());
   const { currentUser, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent, assignedRoadmapCount, hasLegacyStudyPlan } = useNavBadges();
+  const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent, assignedRoadmapCount } = useNavBadges();
   const studentGradeLevel = detectStudentGradeLevel(currentUser);
   const { getRoadmapsForStudent } = useRoadmaps();
   const studentRoadmapCount = currentUser?.role === 'student' ? getRoadmapsForStudent(currentUser).length : 0;
@@ -555,18 +555,16 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 <span className="tready-nav-label">Hatalarım &amp; Boşlarım</span>
               </NavLink>
 
-              {hasLegacyStudyPlan && (
-                <NavLink 
-                  to="/student/roadmap" 
-                  className={({ isActive }) => `tready-nav-link ${(isActive || location.pathname.startsWith('/student/study-plan')) ? 'active' : ''}`}
-                  onClick={closeSidebar}
-                  data-tooltip="Adım Planım"
-                  data-tone="violet"
-                >
-                  <div className="tready-nav-icon"><Compass size={17} /></div>
-                  <span className="tready-nav-label">Adım Planım</span>
-                </NavLink>
-              )}
+              <NavLink 
+                to="/student/roadmap" 
+                className={({ isActive }) => `tready-nav-link ${(isActive || location.pathname.startsWith('/student/study-plan')) ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="Adım Planım"
+                data-tone="violet"
+              >
+                <div className="tready-nav-icon"><Compass size={17} /></div>
+                <span className="tready-nav-label">Adım Planım</span>
+              </NavLink>
 
               {isCoachedStudent && (
                 <NavLink 

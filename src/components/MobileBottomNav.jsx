@@ -76,7 +76,7 @@ export default function MobileBottomNav() {
   const navigate = useNavigate();
   const { currentUser, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent, assignedRoadmapCount, hasLegacyStudyPlan } = useNavBadges();
+  const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent, assignedRoadmapCount } = useNavBadges();
 
   const [isHubOpen, setIsHubOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() => isDeviceOnline());
@@ -168,9 +168,7 @@ export default function MobileBottomNav() {
             { label: 'Sonuçlarım', path: '/student-results', icon: BarChart2, grad: 'from-emerald-500 to-green-600' },
             { label: 'Denemelerim', path: '/student/exams', icon: Award, grad: 'from-amber-500 to-orange-600' },
             { label: 'Hatalarım', path: '/wrong-answers', icon: AlertTriangle, grad: 'from-rose-500 to-red-600' },
-            ...(hasLegacyStudyPlan
-              ? [{ label: 'Adım Planım', path: '/student/roadmap', icon: Compass, grad: 'from-violet-500 to-purple-600' }]
-              : []),
+            { label: 'Adım Planım', path: '/student/roadmap', icon: Compass, grad: 'from-violet-500 to-purple-600' },
             ...(isCoachedStudent
               ? [{ label: 'Koçluk Dosyam', path: '/my-coaching', icon: Target, grad: 'from-teal-500 to-emerald-600' }]
               : []),
@@ -221,7 +219,7 @@ export default function MobileBottomNav() {
         ],
       },
     ];
-  }, [role, studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent, assignedRoadmapCount, hasLegacyStudyPlan]);
+  }, [role, studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent, assignedRoadmapCount]);
 
   if (!currentUser) return null;
 

@@ -49,7 +49,7 @@ export default function CommandPalette() {
   const { users = [] } = useUser();
   const { isDark, toggleTheme } = useTheme();
   const { selectStudent, openStudentWorkspace, openStudentPreview } = useWorkspace();
-  const { assignedRoadmapCount, hasLegacyStudyPlan } = useNavBadges();
+  const { assignedRoadmapCount } = useNavBadges();
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -99,6 +99,7 @@ export default function CommandPalette() {
         { id: 'qs-meb', title: 'Okul Takvimi (MEB)', url: '/student/meb-curriculum', icon: Calendar, tone: 'from-violet-500 to-indigo-600' },
         { id: 'qs-hw', title: 'Ödevlerim', url: '/student/homeworks', icon: BookMarked, tone: 'from-rose-500 to-orange-500' },
         { id: 'qs-books', title: 'Kitaplarım', url: '/student/books', icon: BookOpen, tone: 'from-sky-400 to-blue-600' },
+        { id: 'qs-adim', title: 'Adım Planım', url: '/student/roadmap', icon: Compass, tone: 'from-violet-500 to-purple-600' },
         { id: 'qs-wrong', title: 'Hatalarım & Boşlarım', url: '/wrong-answers', icon: AlertTriangle, tone: 'from-amber-500 to-rose-500' },
         { id: 'qs-theme', title: isDark ? 'Açık Tema' : 'Koyu Tema', action: toggleTheme, icon: isDark ? Sun : Moon, tone: 'from-slate-600 to-slate-800' }
       ];
@@ -157,7 +158,7 @@ export default function CommandPalette() {
         { id: 'p-wrong', title: 'Hatalarım & Boşlarım', category: 'Sayfalar', url: '/wrong-answers', icon: AlertTriangle },
         { id: 'p-prog', title: 'Çalışma Planım', category: 'Sayfalar', url: '/my-program', icon: Calendar },
         { id: 'p-goals', title: 'Hedefler & Rutinler', category: 'Sayfalar', url: '/goals', icon: Target },
-        ...(hasLegacyStudyPlan ? [{ id: 'p-road', title: 'Adım Planım', category: 'Sayfalar', url: '/student/roadmap', icon: Compass }] : []),
+        { id: 'p-road', title: 'Adım Planım', category: 'Sayfalar', url: '/student/roadmap', icon: Compass },
         { id: 'p-coach', title: 'Koçluk Dosyam', category: 'Sayfalar', url: '/my-coaching', icon: Target }
       );
     }
@@ -241,7 +242,7 @@ export default function CommandPalette() {
     });
 
     return items;
-  }, [isStudent, isTeacherOrAdmin, currentUser?.role, isDark, toggleTheme, curData, books, tests, users, openStudentWorkspace, assignedRoadmapCount, hasLegacyStudyPlan]);
+  }, [isStudent, isTeacherOrAdmin, currentUser?.role, isDark, toggleTheme, curData, books, tests, users, openStudentWorkspace, assignedRoadmapCount]);
 
   const categories = useMemo(() => {
     const base = ['Tümü', 'Sayfalar'];

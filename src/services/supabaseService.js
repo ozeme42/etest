@@ -2127,6 +2127,12 @@ export async function dbGetStudyPlans() {
       return {
         id: String(p.id),
         title: p.title,
+        description: p.raw_data?.description || '',
+        category: p.raw_data?.category || '',
+        definedSubjects: Array.isArray(p.raw_data?.definedSubjects) ? p.raw_data.definedSubjects : [],
+        ownerStudentId: p.raw_data?.ownerStudentId || null,
+        createdBy: p.raw_data?.createdBy || null,
+        isSelfCreated: Boolean(p.raw_data?.isSelfCreated),
         subjects,
         raw_data: p.raw_data || {},
         completedTopicsByStudent: p.raw_data?.completedTopicsByStudent || {},
@@ -2172,8 +2178,15 @@ export async function dbAddStudyPlan(plan) {
     const payload = {
       id: String(plan.id || `plan_${Date.now()}`),
       title: plan.title,
-      raw_data: { 
+      raw_data: {
+        ...(plan.raw_data || {}),
         subjects: plan.subjects || [],
+        definedSubjects: plan.definedSubjects || plan.raw_data?.definedSubjects || [],
+        description: plan.description || plan.raw_data?.description || '',
+        category: plan.category || plan.raw_data?.category || '',
+        ownerStudentId: plan.ownerStudentId || plan.raw_data?.ownerStudentId || null,
+        createdBy: plan.createdBy || plan.raw_data?.createdBy || null,
+        isSelfCreated: Boolean(plan.isSelfCreated ?? plan.raw_data?.isSelfCreated),
         completedTopicsByStudent: plan.completedTopicsByStudent || plan.raw_data?.completedTopicsByStudent || {}
       }
     };

@@ -10,12 +10,18 @@ import {
   PlayCircle,
   RotateCcw,
   Zap,
+  Calendar,
+  CalendarPlus,
+  Plus,
+  Trash2
 } from 'lucide-react';
 import { isPast, parseISO } from 'date-fns';
 import { EmptyState } from '../../../components/v2';
+import { addDaysYMD, toLocalYMD } from '../domain/stepPlanBuilder';
 
 export default function RoadmapSubjectDetail({
   plan,
+  isOwnPlan = false,
   studentId,
   currentDers,
   unitsToDisplay = [],
@@ -30,7 +36,13 @@ export default function RoadmapSubjectDetail({
   onMarkCompleted,
   onUnmarkCompleted,
   onOpenManualTestModal,
+  onOpenBulkTools,
+  onSetSingleStepDate,
+  onDeleteSingleStep,
+  onPushSingleStep
 }) {
+  const [dateEditingTopicId, setDateEditingTopicId] = React.useState(null);
+  const todayYMD = toLocalYMD();
   if (!currentDers) return null;
   const anyExpanded = (currentDers.units || []).some((u) => Boolean(expandedUnits[u.id]));
 
@@ -92,6 +104,32 @@ export default function RoadmapSubjectDetail({
             </div>
           </div>
         </div>
+
+        {onOpenBulkTools && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenBulkTools('bulk_add', currentDers.dersName, 'all')}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-black text-white shadow-xs hover:bg-indigo-700"
+            >
+              <Plus size={13} /> Bu Derse Toplu Adım Ekle
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenBulkTools('schedule', currentDers.dersName, 'all')}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/35 bg-indigo-500/12 px-3 py-1.5 text-xs font-extrabold text-indigo-600 hover:bg-indigo-500/20 dark:text-indigo-300"
+            >
+              <Calendar size={13} /> Dersi Tarihle
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenBulkTools('weekly_push', currentDers.dersName, 'all')}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3 py-1.5 text-xs font-extrabold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+            >
+              <CalendarPlus size={13} /> Çalışma Planıma Aktar
+            </button>
+          </div>
+        )}
 
         <div className="h-2.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
           <div
@@ -229,7 +267,19 @@ export default function RoadmapSubjectDetail({
                     </h3>
                   </div>
 
-                  <div className="flex items-center gap-3 text-xs font-extrabold text-slate-500 dark:text-slate-400">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs font-extrabold text-slate-500 dark:text-slate-400">
+                    {onOpenBulkTools && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenBulkTools('schedule', currentDers.dersName, unitGroup.id);
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-[11px] font-black text-indigo-600 hover:bg-indigo-500/20 dark:text-indigo-300"
+                      >
+                        <Calendar size={12} /> Üniteyi Tarihle
+                      </button>
+                    )}
                     <span>
                       {unitGroup.completedCount} / {unitGroup.totalCount} Tamamlandı (%
                       {unitGroup.unitPct})
@@ -280,7 +330,27 @@ export default function RoadmapSubjectDetail({
                           }}
                         >
                           <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {onPushSingleStep && !topic.isCompleted && (
+                                <button
+                                  type="button"
+                                  onClick={() => onPushSingleStep(topic, currentDers.dersName)}
+                                  className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-2 py-1.5 text-[11px] font-extrabold text-indigo-600 hover:bg-indigo-500/20 dark:text-indigo-300"
+                                  title="Bu adımı Çalışma Planım (/my-program) takvimine ekle"
+                                >
+                                  <CalendarPlus size={12} /> Plana Ekle
+                                </button>
+                              )}
+                              {isOwnPlan && onDeleteSingleStep && (
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteSingleStep(topic.id)}
+                                  className="inline-flex cursor-pointer items-center rounded-xl border border-rose-500/25 bg-rose-500/10 p-1.5 text-rose-600 hover:bg-rose-500/20 dark:text-rose-300"
+                                  title="Adımı Sil"
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              )}
                               <span
                                 className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${
                                   topic.isCompleted
@@ -360,21 +430,70 @@ export default function RoadmapSubjectDetail({
                                   </span>
                                 </>
                               )}
-                            {(topic.dueDate || topic.unitDueDate) && (
-                              <>
-                                <span>•</span>
-                                <span
-                                  className={
-                                    isOverdue
-                                      ? 'text-rose-500 font-black'
-                                      : 'text-slate-500 dark:text-slate-400'
-                                  }
-                                >
-                                  📅 {topic.dueDate || topic.unitDueDate}
-                                </span>
-                              </>
-                            )}
+                            <span>•</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDateEditingTopicId((prev) => (prev === topic.id ? null : topic.id))
+                              }
+                              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold transition ${
+                                isOverdue
+                                  ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 font-black'
+                                  : topic.dueDate === todayYMD
+                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 font-black'
+                                  : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-indigo-500/15 hover:text-indigo-600'
+                              }`}
+                              title="Tarihi hızlıca değiştir"
+                            >
+                              📅 {topic.dueDate || topic.unitDueDate || 'Tarih Ekle'}
+                            </button>
                           </div>
+
+                          {dateEditingTopicId === topic.id && onSetSingleStepDate && (
+                            <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/[0.06] p-2 space-y-1.5">
+                              <div className="flex flex-wrap gap-1">
+                                {[
+                                  { label: 'Bugün', val: todayYMD },
+                                  { label: 'Yarın', val: addDaysYMD(todayYMD, 1) },
+                                  { label: '+3 Gün', val: addDaysYMD(todayYMD, 3) },
+                                  { label: '+7 Gün', val: addDaysYMD(todayYMD, 7) }
+                                ].map((preset) => (
+                                  <button
+                                    key={preset.label}
+                                    type="button"
+                                    onClick={async () => {
+                                      await onSetSingleStepDate(topic.id, preset.val);
+                                      setDateEditingTopicId(null);
+                                    }}
+                                    className="cursor-pointer rounded-lg border border-indigo-500/30 bg-white dark:bg-slate-900 px-2 py-0.5 text-[10px] font-black text-indigo-600 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white"
+                                  >
+                                    {preset.label}
+                                  </button>
+                                ))}
+                                {topic.dueDate && (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      await onSetSingleStepDate(topic.id, '');
+                                      setDateEditingTopicId(null);
+                                    }}
+                                    className="cursor-pointer rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-black text-rose-600"
+                                  >
+                                    Temizle
+                                  </button>
+                                )}
+                              </div>
+                              <input
+                                type="date"
+                                value={topic.dueDate || ''}
+                                onChange={async (e) => {
+                                  await onSetSingleStepDate(topic.id, e.target.value);
+                                  setDateEditingTopicId(null);
+                                }}
+                                className="w-full rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] font-bold text-slate-800 dark:text-white"
+                              />
+                            </div>
+                          )}
 
                           <div className="pt-2.5 border-t border-slate-100 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
                             <button

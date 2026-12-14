@@ -17,13 +17,11 @@ export function resolveEffectiveStudent(currentUser, users = []) {
 
 export function resolveActivePlan({ assignment, studyPlans, coachingProfile }) {
   if (assignment) {
-    const found = (studyPlans || []).find(
-      (p) => String(p.id) === String(assignment?.planId || assignment?.studyPlanId)
-    );
+    const targetPlanId = String(assignment?.planId || assignment?.studyPlanId || '');
+    const found =
+      (studyPlans || []).find((p) => String(p.id) === targetPlanId) ||
+      (coachingProfile?.personalStepPlans || []).find((p) => String(p.id) === targetPlanId);
     if (found) return found;
-  }
-  if (studyPlans && studyPlans.length > 0) {
-    return studyPlans[0];
   }
   if (
     coachingProfile &&
