@@ -132,7 +132,7 @@ export default function MyCoachingPage({ studentId = null }) {
       </div>
 
       {/* 11-Tab Navigation Pill Strip */}
-      <div className="rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900/90 p-2 shadow-sm mb-5">
+      <div className="mb-5 rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-2 shadow-sm backdrop-blur-xl">
         <div className="flex flex-wrap gap-1.5">
           {COACHING_TABS.map((tab) => {
             const active = c.activeTab === tab.id;

@@ -29,7 +29,7 @@ export default function StudentBooksPage() {
     <PageShell>
       {/* Teacher Preview Switcher */}
       {vm.isTeacherPreview && (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 px-3.5 py-2">
+        <div className="flex items-center gap-2.5 rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 px-3.5 py-2 shadow-2xs backdrop-blur-xl">
           <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-extrabold text-indigo-500">
             <Eye size={14} />
             Öğrenci:
@@ -110,7 +110,7 @@ export default function StudentBooksPage() {
       </div>
 
       {/* Segmented Main Tabs */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 p-1.5 shadow-xs backdrop-blur-md sm:rounded-3xl sm:p-2">
+      <div className="grid grid-cols-3 gap-1.5 rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-1.5 shadow-sm backdrop-blur-xl sm:p-2">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = vm.activeTab === tab.id;

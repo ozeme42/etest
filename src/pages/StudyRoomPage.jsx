@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import {
@@ -25,6 +25,7 @@ import {
   Zap,
   BookOpen,
   Music,
+  Columns2,
 } from 'lucide-react';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import {
@@ -41,10 +42,46 @@ import StudyResultModal from '../features/study-room/components/StudyResultModal
 import StudySettingsDrawer from '../features/study-room/components/StudySettingsDrawer';
 import './StudyRoomPage.css';
 
+const PdfViewerPanel = lazy(() => import('../components/PdfViewerPanel'));
+
 export default function StudyRoomPage() {
   const navigate = useNavigate();
   const isMobile = useMediaQuery('(max-width: 768px)');
   const sr = useStudyRoom();
+  const [opticalWorkspaceView, setOpticalWorkspaceView] = useState('split'); // 'split' | 'pdf' | 'optical'
+
+  useEffect(() => {
+    if (sr.activePdfUrl) {
+      setOpticalWorkspaceView('split');
+    } else {
+      setOpticalWorkspaceView('optical');
+    }
+  }, [sr.activePdfUrl, sr.selectedTask?.id]);
+
+  // Handle Android hardware back button cleanly inside Study Room
+  useEffect(() => {
+    const onNativeBack = (e) => {
+      if (sr.showHomeworkPickerModal) {
+        e.preventDefault();
+        sr.setShowHomeworkPickerModal(false);
+      } else if (sr.showSettingsDrawer) {
+        e.preventDefault();
+        sr.setShowSettingsDrawer(false);
+      } else if (sr.activeDrawerView) {
+        e.preventDefault();
+        sr.setActiveDrawerView(null);
+      }
+    };
+    window.addEventListener('native_back_press', onNativeBack);
+    return () => window.removeEventListener('native_back_press', onNativeBack);
+  }, [
+    sr.showHomeworkPickerModal,
+    sr.showSettingsDrawer,
+    sr.activeDrawerView,
+    sr.setShowHomeworkPickerModal,
+    sr.setShowSettingsDrawer,
+    sr.setActiveDrawerView,
+  ]);
 
   const statusText =
     sr.focusSegment === 'break'
@@ -536,7 +573,151 @@ export default function StudyRoomPage() {
       </aside>
 
       {/* Çekmeceler */}
-      {sr.activeDrawerView === 'optical' && (
+      {sr.activeDrawerView === 'optical' && sr.activePdfUrl && (
+        <div className="focus-workspace-overlay">
+          <div className="focus-workspace-bar">
+            <div className="focus-workspace-title-group">
+              <div
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 9,
+                  background: 'linear-gradient(135deg, #a855f7, #6366f1)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#fff',
+                  flexShrink: 0,
+                }}
+              >
+                <BookOpen size={15} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div className="focus-workspace-title">
+                  {sr.selectedTask?.title || sr.selectedTask?.name || `${sr.selectedSubject} Testi`}
+                </div>
+                <div className="focus-workspace-sub">
+                  {sr.answeredOpticalCount} / {sr.targetGoalCount || 12} Soru • {statusText}
+                </div>
+              </div>
+            </div>
+
+            <div className="focus-workspace-tabs">
+              <button
+                type="button"
+                className={`focus-ws-tab ${opticalWorkspaceView === 'split' ? 'active' : ''}`}
+                onClick={() => setOpticalWorkspaceView('split')}
+              >
+                <Columns2 size={13} />
+                <span>Bölünmüş</span>
+              </button>
+              <button
+                type="button"
+                className={`focus-ws-tab ${opticalWorkspaceView === 'pdf' ? 'active' : ''}`}
+                onClick={() => setOpticalWorkspaceView('pdf')}
+              >
+                <FileText size={13} />
+                <span>Sorular</span>
+              </button>
+              <button
+                type="button"
+                className={`focus-ws-tab ${opticalWorkspaceView === 'optical' ? 'active' : ''}`}
+                onClick={() => setOpticalWorkspaceView('optical')}
+              >
+                <BookOpen size={13} />
+                <span>Optik</span>
+              </button>
+            </div>
+
+            <div className="focus-workspace-actions">
+              <button
+                type="button"
+                onClick={sr.handleToggleTimer}
+                className={`focus-mini-timer-btn ${sr.isRunning ? 'running' : ''}`}
+                title={sr.isRunning ? 'Sayacı Duraklat' : 'Sayacı Başlat'}
+              >
+                {sr.isRunning ? <Pause size={13} /> : <Play size={13} />}
+                <span>{sr.displayTimerText}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  sr.setHwSourceTab('books');
+                  sr.setShowHomeworkPickerModal(true);
+                }}
+                className="focus-ws-pick-btn"
+                title="Kütüphane kitaplarından test seç veya değiştir"
+              >
+                <BookOpen size={13} />
+                {!isMobile && <span>Değiştir</span>}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => sr.setActiveDrawerView(null)}
+                className="focus-ws-close-btn"
+                title="Odak Sayacına Dön"
+              >
+                <X size={17} />
+              </button>
+            </div>
+          </div>
+
+          <div
+            className={`focus-workspace-body ${
+              opticalWorkspaceView === 'split'
+                ? isMobile
+                  ? 'is-split-mobile'
+                  : 'is-split-desktop'
+                : 'is-single'
+            }`}
+          >
+            {(opticalWorkspaceView === 'split' || opticalWorkspaceView === 'pdf') && (
+              <div className="focus-workspace-pdf-pane">
+                <Suspense
+                  fallback={
+                    <div className="flex h-full items-center justify-center text-xs font-bold text-slate-300">
+                      PDF / E-Kitap Yükleniyor...
+                    </div>
+                  }
+                >
+                  <PdfViewerPanel
+                    pdfUrl={sr.activePdfUrl}
+                    title={sr.selectedTask?.bookTitle || sr.selectedTask?.title || 'Kitap PDF'}
+                    testName={sr.selectedTask?.testName || sr.selectedTask?.name || ''}
+                    maxPage={sr.activeMaxPage}
+                    hideAnswerKey={sr.activeHideAnswerKey}
+                    defaultOpen={true}
+                    className="h-full"
+                  />
+                </Suspense>
+              </div>
+            )}
+
+            {(opticalWorkspaceView === 'split' || opticalWorkspaceView === 'optical') && (
+              <div className="focus-workspace-optical-pane">
+                <StudyOpticalPanel
+                  themeObj={sr.themeObj}
+                  isMobile={isMobile}
+                  targetGoalCount={sr.targetGoalCount}
+                  opticalAnswers={sr.opticalAnswers}
+                  handleSelectOpticalOption={sr.handleSelectOpticalOption}
+                  handleSetOpticalTextAnswer={sr.handleSetOpticalTextAnswer}
+                  handleClearOpticalAnswers={sr.handleClearOpticalAnswers}
+                  handleFinishOpticalQuiz={sr.handleFinishOpticalQuiz}
+                  isSubmittingOptical={sr.isSubmittingOptical}
+                  isSelectedTaskOpenEnded={sr.isSelectedTaskOpenEnded}
+                  rawAnswerKey={sr.rawAnswerKey}
+                  resolvedAnswerKey={sr.resolvedAnswerKey}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {sr.activeDrawerView === 'optical' && !sr.activePdfUrl && (
         <>
           <div
             className="focus-drawer-overlay optical-overlay"
@@ -544,7 +725,7 @@ export default function StudyRoomPage() {
           />
           <div className="focus-drawer-panel focus-optical-panel-glass">
             <div className="focus-drawer-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                 <div
                   style={{
                     width: 34,
@@ -555,11 +736,12 @@ export default function StudyRoomPage() {
                     alignItems: 'center',
                     justifyContent: 'center',
                     color: '#fff',
+                    flexShrink: 0,
                   }}
                 >
                   <BookOpen size={18} />
                 </div>
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <div
                     style={{
                       fontSize: '0.96rem',
@@ -587,21 +769,16 @@ export default function StudyRoomPage() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                <span
-                  style={{
-                    background: 'rgba(168, 85, 247, 0.18)',
-                    color: '#e9d5ff',
-                    border: '1px solid rgba(168, 85, 247, 0.35)',
-                    fontSize: '0.7rem',
-                    fontWeight: 800,
-                    padding: '3px 8px',
-                    borderRadius: 8,
-                    whiteSpace: 'nowrap',
-                  }}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
+                <button
+                  type="button"
+                  onClick={sr.handleToggleTimer}
+                  className={`focus-mini-timer-btn ${sr.isRunning ? 'running' : ''}`}
+                  title={sr.isRunning ? 'Sayacı Duraklat' : 'Sayacı Başlat'}
                 >
-                  {sr.answeredOpticalCount} / {sr.targetGoalCount || 12}
-                </span>
+                  {sr.isRunning ? <Pause size={12} /> : <Play size={12} />}
+                  <span>{sr.displayTimerText}</span>
+                </button>
 
                 <button
                   type="button"
@@ -644,10 +821,56 @@ export default function StudyRoomPage() {
                     justifyContent: 'center',
                   }}
                   className="hover:bg-white/15"
-                  title="Optik Formu Kapat / Gizle"
+                  title="Optik Formu Kapat / Sayaca Dön"
                 >
                   <X size={18} />
                 </button>
+              </div>
+            </div>
+
+            {/* Live Focus Strip visible inside optical view so timer & controls stay accessible */}
+            <div className="focus-optical-live-strip">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                <span className="focus-live-dot" style={{ background: sr.isRunning ? '#34d399' : '#fbbf24' }} />
+                <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#e2e8f0' }}>
+                  {statusText} • {sr.answeredOpticalCount}/{sr.targetGoalCount || 12} Soru
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button
+                  type="button"
+                  onClick={() => sr.setActiveDrawerView(null)}
+                  style={{
+                    background: 'rgba(255,255,255,0.08)',
+                    border: '1px solid rgba(255,255,255,0.14)',
+                    color: '#e2e8f0',
+                    borderRadius: 8,
+                    padding: '4px 9px',
+                    fontSize: '0.7rem',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ⏱️ Sayacı Göster
+                </button>
+                {sr.selectedTask?.bookId && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/student/books/${sr.selectedTask.bookId}`)}
+                    style={{
+                      background: 'rgba(99,102,241,0.2)',
+                      border: '1px solid rgba(99,102,241,0.4)',
+                      color: '#c7d2fe',
+                      borderRadius: 8,
+                      padding: '4px 9px',
+                      fontSize: '0.7rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    📖 Kitaba Git
+                  </button>
+                )}
               </div>
             </div>
 

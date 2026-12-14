@@ -45,7 +45,7 @@
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   border-bottom: 1px solid var(--sidebar-glass-border);
-  padding: 0.75rem 1rem;
+  padding: calc(env(safe-area-inset-top, 0px) + 0.65rem) 1rem 0.65rem;
   align-items: center;
   justify-content: space-between;
   transition: background-color 0.25s ease, border-color 0.25s ease;
@@ -152,6 +152,8 @@ html.ssp-in-fullscreen .sidebar {
   opacity: 1 !important;
   pointer-events: auto !important;
   box-shadow: 10px 0 40px rgba(0, 0, 0, 0.35) !important;
+  padding-top: env(safe-area-inset-top, 0px) !important;
+  padding-bottom: env(safe-area-inset-bottom, 0px) !important;
 }
 
 /* Header Area */
@@ -960,6 +962,11 @@ html.ssp-in-fullscreen .sidebar {
     display: none !important;
   }
 
+  .mobile-bottom-nav,
+  .mobile-hub-backdrop {
+    display: none !important;
+  }
+
   .sidebar-overlay {
     display: none !important;
   }
@@ -1085,5 +1092,30 @@ html.ssp-in-fullscreen .sidebar {
 
 .focus-float-card {
   animation: focusFloat 3.5s ease-in-out infinite;
+}
+
+/* Toast Stack positioning: safely above mobile bottom dock on mobile/tablet */
+.etest-toast-stack {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 88px);
+  left: 16px;
+  right: 16px;
+  margin: 0 auto;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 420px;
+  pointer-events: none;
+}
+
+@media screen and (min-width: 1025px) {
+  .etest-toast-stack {
+    left: auto;
+    right: 24px;
+    bottom: 24px;
+    width: calc(100% - 32px);
+    margin: 0;
+  }
 }
 

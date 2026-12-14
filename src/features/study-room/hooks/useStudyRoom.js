@@ -11,6 +11,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { toUUID } from '../../../services/supabaseService';
 import { buildSolvedIndex } from '../../../components/ProgramCenter';
 import { createCompositeTestKey } from '../../../utils/testResolver';
+import { compareOpenEndedAnswers } from '../../../utils/answerEvaluation';
 import { AmbientEngine } from '../services/ambientAudioEngine';
 import {
   TREE_SPECIES,
@@ -198,6 +199,57 @@ export function useStudyRoom() {
   const matchedTestObj = useMemo(
     () => findMatchedBookTest(selectedTask, bookTests),
     [selectedTask, bookTests]
+  );
+
+  const matchedBookObj = useMemo(() => {
+    const targetBookId = selectedTask?.bookId || matchedTestObj?.bookId || matchedTestObj?.book_id;
+    const targetBookTitle = selectedTask?.bookTitle || matchedTestObj?.bookTitle;
+    if (!targetBookId && !targetBookTitle) return null;
+    const bStr = targetBookId ? String(targetBookId) : '';
+    const bUuid = bStr ? String(toUUID(bStr) || '') : '';
+    return (
+      (books || []).find((b) => {
+        if (!b) return false;
+        const id = String(b.id || '');
+        if (bStr && (id === bStr || (bUuid && (id === bUuid || String(toUUID(id) || '') === bUuid)))) {
+          return true;
+        }
+        if (targetBookTitle && String(b.title || '').trim().toLowerCase() === String(targetBookTitle).trim().toLowerCase()) {
+          return true;
+        }
+        return false;
+      }) || null
+    );
+  }, [selectedTask, matchedTestObj, books]);
+
+  const activePdfUrl = useMemo(() => {
+    const raw =
+      selectedTask?.pdfUrl ||
+      selectedTask?.pdf_url ||
+      matchedTestObj?.pdfUrl ||
+      matchedTestObj?.pdf_url ||
+      matchedBookObj?.pdfUrl ||
+      matchedBookObj?.pdf_url ||
+      matchedBookObj?.raw_data?.pdfUrl ||
+      '';
+    return typeof raw === 'string' ? raw.trim() : '';
+  }, [selectedTask, matchedTestObj, matchedBookObj]);
+
+  const activeMaxPage = useMemo(
+    () =>
+      selectedTask?.maxPage ??
+      matchedBookObj?.maxPage ??
+      matchedBookObj?.raw_data?.maxPage ??
+      null,
+    [selectedTask, matchedBookObj]
+  );
+
+  const activeHideAnswerKey = useMemo(
+    () =>
+      selectedTask?.hideAnswerKey !== undefined
+        ? selectedTask.hideAnswerKey !== false
+        : matchedBookObj?.hideAnswerKey !== false,
+    [selectedTask, matchedBookObj]
   );
 
   const rawAnswerKey = useMemo(() => {
@@ -649,198 +701,218 @@ export function useStudyRoom() {
     if (isSubmittingOptical) return;
     setIsSubmittingOptical(true);
 
-    const totalQ = Math.max(1, targetGoalCount || 10);
-    const answersList = [];
-    let correctCount = 0;
-    let wrongCount = 0;
-    let blankCount = 0;
+    try {
+      const totalQ = Math.max(1, targetGoalCount || 10);
+      const answersList = [];
+      let correctCount = 0;
+      let wrongCount = 0;
+      let blankCount = 0;
 
-    for (let i = 1; i <= totalQ; i++) {
-      const userRaw = opticalAnswers[i] ?? opticalAnswers[String(i)] ?? null;
-      const userAns = userRaw ? String(userRaw).trim() : '';
-      const correctRaw = resolvedAnswerKey ? resolvedAnswerKey[i - 1] || null : null;
-      const correctAns = correctRaw ? String(correctRaw).trim() : '';
-      let isCorrect = null;
+      for (let i = 1; i <= totalQ; i++) {
+        const userRaw = opticalAnswers[i] ?? opticalAnswers[String(i)] ?? null;
+        const userAns = userRaw ? String(userRaw).trim() : '';
+        const correctRaw = resolvedAnswerKey ? resolvedAnswerKey[i - 1] || null : null;
+        const correctAns = correctRaw ? String(correctRaw).trim() : '';
+        let isCorrect = null;
 
-      if (!userAns) {
-        blankCount++;
-      } else if (correctAns) {
-        const cleanCompare = (s) =>
-          String(s || '').trim().toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ');
-        isCorrect = cleanCompare(userAns) === cleanCompare(correctAns);
-        if (isCorrect) correctCount++;
-        else wrongCount++;
-      } else {
-        isCorrect = true;
-        correctCount++;
+        if (!userAns) {
+          blankCount++;
+        } else if (correctAns) {
+          if (isSelectedTaskOpenEnded) {
+            isCorrect = compareOpenEndedAnswers(userAns, correctAns) === true;
+          } else {
+            const cleanCompare = (s) =>
+              String(s || '').trim().toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ');
+            isCorrect = cleanCompare(userAns) === cleanCompare(correctAns);
+          }
+          if (isCorrect) correctCount++;
+          else wrongCount++;
+        } else {
+          isCorrect = true;
+          correctCount++;
+        }
+
+        answersList.push({
+          questionNo: i,
+          userAnswer: userAns || null,
+          userAnswerLetter: isSelectedTaskOpenEnded ? null : (userAns || null),
+          userAnswerText: isSelectedTaskOpenEnded ? (userAns || null) : null,
+          correctAnswer: correctAns || null,
+          correctAnswerLetter: isSelectedTaskOpenEnded ? null : (correctAns || null),
+          isOpenEnded: Boolean(isSelectedTaskOpenEnded),
+          isCorrect,
+        });
       }
 
-      answersList.push({
-        questionNo: i,
-        userAnswerLetter: userAns || null,
-        correctAnswerLetter: correctAns || null,
-        isCorrect,
-      });
-    }
+      const netScore = Math.max(0, correctCount - wrongCount * 0.25);
+      const scorePct = Math.round((correctCount / totalQ) * 100);
+      const submissionId = `sub_study_${Date.now()}`;
+      const targetTestId = String(
+        matchedTestObj?.id ||
+          selectedTask?.realTestId ||
+          selectedTask?.bookTestId ||
+          selectedTask?.testId ||
+          selectedTask?.id ||
+          submissionId
+      );
+      const targetBookId = selectedTask?.bookId || matchedTestObj?.book_id || matchedTestObj?.bookId || null;
+      const targetTestUuid = toUUID(targetTestId);
+      const targetBookUuid = targetBookId ? toUUID(targetBookId) : null;
+      const targetHwId =
+        selectedTask?.hwId ||
+        selectedTask?.homeworkId ||
+        homeworks?.find((h) =>
+          String(h.id) === String(selectedTask?.id) ||
+          (Array.isArray(h.tests) && h.tests.some(t => String(t) === targetTestId || (targetTestUuid && toUUID(t) === targetTestUuid))) ||
+          (targetBookId && (String(h.bookId) === String(targetBookId) || (targetBookUuid && toUUID(h.bookId) === targetBookUuid)))
+        )?.id ||
+        null;
+      const targetBook = (books || []).find((b) => String(b.id) === String(targetBookId));
+      const targetBookTitle = targetBook?.title || selectedTask?.bookTitle || matchedTestObj?.bookTitle || 'Kitap';
+      const targetUnit =
+        selectedTask?.unit ||
+        selectedTask?.topic ||
+        matchedTestObj?.unit ||
+        matchedTestObj?.unitName ||
+        matchedTestObj?.topic ||
+        '';
+      const targetTitle =
+        selectedTask?.testName ||
+        selectedTask?.title ||
+        matchedTestObj?.name ||
+        matchedTestObj?.title ||
+        `${selectedSubject} Testi`;
+      const finalCompKey = createCompositeTestKey(targetBookTitle, selectedSubject, targetUnit, targetTitle);
 
-    const netScore = Math.max(0, correctCount - wrongCount * 0.25);
-    const scorePct = Math.round((correctCount / totalQ) * 100);
-    const submissionId = `sub_study_${Date.now()}`;
-    const targetTestId = String(
-      matchedTestObj?.id ||
-        selectedTask?.realTestId ||
-        selectedTask?.bookTestId ||
-        selectedTask?.testId ||
-        selectedTask?.id ||
-        submissionId
-    );
-    const targetHwId =
-      selectedTask?.hwId ||
-      selectedTask?.homeworkId ||
-      homeworks?.find((h) => String(h.id) === String(selectedTask?.id))?.id ||
-      null;
-    const targetBookId = selectedTask?.bookId || matchedTestObj?.book_id || matchedTestObj?.bookId || null;
-    const targetBook = (books || []).find((b) => String(b.id) === String(targetBookId));
-    const targetBookTitle = targetBook?.title || selectedTask?.bookTitle || matchedTestObj?.bookTitle || 'Kitap';
-    const targetUnit =
-      selectedTask?.unit ||
-      selectedTask?.topic ||
-      matchedTestObj?.unit ||
-      matchedTestObj?.unitName ||
-      matchedTestObj?.topic ||
-      '';
-    const targetTitle =
-      selectedTask?.testName ||
-      selectedTask?.title ||
-      matchedTestObj?.name ||
-      matchedTestObj?.title ||
-      `${selectedSubject} Testi`;
-    const finalCompKey = createCompositeTestKey(targetBookTitle, selectedSubject, targetUnit, targetTitle);
-
-    const subPayload = {
-      id: submissionId,
-      studentId: currentUser?.id || 'guest',
-      student_id: currentUser?.id || 'guest',
-      userId: currentUser?.id || 'guest',
-      user_id: currentUser?.id || 'guest',
-      studentName: currentUser?.name || 'Öğrenci',
-      testId: targetTestId,
-      test_id: targetTestId,
-      realTestId: targetTestId,
-      bookTestId: matchedTestObj?.id || selectedTask?.bookTestId || targetTestId,
-      bookId: targetBookId,
-      book_id: targetBookId,
-      bookTitle: targetBookTitle,
-      title: targetTitle,
-      testTitle: targetTitle,
-      testName: targetTitle,
-      subject: selectedSubject,
-      subjectName: selectedSubject,
-      unitTopic: targetUnit,
-      unit: targetUnit,
-      topic: targetUnit,
-      compositeKey: finalCompKey,
-      hwId: targetHwId,
-      homeworkId: targetHwId,
-      answers: answersList,
-      correctCount,
-      wrongCount,
-      blankCount,
-      emptyCount: blankCount,
-      totalQuestions: totalQ,
-      netScore: Number.isInteger(netScore) ? netScore : Number(netScore.toFixed(2)),
-      totalNet: Number.isInteger(netScore) ? netScore : Number(netScore.toFixed(2)),
-      score: scorePct,
-      scorePercentage: scorePct,
-      durationSeconds: sessionElapsedSeconds,
-      status: 'completed',
-      approvalStatus: 'approved',
-      isApproved: true,
-      isAutoEvaluated: true,
-      sourceType: 'study_room',
-      submittedAt: new Date().toISOString(),
-      completedAt: new Date().toISOString(),
-      metadata: {
+      const subPayload = {
+        id: submissionId,
+        studentId: currentUser?.id || 'guest',
+        student_id: currentUser?.id || 'guest',
+        userId: currentUser?.id || 'guest',
+        user_id: currentUser?.id || 'guest',
+        studentName: currentUser?.name || 'Öğrenci',
+        testId: targetTestId,
+        test_id: targetTestId,
         realTestId: targetTestId,
         bookTestId: matchedTestObj?.id || selectedTask?.bookTestId || targetTestId,
-        hwId: targetHwId,
+        bookId: targetBookId,
+        book_id: targetBookId,
         bookTitle: targetBookTitle,
+        title: targetTitle,
+        testTitle: targetTitle,
+        testName: targetTitle,
+        subject: selectedSubject,
+        subjectName: selectedSubject,
         unitTopic: targetUnit,
+        unit: targetUnit,
+        topic: targetUnit,
         compositeKey: finalCompKey,
-      },
-    };
+        hwId: targetHwId,
+        homeworkId: targetHwId,
+        isOpenEnded: Boolean(isSelectedTaskOpenEnded),
+        answers: answersList,
+        correctCount,
+        wrongCount,
+        blankCount,
+        emptyCount: blankCount,
+        totalQuestions: totalQ,
+        netScore: Number.isInteger(netScore) ? netScore : Number(netScore.toFixed(2)),
+        totalNet: Number.isInteger(netScore) ? netScore : Number(netScore.toFixed(2)),
+        score: scorePct,
+        scorePercentage: scorePct,
+        durationSeconds: sessionElapsedSeconds,
+        status: 'completed',
+        approvalStatus: 'approved',
+        isApproved: true,
+        isAutoEvaluated: true,
+        sourceType: 'study_room',
+        submittedAt: new Date().toISOString(),
+        completedAt: new Date().toISOString(),
+        metadata: {
+          realTestId: targetTestId,
+          bookTestId: matchedTestObj?.id || selectedTask?.bookTestId || targetTestId,
+          hwId: targetHwId,
+          bookTitle: targetBookTitle,
+          unitTopic: targetUnit,
+          compositeKey: finalCompKey,
+        },
+      };
 
-    if (typeof addSubmission === 'function') {
-      try {
-        await addSubmission(subPayload);
-      } catch (e) {
-        console.warn('Submission save error:', e);
+      if (typeof addSubmission === 'function') {
+        try {
+          await addSubmission(subPayload);
+        } catch (e) {
+          console.warn('Submission save error:', e);
+        }
       }
-    }
 
-    if (targetHwId && typeof submitHomework === 'function') {
-      try {
-        await submitHomework(targetHwId, currentUser?.id, scorePct, totalQ, {
-          testId: targetTestId,
-          correctCount,
-          wrongCount,
-          emptyCount: blankCount,
-          netScore,
-          score: scorePct,
-        });
-      } catch (hwErr) {
-        console.warn('Homework submit sync error:', hwErr);
+      if (targetHwId && typeof submitHomework === 'function') {
+        try {
+          await submitHomework(targetHwId, currentUser?.id, scorePct, totalQ, {
+            testId: targetTestId,
+            bookTestId: matchedTestObj?.id || selectedTask?.bookTestId || targetTestId,
+            correctCount,
+            wrongCount,
+            emptyCount: blankCount,
+            netScore,
+            score: scorePct,
+          });
+        } catch (hwErr) {
+          console.warn('Homework submit sync error:', hwErr);
+        }
       }
-    }
 
-    if (
-      selectedTask?.programItem &&
-      coachingProfile?.weeklyProgram &&
-      typeof saveCoachingProfile === 'function'
-    ) {
-      try {
-        const pItem = selectedTask.programItem;
-        const updatedWeekly = coachingProfile.weeklyProgram.map((d) => ({
-          ...d,
-          items: (d.items || []).map((it) =>
-            it.id === pItem.id || (it.text && it.text === pItem.text && it.day === pItem.day)
-              ? { ...it, done: true }
-              : it
-          ),
-        }));
-        await saveCoachingProfile({ ...coachingProfile, weeklyProgram: updatedWeekly });
-      } catch (cpErr) {
-        console.warn('Coaching profile program update error:', cpErr);
+      if (
+        selectedTask?.programItem &&
+        coachingProfile?.weeklyProgram &&
+        typeof saveCoachingProfile === 'function'
+      ) {
+        try {
+          const pItem = selectedTask.programItem;
+          const updatedWeekly = coachingProfile.weeklyProgram.map((d) => ({
+            ...d,
+            items: (d.items || []).map((it) =>
+              it.id === pItem.id || (it.text && it.text === pItem.text && it.day === pItem.day)
+                ? { ...it, done: true }
+                : it
+            ),
+          }));
+          await saveCoachingProfile({ ...coachingProfile, weeklyProgram: updatedWeekly });
+        } catch (cpErr) {
+          console.warn('Coaching profile program update error:', cpErr);
+        }
       }
-    }
 
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent('submissions-updated', {
-          detail: { testId: targetTestId, studentId: currentUser?.id },
-        })
-      );
-      window.dispatchEvent(
-        new CustomEvent('etest-submissions-updated', { detail: { newSubId: submissionId } })
-      );
-    }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('submissions-updated', {
+            detail: { testId: targetTestId, studentId: currentUser?.id },
+          })
+        );
+        window.dispatchEvent(
+          new CustomEvent('etest-submissions-updated', { detail: { newSubId: submissionId } })
+        );
+      }
 
-    recordSubjectStudy(selectedSubject, Object.keys(opticalAnswers).length, sessionElapsedSeconds);
-    handleClearOpticalAnswers();
-    setIsRunning(false);
-    try {
-      confetti({ particleCount: 70, spread: 80, origin: { y: 0.5 } });
-    } catch {
-      // Ignore
-    }
+      recordSubjectStudy(selectedSubject, Object.keys(opticalAnswers).length, sessionElapsedSeconds);
+      handleClearOpticalAnswers();
+      setIsRunning(false);
+      try {
+        confetti({ particleCount: 70, spread: 80, origin: { y: 0.5 } });
+      } catch {
+        // Ignore
+      }
 
-    setCompletedQuizResult({ ...subPayload, hasAnswerKey: Boolean(resolvedAnswerKey) });
-    setIsSubmittingOptical(false);
+      setCompletedQuizResult({ ...subPayload, hasAnswerKey: Boolean(resolvedAnswerKey) });
+    } finally {
+      setIsSubmittingOptical(false);
+    }
   }, [
     isSubmittingOptical,
     targetGoalCount,
     opticalAnswers,
     resolvedAnswerKey,
+    isSelectedTaskOpenEnded,
     matchedTestObj,
     selectedTask,
     homeworks,
@@ -1005,6 +1077,10 @@ export function useStudyRoom() {
     rawAnswerKey,
     resolvedAnswerKey,
     isSelectedTaskOpenEnded,
+    matchedBookObj,
+    activePdfUrl,
+    activeMaxPage,
+    activeHideAnswerKey,
     calculatedBudgetMinutes,
     isRunning,
     setIsRunning,

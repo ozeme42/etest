@@ -57,7 +57,13 @@ export default function QuizResultModal({
       ).length
     : 0;
 
-  const pCount = Math.max(submittedResult.pendingCount || 0, answeredOECount);
+  const isPendingEvaluation = Boolean(
+    submittedResult.isOpenEnded &&
+    (submittedResult.status === 'pending' || submittedResult.status === 'pending_approval' || (submittedResult.pendingCount || 0) > 0) &&
+    cCount === 0 &&
+    wCount === 0
+  );
+  const pCount = isPendingEvaluation ? Math.max(submittedResult.pendingCount || 0, answeredOECount) : (submittedResult.pendingCount || 0);
   const totQ = submittedResult.totalQuestions || cCount + wCount + bCount + pCount || 1;
   const scorePct =
     submittedResult.score !== undefined && submittedResult.score !== null
@@ -83,15 +89,15 @@ export default function QuizResultModal({
         <div className="text-center flex flex-col items-center gap-2">
           <div
             className={`w-16 h-16 rounded-full border-2 flex items-center justify-center text-3xl ${
-              submittedResult.isOpenEnded
+              isPendingEvaluation
                 ? 'bg-violet-500/15 border-violet-400/50'
                 : status.badgeCls
             }`}
           >
-            {submittedResult.isOpenEnded ? '⏳' : '🎉'}
+            {isPendingEvaluation ? '⏳' : '🎉'}
           </div>
           <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-50">
-            {submittedResult.isOpenEnded ? 'Sınav Başarıyla Gönderildi!' : 'Sınav Sonuç Raporu'}
+            {isPendingEvaluation ? 'Sınav Başarıyla Gönderildi!' : 'Sınav Sonuç Raporu'}
           </h2>
           <div className="flex flex-wrap items-center justify-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-xs font-black">
@@ -112,7 +118,7 @@ export default function QuizResultModal({
           </div>
         )}
 
-        {submittedResult.isOpenEnded && submittedResult.status === 'pending' && (
+        {isPendingEvaluation && (
           <div className="rounded-2xl border border-violet-400/40 bg-violet-500/10 p-4 flex items-start gap-3">
             <span className="text-2xl">📝</span>
             <div>
@@ -128,7 +134,7 @@ export default function QuizResultModal({
 
         {/* 3 Summary Stat Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {submittedResult.isOpenEnded ? (
+          {isPendingEvaluation ? (
             <>
               <div className="rounded-2xl border border-violet-200 dark:border-violet-800 bg-violet-50/70 dark:bg-violet-950/40 p-4 text-center">
                 <div className="text-[11px] font-black uppercase text-violet-500">Durum</div>

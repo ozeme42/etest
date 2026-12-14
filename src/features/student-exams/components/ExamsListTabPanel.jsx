@@ -73,7 +73,7 @@ export function ExamsListTabPanel({
           <div className="text-xs font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-3 flex items-center gap-1.5">
             <BarChart3 size={14} /> Ders Bazlı Deneme Ortalamaları
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          <div className="grid grid-cols-3 sm:grid-cols-3 lg:grid-cols-6 gap-2">
             {overallStats.subjects.map((sub) => {
               const avgN = sub.count > 0 ? (sub.net / sub.count).toFixed(1) : '0';
               const acc = sub.totalQ > 0 ? Math.round((sub.d / sub.totalQ) * 100) : 0;
@@ -175,7 +175,7 @@ export function ExamsListTabPanel({
           description="Arama filtrenizi değiştirin veya sağ üstteki butonlardan yeni deneme ekleyin."
         />
       ) : viewMode === 'cards' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
           {displayedExams.map((exam, idx) => {
             const p = getExamPalette(idx);
             const isMock = exam.type === 'mock';

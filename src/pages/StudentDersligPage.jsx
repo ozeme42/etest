@@ -40,6 +40,8 @@ import {
   dbSaveGlobalCurriculumResources
 } from '../services/supabaseService';
 import { PageShell, PageHeader, StatCard, EmptyState } from '../components/v2';
+import { useIsEmbeddedHub } from '../components/v2/PageShell';
+import { useWorkspace } from '../context/WorkspaceContext';
 import Modal from '../components/ui/Modal';
 import { showToast } from '../components/ui/Toast';
 import { DERSLIG_5_SUBJECTS } from '../data/derslig5Curriculum';
@@ -300,6 +302,8 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
 
   const isTeacherPreview = currentUser?.role === 'teacher' || currentUser?.role === 'admin';
   const studentMembers = useMemo(() => (users || []).filter((u) => u.role === 'student'), [users]);
+  const isEmbedded = useIsEmbeddedHub();
+  const workspace = useWorkspace();
   const urlStudentId = searchParams.get('studentId');
 
   const [selectedStudentId, setSelectedStudentId] = useState(() => {
@@ -313,13 +317,15 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
   });
 
   useEffect(() => {
-    if (isTeacherPreview && urlStudentId) {
-      setSelectedStudentId(urlStudentId);
+    if (!isTeacherPreview) return;
+    const nextId = urlStudentId || workspace.selectedStudentId;
+    if (nextId && String(nextId) !== String(selectedStudentId)) {
+      setSelectedStudentId(nextId);
       try {
-        localStorage.setItem('etest_selected_student_id', urlStudentId);
+        localStorage.setItem('etest_selected_student_id', nextId);
       } catch {}
     }
-  }, [isTeacherPreview, urlStudentId]);
+  }, [isTeacherPreview, urlStudentId, workspace.selectedStudentId]);
 
   const activeStudent = useMemo(() => {
     if (currentUser?.role === 'student') return currentUser;
@@ -1420,7 +1426,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
             )}
           </div>
 
-          {isTeacherPreview && studentMembers.length > 0 && (
+          {isTeacherPreview && !isEmbedded && studentMembers.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 justify-end">
               <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-extrabold text-indigo-500">
                 <Eye size={14} />
@@ -1430,9 +1436,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                 value={activeStudent?.id || ''}
                 onChange={(e) => {
                   setSelectedStudentId(e.target.value);
-                  try {
-                    localStorage.setItem('etest_selected_student_id', e.target.value);
-                  } catch {}
+                  workspace.selectStudent(e.target.value);
                 }}
                 className="min-w-[160px] max-w-xs flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text)] outline-none focus:border-indigo-500"
               >

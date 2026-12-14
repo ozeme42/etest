@@ -132,6 +132,10 @@ export default function ModularQuizPage() {
 
   // If this is an explicit re-take of a test, clear old draft keys so student gets a fresh blank test
   useEffect(() => {
+    isSubmittingRef.current = false;
+    if (isRetake) {
+      setSubmittedResult(null);
+    }
     if (isRetake) {
       try {
         const cleanId = String(testId || '').trim();
@@ -268,7 +272,7 @@ export default function ModularQuizPage() {
       const targetSubId = completedSub.id || completedSub.testId || testId;
       navigate(`/review/${targetSubId}?studentId=${studentId || ''}`, {
         replace: true,
-        state: { from: returnUrl || '/student' }
+        state: { from: returnUrl || '/student-v2' }
       });
     }
   }, [completedSub, isRetake, submittedResult, studentId, testId, returnUrl, navigate, test]);
@@ -937,7 +941,7 @@ export default function ModularQuizPage() {
     );
   }
 
-  const handleSubmit = (formattedAnswers, options = {}) => {
+  const handleSubmit = async (formattedAnswers, options = {}) => {
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
     
@@ -1116,6 +1120,7 @@ export default function ModularQuizPage() {
       pendingCount,
       totalQuestions: totalQ,
       score,
+      scorePercentage: score,
       status: finalStatus,
       isApproved: true,
       approvalStatus: 'approved',
@@ -1131,9 +1136,9 @@ export default function ModularQuizPage() {
       } catch (e) {}
 
       if (draftSubmission) {
-        updateSubmission(draftSubmission.id, submissionData);
+        await updateSubmission(draftSubmission.id, submissionData);
       } else {
-        addSubmission(submissionData);
+        await addSubmission(submissionData);
       }
 
       if (submissionData.hwId || submissionData.testId) {
@@ -1146,8 +1151,7 @@ export default function ModularQuizPage() {
       }
 
       setSubmittedResult(submissionData);
-      isSubmittingRef.current = false;
-      
+
       if (options.isReviewAction) {
          navigate(`/quiz-review/${testId}?studentId=${studentId}&submissionId=${submissionData.id}&hwId=${submissionData.hwId || ''}`, {
            replace: true,
@@ -1155,16 +1159,17 @@ export default function ModularQuizPage() {
              submission: submissionData,
              test: effectiveTest,
              hwId: submissionData.hwId,
-             from: returnUrl || '/student'
+             from: returnUrl || '/student-v2'
            }
          });
       } else if (options.isCloseAction) {
-         navigate('/student', { replace: true });
+         navigate('/student-v2', { replace: true });
       }
       // If neither is true (e.g. from HtmlQuizRunner), do nothing! The inline submittedResult block will render.
 
     } catch (err) {
       console.error('Error saving submission:', err);
+    } finally {
       isSubmittingRef.current = false;
     }
   };

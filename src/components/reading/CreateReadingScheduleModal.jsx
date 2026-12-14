@@ -39,9 +39,11 @@ export default function CreateReadingScheduleModal({
 }) {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const studentId = currentUser?.id ? String(currentUser.id) : 'guest';
   const { getCoachingProfileForStudent, saveCoachingProfile } = useCoaching();
-  const { books, startReadingBook } = useReading();
+  const { books, startReadingBook, activeStudentId } = useReading();
+  const studentId = activeStudentId && activeStudentId !== 'guest'
+    ? String(activeStudentId)
+    : (currentUser?.id ? String(currentUser.id) : 'guest');
 
   // Eligible books: uncompleted books (to_read and reading)
   const availableBooks = useMemo(() => {

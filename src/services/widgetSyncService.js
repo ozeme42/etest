@@ -36,7 +36,7 @@ export async function syncWidgetData({
         subject: String(task.subject || task.subjectName || ''),
         page: task.page ? `Sayfa ${task.page}` : (task.pages ? `Sayfa ${task.pages}` : ''),
         isDone: Boolean(task.isDone || task.done || task.isCompleted),
-        url: `/quiz-tracked/${task.testId || task.id || ''}`
+        url: `/book-quiz/${task.testId || task.id || ''}`
       }))
     }));
 
@@ -51,7 +51,7 @@ export async function syncWidgetData({
         subject: String(t.subject || t.subjectName || ''),
         page: t.page ? `Sayfa ${t.page}` : '',
         isDone: Boolean(t.isDone || t.done || t.isCompleted),
-        url: `/quiz-tracked/${t.testId || t.id || ''}`
+        url: `/book-quiz/${t.testId || t.id || ''}`
       }))
     };
 
@@ -69,7 +69,7 @@ export async function syncWidgetData({
       net: Number(b.net || 0),
       successRate: Number(b.successRate || 0),
       subjectsBreakdown: String(b.subjectsBreakdown || ''),
-      url: `/student-book-details/${b.id || ''}`
+      url: `/student/books/${b.id || ''}`
     }));
 
     const booksData = {
@@ -84,7 +84,7 @@ export async function syncWidgetData({
       title: String(task.title || task.testName || task.name || 'Telafi Testi'),
       sourceDay: String(task.sourceDayName || task.sourceDay || task.dayName || 'Gecikmiş'),
       bookTitle: String(task.bookTitle || task.subject || ''),
-      url: `/quiz-tracked/${task.testId || task.id || ''}`
+      url: `/book-quiz/${task.testId || task.id || ''}`
     }));
 
     const catchUpData = {

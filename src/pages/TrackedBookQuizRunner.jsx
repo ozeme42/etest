@@ -492,7 +492,7 @@ export default function TrackedBookQuizRunner() {
         const subId = existingSub.supabaseId || existingSub.submissionId || existingSub.id || cleanId;
         navigate(`/review/${subId}?studentId=${studentId || ''}`, {
           replace: true,
-          state: { from: returnUrl || '/student', submission: existingSub }
+          state: { from: returnUrl || '/student-v2', submission: existingSub }
         });
         return;
       }
@@ -903,6 +903,33 @@ export default function TrackedBookQuizRunner() {
   }, [resolvedTest, resolvedBook, questionCount, answers, startQuestionNumber, isOpenEnded]);
 
   const initializedRef = useRef(false);
+  const prevTestKeyRef = useRef(`${cleanId}__${studentId}__${isRetake}`);
+
+  // Reset runner state cleanly when navigating between tests (e.g. "Sonraki Test") or toggling retake
+  useEffect(() => {
+    const nextSig = `${cleanId}__${studentId}__${isRetake}`;
+    if (prevTestKeyRef.current !== nextSig) {
+      prevTestKeyRef.current = nextSig;
+      initializedRef.current = false;
+      isSubmittingRef.current = false;
+      setIsSubmitted(false);
+      setResults(null);
+      setShowFinishModal(false);
+      setMistakeReasons({});
+      try {
+        const saved = localStorage.getItem(`draft_tracked_book_test_${testKey}_${studentId}`);
+        setAnswers(saved ? (JSON.parse(saved) || {}) : {});
+      } catch {
+        setAnswers({});
+      }
+      try {
+        const savedFlag = localStorage.getItem(`draft_tracked_book_flagged_${testKey}_${studentId}`);
+        setFlagged(savedFlag ? (JSON.parse(savedFlag) || {}) : {});
+      } catch {
+        setFlagged({});
+      }
+    }
+  }, [cleanId, testKey, studentId, isRetake]);
 
   // Load existing submission if already solved
   useEffect(() => {
@@ -1002,7 +1029,7 @@ export default function TrackedBookQuizRunner() {
     if (existingSub && !isRetake) {
       navigate(`/review/${existingSub.id}?studentId=${studentId || ''}`, {
         replace: true,
-        state: { from: returnUrl || (resolvedBook?.id ? `/student/books/${resolvedBook.id}?studentId=${studentId || ''}` : '/student') }
+        state: { from: returnUrl || (resolvedBook?.id ? `/student/books/${resolvedBook.id}?studentId=${studentId || ''}` : '/student-v2') }
       });
       return;
     }
@@ -1459,116 +1486,24 @@ export default function TrackedBookQuizRunner() {
     isSubmittingRef.current = true;
     setShowFinishModal(false);
 
-    const calculated = calculateTestResults(answers);
-    const answersList = calculated.detailed.map(d => ({
-      questionNo: d.questionNo,
-      userAnswer: d.userAnswer,
-      correctAnswer: d.correctAnswer,
-      isCorrect: d.isCorrect,
-      isWrong: d.isWrong,
-      isBlank: d.isBlank,
-      isPending: d.isPending,
-      status: d.isCorrect ? 'correct' : (d.isWrong ? 'wrong' : 'empty')
-    }));
-
-    // 1. Save to EvaluationContext
     try {
-      const isExam = Boolean(
-        resolvedBook?.bookType === 'exam' ||
-        resolvedBook?.isExam ||
-        resolvedBook?.isExamBook ||
-        resolvedBook?.isPhysicalExam ||
-        (resolvedBook?.title && /deneme|sınav/i.test(resolvedBook.title)) ||
-        (resolvedHw?.title && /deneme|sınav/i.test(resolvedHw.title))
-      );
+      const calculated = calculateTestResults(answers);
+      if (!calculated) {
+        isSubmittingRef.current = false;
+        return;
+      }
+      const answersList = calculated.detailed.map(d => ({
+        questionNo: d.questionNo,
+        userAnswer: d.userAnswer,
+        correctAnswer: d.correctAnswer,
+        isCorrect: d.isCorrect,
+        isWrong: d.isWrong,
+        isBlank: d.isBlank,
+        isPending: d.isPending,
+        status: d.isCorrect ? 'correct' : (d.isWrong ? 'wrong' : 'empty')
+      }));
 
-      const examTitle = resolvedBook?.title || resolvedHw?.title || resolvedTest.name;
-      const finalUnitTopic = isExam ? null : (resolvedUnit || resolvedTopic || null);
-      const fullTestTitle = isExam
-        ? examTitle
-        : (finalUnitTopic
-            ? `${resolvedBook?.title || 'Kitap'} — ${resolvedSubject || 'Türkçe'} › ${finalUnitTopic} (${resolvedTest.name})`
-            : `${resolvedBook?.title || 'Kitap'} — ${resolvedSubject || 'Türkçe'} (${resolvedTest.name})`);
-
-      // Kitap testleri her zaman otomatik değerlendirilir ve doğrudan tamamlanır (asla öğretmen değerlendirmesine gitmez)
-      const hasPendingEvaluation = false;
-      const isApproved = true;
-      const approvalStatus = 'approved';
-      const finalStatus = 'completed';
-
-      const finalSubj = isExam ? 'Genel' : (resolvedSubject || resolvedBook?.subject || 'Türkçe');
-      const testCompKey = createCompositeTestKey(resolvedBook?.title, finalSubj, finalUnitTopic, isExam ? examTitle : resolvedTest.name);
-
-      const newSubId = `sub_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
-      await addSubmission({
-        id: newSubId,
-        testId: resolvedTest.id,
-        realTestId: resolvedTest.id,
-        bookTestId: resolvedTest.id,
-        bookId: resolvedBook?.id,
-        bookTitle: resolvedBook?.title || 'Kitap',
-        subject: finalSubj,
-        subjectName: finalSubj,
-        topicName: finalUnitTopic,
-        unitTopic: finalUnitTopic,
-        unit: finalUnitTopic,
-        unitName: finalUnitTopic,
-        topic: finalUnitTopic,
-        topicId: resolvedTest.topicId || null,
-        compositeKey: testCompKey,
-        testName: isExam ? examTitle : resolvedTest.name,
-        testTitle: fullTestTitle,
-        title: isExam ? examTitle : resolvedTest.name,
-        fullTitle: fullTestTitle,
-        hwId: resolvedHw?.id || null,
-        studentId: studentId,
-        score: calculated.net,
-        scorePercentage: calculated.scorePct,
-        status: 'completed',
-        approvalStatus: 'approved',
-        isApproved: true,
-        isAutoEvaluated: true,
-        correctCount: calculated.correct,
-        wrongCount: calculated.wrong,
-        blankCount: calculated.blank,
-        totalQuestions: calculated.totalQuestions,
-        isExam,
-        isPhysicalExam: isExam,
-        type: isExam ? 'physicalExam' : 'book',
-        typeKey: isExam ? 'physicalExam' : 'book',
-        answers: [
-          ...answersList,
-          {
-            type: 'metadata',
-            realId: newSubId,
-            submissionId: newSubId,
-            realTestId: resolvedTest.id,
-            bookTestId: resolvedTest.id,
-            bookTitle: resolvedBook?.title || 'Kitap',
-            subjectName: finalSubj,
-            topicName: finalUnitTopic,
-            unitTopic: finalUnitTopic,
-            testName: isExam ? examTitle : resolvedTest.name,
-            testTitle: fullTestTitle,
-            compositeKey: testCompKey,
-            totalQuestions: calculated.totalQuestions,
-            totalNet: calculated.net,
-            sourceType: isExam ? 'physicalExam' : 'trackedBook',
-            approvalStatus: 'approved',
-            isApproved: true,
-            isAutoEvaluated: true
-          }
-        ],
-        studentAnswers: answers,
-        mistakeReasons: {},
-        sourceType: isExam ? 'physicalExam' : 'trackedBook'
-      });
-    } catch (e) {
-      console.error("Evaluation submission error", e);
-    }
-
-    // 2. Save to HomeworkContext if this test was assigned as homework
-    if (resolvedHw) {
+      // 1. Save to EvaluationContext
       try {
         const isExam = Boolean(
           resolvedBook?.bookType === 'exam' ||
@@ -1587,46 +1522,141 @@ export default function TrackedBookQuizRunner() {
               ? `${resolvedBook?.title || 'Kitap'} — ${resolvedSubject || 'Türkçe'} › ${finalUnitTopic} (${resolvedTest.name})`
               : `${resolvedBook?.title || 'Kitap'} — ${resolvedSubject || 'Türkçe'} (${resolvedTest.name})`);
 
-        await submitHomework(resolvedHw.id, studentId, calculated.net, calculated.totalQuestions, {
+        const finalSubj = isExam ? 'Genel' : (resolvedSubject || resolvedBook?.subject || 'Türkçe');
+        const testCompKey = createCompositeTestKey(resolvedBook?.title, finalSubj, finalUnitTopic, isExam ? examTitle : resolvedTest.name);
+
+        const newSubId = `sub_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+        await addSubmission({
+          id: newSubId,
           testId: resolvedTest.id,
+          realTestId: resolvedTest.id,
           bookTestId: resolvedTest.id,
-          hwId: resolvedHw.id,
-          testName: isExam ? examTitle : resolvedTest.name,
-          testTitle: fullTestTitle,
-          title: isExam ? examTitle : (resolvedTest.name || fullTestTitle),
-          subjectName: isExam ? 'Genel' : (resolvedSubject || resolvedBook?.subject || 'Türkçe'),
+          bookId: resolvedBook?.id,
+          bookTitle: resolvedBook?.title || 'Kitap',
+          subject: finalSubj,
+          subjectName: finalSubj,
           topicName: finalUnitTopic,
           unitTopic: finalUnitTopic,
-          type: isExam ? 'physicalExam' : 'book',
-          isExam,
-          isPhysicalExam: isExam,
-          studentAnswers: answers,
+          unit: finalUnitTopic,
+          unitName: finalUnitTopic,
+          topic: finalUnitTopic,
+          topicId: resolvedTest.topicId || null,
+          compositeKey: testCompKey,
+          testName: isExam ? examTitle : resolvedTest.name,
+          testTitle: fullTestTitle,
+          title: isExam ? examTitle : resolvedTest.name,
+          fullTitle: fullTestTitle,
+          hwId: resolvedHw?.id || null,
+          studentId: studentId,
+          score: calculated.net,
+          scorePercentage: calculated.scorePct,
+          status: 'completed',
+          approvalStatus: 'approved',
+          isApproved: true,
+          isAutoEvaluated: true,
           correctCount: calculated.correct,
           wrongCount: calculated.wrong,
           blankCount: calculated.blank,
-          totalQuestions: calculated.totalQuestions
+          totalQuestions: calculated.totalQuestions,
+          isExam,
+          isPhysicalExam: isExam,
+          type: isExam ? 'physicalExam' : 'book',
+          typeKey: isExam ? 'physicalExam' : 'book',
+          answers: [
+            ...answersList,
+            {
+              type: 'metadata',
+              realId: newSubId,
+              submissionId: newSubId,
+              realTestId: resolvedTest.id,
+              bookTestId: resolvedTest.id,
+              bookTitle: resolvedBook?.title || 'Kitap',
+              subjectName: finalSubj,
+              topicName: finalUnitTopic,
+              unitTopic: finalUnitTopic,
+              testName: isExam ? examTitle : resolvedTest.name,
+              testTitle: fullTestTitle,
+              compositeKey: testCompKey,
+              totalQuestions: calculated.totalQuestions,
+              totalNet: calculated.net,
+              sourceType: isExam ? 'physicalExam' : 'trackedBook',
+              approvalStatus: 'approved',
+              isApproved: true,
+              isAutoEvaluated: true
+            }
+          ],
+          studentAnswers: answers,
+          mistakeReasons: {},
+          sourceType: isExam ? 'physicalExam' : 'trackedBook'
         });
       } catch (e) {
-        console.error("Homework submission error", e);
+        console.error("Evaluation submission error", e);
       }
+
+      // 2. Save to HomeworkContext if this test was assigned as homework
+      if (resolvedHw) {
+        try {
+          const isExam = Boolean(
+            resolvedBook?.bookType === 'exam' ||
+            resolvedBook?.isExam ||
+            resolvedBook?.isExamBook ||
+            resolvedBook?.isPhysicalExam ||
+            (resolvedBook?.title && /deneme|sınav/i.test(resolvedBook.title)) ||
+            (resolvedHw?.title && /deneme|sınav/i.test(resolvedHw.title))
+          );
+
+          const examTitle = resolvedBook?.title || resolvedHw?.title || resolvedTest.name;
+          const finalUnitTopic = isExam ? null : (resolvedUnit || resolvedTopic || null);
+          const fullTestTitle = isExam
+            ? examTitle
+            : (finalUnitTopic
+                ? `${resolvedBook?.title || 'Kitap'} — ${resolvedSubject || 'Türkçe'} › ${finalUnitTopic} (${resolvedTest.name})`
+                : `${resolvedBook?.title || 'Kitap'} — ${resolvedSubject || 'Türkçe'} (${resolvedTest.name})`);
+
+          await submitHomework(resolvedHw.id, studentId, calculated.net, calculated.totalQuestions, {
+            testId: resolvedTest.id,
+            bookTestId: resolvedTest.id,
+            hwId: resolvedHw.id,
+            testName: isExam ? examTitle : resolvedTest.name,
+            testTitle: fullTestTitle,
+            title: isExam ? examTitle : (resolvedTest.name || fullTestTitle),
+            subjectName: isExam ? 'Genel' : (resolvedSubject || resolvedBook?.subject || 'Türkçe'),
+            topicName: finalUnitTopic,
+            unitTopic: finalUnitTopic,
+            type: isExam ? 'physicalExam' : 'book',
+            isExam,
+            isPhysicalExam: isExam,
+            studentAnswers: answers,
+            correctCount: calculated.correct,
+            wrongCount: calculated.wrong,
+            blankCount: calculated.blank,
+            totalQuestions: calculated.totalQuestions
+          });
+        } catch (e) {
+          console.error("Homework submission error", e);
+        }
+      }
+
+      // 3. Clear draft and reset mistake reasons so none are pre-selected
+      try {
+        localStorage.removeItem(draftKey);
+        localStorage.removeItem(`${draftKey}_time`);
+        localStorage.removeItem(`mistake_reasons_${resolvedTest?.id || testKey}_${studentId}`);
+        localStorage.removeItem(`mistake_reasons_bt_${resolvedTest?.id || testKey}_${studentId}`);
+      } catch {}
+
+      setMistakeReasons({});
+      setResults(calculated);
+      setIsSubmitted(true);
+      setShowOptikForm(true);
+    } finally {
+      isSubmittingRef.current = false;
     }
-
-    // 3. Clear draft and reset mistake reasons so none are pre-selected
-    try {
-      localStorage.removeItem(draftKey);
-      localStorage.removeItem(`${draftKey}_time`);
-      localStorage.removeItem(`mistake_reasons_${resolvedTest?.id || testKey}_${studentId}`);
-      localStorage.removeItem(`mistake_reasons_bt_${resolvedTest?.id || testKey}_${studentId}`);
-    } catch {}
-
-    setMistakeReasons({});
-    setResults(calculated);
-    setIsSubmitted(true);
-    setShowOptikForm(true);
   };
 
   const handleRetakeWrong = () => {
     if (!window.confirm("Yanlış ve boş soruları tekrar çözmek için test modu açılacak. Doğru yaptıklarınız korunacak. Devam edilsin mi?")) return;
+    isSubmittingRef.current = false;
     const answerKey = resolvedTest?.answerKey || resolvedBook?.answerKey || {};
     const newAnswers = {};
     const startQ = startQuestionNumber || 1;
@@ -2540,7 +2570,7 @@ export default function TrackedBookQuizRunner() {
                       onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-1px)'}
                       onMouseLeave={e => e.currentTarget.style.transform = 'none'}
                     >
-                      <Trophy size={16} /> {returnUrl ? (returnUrl.includes('/program') || returnUrl.includes('/my-program') ? '📅 Programa Dön' : (returnUrl.includes('/homeworks') ? '📝 Ödevlere Dön' : (returnUrl === '/student' ? '🏠 Panoya Dön' : 'Geri Dön'))) : (resolvedBook?.bookType === 'exam' ? 'Denemelerime Dön' : 'Kitap Testlerine Dön')}
+                      <Trophy size={16} /> {returnUrl ? (returnUrl.includes('/program') || returnUrl.includes('/my-program') ? '📅 Programa Dön' : (returnUrl.includes('/homeworks') ? '📝 Ödevlere Dön' : (returnUrl.includes('/student') ? '🏠 Ana Sayfaya Dön' : 'Geri Dön'))) : (resolvedBook?.bookType === 'exam' ? 'Denemelerime Dön' : 'Kitap Testlerine Dön')}
                     </button>
 
                     <button

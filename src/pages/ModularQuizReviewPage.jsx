@@ -1311,7 +1311,7 @@ export default function ModularQuizReviewPage() {
     } else if (fromParam) {
       navigate(fromParam, { replace: true });
     } else {
-      navigate('/student', { replace: true });
+      navigate('/student-v2', { replace: true });
     }
   };
 

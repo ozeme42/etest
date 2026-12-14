@@ -62,6 +62,10 @@ const MebWeeklyCurriculumPage = lazy(() => import('./pages/MebWeeklyCurriculumPa
 const StudentHomeworksPage = lazy(() => import('./pages/StudentHomeworksPage'));
 const StudyRoomPage = lazy(() => import('./pages/StudyRoomPage'));
 const PdfQuestionSlicerPage = lazy(() => import('./pages/PdfQuestionSlicerPage'));
+const TeacherStudentWorkspace = lazy(() => import('./features/teacher-workspace/TeacherStudentWorkspace'));
+const TeacherOperationsHub = lazy(() => import('./features/teacher-workspace/TeacherOperationsHub'));
+const ContentStudioHub = lazy(() => import('./features/teacher-workspace/ContentStudioHub'));
+const AnalyticsHub = lazy(() => import('./features/analytics-hub/AnalyticsHub'));
 
 // One-time automatic cache bust for clean database sync
 const APP_CACHE_VERSION = 'v2026_08_30_clean_hw_v3';
@@ -134,6 +138,10 @@ const MOBILE_ROUTE_LABELS = [
   ['/study-room', 'Çalışma Odası'],
   ['/student/study-room', 'Çalışma Odası'],
   ['/student', 'Öğrenci Paneli'],
+  ['/teacher/workspace', 'Öğrenci Çalışma Alanı'],
+  ['/operations', 'Operasyon & Onay'],
+  ['/studio', 'İçerik Stüdyosu'],
+  ['/analytics-hub', 'Analiz & Raporlar'],
   ['/teacher', 'Öğretmen Paneli'],
   ['/admin', 'Admin Kontrolü'],
   ['/approvals', 'Onay Merkezi'],
@@ -154,12 +162,12 @@ const MOBILE_ROUTE_LABELS = [
   ['/pdf-slicer', 'PDF Soru Kırpıcı'],
 ];
 
-function getMobilePageSubtitle(pathname, role) {
+function getMobilePageSubtitle(pathname, role, gradeLevel = 5) {
   const found = MOBILE_ROUTE_LABELS.find(([prefix]) => pathname.startsWith(prefix));
   if (found) return found[1];
   if (role === 'teacher') return 'Öğretmen Portalı';
   if (role === 'admin') return 'Yönetim Paneli';
-  return '5. Sınıf Maarif Modeli';
+  return `${gradeLevel || 5}. Sınıf Maarif Modeli`;
 }
 
 // Defer role preloading until browser is truly idle so initial render never competes with Recharts/PDF chunks
@@ -261,7 +269,7 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
   };
 
-  const mobileSubtitle = getMobilePageSubtitle(location.pathname, currentUser?.role);
+  const mobileSubtitle = getMobilePageSubtitle(location.pathname, currentUser?.role, studentGradeLevel);
 
   return (
     <>
@@ -404,24 +412,12 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 to="/student-v2" 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Yeni Ana Sayfa (v2)"
+                data-tooltip="Ana Kokpitim (v2)"
                 data-tone="violet"
               >
                 <div className="tready-nav-icon"><Sparkles size={17} /></div>
-                <span className="tready-nav-label">Yeni Ana Sayfa</span>
+                <span className="tready-nav-label">Ana Kokpitim</span>
                 <span className="tready-nav-badge">v2</span>
-              </NavLink>
-
-              <NavLink 
-                to="/student" 
-                end 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Klasik Ana Sayfa"
-                data-tone="indigo"
-              >
-                <div className="tready-nav-icon"><LayoutGrid size={17} /></div>
-                <span className="tready-nav-label">Klasik Ana Sayfa</span>
               </NavLink>
 
               <NavLink 
@@ -579,194 +575,45 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
             </>
           )}
 
-          {/* TEACHER / ADMIN */}
+          {/* TEACHER / ADMIN UNIFIED WORKSPACES */}
           {(currentUser?.role === 'teacher' || currentUser?.role === 'admin') && (
             <>
-              <div className="tready-section-title">MAIN MENU</div>
+              <div className="tready-section-title">YÖNETİM MERKEZLERİ</div>
               <NavLink 
                 to="/teacher" 
                 end 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Ana Sayfa"
+                data-tooltip="Öğretmen Masası"
                 data-tone="indigo"
               >
                 <div className="tready-nav-icon"><LayoutGrid size={17} /></div>
-                <span className="tready-nav-label">Ana Sayfa</span>
+                <span className="tready-nav-label">Öğretmen Masası</span>
               </NavLink>
 
               <NavLink 
-                to="/approvals" 
+                to="/teacher/workspace" 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Onay Merkezi"
+                data-tooltip="Öğrenci Çalışma Alanı"
+                data-tone="sky"
+              >
+                <div className="tready-nav-icon"><Compass size={17} /></div>
+                <span className="tready-nav-label">Çalışma Alanı</span>
+              </NavLink>
+
+              <NavLink 
+                to="/operations" 
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="Operasyon &amp; Onay Merkezi"
                 data-tone="rose"
               >
                 <div className="tready-nav-icon"><ShieldCheck size={17} /></div>
-                <span className="tready-nav-label">Onay Merkezi</span>
+                <span className="tready-nav-label">Operasyon &amp; Onay</span>
                 {pendingApprovalsCount > 0 && (
-                  <span className="tready-nav-badge">
-                    {pendingApprovalsCount}
-                  </span>
+                  <span className="tready-nav-badge">{pendingApprovalsCount}</span>
                 )}
-              </NavLink>
-
-              <NavLink 
-                to="/homeworks" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Ödev Yönetimi"
-                data-tone="sky"
-              >
-                <div className="tready-nav-icon"><BookMarked size={17} /></div>
-                <span className="tready-nav-label">Ödev Yönetimi</span>
-              </NavLink>
-
-              <NavLink 
-                to="/remedials" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Telafi &amp; Ustalık"
-                data-tone="amber"
-              >
-                <div className="tready-nav-icon"><Scissors size={17} /></div>
-                <span className="tready-nav-label">Telafi &amp; Ustalık</span>
-              </NavLink>
-
-              <NavLink 
-                to="/evaluations" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Değerlendirmeler"
-                data-tone="emerald"
-              >
-                <div className="tready-nav-icon"><ClipboardCheck size={17} /></div>
-                <span className="tready-nav-label">Değerlendirmeler</span>
-              </NavLink>
-
-              <NavLink 
-                to="/physical-exam" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Fiziki Deneme &amp; Optik"
-                data-tone="violet"
-              >
-                <div className="tready-nav-icon"><ClipboardCheck size={17} /></div>
-                <span className="tready-nav-label">Fiziki Deneme &amp; Optik</span>
-              </NavLink>
-
-              <div className="tready-section-title">İÇERİK &amp; HAVUZ</div>
-
-              <NavLink 
-                to="/questions" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Soru Bankası"
-                data-tone="cyan"
-              >
-                <div className="tready-nav-icon"><Database size={17} /></div>
-                <span className="tready-nav-label">Soru Bankası</span>
-              </NavLink>
-
-              <NavLink 
-                to="/books" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Kitap Takip"
-                data-tone="sky"
-              >
-                <div className="tready-nav-icon"><BookOpen size={17} /></div>
-                <span className="tready-nav-label">Kitap Takip</span>
-              </NavLink>
-
-              <NavLink 
-                to="/summaries" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Ders Özetleri Editörü"
-                data-tone="fuchsia"
-              >
-                <div className="tready-nav-icon"><FileText size={17} /></div>
-                <span className="tready-nav-label">Ders Özetleri</span>
-              </NavLink>
-
-              <NavLink 
-                to="/reading" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Kitap Okuma"
-                data-tone="amber"
-              >
-                <div className="tready-nav-icon"><BookMarked size={17} /></div>
-                <span className="tready-nav-label">Kitap Okuma</span>
-              </NavLink>
-
-              <NavLink 
-                to="/study-plans" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Yol Haritası"
-                data-tone="violet"
-              >
-                <div className="tready-nav-icon"><Map size={17} /></div>
-                <span className="tready-nav-label">Yol Haritası</span>
-              </NavLink>
-
-              <NavLink 
-                to="/meb-curriculum" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="MEB Konu Takip"
-                data-tone="indigo"
-              >
-                <div className="tready-nav-icon"><Calendar size={17} /></div>
-                <span className="tready-nav-label">MEB Konu Takip</span>
-              </NavLink>
-
-              <NavLink 
-                to="/konu-takibi" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Konu & Soru Takibi"
-                data-tone="emerald"
-              >
-                <div className="tready-nav-icon"><GraduationCap size={17} /></div>
-                <span className="tready-nav-label">Konu &amp; Soru Takibi</span>
-              </NavLink>
-
-              <NavLink 
-                to="/scales" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Ölçek &amp; Takip"
-                data-tone="emerald"
-              >
-                <div className="tready-nav-icon"><ListTree size={17} /></div>
-                <span className="tready-nav-label">Ölçek &amp; Takip</span>
-              </NavLink>
-
-              <div className="tready-section-title">ANALİZ &amp; SİSTEM</div>
-
-              <NavLink 
-                to="/student-results" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Tüm Sonuçlar &amp; Karne"
-                data-tone="emerald"
-              >
-                <div className="tready-nav-icon"><Award size={17} /></div>
-                <span className="tready-nav-label">Tüm Sonuçlar</span>
-              </NavLink>
-
-              <NavLink 
-                to="/statistics" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="İstatistik &amp; Analiz"
-                data-tone="indigo"
-              >
-                <div className="tready-nav-icon"><BarChart2 size={17} /></div>
-                <span className="tready-nav-label">İstatistik</span>
               </NavLink>
 
               {currentUser?.role === 'admin' && (
@@ -774,13 +621,62 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                   to="/admin" 
                   className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                   onClick={closeSidebar}
-                  data-tooltip="Admin Kontrolü"
+                  data-tooltip="Admin Sistem Konsolu"
                   data-tone="rose"
                 >
                   <div className="tready-nav-icon"><Settings size={17} /></div>
-                  <span className="tready-nav-label">Admin Kontrolü</span>
+                  <span className="tready-nav-label">Admin Konsolu</span>
                 </NavLink>
               )}
+
+              <div className="tready-section-title">STÜDYO &amp; ANALİZ</div>
+
+              <NavLink 
+                to="/studio" 
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="İçerik &amp; Müfredat Stüdyosu"
+                data-tone="cyan"
+              >
+                <div className="tready-nav-icon"><Database size={17} /></div>
+                <span className="tready-nav-label">İçerik Stüdyosu</span>
+              </NavLink>
+
+              <NavLink 
+                to="/analytics-hub" 
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="Analiz &amp; Rapor Merkezi"
+                data-tone="emerald"
+              >
+                <div className="tready-nav-icon"><BarChart2 size={17} /></div>
+                <span className="tready-nav-label">Analiz &amp; Raporlar</span>
+              </NavLink>
+
+              <div className="tready-section-title">ÖNİZLEME &amp; ARAÇLAR</div>
+
+              <NavLink 
+                to="/pdf-slicer" 
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="PDF Soru Kırpıcı"
+                data-tone="amber"
+              >
+                <div className="tready-nav-icon"><Scissors size={17} /></div>
+                <span className="tready-nav-label">PDF Soru Kırpıcı</span>
+              </NavLink>
+
+              <NavLink 
+                to="/student-v2" 
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="Öğrenci Kokpiti (Önizle)"
+                data-tone="fuchsia"
+              >
+                <div className="tready-nav-icon"><Sparkles size={17} /></div>
+                <span className="tready-nav-label">Öğrenci Kokpiti</span>
+                <span className="tready-nav-badge">v2</span>
+              </NavLink>
             </>
           )}
         </div>
@@ -976,6 +872,11 @@ function AppContent() {
               <Route path="/landing" element={<Landing />} />
               <Route path="/admin" element={<RequireRole roles={['admin']}><AdminDashboard /></RequireRole>} />
               <Route path="/teacher" element={<RequireRole roles={['teacher', 'admin']}><TeacherDashboard /></RequireRole>} />
+              <Route path="/teacher/workspace" element={<RequireRole roles={['teacher', 'admin']}><TeacherStudentWorkspace /></RequireRole>} />
+              <Route path="/teacher/workspace/:studentId" element={<RequireRole roles={['teacher', 'admin']}><TeacherStudentWorkspace /></RequireRole>} />
+              <Route path="/operations" element={<RequireRole roles={['teacher', 'admin']}><TeacherOperationsHub /></RequireRole>} />
+              <Route path="/studio" element={<RequireRole roles={['teacher', 'admin']}><ContentStudioHub /></RequireRole>} />
+              <Route path="/analytics-hub" element={<RequireRole roles={['teacher', 'admin']}><AnalyticsHub /></RequireRole>} />
               <Route path="/student" element={<RequireRole roles={['student', 'admin', 'teacher']}><StudentDashboard /></RequireRole>} />
               <Route path="/student-v2" element={<RequireRole roles={['student', 'admin', 'teacher']}><StudentHomePage /></RequireRole>} />
               <Route path="/student/homeworks" element={<RequireAuth><StudentHomeworksPage /></RequireAuth>} />

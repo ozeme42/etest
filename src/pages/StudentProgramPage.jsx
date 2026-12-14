@@ -183,7 +183,7 @@ export default function StudentProgramPage() {
     <PageShell>
       {/* Teacher Student Switcher */}
       {currentUser?.role !== 'student' && studentMembers.length > 0 && (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 px-3.5 py-2">
+        <div className="flex items-center gap-2.5 rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 px-3.5 py-2 shadow-2xs backdrop-blur-xl">
           <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-extrabold text-indigo-500">
             <Eye size={14} />
             Öğrenci:
@@ -193,6 +193,7 @@ export default function StudentProgramPage() {
             onChange={(e) => {
               const newId = e.target.value;
               localStorage.setItem('etest_selected_student_id', newId);
+              window.dispatchEvent(new CustomEvent('etest_selected_student_changed', { detail: { studentId: newId } }));
               setSearchParams({ studentId: newId });
             }}
             className="min-w-0 flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text)] outline-none focus:border-indigo-500"
@@ -259,7 +260,7 @@ export default function StudentProgramPage() {
       />
 
       {/* 3 Clean KPI StatCards */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5">
         <StatCard
           label="Haftalık İlerleme"
           value={`%${weekPct}`}
@@ -276,18 +277,20 @@ export default function StudentProgramPage() {
           tone="emerald"
           progressPct={dayPct}
         />
-        <StatCard
-          label="Konu Havuzu İlerlemesi"
-          value={`${doneTopics}`}
-          subtext={`${totalTopics} toplam konu içinde`}
-          icon={<Target size={18} />}
-          tone="amber"
-          progressPct={totalTopics > 0 ? Math.round((doneTopics / totalTopics) * 100) : 0}
-        />
+        <div className="col-span-2 sm:col-span-1">
+          <StatCard
+            label="Konu Havuzu İlerlemesi"
+            value={`${doneTopics}`}
+            subtext={`${totalTopics} toplam konu içinde`}
+            icon={<Target size={18} />}
+            tone="amber"
+            progressPct={totalTopics > 0 ? Math.round((doneTopics / totalTopics) * 100) : 0}
+          />
+        </div>
       </div>
 
       {/* Segmented Tabs */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 p-1.5 shadow-xs backdrop-blur-md sm:rounded-3xl sm:p-2">
+      <div className="grid grid-cols-3 gap-1.5 rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-1.5 shadow-sm backdrop-blur-xl sm:p-2">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -341,7 +344,7 @@ export default function StudentProgramPage() {
       )}
 
       {activeTab === 'aylik' && (
-        <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-4 shadow-sm backdrop-blur-md sm:p-6">
+        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-2.5 shadow-sm backdrop-blur-md sm:rounded-3xl sm:p-6">
           <MonthlyListPanel
             weeklyProgram={rawWeeklyProgram}
             allHomeworks={homeworks}
@@ -361,7 +364,7 @@ export default function StudentProgramPage() {
       )}
 
       {activeTab === 'konular' && (
-        <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-4 shadow-sm backdrop-blur-md sm:p-6">
+        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-2.5 shadow-sm backdrop-blur-md sm:rounded-3xl sm:p-6">
           <CurriculumRoadmapView
             topicPool={topicPool}
             setTopicPool={handleSaveTopicPool}

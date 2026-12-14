@@ -1,10 +1,22 @@
 import React, { useState, useMemo } from 'react';
-import { BookOpen, Search, Play, ChevronRight, Compass, Flame, Plus, Sparkles } from 'lucide-react';
+import {
+  BookOpen,
+  Search,
+  Play,
+  ChevronRight,
+  Compass,
+  Flame,
+  Plus,
+  Sparkles,
+  BookMarked,
+  GraduationCap,
+  Layers
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getSubjectTheme } from '../../../../config/subjectThemes';
 
 /**
- * Clean, colorful v2 Library tab showing tracked books, reading habit, and roadmaps.
+ * Command-center Library tab showing tracked books, reading habit, and roadmaps.
  */
 export default function BooksTabPanel({
   studentId,
@@ -52,52 +64,63 @@ export default function BooksTabPanel({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Top 3 Library KPI Cards */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-        <div className="rounded-3xl border border-sky-500/25 bg-gradient-to-br from-sky-500/10 via-blue-500/5 to-[var(--color-surface)] p-4 shadow-xs backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-extrabold text-sky-600 dark:text-sky-300">📚 Dijital Kitaplık</span>
-            <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-black text-sky-600 dark:text-sky-300">
+      {/* Top 3 Bento Library KPI Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <div className="relative overflow-hidden rounded-[24px] border border-sky-500/25 bg-gradient-to-br from-sky-500/12 via-blue-500/6 to-[var(--color-surface)] p-4 shadow-sm backdrop-blur-xl">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-sm shadow-sky-500/25">
+              <BookOpen size={16} />
+            </span>
+            <span className="shrink-0 rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-black tabular-nums text-sky-600 dark:text-sky-300">
               %{avgProgress}
             </span>
           </div>
-          <p className="mt-2 text-2xl font-black text-[var(--color-text)]">{booksSummary.length} Kitap</p>
-          <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
+          <p className="mt-3 text-xs font-bold text-[var(--color-text-muted)]">Soru Bankalarım</p>
+          <p className="mt-0.5 text-xl font-black tabular-nums text-[var(--color-text)] sm:text-2xl">
+            {booksSummary.length} Kitap
+          </p>
+          <p className="mt-0.5 truncate text-[11px] font-semibold text-[var(--color-text-muted)]">
             {totalSolved} / {totalTests} test tamamlandı
           </p>
         </div>
 
-        <div className="rounded-3xl border border-fuchsia-500/25 bg-gradient-to-br from-fuchsia-500/10 via-pink-500/5 to-[var(--color-surface)] p-4 shadow-xs backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-extrabold text-fuchsia-600 dark:text-fuchsia-300">📖 Okuma Alışkanlığı</span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-black text-amber-600 dark:text-amber-300">
+        <div className="relative overflow-hidden rounded-[24px] border border-fuchsia-500/25 bg-gradient-to-br from-fuchsia-500/12 via-pink-500/6 to-[var(--color-surface)] p-4 shadow-sm backdrop-blur-xl">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-pink-600 text-white shadow-sm shadow-fuchsia-500/25">
+              <BookMarked size={16} />
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-black text-amber-600 dark:text-amber-300">
               <Flame size={11} />
               {readingStats.streak || 0} gün
             </span>
           </div>
-          <p className="mt-2 text-2xl font-black text-[var(--color-text)]">
-            {readingStats.todayPages || 0} <span className="text-sm font-bold text-[var(--color-text-muted)]">sayfa bugün</span>
+          <p className="mt-3 text-xs font-bold text-[var(--color-text-muted)]">Bugün Okuma</p>
+          <p className="mt-0.5 text-xl font-black tabular-nums text-[var(--color-text)] sm:text-2xl">
+            {readingStats.todayPages || 0} <span className="text-xs font-bold text-[var(--color-text-muted)]">sf</span>
           </p>
-          <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-            Bu ay toplam {readingStats.monthPages || 0} sayfa · {readingStats.monthFinishedBooks || 0} kitap bitti
+          <p className="mt-0.5 truncate text-[11px] font-semibold text-[var(--color-text-muted)]">
+            Bu ay: {readingStats.monthPages || 0} sf · {readingStats.monthFinishedBooks || 0} kitap
           </p>
         </div>
 
-        <div className="rounded-3xl border border-violet-500/25 bg-gradient-to-br from-violet-500/10 via-indigo-500/5 to-[var(--color-surface)] p-4 shadow-xs backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-extrabold text-violet-600 dark:text-violet-300">🗺️ Yol Haritalarım</span>
+        <div className="col-span-2 relative overflow-hidden rounded-[24px] border border-violet-500/25 bg-gradient-to-br from-violet-500/12 via-indigo-500/6 to-[var(--color-surface)] p-4 shadow-sm backdrop-blur-xl sm:col-span-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-sm shadow-violet-500/25">
+              <Compass size={16} />
+            </span>
             <button
               type="button"
-              onClick={() => navigate('/student/roadmap')}
-              className="text-[11px] font-extrabold text-violet-600 hover:underline dark:text-violet-300"
+              onClick={() => navigate('/student/konu-takibi')}
+              className="rounded-full bg-violet-500/15 px-2.5 py-0.5 text-[11px] font-extrabold text-violet-600 transition hover:bg-violet-500 hover:text-white dark:text-violet-300"
             >
-              Tümü →
+              Haritayı Aç →
             </button>
           </div>
-          <p className="mt-2 text-2xl font-black text-[var(--color-text)]">
+          <p className="mt-3 text-xs font-bold text-[var(--color-text-muted)]">Yol Haritası &amp; Konular</p>
+          <p className="mt-0.5 text-xl font-black tabular-nums text-[var(--color-text)] sm:text-2xl">
             {myRoadmaps.length + (personalRoadmap ? 1 : 0)} Plan
           </p>
-          <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
+          <p className="mt-0.5 truncate text-[11px] font-semibold text-[var(--color-text-muted)]">
             {personalRoadmap
               ? `Kişisel havuzda ${personalRoadmap.doneTopics}/${personalRoadmap.totalTopics} konu`
               : 'Müfredat konu ilerlemeni takip et'}
@@ -105,8 +128,8 @@ export default function BooksTabPanel({
         </div>
       </div>
 
-      {/* Filter & Search Bar */}
-      <div className="flex flex-col gap-3 rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 p-4 shadow-sm backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
+      {/* Filter & Search Bar + Quick Library Link */}
+      <div className="flex flex-col gap-3 rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-4 shadow-sm backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-1.5">
           {subjects.map((subj) => {
             const isActive = selectedSubject === subj;
@@ -127,29 +150,49 @@ export default function BooksTabPanel({
           })}
         </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[var(--color-text-muted)]" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Kitap veya yayınevi ara..."
-            className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] py-2 pr-3 pl-9 text-xs font-semibold text-[var(--color-text)] outline-none focus:border-indigo-500"
-          />
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 sm:w-64 sm:flex-none">
+            <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[var(--color-text-muted)]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Kitap veya yayınevi ara..."
+              className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] py-2 pr-3 pl-9 text-xs font-semibold text-[var(--color-text)] outline-none focus:border-indigo-500"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/student/books')}
+            className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs font-extrabold text-[var(--color-text)] transition hover:border-indigo-400 hover:text-indigo-500"
+          >
+            <span>Tam Kütüphane</span>
+            <ChevronRight size={13} />
+          </button>
         </div>
       </div>
 
       {/* Books Grid */}
       {filteredBooks.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)]/80 px-6 py-12 text-center">
-          <BookOpen size={28} className="mx-auto text-[var(--color-text-muted)]" />
-          <p className="mt-2.5 text-sm font-extrabold text-[var(--color-text)]">Gösterilecek kitap bulunamadı</p>
-          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-            Filtreyi değiştirebilir veya Kitaplarım sayfasından yeni kitap ekleyebilirsin.
+        <div className="rounded-[26px] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)]/85 px-6 py-12 text-center backdrop-blur-xl">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/12 text-sky-500">
+            <BookOpen size={24} />
+          </div>
+          <p className="mt-3 text-sm font-black text-[var(--color-text)]">Gösterilecek kitap bulunamadı</p>
+          <p className="mx-auto mt-1 max-w-sm text-xs text-[var(--color-text-muted)]">
+            Filtreyi değiştirebilir veya Kitaplarım sayfasından yeni soru bankası ekleyebilirsin.
           </p>
+          <button
+            type="button"
+            onClick={() => navigate('/student/books')}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:brightness-110"
+          >
+            <Plus size={14} />
+            <span>Kitaplarım Sayfasını Aç</span>
+          </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {filteredBooks.map((book, idx) => {
             const theme = getSubjectTheme(book.subject || book.title, idx);
             const SubjectIcon = theme.icon || BookOpen;
@@ -158,19 +201,19 @@ export default function BooksTabPanel({
             return (
               <div
                 key={book.id}
-                className="flex flex-col justify-between rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-4 shadow-xs backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-indigo-400/50 hover:shadow-md"
+                className="group flex flex-col justify-between rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-4 shadow-sm backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 hover:border-indigo-400/50 hover:shadow-md"
               >
                 <div>
                   <div className="flex items-start gap-3">
                     <div
-                      className="flex h-12 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
+                      className="flex h-13 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-md transition-transform duration-200 group-hover:scale-105"
                       style={{ background: theme.gradient || 'linear-gradient(135deg, #6366f1, #4f46e5)' }}
                     >
-                      <SubjectIcon size={19} />
+                      <SubjectIcon size={18} />
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center justify-between gap-1.5">
                         <span
                           className="truncate rounded-full px-2 py-0.5 text-[10px] font-extrabold"
                           style={{
@@ -180,7 +223,7 @@ export default function BooksTabPanel({
                         >
                           {book.subject || 'Genel'}
                         </span>
-                        <span className="shrink-0 text-xs font-black text-[var(--color-text-muted)]">
+                        <span className="shrink-0 rounded-full bg-[var(--color-bg)] px-2 py-0.5 text-[11px] font-black tabular-nums text-[var(--color-text)]">
                           %{book.progressPct}
                         </span>
                       </div>
@@ -198,9 +241,9 @@ export default function BooksTabPanel({
 
                   {/* Progress Bar */}
                   <div className="mt-4">
-                    <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-[var(--color-text-muted)]">
+                    <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-[var(--color-text-muted)]">
                       <span>İlerleme</span>
-                      <span>
+                      <span className="tabular-nums">
                         {book.solvedTests} / {book.totalTests} test
                       </span>
                     </div>
@@ -216,10 +259,10 @@ export default function BooksTabPanel({
                   </div>
 
                   {nextTestTitle && (
-                    <p className="mt-3 truncate rounded-xl bg-[var(--color-bg)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--color-text-muted)]">
-                      <Sparkles size={11} className="mr-1 inline text-indigo-500" />
-                      Sıradaki: <span className="font-bold text-[var(--color-text)]">{nextTestTitle}</span>
-                    </p>
+                    <div className="mt-3 flex items-center gap-1.5 truncate rounded-xl bg-[var(--color-bg)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--color-text-muted)]">
+                      <Sparkles size={12} className="shrink-0 text-indigo-500" />
+                      <span className="truncate font-bold text-[var(--color-text)]">{nextTestTitle}</span>
+                    </div>
                   )}
                 </div>
 
@@ -237,7 +280,7 @@ export default function BooksTabPanel({
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:brightness-110"
                   >
                     <Play size={12} fill="currentColor" />
-                    <span>Testi Çöz</span>
+                    <span>Devam Et</span>
                   </button>
 
                   <button
@@ -258,10 +301,15 @@ export default function BooksTabPanel({
       {/* Reading & Roadmaps Clean Row */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Reading Habit Card */}
-        <section className="flex flex-col justify-between rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 p-5 shadow-sm backdrop-blur-md lg:col-span-5">
+        <section className="flex flex-col justify-between rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-5 shadow-sm backdrop-blur-xl lg:col-span-5">
           <div>
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black text-[var(--color-text)]">📖 Şu An Okuduğun Kitap</h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-pink-600 text-white shadow-xs">
+                  <BookMarked size={15} />
+                </span>
+                <h3 className="text-sm font-black text-[var(--color-text)]">Şu An Okuduğun Kitap</h3>
+              </div>
               <button
                 type="button"
                 onClick={() => navigate('/student/reading')}
@@ -272,9 +320,9 @@ export default function BooksTabPanel({
             </div>
 
             {activeReadingBook ? (
-              <div className="mt-3.5 rounded-2xl border border-fuchsia-500/20 bg-gradient-to-br from-fuchsia-500/8 to-violet-500/5 p-3.5">
+              <div className="mt-4 rounded-2xl border border-fuchsia-500/20 bg-gradient-to-br from-fuchsia-500/8 to-violet-500/5 p-4">
                 <p className="truncate text-sm font-black text-[var(--color-text)]">{activeReadingBook.title}</p>
-                <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
+                <p className="mt-0.5 text-xs font-medium text-[var(--color-text-muted)]">
                   {activeReadingBook.author || 'Kitap Okuma'} · {activeReadingBook.currentPage || 0} / {activeReadingBook.totalPages || '?'} sf
                 </p>
 
@@ -285,13 +333,13 @@ export default function BooksTabPanel({
                   />
                 </div>
 
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-3.5 flex flex-wrap gap-2">
                   {[10, 20, 30].map((pages) => (
                     <button
                       key={pages}
                       type="button"
                       onClick={() => onQuickLogReading?.(activeReadingBook, pages)}
-                      className="inline-flex items-center gap-1 rounded-xl border border-fuchsia-500/25 bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-extrabold text-fuchsia-600 transition hover:bg-fuchsia-500 hover:text-white dark:text-fuchsia-300"
+                      className="inline-flex items-center gap-1 rounded-xl border border-fuchsia-500/25 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-extrabold text-fuchsia-600 transition hover:bg-fuchsia-500 hover:text-white dark:text-fuchsia-300"
                     >
                       <Plus size={12} />
                       <span>{pages} sf</span>
@@ -300,34 +348,57 @@ export default function BooksTabPanel({
                 </div>
               </div>
             ) : (
-              <div className="mt-3.5 rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg)] p-4 text-center">
+              <div className="mt-4 rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-center">
                 <p className="text-xs font-semibold text-[var(--color-text-muted)]">
-                  Şu an aktif okuduğun kitap yok.
+                  Şu an aktif okuduğun kitap seçilmemiş.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('/student/reading')}
+                  className="mt-2.5 inline-flex items-center gap-1 rounded-xl bg-fuchsia-500/12 px-3 py-1.5 text-xs font-extrabold text-fuchsia-600 transition hover:bg-fuchsia-500 hover:text-white dark:text-fuchsia-300"
+                >
+                  <Plus size={12} />
+                  <span>Kitap Ekle</span>
+                </button>
               </div>
             )}
           </div>
         </section>
 
-        {/* Roadmaps Card */}
-        <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 p-5 shadow-sm backdrop-blur-md lg:col-span-7">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-black text-[var(--color-text)]">🗺️ Yol Haritam &amp; Konu Seferi</h3>
-            <button
-              type="button"
-              onClick={() => navigate('/student/roadmap')}
-              className="text-xs font-extrabold text-indigo-600 hover:underline dark:text-indigo-300"
-            >
-              Yol Haritaları →
-            </button>
+        {/* Roadmaps & Subject Map Card */}
+        <section className="rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-5 shadow-sm backdrop-blur-xl lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-xs">
+                <Layers size={15} />
+              </span>
+              <h3 className="text-sm font-black text-[var(--color-text)]">Yol Haritam &amp; Konu Takibi</h3>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => navigate('/student/konu-takibi')}
+                className="inline-flex items-center gap-1 rounded-xl bg-emerald-500/12 px-2.5 py-1 text-[11px] font-extrabold text-emerald-600 transition hover:bg-emerald-500 hover:text-white dark:text-emerald-300"
+              >
+                <GraduationCap size={12} />
+                <span>Konu &amp; Soru Takibi</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/student/roadmap')}
+                className="text-xs font-extrabold text-indigo-600 hover:underline dark:text-indigo-300"
+              >
+                Yol Haritaları →
+              </button>
+            </div>
           </div>
 
-          <div className="mt-3.5 space-y-2.5">
+          <div className="mt-4 space-y-2.5">
             {personalRoadmap && (
               <button
                 type="button"
                 onClick={() => navigate('/my-program?tab=konular')}
-                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-violet-500/25 bg-gradient-to-r from-violet-500/10 to-indigo-500/5 p-3 text-left transition hover:border-violet-400"
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-violet-500/25 bg-gradient-to-r from-violet-500/10 to-indigo-500/5 p-3.5 text-left transition hover:border-violet-400"
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-black text-[var(--color-text)]">
@@ -340,7 +411,7 @@ export default function BooksTabPanel({
                         style={{ width: `${Math.max(4, personalRoadmap.pct)}%` }}
                       />
                     </div>
-                    <span className="text-[11px] font-extrabold text-[var(--color-text-muted)]">
+                    <span className="text-[11px] font-extrabold tabular-nums text-[var(--color-text-muted)]">
                       {personalRoadmap.doneTopics}/{personalRoadmap.totalTopics}
                     </span>
                   </div>
@@ -354,7 +425,7 @@ export default function BooksTabPanel({
                 key={assignment.id}
                 type="button"
                 onClick={() => navigate(`/student/study-plan/${assignment.id}`)}
-                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3 text-left transition hover:border-indigo-400"
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3.5 text-left transition hover:border-indigo-400"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-500">
@@ -369,7 +440,7 @@ export default function BooksTabPanel({
                           style={{ width: `${Math.max(4, pct)}%` }}
                         />
                       </div>
-                      <span className="text-[11px] font-extrabold text-[var(--color-text-muted)]">
+                      <span className="text-[11px] font-extrabold tabular-nums text-[var(--color-text-muted)]">
                         {doneTopics}/{totalTopics} (%{pct})
                       </span>
                     </div>
@@ -382,7 +453,7 @@ export default function BooksTabPanel({
             {!personalRoadmap && myRoadmaps.length === 0 && (
               <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-center">
                 <p className="text-xs font-semibold text-[var(--color-text-muted)]">
-                  Henüz atanmış bir yol haritan bulunmuyor.
+                  Atanmış yol haritası bulunmuyor. Yukarıdan Konu &amp; Soru Takibi haritanı açabilirsin.
                 </p>
               </div>
             )}

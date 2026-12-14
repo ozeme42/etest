@@ -5,29 +5,106 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { showToast } from '../components/ui/Toast';
+
+let initialized = false;
+let latestNavigate = null;
+let backButtonHandle = null;
+let lastBackPressAt = 0;
+
+const ROOT_EXIT_ROUTES = new Set([
+  '/',
+  '/landing',
+  '/login',
+  '/student',
+  '/student-v2',
+  '/teacher',
+  '/admin',
+]);
 
 /**
- * Initializes Native Mobile App features:
+ * Syncs native Android/iOS status bar appearance & theme-color meta tag with app theme.
+ */
+export async function syncNativeStatusBar(isDark) {
+  try {
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', isDark ? '#0b0f19' : '#f8fafc');
+    }
+
+    if (!Capacitor.isNativePlatform()) return;
+
+    await StatusBar.setStyle({
+      style: isDark ? Style.Dark : Style.Light,
+    }).catch(() => {});
+
+    await StatusBar.setBackgroundColor({
+      color: isDark ? '#0b0f19' : '#ffffff',
+    }).catch(() => {});
+  } catch {
+    // Ignore on unsupported platforms
+  }
+}
+
+/**
+ * Initializes Native Mobile App features once:
  * - Configures Status Bar & hides Splash Screen smoothly
- * - Hooks Android hardware back button
+ * - Hooks Android hardware back button with modal/drawer support & double-tap exit
+ * - Requests notification permissions
  */
 export async function initNativeApp(navigate) {
+  if (navigate) {
+    latestNavigate = navigate;
+  }
+
   try {
     if (!Capacitor.isNativePlatform()) return;
+    if (initialized) return;
+    initialized = true;
 
     // 1. Hide Splash Screen after app load
     await SplashScreen.hide().catch(() => {});
 
-    // 2. Hide Status Bar completely (Fullscreen Immersive App Experience)
+    // 2. Immersive fullscreen experience (matches styles.xml / MainActivity)
     await StatusBar.hide().catch(() => {});
     await StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
 
-    // 3. Android Back Button handling
-    App.addListener('backButton', ({ canGoBack }) => {
-      if (canGoBack && navigate) {
-        navigate(-1);
-      } else {
+    // 3. Single idempotent Android Back Button listener
+    if (backButtonHandle) {
+      await backButtonHandle.remove().catch(() => {});
+    }
+
+    backButtonHandle = await App.addListener('backButton', ({ canGoBack }) => {
+      // Allow open modals, drawers, command palette, or bottom sheets to consume back press first
+      const backEvent = new CustomEvent('native_back_press', { cancelable: true });
+      window.dispatchEvent(backEvent);
+      if (backEvent.defaultPrevented) {
+        return;
+      }
+
+      const currentPath = window.location?.pathname || '/';
+      const isAtRoot = ROOT_EXIT_ROUTES.has(currentPath);
+
+      if (!isAtRoot && (canGoBack || window.history.length > 1)) {
+        if (latestNavigate) {
+          latestNavigate(-1);
+        } else {
+          window.history.back();
+        }
+        return;
+      }
+
+      const now = Date.now();
+      if (now - lastBackPressAt < 2000) {
         App.exitApp();
+      } else {
+        lastBackPressAt = now;
+        try {
+          triggerHapticFeedback('light');
+          showToast('Çıkmak için geri tuşuna tekrar dokunun', 'info', 2000);
+        } catch {
+          // Ignore toast failure
+        }
       }
     });
 
@@ -62,13 +139,14 @@ export async function takeNativePhoto(source = 'camera') {
  */
 export async function triggerHapticFeedback(style = 'light') {
   try {
+    if (!Capacitor.isNativePlatform()) return;
     const impactMap = {
       light: ImpactStyle.Light,
       medium: ImpactStyle.Medium,
       heavy: ImpactStyle.Heavy,
     };
     await Haptics.impact({ style: impactMap[style] || ImpactStyle.Light });
-  } catch (e) {
+  } catch {
     // Silent fail on desktop browsers
   }
 }
@@ -78,6 +156,7 @@ export async function triggerHapticFeedback(style = 'light') {
  */
 export async function scheduleDailyStudyReminder(hour = 20, minute = 0) {
   try {
+    if (!Capacitor.isNativePlatform()) return;
     await LocalNotifications.schedule({
       notifications: [
         {

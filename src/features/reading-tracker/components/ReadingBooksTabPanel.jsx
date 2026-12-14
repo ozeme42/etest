@@ -17,6 +17,7 @@ export default function ReadingBooksTabPanel({
   viewMode,
   setViewMode,
   isDark,
+  isMobile = false,
   onOpenAdd,
   onOpenProgress,
   onOpenFinish,
@@ -84,7 +85,7 @@ export default function ReadingBooksTabPanel({
       </div>
 
       {viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4">
           {books.map((book) => {
             const colorObj = getBookColorObj(book.color);
             const total = Number(book.totalPages) || 0;
@@ -96,20 +97,20 @@ export default function ReadingBooksTabPanel({
             return (
               <div
                 key={book.id}
-                className="relative rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-slate-900/85 p-5 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all"
+                className="relative rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-slate-900/85 p-3 sm:p-5 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all"
               >
                 <span
-                  className="absolute top-3.5 right-3.5 text-[11px] px-2.5 py-0.5 rounded-full font-extrabold"
+                  className="absolute top-2.5 right-2.5 sm:top-3.5 sm:right-3.5 text-[9px] sm:text-[11px] px-2 py-0.5 rounded-full font-extrabold"
                   style={{ background: colorObj.light, color: strokeColor }}
                 >
                   {book.category || 'Roman'}
                 </span>
 
-                <div className="mt-2 mb-3.5">
+                <div className="mt-4 sm:mt-2 mb-2.5 sm:mb-3.5">
                   <CircularProgressRing
                     pct={progressPct}
-                    size={138}
-                    stroke={9}
+                    size={isMobile ? 96 : 138}
+                    stroke={isMobile ? 7 : 9}
                     color={strokeColor}
                     trackColor={isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)'}
                   >

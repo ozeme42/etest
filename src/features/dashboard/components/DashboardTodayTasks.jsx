@@ -27,7 +27,8 @@ import {
   Layers,
   Compass,
   CheckCircle2,
-  Bookmark
+  Bookmark,
+  ExternalLink
 } from 'lucide-react';
 import { useTheme } from '../../../context/ThemeContext';
 import { getRemedialLockStatus } from '../../../services/remedialSpacedRepetitionService';
@@ -1171,10 +1172,10 @@ export default memo(function DashboardTodayTasks({
         {/* ── 3. ULTRA-LUXURY QUEST CARDS (2-COLUMN GRID) ── */}
         {filteredTasks.length > 0 ? (
           <div style={{
-            padding: isMobile ? '0.65rem 0.65rem' : '1.1rem 1.4rem',
+            padding: isMobile ? '0.55rem' : '1.1rem 1.4rem',
             display: 'grid',
-            gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, minmax(0, 1fr))',
-            gap: isMobile ? '0.65rem' : '0.95rem',
+            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            gap: isMobile ? '0.5rem' : '0.95rem',
             width: '100%',
             boxSizing: 'border-box'
           }}>
@@ -1193,7 +1194,7 @@ export default memo(function DashboardTodayTasks({
                 sTopic.toLowerCase().includes('kitap okuma') ||
                 sTitle.toLowerCase().includes('kitap okuma') ||
                 Boolean(task.readingBookId);
-              const isQuizTask = !isReadingTask && Boolean(task.isAutoHomework || task.testId || task.hwId || task.roadmapAssignmentId);
+              const isQuizTask = !isReadingTask && Boolean(task.isAutoHomework || task.testId || task.bookTestId || task.realTestId || task.hwId || task.roadmapAssignmentId);
               const cleanSubj = sSubj.toLowerCase() === 'geometri' ? 'Matematik' : (sSubj || 'Ders');
               const sTheme = resolveSubjectTheme(cleanSubj);
               const isExamItem = task.isExamTask || task.taskType === 'deneme';
@@ -1337,6 +1338,246 @@ export default memo(function DashboardTodayTasks({
 
               const isNextTarget = safeDayInfo.isToday && !task.done && (idx === firstIncompleteIdx);
 
+              const checkboxNode = (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onToggleTask && onToggleTask(task); }}
+                  style={{
+                    width: isMobile ? 26 : 36,
+                    height: isMobile ? 26 : 36,
+                    minWidth: isMobile ? 26 : 36,
+                    borderRadius: isMobile ? 8 : 11,
+                    border: task.done
+                      ? '2px solid #10b981'
+                      : isDarkEffective ? '2px solid rgba(255, 255, 255, 0.25)' : '2px solid #cbd5e1',
+                    background: task.done
+                      ? 'linear-gradient(135deg, #10b981, #059669)'
+                      : (isDarkEffective ? 'rgba(255, 255, 255, 0.05)' : '#ffffff'),
+                    color: '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                    cursor: 'pointer',
+                    padding: 0,
+                    boxShadow: task.done ? '0 3px 10px rgba(16, 185, 129, 0.35)' : 'none',
+                    transition: 'all 0.16s ease'
+                  }}
+                  title={task.done ? 'Tamamlandı (Geri almak için tıkla)' : 'Tamamlandı olarak işaretle'}
+                >
+                  {task.done ? (
+                    <Check size={isMobile ? 15 : 20} color="#ffffff" strokeWidth={3.5} />
+                  ) : null}
+                </button>
+              );
+
+              const subjectBadgeNode = (
+                <span style={{
+                  fontSize: isMobile ? '0.6rem' : '0.7rem',
+                  fontWeight: 900,
+                  color: sTheme.badgeText,
+                  background: sTheme.badgeBg,
+                  border: `1px solid ${sTheme.badgeBorder}`,
+                  padding: isMobile ? '2px 5px' : '2px 7px',
+                  borderRadius: 7,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 3,
+                  minWidth: 0,
+                  maxWidth: '100%'
+                }}>
+                  <span style={{ fontSize: isMobile ? '0.72rem' : '0.86rem', lineHeight: 1, flexShrink: 0 }}>{sTheme.icon}</span>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cleanSubj}</span>
+                </span>
+              );
+
+              const actionNode = task.done ? (
+                isReadingTask || !isQuizTask ? (
+                  <span style={{
+                    fontSize: isMobile ? '0.7rem' : '0.74rem',
+                    fontWeight: 900,
+                    color: '#10b981',
+                    background: isDarkEffective ? 'rgba(16, 185, 129, 0.18)' : 'rgba(16, 185, 129, 0.1)',
+                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                    padding: isMobile ? '0.32rem 0.5rem' : '0.4rem 0.8rem',
+                    borderRadius: isMobile ? 8 : 9,
+                    width: isMobile ? '100%' : 'auto',
+                    textAlign: 'center',
+                    boxSizing: 'border-box'
+                  }}>
+                    ✓ Bitti
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); onTaskClick && onTaskClick(task); }}
+                    style={{
+                      fontSize: isMobile ? '0.72rem' : '0.78rem',
+                      fontWeight: 800,
+                      color: '#10b981',
+                      background: isDarkEffective ? 'rgba(16, 185, 129, 0.18)' : '#ecfdf5',
+                      border: '1px solid rgba(16, 185, 129, 0.35)',
+                      padding: isMobile ? '0.34rem 0.5rem' : '0.42rem 0.85rem',
+                      borderRadius: isMobile ? 8 : 9,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 4,
+                      width: isMobile ? '100%' : 'auto'
+                    }}
+                  >
+                    <Eye size={13} />
+                    <span>İncele</span>
+                  </button>
+                )
+              ) : isRemedialTask && getRemedialLockStatus(task).isLocked ? (
+                (() => {
+                  const lockStatus = getRemedialLockStatus(task);
+                  return (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        alert(lockStatus.lockMessage);
+                      }}
+                      style={{
+                        background: isDarkEffective ? 'rgba(255, 255, 255, 0.06)' : '#f1f5f9',
+                        color: isDarkEffective ? '#94a3b8' : '#64748b',
+                        border: isDarkEffective ? '1px solid rgba(255, 255, 255, 0.14)' : '1px solid #e2e8f0',
+                        borderRadius: isMobile ? 8 : 9,
+                        padding: isMobile ? '0.34rem 0.5rem' : '0.38rem 0.75rem',
+                        fontSize: isMobile ? '0.7rem' : '0.74rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 4,
+                        width: isMobile ? '100%' : 'auto'
+                      }}
+                      title={lockStatus.lockMessage}
+                    >
+                      <Lock size={12} color="#f59e0b" />
+                      <span>{lockStatus.daysLeft === 1 ? 'Yarın' : lockStatus.formattedDate}</span>
+                    </button>
+                  );
+                })()
+              ) : isQuizTask ? (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onTaskClick && onTaskClick(task); }}
+                  style={{
+                    background: `linear-gradient(135deg, ${sTheme.from}, ${sTheme.to})`,
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: isMobile ? 8 : 9,
+                    padding: isMobile ? '0.36rem 0.5rem' : '0.45rem 1rem',
+                    fontSize: isMobile ? '0.72rem' : '0.82rem',
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                    boxShadow: `0 3px 12px ${sTheme.glow}`,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 4,
+                    width: isMobile ? '100%' : 'auto'
+                  }}
+                >
+                  {isRemedialTask && syncAttemptNumber > 1 ? (
+                    <>
+                      <RotateCcw size={13} />
+                      <span>Tekrar</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Çöz & Başla</span>
+                      <ArrowRight size={13} />
+                    </>
+                  )}
+                </button>
+              ) : (task.externalUrl || task.dersligUrl) ? (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, width: isMobile ? '100%' : 'auto' }}>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); onTaskClick && onTaskClick(task); }}
+                    style={{
+                      background: 'linear-gradient(135deg, #0ea5e9, #4f46e5)',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: isMobile ? 8 : 9,
+                      padding: isMobile ? '0.36rem 0.55rem' : '0.42rem 0.78rem',
+                      fontSize: isMobile ? '0.72rem' : '0.78rem',
+                      fontWeight: 900,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 4,
+                      flex: isMobile ? 1 : 'initial'
+                    }}
+                  >
+                    <ExternalLink size={12} />
+                    <span>Derslig</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); onToggleTask && onToggleTask(task); }}
+                    style={{
+                      background: 'linear-gradient(135deg, #10b981, #059669)',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: isMobile ? 8 : 9,
+                      padding: isMobile ? '0.36rem 0.55rem' : '0.42rem 0.78rem',
+                      fontSize: isMobile ? '0.72rem' : '0.78rem',
+                      fontWeight: 900,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 4,
+                      flex: isMobile ? 1 : 'initial'
+                    }}
+                  >
+                    <Check size={12} strokeWidth={3} />
+                    <span>Tamamla</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onToggleTask && onToggleTask(task); }}
+                  style={{
+                    background: 'linear-gradient(135deg, #10b981, #059669)',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: isMobile ? 8 : 9,
+                    padding: isMobile ? '0.36rem 0.5rem' : '0.45rem 1rem',
+                    fontSize: isMobile ? '0.72rem' : '0.82rem',
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 4,
+                    boxShadow: '0 3px 12px rgba(16, 185, 129, 0.35)',
+                    width: isMobile ? '100%' : 'auto'
+                  }}
+                >
+                  {isReadingTask ? (
+                    <>
+                      <BookOpen size={13} />
+                      <span>Okudum</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check size={13} strokeWidth={3} />
+                      <span>Tamamla</span>
+                    </>
+                  )}
+                </button>
+              );
+
               return (
                 <div
                   key={`${task.id || 'task'}_${idx}`}
@@ -1349,306 +1590,232 @@ export default memo(function DashboardTodayTasks({
                   }}
                   className={`game-quest-row ${isNextTarget ? 'quest-next-target' : ''}`}
                   style={{
-                    background: task.done 
-                      ? (isDarkEffective ? 'rgba(16, 185, 129, 0.08)' : 'rgba(16, 185, 129, 0.05)') 
-                      : (isNextTarget 
-                          ? (isDarkEffective ? 'linear-gradient(145deg, rgba(99, 102, 241, 0.18), rgba(26, 30, 54, 0.9))' : 'linear-gradient(145deg, rgba(99, 102, 241, 0.08), #ffffff)') 
+                    background: task.done
+                      ? (isDarkEffective ? 'rgba(16, 185, 129, 0.08)' : 'rgba(16, 185, 129, 0.05)')
+                      : (isNextTarget
+                          ? (isDarkEffective ? 'linear-gradient(145deg, rgba(99, 102, 241, 0.18), rgba(26, 30, 54, 0.9))' : 'linear-gradient(145deg, rgba(99, 102, 241, 0.08), #ffffff)')
                           : (isDarkEffective ? 'rgba(255, 255, 255, 0.035)' : '#ffffff')),
                     border: `1.5px solid ${task.done ? 'rgba(16,185,129,0.38)' : isNextTarget ? '#818cf8' : (isDarkEffective ? 'rgba(255, 255, 255, 0.09)' : '#e2e8f0')}`,
-                    borderLeft: `5px solid ${task.done ? '#10b981' : isNextTarget ? '#6366f1' : sTheme.from}`,
-                    borderRadius: isMobile ? 14 : 16,
-                    padding: isMobile ? '0.7rem 0.75rem' : '0.85rem 1.15rem',
+                    borderLeft: `${isMobile ? 4 : 5}px solid ${task.done ? '#10b981' : isNextTarget ? '#6366f1' : sTheme.from}`,
+                    borderRadius: isMobile ? 13 : 16,
+                    padding: isMobile ? '0.6rem 0.62rem' : '0.85rem 1.15rem',
                     cursor: 'pointer',
-                    boxShadow: isNextTarget 
-                      ? '0 0 0 2px rgba(99, 102, 241, 0.3), 0 8px 24px rgba(99, 102, 241, 0.16)' 
+                    boxShadow: isNextTarget
+                      ? '0 0 0 2px rgba(99, 102, 241, 0.3), 0 8px 24px rgba(99, 102, 241, 0.16)'
                       : (task.done ? '0 2px 8px rgba(16,185,129,0.06)' : '0 4px 14px rgba(0,0,0,0.03)'),
                     display: 'flex',
-                    alignItems: 'center',
+                    flexDirection: isMobile ? 'column' : 'row',
+                    alignItems: isMobile ? 'stretch' : 'center',
                     justifyContent: 'space-between',
-                    gap: isMobile ? 9 : 14,
+                    gap: isMobile ? 7 : 14,
+                    minWidth: 0,
                     transition: 'all 0.18s ease',
                     boxSizing: 'border-box',
                     position: 'relative'
                   }}
                 >
-                  {/* Sol: 3D Neon Checkbox */}
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); onToggleTask && onToggleTask(task); }}
-                    style={{
-                      width: isMobile ? 32 : 36,
-                      height: isMobile ? 32 : 36,
-                      minWidth: isMobile ? 32 : 36,
-                      borderRadius: 11,
-                      border: task.done 
-                        ? '2px solid #10b981' 
-                        : isDarkEffective ? '2px solid rgba(255, 255, 255, 0.25)' : '2px solid #cbd5e1',
-                      background: task.done
-                        ? 'linear-gradient(135deg, #10b981, #059669)'
-                        : (isDarkEffective ? 'rgba(255, 255, 255, 0.05)' : '#ffffff'),
-                      color: '#ffffff',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                      cursor: 'pointer',
-                      padding: 0,
-                      boxShadow: task.done ? '0 4px 12px rgba(16, 185, 129, 0.4)' : 'none',
-                      transition: 'all 0.16s ease'
-                    }}
-                    title={task.done ? 'Tamamlandı (Geri almak için tıkla)' : 'Tamamlandı olarak işaretle'}
-                  >
-                    {task.done ? (
-                      <Check size={isMobile ? 18 : 20} color="#ffffff" strokeWidth={3.5} />
-                    ) : null}
-                  </button>
-
-                  {/* Orta: Ders, Başlık ve Rozetler */}
-                  <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    {/* Satır 1: Ders Rozeti + Başlık + Rozetler */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <span style={{
-                        fontSize: isMobile ? '0.64rem' : '0.7rem',
-                        fontWeight: 900,
-                        color: sTheme.badgeText,
-                        background: sTheme.badgeBg,
-                        border: `1px solid ${sTheme.badgeBorder}`,
-                        padding: '2px 7px',
-                        borderRadius: 7,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4,
-                        flexShrink: 0
-                      }}>
-                        <span style={{ fontSize: isMobile ? '0.78rem' : '0.86rem', lineHeight: 1 }}>{sTheme.icon}</span>
-                        <span>{cleanSubj}</span>
-                      </span>
-
-                      <span style={{
-                        fontSize: isMobile ? '0.88rem' : '0.98rem',
-                        fontWeight: 800,
-                        color: task.done ? subTextColor : textColor,
-                        textDecoration: task.done ? 'line-through' : 'none',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        lineHeight: 1.3
-                      }}>
-                        {displayTitle}
-                      </span>
-
-                      {isNextTarget && (
-                        <span style={{
-                          fontSize: '0.62rem',
-                          fontWeight: 900,
-                          color: '#ffffff',
-                          background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-                          padding: '2px 7px',
-                          borderRadius: 99,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 3,
-                          flexShrink: 0,
-                          boxShadow: '0 2px 6px rgba(99, 102, 241, 0.35)'
-                        }}>
-                          <Zap size={10} fill="#ffffff" /> Sıradaki
-                        </span>
-                      )}
-
-                      {task.done && isTestTask && statusTag && (
-                        <span style={{
-                          fontSize: '0.64rem',
-                          fontWeight: 800,
-                          color: statusTag.color,
-                          background: statusTag.bg,
-                          border: `1px solid ${statusTag.border}`,
-                          padding: '2px 6px',
-                          borderRadius: 7,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 3,
-                          flexShrink: 0
-                        }}>
-                          <span>{statusTag.icon}</span>
-                          <span>%{successScore} • {statusTag.label}</span>
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Satır 2: Kitap, Soru Sayısı, Sayfa ve Süre */}
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      flexWrap: 'wrap',
-                      fontSize: isMobile ? '0.68rem' : '0.74rem',
-                      color: subTextColor,
-                      fontWeight: 650
-                    }}>
-                      {sBook && !/^kitap$/i.test(sBook.trim()) && !/^takip kitabı$/i.test(sBook.trim()) && (
-                        <span style={{
-                          color: (task.roadmapAssignmentId || task.isRoadmapTask) ? '#a855f7' : subTextColor,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                          maxWidth: isMobile ? 150 : 220,
-                          fontWeight: 700
-                        }}>
-                          {(task.roadmapAssignmentId || task.isRoadmapTask) ? `🗺️ ${sBook}` : `📖 ${sBook}`}
-                        </span>
-                      )}
-                      {task.questionCount && !isReadingTask && (
-                        <span style={{ color: '#10b981', fontWeight: 800 }}>• 📝 {task.questionCount} Soru</span>
-                      )}
-                      {isReadingTask && (
-                        <span style={{ color: '#ec4899', fontWeight: 800 }}>• 📚 Kitap Okuma</span>
-                      )}
-                      {pageBadge && (
-                        <span>• 📄 {pageBadge}</span>
-                      )}
-                      {isRemedialTask && (
-                        <span style={{ color: '#a855f7', fontWeight: 800 }}>• 🔄 {syncAttemptNumber}. Tekrar</span>
-                      )}
-                      {sUnit && !sBook && (
-                        <span>• 📌 {sUnit}</span>
-                      )}
-                      {(task.time || task.dueDateStr) && (
-                        <span>• ⏱️ {String(task.time || task.dueDateStr)}</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Sağ: Ultra-Tactile 3D Aksiyon Butonu */}
-                  <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {task.done ? (
-                      isReadingTask || !isQuizTask ? (
-                        <span style={{
-                          fontSize: '0.74rem',
-                          fontWeight: 900,
-                          color: '#10b981',
-                          background: isDarkEffective ? 'rgba(16, 185, 129, 0.18)' : 'rgba(16, 185, 129, 0.1)',
-                          border: '1px solid rgba(16, 185, 129, 0.35)',
-                          padding: isMobile ? '0.34rem 0.65rem' : '0.4rem 0.8rem',
-                          borderRadius: 9
-                        }}>
-                          ✓ Bitti
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); onTaskClick && onTaskClick(task); }}
-                          style={{
-                            fontSize: isMobile ? '0.72rem' : '0.78rem',
-                            fontWeight: 800,
-                            color: '#10b981',
-                            background: isDarkEffective ? 'rgba(16, 185, 129, 0.18)' : '#ecfdf5',
-                            border: '1px solid rgba(16, 185, 129, 0.35)',
-                            padding: isMobile ? '0.35rem 0.65rem' : '0.42rem 0.85rem',
-                            borderRadius: 9,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4
-                          }}
-                        >
-                          <Eye size={13} />
-                          <span style={{ display: isMobile ? 'none' : 'inline' }}>İncele</span>
-                        </button>
-                      )
-                    ) : isRemedialTask && getRemedialLockStatus(task).isLocked ? (
-                      (() => {
-                        const lockStatus = getRemedialLockStatus(task);
-                        return (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              alert(lockStatus.lockMessage);
-                            }}
-                            style={{
-                              background: isDarkEffective ? 'rgba(255, 255, 255, 0.06)' : '#f1f5f9',
-                              color: isDarkEffective ? '#94a3b8' : '#64748b',
-                              border: isDarkEffective ? '1px solid rgba(255, 255, 255, 0.14)' : '1px solid #e2e8f0',
-                              borderRadius: 9,
-                              padding: '0.38rem 0.75rem',
-                              fontSize: '0.74rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
+                  {isMobile ? (
+                    <>
+                      {/* Mobil Üst Satır: Checkbox + Ders + Sıradaki/Puan */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                        {checkboxNode}
+                        <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                          {subjectBadgeNode}
+                          {isNextTarget ? (
+                            <span style={{
+                              fontSize: '0.58rem',
+                              fontWeight: 900,
+                              color: '#ffffff',
+                              background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+                              padding: '2px 5px',
+                              borderRadius: 99,
                               display: 'inline-flex',
                               alignItems: 'center',
-                              gap: 4
-                            }}
-                            title={lockStatus.lockMessage}
-                          >
-                            <Lock size={12} color="#f59e0b" />
-                            <span>{lockStatus.daysLeft === 1 ? 'Yarın' : lockStatus.formattedDate}</span>
-                          </button>
-                        );
-                      })()
-                    ) : isQuizTask ? (
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); onTaskClick && onTaskClick(task); }}
-                        style={{
-                          background: `linear-gradient(135deg, ${sTheme.from}, ${sTheme.to})`,
-                          color: '#ffffff',
-                          border: 'none',
-                          borderRadius: 9,
-                          padding: isMobile ? '0.38rem 0.75rem' : '0.45rem 1rem',
-                          fontSize: isMobile ? '0.76rem' : '0.82rem',
-                          fontWeight: 900,
-                          cursor: 'pointer',
-                          boxShadow: `0 3px 12px ${sTheme.glow}`,
-                          display: 'inline-flex',
+                              gap: 2,
+                              flexShrink: 0
+                            }}>
+                              <Zap size={9} fill="#ffffff" /> Sıra
+                            </span>
+                          ) : task.done && isTestTask && statusTag ? (
+                            <span style={{
+                              fontSize: '0.58rem',
+                              fontWeight: 800,
+                              color: statusTag.color,
+                              background: statusTag.bg,
+                              border: `1px solid ${statusTag.border}`,
+                              padding: '1px 5px',
+                              borderRadius: 6,
+                              flexShrink: 0
+                            }}>
+                              %{successScore}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      {/* Mobil Orta: Başlık (max 2 satır) + Kısa Meta */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+                        <div style={{
+                          fontSize: '0.78rem',
+                          fontWeight: 800,
+                          color: task.done ? subTextColor : textColor,
+                          textDecoration: task.done ? 'line-through' : 'none',
+                          lineHeight: 1.28,
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden'
+                        }}>
+                          {displayTitle}
+                        </div>
+                        <div style={{
+                          display: 'flex',
                           alignItems: 'center',
-                          gap: 5
-                        }}
-                      >
-                        {isRemedialTask && syncAttemptNumber > 1 ? (
-                          <>
-                            <RotateCcw size={13} />
-                            <span>Tekrar</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>Çöz & Başla</span>
-                            <ArrowRight size={14} />
-                          </>
-                        )}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); onToggleTask && onToggleTask(task); }}
-                        style={{
-                          background: 'linear-gradient(135deg, #10b981, #059669)',
-                          color: '#ffffff',
-                          border: 'none',
-                          borderRadius: 9,
-                          padding: isMobile ? '0.38rem 0.75rem' : '0.45rem 1rem',
-                          fontSize: isMobile ? '0.76rem' : '0.82rem',
-                          fontWeight: 900,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
+                          gap: 4,
+                          flexWrap: 'wrap',
+                          fontSize: '0.63rem',
+                          color: subTextColor,
+                          fontWeight: 700,
+                          minWidth: 0
+                        }}>
+                          {sBook && !/^kitap$/i.test(sBook.trim()) && !/^takip kitabı$/i.test(sBook.trim()) && (
+                            <span style={{
+                              color: (task.roadmapAssignmentId || task.isRoadmapTask) ? '#a855f7' : subTextColor,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              maxWidth: '100%'
+                            }}>
+                              {(task.roadmapAssignmentId || task.isRoadmapTask) ? `🗺️ ${sBook}` : `📖 ${sBook}`}
+                            </span>
+                          )}
+                          {task.questionCount && !isReadingTask && (
+                            <span style={{ color: '#10b981', fontWeight: 800 }}>📝 {task.questionCount} Soru</span>
+                          )}
+                          {isReadingTask && (
+                            <span style={{ color: '#ec4899', fontWeight: 800 }}>📚 Okuma</span>
+                          )}
+                          {pageBadge && <span>📄 {pageBadge}</span>}
+                          {isRemedialTask && (
+                            <span style={{ color: '#a855f7', fontWeight: 800 }}>🔄 {syncAttemptNumber}. Tekrar</span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Mobil Alt: Tam Genişlik Kompakt Buton */}
+                      <div style={{ marginTop: 'auto', paddingTop: 2 }}>
+                        {actionNode}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      {/* Masaüstü Sol: 3D Neon Checkbox */}
+                      {checkboxNode}
+
+                      {/* Masaüstü Orta: Ders, Başlık ve Rozetler */}
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          {subjectBadgeNode}
+
+                          <span style={{
+                            fontSize: '0.98rem',
+                            fontWeight: 800,
+                            color: task.done ? subTextColor : textColor,
+                            textDecoration: task.done ? 'line-through' : 'none',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            lineHeight: 1.3
+                          }}>
+                            {displayTitle}
+                          </span>
+
+                          {isNextTarget && (
+                            <span style={{
+                              fontSize: '0.62rem',
+                              fontWeight: 900,
+                              color: '#ffffff',
+                              background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+                              padding: '2px 7px',
+                              borderRadius: 99,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 3,
+                              flexShrink: 0,
+                              boxShadow: '0 2px 6px rgba(99, 102, 241, 0.35)'
+                            }}>
+                              <Zap size={10} fill="#ffffff" /> Sıradaki
+                            </span>
+                          )}
+
+                          {task.done && isTestTask && statusTag && (
+                            <span style={{
+                              fontSize: '0.64rem',
+                              fontWeight: 800,
+                              color: statusTag.color,
+                              background: statusTag.bg,
+                              border: `1px solid ${statusTag.border}`,
+                              padding: '2px 6px',
+                              borderRadius: 7,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 3,
+                              flexShrink: 0
+                            }}>
+                              <span>{statusTag.icon}</span>
+                              <span>%{successScore} • {statusTag.label}</span>
+                            </span>
+                          )}
+                        </div>
+
+                        <div style={{
+                          display: 'flex',
                           alignItems: 'center',
-                          gap: 5,
-                          boxShadow: '0 3px 12px rgba(16, 185, 129, 0.35)'
-                        }}
-                      >
-                        {isReadingTask ? (
-                          <>
-                            <BookOpen size={13} />
-                            <span>Okudum</span>
-                          </>
-                        ) : (
-                          <>
-                            <Check size={14} strokeWidth={3} />
-                            <span>Tamamla</span>
-                          </>
-                        )}
-                      </button>
-                    )}
-                  </div>
+                          gap: 6,
+                          flexWrap: 'wrap',
+                          fontSize: '0.74rem',
+                          color: subTextColor,
+                          fontWeight: 650
+                        }}>
+                          {sBook && !/^kitap$/i.test(sBook.trim()) && !/^takip kitabı$/i.test(sBook.trim()) && (
+                            <span style={{
+                              color: (task.roadmapAssignmentId || task.isRoadmapTask) ? '#a855f7' : subTextColor,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              maxWidth: 220,
+                              fontWeight: 700
+                            }}>
+                              {(task.roadmapAssignmentId || task.isRoadmapTask) ? `🗺️ ${sBook}` : `📖 ${sBook}`}
+                            </span>
+                          )}
+                          {task.questionCount && !isReadingTask && (
+                            <span style={{ color: '#10b981', fontWeight: 800 }}>• 📝 {task.questionCount} Soru</span>
+                          )}
+                          {isReadingTask && (
+                            <span style={{ color: '#ec4899', fontWeight: 800 }}>• 📚 Kitap Okuma</span>
+                          )}
+                          {pageBadge && (
+                            <span>• 📄 {pageBadge}</span>
+                          )}
+                          {isRemedialTask && (
+                            <span style={{ color: '#a855f7', fontWeight: 800 }}>• 🔄 {syncAttemptNumber}. Tekrar</span>
+                          )}
+                          {sUnit && !sBook && (
+                            <span>• 📌 {sUnit}</span>
+                          )}
+                          {(task.time || task.dueDateStr) && (
+                            <span>• ⏱️ {String(task.time || task.dueDateStr)}</span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Masaüstü Sağ: Aksiyon Butonu */}
+                      <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        {actionNode}
+                      </div>
+                    </>
+                  )}
                 </div>
               );
             })}

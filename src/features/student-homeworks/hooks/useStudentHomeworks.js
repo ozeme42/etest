@@ -6,6 +6,7 @@ import { useTrackedBooks } from '../../../context/TrackedBookContext';
 import { useEvaluation } from '../../../context/EvaluationContext';
 import { useCurriculum } from '../../../context/CurriculumContext';
 import { useUser } from '../../../context/UserContext';
+import { useWorkspace } from '../../../context/WorkspaceContext';
 import { toUUID } from '../../../services/supabaseService';
 import {
   buildStudentHomeworkList,
@@ -24,6 +25,7 @@ export function useStudentHomeworks() {
   const { submissions = [], syncFromSupabase } = useEvaluation();
   const { data: curData } = useCurriculum();
   const { users = [] } = useUser();
+  const workspace = useWorkspace();
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState('pending');
@@ -56,13 +58,24 @@ export function useStudentHomeworks() {
   const studentMembers = useMemo(() => (users || []).filter((u) => u.role === 'student'), [users]);
   const [selectedStudent, setSelectedStudent] = useState(() => {
     if (currentUser?.role === 'student') return currentUser;
+    if (workspace.selectedStudent) return workspace.selectedStudent;
     return studentMembers[0] || null;
   });
 
   useEffect(() => {
-    if (currentUser?.role === 'student') setSelectedStudent(currentUser);
-    else if (!selectedStudent && studentMembers.length > 0) setSelectedStudent(studentMembers[0]);
-  }, [currentUser, studentMembers, selectedStudent]);
+    if (currentUser?.role === 'student') {
+      setSelectedStudent(currentUser);
+      return;
+    }
+    if (workspace.selectedStudentId && studentMembers.length > 0) {
+      const wsMatch = studentMembers.find((s) => String(s.id) === String(workspace.selectedStudentId));
+      if (wsMatch && String(wsMatch.id) !== String(selectedStudent?.id)) {
+        setSelectedStudent(wsMatch);
+        return;
+      }
+    }
+    if (!selectedStudent && studentMembers.length > 0) setSelectedStudent(studentMembers[0]);
+  }, [currentUser, studentMembers, selectedStudent, workspace.selectedStudentId]);
 
   const effectiveStudent = useMemo(() => {
     if (!selectedStudent) return null;

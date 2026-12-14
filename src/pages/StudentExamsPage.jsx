@@ -126,7 +126,7 @@ export default function StudentExamsPage() {
         ) : (
           <>
             {/* 3-Tab Segmented Bar */}
-            <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-1.5 grid grid-cols-3 gap-1.5 shadow-sm">
+            <div className="grid grid-cols-3 gap-1.5 rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-1.5 shadow-sm backdrop-blur-xl sm:p-2">
               {TABS.map((t) => {
                 const Icon = t.icon;
                 const isActive = activeMainTab === t.id;

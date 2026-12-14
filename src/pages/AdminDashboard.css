@@ -315,7 +315,7 @@
 .admin-quick-actions-bar {
   background: var(--color-surface);
   border: 1.5px solid var(--color-border);
-  border-radius: 1.25rem;
+  border-radius: 1.5rem;
   padding: 1rem 1.25rem;
   display: flex;
   flex-direction: column;
@@ -346,14 +346,15 @@
 
 .admin-quick-actions-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 0.75rem;
 }
 
 .admin-action-card {
   background: var(--color-bg);
   border: 1.5px solid var(--color-border);
-  border-radius: 0.9rem;
+  border-radius: 1.15rem;
+  min-width: 0;
   padding: 0.75rem 0.85rem;
   display: flex;
   align-items: center;

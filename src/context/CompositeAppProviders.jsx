@@ -2,6 +2,7 @@ import React from 'react';
 import { ThemeProvider } from './ThemeContext.jsx';
 import { UserProvider } from './UserContext.jsx';
 import { AuthProvider } from './AuthContext.jsx';
+import { WorkspaceProvider } from './WorkspaceContext.jsx';
 import { CurriculumProvider } from './CurriculumContext.jsx';
 import { SummaryProvider } from './SummaryContext.jsx';
 import { QuestionBankProvider } from './QuestionBankContext.jsx';
@@ -19,6 +20,7 @@ const providers = [
   ThemeProvider,
   UserProvider,
   AuthProvider,
+  WorkspaceProvider,
   CurriculumProvider,
   SummaryProvider,
   QuestionBankProvider,
@@ -35,7 +37,7 @@ const providers = [
 
 /**
  * Composite App Providers
- * Flattens the 14-level deep context pyramid into a single clean wrapper.
+ * Flattens the deep context pyramid into a single ordered wrapper including centralized WorkspaceProvider.
  */
 export default function CompositeAppProviders({ children }) {
   return providers.reduceRight((acc, Provider) => {

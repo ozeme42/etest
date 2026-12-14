@@ -2,7 +2,7 @@ import React from 'react';
 import { Search } from 'lucide-react';
 
 /**
- * Shared v2 filter bar with segmented tabs, search input, and optional subject/chip filters.
+ * Shared v2 filter bar with segmented pill tabs, search input, and optional subject/chip filters.
  */
 export default function FilterBar({
   tabs = [],
@@ -17,10 +17,10 @@ export default function FilterBar({
   chipLabel = ''
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 p-4 shadow-sm backdrop-blur-md">
+    <div className="flex flex-col gap-3 rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-4 shadow-sm backdrop-blur-xl">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         {tabs.length > 0 && (
-          <div className="inline-flex flex-wrap gap-1.5 rounded-2xl bg-[var(--color-bg)] p-1">
+          <div className="inline-flex flex-wrap gap-1.5 rounded-2xl bg-[var(--color-bg)] p-1.5">
             {tabs.map((tab) => {
               const isActive = activeTab === tab.id;
               return (
@@ -31,14 +31,14 @@ export default function FilterBar({
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
                     isActive
                       ? `bg-gradient-to-r ${tab.gradient || 'from-indigo-500 to-violet-600'} text-white shadow-sm`
-                      : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                      : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface)] hover:text-[var(--color-text)]'
                   }`}
                 >
                   {tab.icon}
                   <span>{tab.label}</span>
                   {tab.count !== undefined && (
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-black leading-none ${
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums ${
                         isActive ? 'bg-white/25 text-white' : 'bg-[var(--color-surface)] text-[var(--color-text-muted)]'
                       }`}
                     >

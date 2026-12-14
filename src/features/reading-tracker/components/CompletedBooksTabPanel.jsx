@@ -8,6 +8,7 @@ export default function CompletedBooksTabPanel({
   viewMode,
   setViewMode,
   isDark,
+  isMobile = false,
   onUncompleteBook,
   onStartReadingBook,
   onOpenEdit,
@@ -62,21 +63,21 @@ export default function CompletedBooksTabPanel({
       </div>
 
       {viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4">
           {books.map((book) => (
             <div
               key={book.id}
-              className="relative rounded-3xl border border-emerald-500/30 bg-white/95 dark:bg-slate-900/85 p-5 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all"
+              className="relative rounded-2xl sm:rounded-3xl border border-emerald-500/30 bg-white/95 dark:bg-slate-900/85 p-3 sm:p-5 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all"
             >
-              <span className="absolute top-3.5 right-3.5 text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-black">
+              <span className="absolute top-2.5 right-2.5 sm:top-3.5 sm:right-3.5 text-[9px] sm:text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-black">
                 ✓ Bitti
               </span>
 
-              <div className="mt-2 mb-3.5">
+              <div className="mt-4 sm:mt-2 mb-2.5 sm:mb-3.5">
                 <CircularProgressRing
                   pct={100}
-                  size={138}
-                  stroke={9}
+                  size={isMobile ? 96 : 138}
+                  stroke={isMobile ? 7 : 9}
                   color="#10b981"
                   trackColor={isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)'}
                 >

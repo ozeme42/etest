@@ -2,7 +2,7 @@ import React from 'react';
 import { renderV2Icon } from './iconUtils';
 
 /**
- * Shared v2 calm empty-state card.
+ * Shared v2 glassmorphic empty-state card.
  */
 export default function EmptyState({
   icon = '✨',
@@ -17,7 +17,7 @@ export default function EmptyState({
   const hasActionButtons = Boolean(action || (actionLabel && onAction) || (secondaryActionLabel && onSecondaryAction));
 
   return (
-    <div className="rounded-3xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)]/85 px-6 py-12 text-center shadow-xs backdrop-blur-md">
+    <div className="rounded-[26px] border border-dashed border-[var(--color-border)] bg-[var(--color-surface)]/88 px-6 py-12 text-center shadow-sm backdrop-blur-xl">
       <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500/15 to-fuchsia-500/15 text-2xl">
         {renderV2Icon(icon, 24)}
       </div>
@@ -34,7 +34,7 @@ export default function EmptyState({
             <button
               type="button"
               onClick={onAction}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 text-white text-xs font-extrabold shadow-sm cursor-pointer hover:brightness-105"
+              className="cursor-pointer rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:brightness-105"
             >
               {actionLabel}
             </button>
@@ -43,7 +43,7 @@ export default function EmptyState({
             <button
               type="button"
               onClick={onSecondaryAction}
-              className="px-4 py-2 rounded-xl border border-indigo-400/35 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-xs font-extrabold cursor-pointer hover:bg-indigo-500/20"
+              className="cursor-pointer rounded-xl border border-indigo-400/35 bg-indigo-500/10 px-4 py-2 text-xs font-extrabold text-indigo-600 hover:bg-indigo-500/20 dark:text-indigo-300"
             >
               {secondaryActionLabel}
             </button>

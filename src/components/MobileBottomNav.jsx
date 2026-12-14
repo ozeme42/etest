@@ -52,6 +52,10 @@ const PAGE_PRELOADS = {
   '/my-coaching': () => import('../pages/MyCoachingPage'),
   '/pdf-slicer': () => import('../pages/PdfQuestionSlicerPage'),
   '/teacher': () => import('../pages/TeacherDashboard'),
+  '/teacher/workspace': () => import('../features/teacher-workspace/TeacherStudentWorkspace'),
+  '/operations': () => import('../features/teacher-workspace/TeacherOperationsHub'),
+  '/studio': () => import('../features/teacher-workspace/ContentStudioHub'),
+  '/analytics-hub': () => import('../features/analytics-hub/AnalyticsHub'),
   '/admin': () => import('../pages/AdminDashboard'),
   '/approvals': () => import('../pages/ApprovalsPage'),
   '/homeworks': () => import('../pages/HomeworkManager'),
@@ -122,9 +126,9 @@ export default function MobileBottomNav() {
   const teacherTabs = useMemo(
     () => [
       { label: 'Panel', path: role === 'admin' ? '/admin' : '/teacher', icon: Home },
-      { label: 'Onaylar', path: '/approvals', icon: ShieldCheck, badge: pendingApprovalsCount },
-      { label: 'Ödevler', path: '/homeworks', icon: BookMarked },
-      { label: 'Kitaplar', path: '/books', icon: BookOpen },
+      { label: 'Çalışma', path: '/teacher/workspace', icon: Compass },
+      { label: 'Operasyon', path: '/operations', icon: ShieldCheck, badge: pendingApprovalsCount },
+      { label: 'Stüdyo', path: '/studio', icon: Database },
       { label: 'Tümü', path: '__hub__', icon: LayoutGrid },
     ],
     [role, pendingApprovalsCount]
@@ -138,8 +142,7 @@ export default function MobileBottomNav() {
         {
           title: 'Bugün & Odak',
           items: [
-            { label: 'Yeni Ana Sayfa', path: '/student-v2', icon: Sparkles, grad: 'from-violet-500 to-fuchsia-500', pill: 'v2' },
-            { label: 'Klasik Panel', path: '/student', icon: LayoutGrid, grad: 'from-indigo-500 to-blue-600' },
+            { label: 'Ana Kokpitim', path: '/student-v2', icon: Sparkles, grad: 'from-violet-500 to-fuchsia-500', pill: 'v2' },
             { label: 'Çalışma Odası', path: '/study-room', icon: Headphones, grad: 'from-fuchsia-500 to-rose-500', pill: 'CANLI' },
             { label: 'PDF Kırpıcı', path: '/pdf-slicer', icon: Scissors, grad: 'from-cyan-500 to-sky-600' },
           ],
@@ -174,9 +177,13 @@ export default function MobileBottomNav() {
 
     return [
       {
-        title: 'Yönetim & Takip',
+        title: 'Birleşik Yönetim Merkezleri',
         items: [
-          { label: 'Öğretmen Paneli', path: '/teacher', icon: LayoutGrid, grad: 'from-indigo-500 to-blue-600' },
+          { label: 'Öğretmen Masası', path: '/teacher', icon: LayoutGrid, grad: 'from-indigo-500 to-blue-600' },
+          { label: 'Öğrenci Çalışma Alanı', path: '/teacher/workspace', icon: Compass, grad: 'from-sky-500 to-indigo-600' },
+          { label: 'Operasyon & Onay', path: '/operations', icon: ShieldCheck, grad: 'from-rose-500 to-pink-600', badge: pendingApprovalsCount },
+          { label: 'İçerik Stüdyosu', path: '/studio', icon: Database, grad: 'from-cyan-500 to-blue-600' },
+          { label: 'Analiz & Raporlar', path: '/analytics-hub', icon: BarChart2, grad: 'from-emerald-500 to-teal-600' },
           { label: 'Onay Merkezi', path: '/approvals', icon: ShieldCheck, grad: 'from-rose-500 to-pink-600', badge: pendingApprovalsCount },
           { label: 'Ödev Yönetimi', path: '/homeworks', icon: BookMarked, grad: 'from-sky-400 to-blue-600' },
           { label: 'Telafi & Ustalık', path: '/remedials', icon: Scissors, grad: 'from-amber-400 to-orange-500' },

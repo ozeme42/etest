@@ -1,10 +1,12 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useAuth } from './AuthContext';
+import { useUser } from './UserContext';
+import { useCoaching } from './CoachingContext';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { toUUID } from '../services/supabaseService';
 import { safeSetItem } from '../utils/storageUtils';
 import { idbSetPayload, idbGetPayload } from '../services/indexedDbService';
-import { isCacheValid, touchCache } from '../utils/cacheManager';
+import { isCacheValid, touchCache, invalidateCache } from '../utils/cacheManager';
 
 const ReadingContext = createContext(null);
 const _inflightReadingFetches = new Map();
@@ -52,9 +54,127 @@ const getTurkeyYMD = (date = new Date()) => {
 const uid = () => `rb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 const logUid = () => `rl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
+function parseReadingExtraData(raw) {
+  let extra = raw;
+  if (typeof extra === 'string') {
+    try {
+      extra = JSON.parse(extra);
+    } catch {
+      extra = {};
+    }
+  }
+  if (!extra || typeof extra !== 'object') return {};
+  if (typeof extra.extra_data === 'string') {
+    try {
+      const nested = JSON.parse(extra.extra_data);
+      if (nested && typeof nested === 'object') {
+        extra = { ...nested, ...extra };
+      }
+    } catch {}
+  }
+  return extra;
+}
+
+function pickBestReadingTracker(rows = []) {
+  let best = null;
+  for (const row of rows) {
+    if (!row) continue;
+    const directRT = row.readingTracker && typeof row.readingTracker === 'object' ? row.readingTracker : null;
+    const extra = parseReadingExtraData(row.extra_data ?? row.data ?? row);
+    const rt = directRT || (extra?.readingTracker && typeof extra.readingTracker === 'object' ? extra.readingTracker : null);
+    if (!rt) continue;
+
+    const booksCount = Array.isArray(rt.books) ? rt.books.length : 0;
+    const logsCount = Array.isArray(rt.logs) ? rt.logs.length : 0;
+    const bestBooks = Array.isArray(best?.books) ? best.books.length : -1;
+    const bestLogs = Array.isArray(best?.logs) ? best.logs.length : -1;
+
+    if (!best || booksCount > bestBooks || (booksCount === bestBooks && logsCount > bestLogs)) {
+      best = rt;
+    }
+  }
+  return best;
+}
+
 export function ReadingProvider({ children }) {
   const { currentUser } = useAuth();
-  const studentId = currentUser?.id ? String(currentUser.id) : 'guest';
+  const { users = [] } = useUser() || {};
+  const { coachingProfiles = [] } = useCoaching() || {};
+
+  const studentMembers = useMemo(
+    () => (users || []).filter(u => u && u.role === 'student'),
+    [users]
+  );
+
+  const isTeacherPreview = Boolean(currentUser && currentUser.role && currentUser.role !== 'student' && studentMembers.length > 0);
+
+  const [selectedPreviewStudentId, setSelectedPreviewStudentId] = useState(() => {
+    try {
+      return localStorage.getItem('etest_selected_student_id') || '';
+    } catch {
+      return '';
+    }
+  });
+
+  useEffect(() => {
+    const syncSelectedStudent = (e) => {
+      const detailId = e?.detail?.studentId;
+      if (detailId !== undefined) {
+        setSelectedPreviewStudentId(String(detailId || ''));
+        return;
+      }
+      try {
+        setSelectedPreviewStudentId(localStorage.getItem('etest_selected_student_id') || '');
+      } catch {}
+    };
+    window.addEventListener('etest_selected_student_changed', syncSelectedStudent);
+    window.addEventListener('storage', syncSelectedStudent);
+    return () => {
+      window.removeEventListener('etest_selected_student_changed', syncSelectedStudent);
+      window.removeEventListener('storage', syncSelectedStudent);
+    };
+  }, []);
+
+  const setActiveStudentId = useCallback((newId) => {
+    const strId = newId ? String(newId) : '';
+    setSelectedPreviewStudentId(strId);
+    try {
+      if (strId) localStorage.setItem('etest_selected_student_id', strId);
+      window.dispatchEvent(new CustomEvent('etest_selected_student_changed', { detail: { studentId: strId } }));
+    } catch {}
+  }, []);
+
+  const studentId = useMemo(() => {
+    if (!currentUser?.id) return 'guest';
+    if (currentUser.role === 'student') return String(currentUser.id);
+    if (studentMembers.length === 0) return String(currentUser.id);
+
+    if (selectedPreviewStudentId) {
+      const targetUuid = toUUID(selectedPreviewStudentId);
+      const matched = studentMembers.find(s =>
+        String(s.id) === String(selectedPreviewStudentId) ||
+        (targetUuid && toUUID(s.id) === targetUuid)
+      );
+      if (matched) return String(matched.id);
+    }
+
+    // Prefer first student who has saved reading books when no explicit selection exists yet
+    const studentWithBooks = studentMembers.find(s => {
+      const sId = String(s.id);
+      const sUuid = toUUID(sId);
+      const profile = (coachingProfiles || []).find(p =>
+        p && (
+          String(p.studentId || '') === sId ||
+          String(p.id || '') === sId ||
+          String(p.id || '') === `cp_${sId}` ||
+          (sUuid && (toUUID(p.studentId || p.id) === sUuid))
+        )
+      );
+      return Array.isArray(profile?.readingTracker?.books) && profile.readingTracker.books.length > 0;
+    });
+
+    return String((studentWithBooks || studentMembers[0])?.id || currentUser.id);
+  }, [currentUser, studentMembers, selectedPreviewStudentId, coachingProfiles]);
 
   const storageKey = `etest_reading_data_${studentId}`;
 
@@ -82,31 +202,43 @@ export function ReadingProvider({ children }) {
   });
 
   const [isLoading, setIsLoading] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   // Keep refs for absolute latest state to avoid race conditions and async batching loss
   const booksRef = useRef(books);
   booksRef.current = books;
   const logsRef = useRef(logs);
   logsRef.current = logs;
-  const isInitialLoadedRef = useRef(false);
+  const loadedStudentIdRef = useRef(null);
 
-  // Sync to localStorage and IndexedDB whenever state changes (only AFTER initial load completed)
+  const refreshReading = useCallback(() => {
+    if (!studentId || studentId === 'guest') return;
+    invalidateCache(`reading_${studentId}`);
+    setRefreshTick(t => t + 1);
+  }, [studentId]);
+
+  // Sync to localStorage and IndexedDB whenever state changes (only AFTER initial load completed for THIS studentId)
   useEffect(() => {
     if (!studentId || studentId === 'guest') return;
-    if (!isInitialLoadedRef.current) return;
+    if (loadedStudentIdRef.current !== studentId) return;
     const payload = { books, logs, updatedAt: new Date().toISOString() };
     safeSetItem(storageKey, JSON.stringify(payload));
     idbSetPayload(storageKey, payload);
   }, [books, logs, storageKey, studentId]);
 
-  // Load from LocalStorage and Supabase on mount / user change
+  // Load from LocalStorage, CoachingContext, IndexedDB and Supabase on mount / studentId change
   useEffect(() => {
-    if (!studentId || studentId === 'guest') return;
+    if (!studentId || studentId === 'guest') {
+      setBooks([]);
+      setLogs([]);
+      loadedStudentIdRef.current = null;
+      return;
+    }
 
     let isMounted = true;
-    isInitialLoadedRef.current = false;
+    loadedStudentIdRef.current = null;
 
-    // 1. Immediately hydrate from localStorage / IndexedDB for this specific studentId
+    // 1. Immediately hydrate from localStorage (or reset to empty so previous student's books don't leak)
     let hydrated = false;
     try {
       const cached = localStorage.getItem(storageKey);
@@ -114,13 +246,46 @@ export function ReadingProvider({ children }) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed.books) && parsed.books.length > 0) {
           setBooks(parsed.books);
+          setLogs(Array.isArray(parsed.logs) ? parsed.logs : []);
           hydrated = true;
+        } else {
+          setBooks([]);
+          setLogs(Array.isArray(parsed.logs) ? parsed.logs : []);
         }
-        if (Array.isArray(parsed.logs)) {
-          setLogs(parsed.logs);
-        }
+      } else {
+        setBooks([]);
+        setLogs([]);
       }
-    } catch {}
+    } catch {
+      setBooks([]);
+      setLogs([]);
+    }
+
+    // 1b. Also check already-loaded CoachingContext profiles for instant zero-flicker hydration
+    const uuidId = toUUID(studentId) || studentId;
+    if (!hydrated && Array.isArray(coachingProfiles) && coachingProfiles.length > 0) {
+      const matchedProfiles = coachingProfiles.filter(p =>
+        p && (
+          String(p.studentId || '') === studentId ||
+          String(p.id || '') === studentId ||
+          String(p.id || '') === `cp_${studentId}` ||
+          (uuidId && (toUUID(p.studentId || p.id) === uuidId))
+        )
+      );
+      const profileRT = pickBestReadingTracker(matchedProfiles);
+      if (profileRT && Array.isArray(profileRT.books) && profileRT.books.length > 0) {
+        setBooks(profileRT.books);
+        setLogs(Array.isArray(profileRT.logs) ? profileRT.logs : []);
+        hydrated = true;
+        const cpPayload = {
+          books: profileRT.books,
+          logs: profileRT.logs || [],
+          updatedAt: profileRT.updatedAt || new Date().toISOString()
+        };
+        safeSetItem(storageKey, JSON.stringify(cpPayload));
+        idbSetPayload(storageKey, cpPayload);
+      }
+    }
 
     if (!hydrated) {
       idbGetPayload(storageKey).then(idbData => {
@@ -135,7 +300,7 @@ export function ReadingProvider({ children }) {
     }
 
     if (!isSupabaseConfigured()) {
-      isInitialLoadedRef.current = true;
+      loadedStudentIdRef.current = studentId;
       return;
     }
 
@@ -143,58 +308,54 @@ export function ReadingProvider({ children }) {
       if (isCacheValid(`reading_${studentId}`, 10) && hydrated) {
         if (isMounted) {
           setIsLoading(false);
-          isInitialLoadedRef.current = true;
+          loadedStudentIdRef.current = studentId;
         }
         return;
       }
 
       if (!hydrated) setIsLoading(true);
       try {
-        let inflight = _inflightReadingFetches.get(String(studentId));
+        const cacheKey = `${studentId}_${refreshTick}`;
+        let inflight = _inflightReadingFetches.get(cacheKey);
         if (!inflight) {
-          const uuidId = toUUID(studentId) || studentId;
-          const targetIds = [studentId, `cp_${studentId}`];
-          if (uuidId && !targetIds.includes(uuidId)) targetIds.push(uuidId);
+          const targetIds = Array.from(new Set([
+            studentId,
+            `cp_${studentId}`,
+            uuidId,
+            `cp_${uuidId}`
+          ].filter(Boolean)));
+          const studentIds = Array.from(new Set([studentId, uuidId].filter(Boolean)));
+          const quotedIds = targetIds.map(v => `"${String(v).replace(/"/g, '')}"`).join(',');
+          const quotedSids = studentIds.map(v => `"${String(v).replace(/"/g, '')}"`).join(',');
 
           inflight = supabase
             .from('coaching_profiles')
             .select('id, student_id, extra_data')
-            .in('id', targetIds)
+            .or(`id.in.(${quotedIds}),student_id.in.(${quotedSids})`)
             .finally(() => {
-              _inflightReadingFetches.delete(String(studentId));
+              _inflightReadingFetches.delete(cacheKey);
             });
-          _inflightReadingFetches.set(String(studentId), inflight);
+          _inflightReadingFetches.set(cacheKey, inflight);
         }
 
         const { data, error } = await inflight;
 
-        if (!error) {
-          touchCache(`reading_${studentId}`);
-        }
-        if (!error && data && data.length > 0 && isMounted) {
-          for (const row of data) {
-            let extra = row?.extra_data || row?.data || {};
-            if (typeof extra === 'string') {
-              try {
-                extra = JSON.parse(extra);
-              } catch {}
+        if (!error && Array.isArray(data) && data.length > 0 && isMounted) {
+          const cloudReading = pickBestReadingTracker(data);
+          if (cloudReading) {
+            if (Array.isArray(cloudReading.books) && cloudReading.books.length > 0) {
+              setBooks(cloudReading.books);
+              const cloudPayload = {
+                books: cloudReading.books,
+                logs: cloudReading.logs || [],
+                updatedAt: cloudReading.updatedAt || new Date().toISOString()
+              };
+              safeSetItem(storageKey, JSON.stringify(cloudPayload));
+              idbSetPayload(storageKey, cloudPayload);
+              touchCache(`reading_${studentId}`);
             }
-            const cloudReading = extra?.readingTracker;
-            if (cloudReading) {
-              if (Array.isArray(cloudReading.books) && cloudReading.books.length > 0) {
-                setBooks(cloudReading.books);
-                const cloudPayload = {
-                  books: cloudReading.books,
-                  logs: cloudReading.logs || [],
-                  updatedAt: cloudReading.updatedAt || new Date().toISOString()
-                };
-                safeSetItem(storageKey, JSON.stringify(cloudPayload));
-                idbSetPayload(storageKey, cloudPayload);
-              }
-              if (Array.isArray(cloudReading.logs)) {
-                setLogs(cloudReading.logs);
-              }
-              break;
+            if (Array.isArray(cloudReading.logs) && cloudReading.logs.length > 0) {
+              setLogs(cloudReading.logs);
             }
           }
         }
@@ -203,7 +364,7 @@ export function ReadingProvider({ children }) {
       } finally {
         if (isMounted) {
           setIsLoading(false);
-          isInitialLoadedRef.current = true;
+          loadedStudentIdRef.current = studentId;
         }
       }
     };
@@ -213,7 +374,7 @@ export function ReadingProvider({ children }) {
     return () => {
       isMounted = false;
     };
-  }, [studentId, storageKey]);
+  }, [studentId, storageKey, refreshTick, coachingProfiles]);
 
   // Helper to persist current state to Supabase & localStorage safely
   const persistCloud = useCallback(async (newBooks, newLogs) => {
@@ -917,6 +1078,11 @@ export function ReadingProvider({ children }) {
     books,
     logs,
     isLoading,
+    activeStudentId: studentId,
+    setActiveStudentId,
+    isTeacherPreview,
+    studentMembers,
+    refreshReading,
     stats,
     activeBook,
     todayPages: stats.todayPages,
@@ -940,6 +1106,11 @@ export function ReadingProvider({ children }) {
     books,
     logs,
     isLoading,
+    studentId,
+    setActiveStudentId,
+    isTeacherPreview,
+    studentMembers,
+    refreshReading,
     stats,
     activeBook,
     logReading,
@@ -973,6 +1144,11 @@ export function useReading() {
       books: [],
       logs: [],
       isLoading: false,
+      activeStudentId: 'guest',
+      setActiveStudentId: () => {},
+      isTeacherPreview: false,
+      studentMembers: [],
+      refreshReading: () => {},
       stats: { todayPages: 0, monthPages: 0, allTimePages: 0, readingCount: 0, completedCount: 0, toReadCount: 0, monthFinishedBooks: 0, streak: 0, last7Days: [], duplicateCount: 0 },
       activeBook: null,
       todayPages: 0,

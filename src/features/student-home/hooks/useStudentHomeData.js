@@ -12,11 +12,13 @@ import { useGoal } from '../../../context/GoalContext';
 import { useSchedule } from '../../../context/ScheduleContext';
 import { useStudyPlan } from '../../../context/StudyPlanContext';
 import { useTheme } from '../../../context/ThemeContext';
+import { useWorkspace } from '../../../context/WorkspaceContext';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { toUUID } from '../../../services/supabaseService';
 import { computeStudentGamificationData } from '../../../services/gamificationService';
 import { getAllUnifiedStudentSubmissions } from '../../../services/unifiedResultAdapter';
 import { computeStudentAnalyticsData, isExamBook } from '../../../utils/testResolver';
+import { detectStudentGradeLevel } from '../../../utils/dersligPoolHelpers';
 import { useStudentWeeklySchedule } from '../../dashboard/hooks/useStudentWeeklySchedule';
 import {
   getTurkishGreeting,
@@ -42,6 +44,7 @@ export function useStudentHomeData() {
   const { isDark } = useTheme();
   const isMobile = useMediaQuery('(max-width: 768px)');
   const { currentUser } = useAuth();
+  const workspace = useWorkspace();
   const { users = [] } = useUser();
   const { data: curData } = useCurriculum();
   const { homeworks = [], refreshHomeworks, updateHomework, deleteHomework } = useHomework();
@@ -101,10 +104,17 @@ export function useStudentHomeData() {
       setSelectedStudent(currentUser);
       return;
     }
+    if (workspace.selectedStudentId && studentMembers.length > 0) {
+      const wsMatch = studentMembers.find((s) => String(s.id) === String(workspace.selectedStudentId));
+      if (wsMatch && String(wsMatch.id) !== String(selectedStudent?.id)) {
+        setSelectedStudent(wsMatch);
+        return;
+      }
+    }
     if (!selectedStudent && studentMembers.length > 0) {
       setSelectedStudent(studentMembers[0]);
     }
-  }, [currentUser, studentMembers, selectedStudent]);
+  }, [currentUser, studentMembers, selectedStudent, workspace.selectedStudentId]);
 
   const syncFnsRef = useRef({
     refreshHomeworks,
@@ -437,14 +447,20 @@ export function useStudentHomeData() {
       setSelectedStudent(found);
       try {
         localStorage.setItem('etest_selected_student_id', found.id);
+        window.dispatchEvent(new CustomEvent('etest_selected_student_changed', { detail: { studentId: found.id } }));
       } catch {}
     },
     [studentMembers]
   );
 
+  const gradeLevel = useMemo(
+    () => detectStudentGradeLevel(selectedStudent, curData?.grades || []),
+    [selectedStudent, curData?.grades]
+  );
+
   const gradeLabel = useMemo(
-    () => curData?.grades?.find((g) => g.id === selectedStudent?.gradeId)?.name || '',
-    [curData?.grades, selectedStudent?.gradeId]
+    () => curData?.grades?.find((g) => g.id === selectedStudent?.gradeId)?.name || (gradeLevel ? `${gradeLevel}. Sınıf` : ''),
+    [curData?.grades, selectedStudent?.gradeId, gradeLevel]
   );
 
   const levelInfo = studentGamification?.levelInfo || {
@@ -472,12 +488,17 @@ export function useStudentHomeData() {
     handleSelectPreviewStudent,
     greeting: getTurkishGreeting(),
     todayLabel: new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }),
+    gradeLevel,
     gradeLabel,
     status: {
       streakDays,
+      streakMultiplier: studentGamification?.streakTierInfo?.multiplier || 1,
       completedToday: todaySchedule.completedCount || 0,
       totalToday: todaySchedule.totalCount || 0,
       todaySolvedQuestions: solvedQuestionsStats.today,
+      weeklySolvedQuestions: solvedQuestionsStats.thisWeek || 0,
+      totalQuestionsSolved: studentGamification?.stats?.totalQuestionsSolved || solvedQuestionsStats.total || 0,
+      pendingHomeworksCount: pendingHomeworks.length,
       level: levelInfo.level,
       levelTitle: levelInfo.title,
       levelIcon: levelInfo.icon,
@@ -497,6 +518,9 @@ export function useStudentHomeData() {
     pendingHomeworks,
     booksSummary,
     readingBooksCount: (readingBooks || []).length,
+    activeReadingBook,
+    readingStats,
+    onQuickLogReading: handleQuickLogReading,
     studentGoalsCount,
     coachSummary: {
       hasNote: Boolean(coachingNote),

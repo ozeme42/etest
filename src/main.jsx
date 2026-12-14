@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
+import { Capacitor } from '@capacitor/core'
 import './index.css'
 import App from './App.jsx'
 import CompositeAppProviders from './context/CompositeAppProviders.jsx'
@@ -21,8 +22,8 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload();
 });
 
-// Register Service Worker for PWA with auto-update
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+// Register Service Worker only on Web PWA (native Capacitor serves bundled local assets directly)
+if ('serviceWorker' in navigator && import.meta.env.PROD && !Capacitor.isNativePlatform()) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').then((registration) => {
       registration.update();

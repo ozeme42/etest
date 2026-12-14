@@ -1,15 +1,42 @@
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import SmartPullToRefresh from '../common/SmartPullToRefresh';
+
+const EmbeddedHubContext = createContext(false);
+
+export function EmbeddedHubProvider({ children, value = true }) {
+  return (
+    <EmbeddedHubContext.Provider value={value}>
+      {children}
+    </EmbeddedHubContext.Provider>
+  );
+}
+
+export function useIsEmbeddedHub() {
+  return useContext(EmbeddedHubContext);
+}
 
 /**
  * Shared v2 page shell with ambient color glows, responsive padding, and optional pull-to-refresh.
+ * Automatically compacts when mounted inside a unified Workspace / Hub container.
  */
 export default function PageShell({
   children,
   onRefresh,
   maxWidth = 'max-w-6xl',
-  className = ''
+  className = '',
+  embedded = false
 }) {
+  const isEmbeddedHub = useIsEmbeddedHub();
+  const compact = embedded || isEmbeddedHub;
+
+  if (compact) {
+    return (
+      <div className={`flex w-full flex-col gap-3.5 sm:gap-4 ${className}`}>
+        {children}
+      </div>
+    );
+  }
+
   const content = (
     <div className={`relative min-h-screen overflow-hidden bg-[var(--color-bg)] pb-24 ${className}`}>
       {/* Subtle ambient background glows */}
@@ -19,7 +46,7 @@ export default function PageShell({
         <div className="absolute bottom-16 left-1/3 h-72 w-72 rounded-full bg-cyan-500/8 blur-3xl dark:bg-cyan-500/12" />
       </div>
 
-      <div className={`relative z-10 mx-auto flex w-full ${maxWidth} flex-col gap-5 px-4 pt-4 sm:px-6 sm:pt-6`}>
+      <div className={`relative z-10 mx-auto flex w-full ${maxWidth} flex-col gap-3.5 px-3 pt-3 sm:gap-5 sm:px-6 sm:pt-6`}>
         {children}
       </div>
     </div>

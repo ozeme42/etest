@@ -387,8 +387,16 @@ export default function PhysicalExamRunner() {
       localStorage.setItem(`mistake_reasons_${hwId}_${studentId}`, JSON.stringify(next));
     } catch {}
 
-    const hwSub = (homework?.submissions || []).find(s => String(s.studentId) === String(studentId));
-    const evalSub = (evalSubmissions || []).find(s => (String(s.hwId) === String(hwId) || String(s.testId) === String(hwId)) && String(s.studentId) === String(studentId));
+    const hwSub = (homework?.submissions || []).find(s => String(s.studentId) === String(studentId) || toUUID(s.studentId) === toUUID(studentId));
+    const targetExamHwId = homework?.id || hwId;
+    const evalSub = (evalSubmissions || []).find(s => (
+      String(s.hwId) === String(targetExamHwId) ||
+      String(s.hwId) === String(hwId) ||
+      String(s.testId) === String(targetExamHwId) ||
+      String(s.testId) === String(hwId) ||
+      toUUID(s.hwId) === toUUID(targetExamHwId) ||
+      toUUID(s.testId) === toUUID(targetExamHwId)
+    ) && (String(s.studentId) === String(studentId) || toUUID(s.studentId) === toUUID(studentId)));
     const subTarget = hwSub || evalSub;
     if (subTarget?.id && updateSubmission) {
       updateSubmission(subTarget.id, { mistakeReasons: next });
@@ -849,84 +857,114 @@ export default function PhysicalExamRunner() {
     });
   };
 
-  const handleSubmit = (force = false) => {
+  const handleSubmit = async (force = false) => {
     if (isSubmittingRef.current || isTeacherReviewing) return;
     if (!force) {
       setShowFinishModal(true);
       return;
     }
-    
+
     isSubmittingRef.current = true;
     setShowFinishModal(false);
-    const calculated = calculateResults(answers);
-    
-    // Save to HomeworkContext
-    submitHomework(hwId, studentId, calculated.totalNet, homework.totalQuestions, {
-      testId: hwId,
-      hwId: hwId,
-      title: homework.title,
-      testTitle: homework.title,
-      type: 'physicalExam',
-      isPhysicalExam: true,
-      subjectStats: calculated,
-      studentAnswers: answers,
-      correctCount: calculated.totalCorrect,
-      wrongCount: calculated.totalWrong,
-      blankCount: calculated.totalBlank
-    });
 
-    // Also save to EvaluationContext for central results tracking
     try {
-      const qTotal = homework.totalQuestions || (calculated.totalCorrect + calculated.totalWrong + calculated.totalBlank) || 1;
-      const scorePct = Math.min(100, Math.max(0, Math.round((calculated.totalCorrect / qTotal) * 100)));
-      addSubmission({
-        testId: hwId,
-        hwId: hwId,
-        testTitle: homework.title,
-        studentId: studentId,
-        score: calculated.totalNet,
-        scorePercentage: scorePct,
-        type: 'physicalExam',
-        isHomework: true,
-        status: 'completed',
-        correctCount: calculated.totalCorrect,
-        wrongCount: calculated.totalWrong,
-        blankCount: calculated.totalBlank,
-        totalQuestions: homework.totalQuestions,
-        subjectStats: calculated.subjectStats,
-        studentAnswers: answers,
-        mistakeReasons: {},
-        answers: []
+      const calculated = calculateResults(answers);
+      const targetHwId = homework?.id || hwId;
+
+      // Build flat answers array so Supabase round-trip always preserves every optical mark
+      const flatAnswersList = [];
+      (calculated?.subjectStats || []).forEach(subStat => {
+        (subStat.detailed || []).forEach(d => {
+          flatAnswersList.push({
+            subject: subStat.name,
+            subjectName: subStat.name,
+            questionNo: d.qNo,
+            userAnswer: d.userAns || null,
+            correctAnswer: d.correctAns || null,
+            isCorrect: Boolean(d.isCorrect)
+          });
+        });
       });
-    } catch(e) {
-      console.error("Failed to save to evaluation context", e);
-    }
 
-    try {
-      localStorage.removeItem(draftKey);
-      localStorage.removeItem(`${draftKey}_time`);
-      localStorage.removeItem(`${draftKey}_started`);
-      localStorage.removeItem(`mistake_reasons_${hwId}_${studentId}`);
-      localStorage.setItem(`submission_physical_exam_${hwId}_${studentId}`, JSON.stringify({
-        hwId,
-        studentId,
-        isSubmitted: true,
-        score: calculated.totalNet,
-        totalQuestions: homework.totalQuestions,
-        correctCount: calculated.totalCorrect,
-        wrongCount: calculated.totalWrong,
-        blankCount: calculated.totalBlank,
+      // Save to HomeworkContext
+      await submitHomework(targetHwId, studentId, calculated.totalNet, homework.totalQuestions, {
+        testId: targetHwId,
+        hwId: targetHwId,
+        title: homework.title,
+        testTitle: homework.title,
+        type: 'physicalExam',
+        isPhysicalExam: true,
         subjectStats: calculated,
         studentAnswers: answers,
-        mistakeReasons: {},
-        submittedAt: new Date().toISOString()
-      }));
-    } catch {}
+        correctCount: calculated.totalCorrect,
+        wrongCount: calculated.totalWrong,
+        blankCount: calculated.totalBlank
+      });
 
-    setMistakeReasons({});
-    setResults(calculated);
-    setIsSubmitted(true);
-    setShowOptikForm(true);
+      // Also save to EvaluationContext for central results tracking
+      try {
+        const qTotal = homework.totalQuestions || (calculated.totalCorrect + calculated.totalWrong + calculated.totalBlank) || 1;
+        const scorePct = Math.min(100, Math.max(0, Math.round((calculated.totalCorrect / qTotal) * 100)));
+        await addSubmission({
+          testId: targetHwId,
+          hwId: targetHwId,
+          homeworkId: targetHwId,
+          bookId: homework.bookId || null,
+          testTitle: homework.title,
+          title: homework.title,
+          studentId: studentId,
+          score: calculated.totalNet,
+          totalNet: calculated.totalNet,
+          scorePercentage: scorePct,
+          type: 'physicalExam',
+          isPhysicalExam: true,
+          isHomework: true,
+          sourceType: 'physicalExam',
+          status: 'completed',
+          approvalStatus: 'approved',
+          isApproved: true,
+          isAutoEvaluated: true,
+          correctCount: calculated.totalCorrect,
+          wrongCount: calculated.totalWrong,
+          blankCount: calculated.totalBlank,
+          totalQuestions: homework.totalQuestions,
+          subjectStats: calculated,
+          studentAnswers: answers,
+          mistakeReasons: {},
+          answers: flatAnswersList
+        });
+      } catch (e) {
+        console.error("Failed to save to evaluation context", e);
+      }
+
+      try {
+        localStorage.removeItem(draftKey);
+        localStorage.removeItem(`${draftKey}_time`);
+        localStorage.removeItem(`${draftKey}_started`);
+        localStorage.removeItem(`mistake_reasons_${hwId}_${studentId}`);
+        localStorage.setItem(`submission_physical_exam_${hwId}_${studentId}`, JSON.stringify({
+          hwId: targetHwId,
+          studentId,
+          isSubmitted: true,
+          score: calculated.totalNet,
+          totalQuestions: homework.totalQuestions,
+          correctCount: calculated.totalCorrect,
+          wrongCount: calculated.totalWrong,
+          blankCount: calculated.totalBlank,
+          subjectStats: calculated,
+          studentAnswers: answers,
+          mistakeReasons: {},
+          submittedAt: new Date().toISOString()
+        }));
+      } catch {}
+
+      setMistakeReasons({});
+      setResults(calculated);
+      setIsSubmitted(true);
+      setShowOptikForm(true);
+    } finally {
+      isSubmittingRef.current = false;
+    }
   };
 
   if (!homework) {
@@ -1597,7 +1635,7 @@ export default function PhysicalExamRunner() {
                       onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-1px)'}
                       onMouseLeave={e => e.currentTarget.style.transform = 'none'}
                     >
-                      <Trophy size={14} /> {returnUrl ? (returnUrl.includes('/program') || returnUrl.includes('/my-program') ? '📅 Programa Dön' : (returnUrl.includes('/homeworks') ? '📝 Ödevlere Dön' : (returnUrl === '/student' ? '🏠 Panoya Dön' : 'Geri Dön'))) : 'Denemelerime Dön'}
+                      <Trophy size={14} /> {returnUrl ? (returnUrl.includes('/program') || returnUrl.includes('/my-program') ? '📅 Programa Dön' : (returnUrl.includes('/homeworks') ? '📝 Ödevlere Dön' : (returnUrl.includes('/student') ? '🏠 Ana Sayfaya Dön' : 'Geri Dön'))) : 'Denemelerime Dön'}
                     </button>
                   </div>
 

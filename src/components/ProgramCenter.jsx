@@ -2138,8 +2138,8 @@ export function MonthlyListPanel({
         @media (max-width: 640px) {
           .monthly-day-card {
             flex-direction: column !important;
-            gap: 0.65rem !important;
-            padding: 0.75rem 0.85rem !important;
+            gap: 0.45rem !important;
+            padding: 0.6rem 0.62rem !important;
           }
           .monthly-date-box {
             width: 100% !important;
@@ -2703,7 +2703,7 @@ export function MonthlyListPanel({
         </div>
 
         {/* Days Agenda List (Screen) */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: isMobile ? '0.5rem' : '0.8rem', alignItems: 'start' }}>
           {displayedDays.map(d => {
             const taskIcons = { konu: '📖', soru: '✏️', tekrar: '🔄', okuma: '📖', kitap: '📚', deneme: '📊', ödev: '📝', diger: '✨' };
             const theme = DAY_THEMES[d.dayKey] || DAY_THEMES['Pzt'];
@@ -2714,34 +2714,35 @@ export function MonthlyListPanel({
                 style={{
                   background: d.isToday ? (isDark ? 'linear-gradient(135deg, rgba(30, 27, 75, 0.95), rgba(49, 46, 129, 0.95))' : 'linear-gradient(135deg, #ffffff, #f5f3ff)') : (isDark ? 'linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(30, 27, 75, 0.92) 100%)' : '#ffffff'),
                   border: d.isToday ? '2px solid #818cf8' : (isDark ? '1.5px solid rgba(255, 255, 255, 0.14)' : `1.5px solid ${theme.border}`),
-                  borderLeft: `5px solid ${d.isToday ? '#818cf8' : theme.text}`,
-                  borderRadius: '1rem',
-                  padding: '0.85rem 1.1rem',
+                  borderLeft: `${isMobile ? 4 : 5}px solid ${d.isToday ? '#818cf8' : theme.text}`,
+                  borderRadius: isMobile ? '0.85rem' : '1rem',
+                  padding: isMobile ? '0.6rem 0.62rem' : '0.85rem 1.1rem',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '0.75rem',
+                  gap: isMobile ? '0.45rem' : '0.75rem',
                   boxShadow: d.isToday ? '0 8px 25px rgba(99, 102, 241, 0.25)' : (isDark ? '0 4px 20px rgba(0,0,0,0.4)' : '0 2px 12px rgba(0,0,0,0.05)'),
-                  position: 'relative'
+                  position: 'relative',
+                  minWidth: 0
                 }}
               >
                 {/* Day Header */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1f5f9', paddingBottom: '0.5rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4, borderBottom: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid #f1f5f9', paddingBottom: isMobile ? '0.35rem' : '0.5rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', minWidth: 0 }}>
                     <span style={{
                       fontWeight: 900,
-                      fontSize: '1rem',
+                      fontSize: isMobile ? '0.76rem' : '1rem',
                       color: d.isToday ? (isDark ? '#a5b4fc' : '#4f46e5') : (isDark ? '#ffffff' : '#0f172a'),
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 6
+                      gap: 4
                     }}>
                       {d.long}
                       {d.isToday && (
                         <span style={{
-                          fontSize: '0.65rem',
+                          fontSize: isMobile ? '0.56rem' : '0.65rem',
                           background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
                           color: '#ffffff',
-                          padding: '2px 8px',
+                          padding: isMobile ? '1px 5px' : '2px 8px',
                           borderRadius: 99,
                           fontWeight: 900,
                           boxShadow: '0 2px 8px rgba(99,102,241,0.35)',
@@ -2751,18 +2752,18 @@ export function MonthlyListPanel({
                         </span>
                       )}
                     </span>
-                    <span style={{ fontSize: '0.74rem', color: isDark ? 'rgba(255,255,255,0.45)' : '#94a3b8', fontWeight: 700 }}>
+                    <span style={{ fontSize: isMobile ? '0.64rem' : '0.74rem', color: isDark ? 'rgba(255,255,255,0.45)' : '#94a3b8', fontWeight: 700 }}>
                       {d.ymd}
                     </span>
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span style={{
-                      fontSize: '0.72rem',
+                      fontSize: isMobile ? '0.62rem' : '0.72rem',
                       fontWeight: 800,
                       color: d.completedCount === d.totalCount && d.totalCount > 0 ? '#10b981' : (isDark ? 'rgba(255,255,255,0.7)' : '#64748b'),
                       background: isDark ? 'rgba(255,255,255,0.06)' : '#f8fafc',
-                      padding: '2px 8px',
+                      padding: isMobile ? '1px 6px' : '2px 8px',
                       borderRadius: 99,
                       border: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid #e2e8f0'
                     }}>
@@ -2853,7 +2854,7 @@ export function MonthlyListPanel({
                               }}
                             >
                               {/* Top Row: Checkbox + Badges + Title */}
-                              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+                              <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: isMobile ? 'stretch' : 'flex-start', justifyContent: 'space-between', gap: isMobile ? 6 : 8 }}>
                                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, flex: 1, minWidth: 0 }}>
                                   <button
                                     type="button"
@@ -3024,7 +3025,7 @@ export function MonthlyListPanel({
                                 </div>
 
                                 {/* Actions on right */}
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: isMobile ? 'flex-end' : 'flex-start', flexWrap: 'wrap', gap: 4, flexShrink: 0 }}>
                                   {item.done ? (
                                     <span style={{
                                       fontSize: '0.68rem',
@@ -3663,6 +3664,9 @@ export default function ProgramCenter({
       bookTitle: finalBookTitle,
       testName: finalTestName,
       bookId: matchedBook?.id || null,
+      pdfUrl: matchedTest?.pdfUrl || matchedTest?.pdf_url || matchedBook?.pdfUrl || matchedBook?.pdf_url || '',
+      maxPage: matchedBook?.maxPage || matchedBook?.raw_data?.maxPage || null,
+      hideAnswerKey: matchedBook?.hideAnswerKey !== false,
       questionCount: qCount,
       testId: matchedTest?.id || item.testId || item.realTestId || item.bookTestId || null,
       bookTestId: matchedTest?.id || item.bookTestId || item.testId || null,

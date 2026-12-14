@@ -1,4 +1,5 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useWorkspace } from '../../../context/WorkspaceContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { useUser } from '../../../context/UserContext';
 import { useCurriculum } from '../../../context/CurriculumContext';
@@ -22,7 +23,23 @@ export function useRemedialTracker() {
     );
   }, [students, users]);
 
-  const [selectedStudentId, setSelectedStudentId] = useState(() => studentList[0]?.id || null);
+  const workspace = useWorkspace();
+  const [selectedStudentId, setSelectedStudentId] = useState(
+    () => workspace.selectedStudentId || studentList[0]?.id || null
+  );
+
+  useEffect(() => {
+    if (workspace.selectedStudentId && String(workspace.selectedStudentId) !== String(selectedStudentId)) {
+      setSelectedStudentId(workspace.selectedStudentId);
+    }
+  }, [workspace.selectedStudentId]);
+
+  const handleSelectStudentId = useCallback((id) => {
+    setSelectedStudentId(id);
+    if (id && id !== 'all') {
+      workspace.selectStudent(id);
+    }
+  }, [workspace]);
   const [activeTab, setActiveTab] = useState('mistakes_pool');
   const [studentSearch, setStudentSearch] = useState('');
   const [isSlicerOpen, setIsSlicerOpen] = useState(false);
@@ -164,7 +181,7 @@ export function useRemedialTracker() {
     studentList,
     filteredStudentList,
     selectedStudentId,
-    setSelectedStudentId,
+    setSelectedStudentId: handleSelectStudentId,
     activeStudent,
     activeTab,
     setActiveTab,

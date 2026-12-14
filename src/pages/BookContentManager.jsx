@@ -517,9 +517,9 @@ export default function BookContentManager() {
 
   const [activeTab, setActiveTab] = useState("contents"); // "contents" | "homeworks" | "mistakes"
   
-  // Accordion States (Expanded by default)
+  // Accordion States (Subjects open by default, topics/units closed by default)
   const [collapsedSubjects, setCollapsedSubjects] = useState({});
-  const [collapsedTopics, setCollapsedTopics] = useState({});
+  const [expandedTopics, setExpandedTopics] = useState({});
   const [selectedTests, setSelectedTests] = useState([]);
   const [expandedHomeworkDetails, setExpandedHomeworkDetails] = useState({});
   const [expandedStudentTests, setExpandedStudentTests] = useState({});
@@ -1419,7 +1419,7 @@ export default function BookContentManager() {
 
   // --- HANDLERS ---
   const toggleSubject = (subjId) => setCollapsedSubjects(p => ({ ...p, [subjId]: p[subjId] === true ? false : true }));
-  const toggleTopic = (topicId) => setCollapsedTopics(p => ({ ...p, [topicId]: p[topicId] === true ? false : true }));
+  const toggleTopic = (topicId) => setExpandedTopics(p => ({ ...p, [topicId]: !p[topicId] }));
   const toggleTestSelection = (testId) => setSelectedTests(p => p.includes(testId) ? p.filter(id => id !== testId) : [...p, testId]);
   const toggleGroupSelection = (groupIds = []) => {
     const validIds = groupIds.filter(Boolean);
@@ -1451,7 +1451,7 @@ export default function BookContentManager() {
   const handleJumpToManageTopic = (subjId, topicId) => {
     setCollapsedSubjects(prev => ({ ...prev, [subjId]: false }));
     if (topicId) {
-      setCollapsedTopics(prev => ({ ...prev, [topicId]: false }));
+      setExpandedTopics(prev => ({ ...prev, [topicId]: true }));
     }
     setTimeout(() => {
       const el = document.getElementById(topicId ? `manage-topic-${topicId}` : `manage-subj-${subjId}`);
@@ -3177,10 +3177,10 @@ export default function BookContentManager() {
                       const allOpenTop = {};
                       book.subjects?.forEach(s => {
                         allOpenSubj[s.id] = false;
-                        s.topics?.forEach(t => { allOpenTop[t.id] = false; });
+                        s.topics?.forEach(t => { allOpenTop[t.id] = true; });
                       });
                       setCollapsedSubjects(allOpenSubj);
-                      setCollapsedTopics(allOpenTop);
+                      setExpandedTopics(allOpenTop);
                     }}
                     className="cursor-pointer rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)] transition hover:border-indigo-400"
                   >
@@ -3190,13 +3190,11 @@ export default function BookContentManager() {
                     type="button"
                     onClick={() => {
                       const allClosedSubj = {};
-                      const allClosedTop = {};
                       book.subjects?.forEach(s => {
                         allClosedSubj[s.id] = true;
-                        s.topics?.forEach(t => { allClosedTop[t.id] = true; });
                       });
                       setCollapsedSubjects(allClosedSubj);
-                      setCollapsedTopics(allClosedTop);
+                      setExpandedTopics({});
                     }}
                     className="cursor-pointer rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)] transition hover:border-indigo-400"
                   >
@@ -3378,7 +3376,7 @@ export default function BookContentManager() {
                           if (isFiltering && topicTests.length === 0 && !String(topic.name || '').toLowerCase().includes(contentSearchNorm)) {
                             return null;
                           }
-                          const isTopicExpanded = collapsedTopics[topic.id] !== true;
+                          const isTopicExpanded = isFiltering ? expandedTopics[topic.id] !== false : Boolean(expandedTopics[topic.id]);
 
                           const topicDraftKey = `topic_${topic.id}`;
                           const topicDraft = quickTestDrafts[topicDraftKey] || { name: '', qCount: 20 };

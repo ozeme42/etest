@@ -813,13 +813,13 @@ export default function ManualTestModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[560px] max-h-[92vh] rounded-t-3xl sm:rounded-3xl bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] shadow-2xl flex flex-col overflow-hidden"
+        className="flex max-h-[92vh] w-full max-w-[580px] flex-col overflow-hidden rounded-t-[28px] border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] shadow-2xl sm:rounded-[28px]"
         onClick={e => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-[var(--color-border)] flex items-center justify-between gap-3 bg-[var(--color-surface-hover)] shrink-0">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--color-border)] bg-gradient-to-r from-indigo-500/10 via-violet-500/8 to-emerald-500/8 px-5 py-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/25 shrink-0">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/25">
               <BookOpen size={19} />
             </div>
             <div className="min-w-0">
@@ -835,7 +835,7 @@ export default function ManualTestModal({
             type="button"
             onClick={onClose}
             aria-label="Kapat"
-            className="w-8 h-8 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] flex items-center justify-center cursor-pointer transition shrink-0"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] transition hover:border-rose-400 hover:text-rose-500"
           >
             <X size={16} />
           </button>

@@ -66,8 +66,8 @@ export default function SummaryCatalogView({
 
   return (
     <div className="space-y-5">
-      {/* Ders Seçim Çubuğu */}
-      <div className="flex flex-wrap gap-2.5">
+      {/* Ders Seçim Çubuğu (2-col compact on mobile) */}
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-2.5">
         {filteredSubjects.map((s) => {
           const theme = getSubjectTheme(s.name, isDark);
           const isSelected = String(selectedSubjectId) === String(s.id);
@@ -86,7 +86,7 @@ export default function SummaryCatalogView({
               key={s.id}
               type="button"
               onClick={() => setSelectedSubjectId(s.id)}
-              className={`inline-flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border text-left transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl border text-left transition-all cursor-pointer min-w-0 ${
                 isSelected
                   ? 'shadow-md scale-[1.01]'
                   : 'border-slate-200/80 dark:border-white/10 bg-white/90 dark:bg-slate-900/75 hover:border-slate-300 dark:hover:border-white/25'

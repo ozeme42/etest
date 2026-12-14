@@ -8,14 +8,16 @@ import {
   ChevronRight,
   Eye,
   TrendingUp,
-  CheckCircle2
+  CheckCircle2,
+  BarChart3,
+  AlertTriangle
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell } from 'recharts';
 import { getSubjectTheme } from '../../../../config/subjectThemes';
 
 /**
- * Clean, responsive, zero-clipping v2 Analytics & Arena tab panel.
+ * Command-center Analytics & Arena tab panel.
  */
 export default function AnalyticsTabPanel({
   overallSuccessRate = 0,
@@ -43,66 +45,70 @@ export default function AnalyticsTabPanel({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Top 4 KPI Bento Cards (responsive, never clips text) */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-3xl border border-indigo-500/25 bg-gradient-to-br from-indigo-500/12 via-blue-500/5 to-[var(--color-surface)] p-4 shadow-xs backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-sm">
-              <Target size={18} />
+      {/* Top 4 Bento KPI Cards */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <div className="rounded-[24px] border border-indigo-500/25 bg-gradient-to-br from-indigo-500/12 via-blue-500/6 to-[var(--color-surface)] p-4 shadow-sm backdrop-blur-xl">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-sm shadow-indigo-500/25">
+              <Target size={16} />
             </span>
-            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-300">
+            <span className="truncate rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-black text-emerald-600 dark:text-emerald-300">
               +{solvedQuestionsStats.today || 0} bugün
             </span>
           </div>
-          <p className="mt-3 text-xs font-bold text-[var(--color-text-muted)]">Toplam Çözülen Soru</p>
-          <p className="mt-0.5 text-2xl font-black text-[var(--color-text)]">
+          <p className="mt-3 truncate text-xs font-bold text-[var(--color-text-muted)]">Toplam Soru</p>
+          <p className="mt-0.5 text-xl font-black tabular-nums text-[var(--color-text)] sm:text-2xl">
             {totalQuestionsSolved.toLocaleString('tr-TR')}
           </p>
         </div>
 
-        <div className="rounded-3xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/12 via-teal-500/5 to-[var(--color-surface)] p-4 shadow-xs backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-sm">
-              <TrendingUp size={18} />
+        <div className="rounded-[24px] border border-emerald-500/25 bg-gradient-to-br from-emerald-500/12 via-teal-500/6 to-[var(--color-surface)] p-4 shadow-sm backdrop-blur-xl">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-sm shadow-emerald-500/25">
+              <TrendingUp size={16} />
             </span>
-            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-300">
-              {totalCorrect} D · {totalWrong} Y
+            <span className="truncate rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-black text-emerald-600 dark:text-emerald-300">
+              {totalCorrect}D · {totalWrong}Y
             </span>
           </div>
-          <p className="mt-3 text-xs font-bold text-[var(--color-text-muted)]">Genel Başarı Oranı</p>
-          <p className="mt-0.5 text-2xl font-black text-[var(--color-text)]">%{overallSuccessRate}</p>
+          <p className="mt-3 truncate text-xs font-bold text-[var(--color-text-muted)]">Genel Başarı</p>
+          <p className="mt-0.5 text-xl font-black tabular-nums text-[var(--color-text)] sm:text-2xl">
+            %{overallSuccessRate}
+          </p>
         </div>
 
-        <div className="rounded-3xl border border-amber-500/25 bg-gradient-to-br from-amber-500/12 via-orange-500/5 to-[var(--color-surface)] p-4 shadow-xs backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-sm">
-              <Flame size={18} />
+        <div className="rounded-[24px] border border-amber-500/25 bg-gradient-to-br from-amber-500/12 via-orange-500/6 to-[var(--color-surface)] p-4 shadow-sm backdrop-blur-xl">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-sm shadow-amber-500/25">
+              <Flame size={16} />
             </span>
-            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-extrabold text-amber-600 dark:text-amber-300">
-              {streakMultiplier}x XP Çarpanı
+            <span className="truncate rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-black text-amber-600 dark:text-amber-300">
+              {streakMultiplier}x XP
             </span>
           </div>
-          <p className="mt-3 text-xs font-bold text-[var(--color-text-muted)]">Aktif Çalışma Serin</p>
-          <p className="mt-0.5 text-2xl font-black text-[var(--color-text)]">{streakDays} Gün</p>
+          <p className="mt-3 truncate text-xs font-bold text-[var(--color-text-muted)]">Çalışma Serin</p>
+          <p className="mt-0.5 text-xl font-black tabular-nums text-[var(--color-text)] sm:text-2xl">
+            {streakDays} Gün
+          </p>
         </div>
 
         <button
           type="button"
           onClick={onOpenGamificationModal}
-          className="rounded-3xl border border-fuchsia-500/25 bg-gradient-to-br from-fuchsia-500/12 via-violet-500/8 to-[var(--color-surface)] p-4 text-left shadow-xs backdrop-blur-md transition hover:-translate-y-0.5 hover:border-fuchsia-400/60"
+          className="rounded-[24px] border border-fuchsia-500/25 bg-gradient-to-br from-fuchsia-500/12 via-violet-500/8 to-[var(--color-surface)] p-4 text-left shadow-sm backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 hover:border-fuchsia-400/60"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-violet-600 text-white shadow-sm">
-              <Trophy size={18} />
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-violet-600 text-white shadow-sm shadow-fuchsia-500/25">
+              <Trophy size={16} />
             </span>
-            <span className="rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[10px] font-extrabold text-fuchsia-600 dark:text-fuchsia-300">
+            <span className="truncate rounded-full bg-fuchsia-500/15 px-2.5 py-0.5 text-[10px] font-black text-fuchsia-600 dark:text-fuchsia-300">
               {unlockedBadges.length} Rozet
             </span>
           </div>
-          <p className="mt-3 text-xs font-bold text-[var(--color-text-muted)]">
-            Seviye {levelInfo.level || 1} · {levelInfo.title || 'Acemi'}
+          <p className="mt-3 truncate text-xs font-bold text-[var(--color-text-muted)]">
+            Sv. {levelInfo.level || 1} · {levelInfo.title || 'Acemi'}
           </p>
-          <p className="mt-0.5 truncate text-xl font-black text-[var(--color-text)]">
+          <p className="mt-0.5 truncate text-xl font-black tabular-nums text-[var(--color-text)] sm:text-2xl">
             {(levelInfo.totalXp || 0).toLocaleString('tr-TR')} XP
           </p>
         </button>
@@ -113,13 +119,18 @@ export default function AnalyticsTabPanel({
         {/* Left 7 cols: Last 7 Days Chart + Subject Performance */}
         <div className="flex flex-col gap-5 lg:col-span-7">
           {/* 7-day question tempo chart */}
-          <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 p-5 shadow-sm backdrop-blur-md">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-black text-[var(--color-text)]">📊 Son 7 Gün Soru Tempon</h3>
-                <p className="text-xs text-[var(--color-text-muted)]">
-                  Bu hafta: {solvedQuestionsStats.thisWeek || 0} soru · Bu ay: {solvedQuestionsStats.thisMonth || 0} soru
-                </p>
+          <section className="rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-5 shadow-sm backdrop-blur-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-xs">
+                  <BarChart3 size={15} />
+                </span>
+                <div>
+                  <h3 className="text-sm font-black text-[var(--color-text)]">Son 7 Gün Soru Tempon</h3>
+                  <p className="text-xs font-medium text-[var(--color-text-muted)]">
+                    Bu hafta: {solvedQuestionsStats.thisWeek || 0} soru · Bu ay: {solvedQuestionsStats.thisMonth || 0} soru
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
@@ -151,7 +162,7 @@ export default function AnalyticsTabPanel({
                     contentStyle={{
                       borderRadius: 14,
                       border: '1px solid rgba(148,163,184,0.2)',
-                      background: 'rgba(15, 23, 42, 0.92)',
+                      background: 'rgba(15, 23, 42, 0.94)',
                       color: '#f8fafc',
                       fontSize: 12,
                       fontWeight: 700
@@ -171,53 +182,70 @@ export default function AnalyticsTabPanel({
             </div>
           </section>
 
-          {/* Subject Competency Grid (responsive, zero overflow) */}
-          <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 p-5 shadow-sm backdrop-blur-md">
-            <h3 className="text-sm font-black text-[var(--color-text)]">🎯 Derslerin Başarı Yetkinliği</h3>
-            <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
-              {subjectPerformance.map((item, idx) => {
-                const theme = getSubjectTheme(item.subject, idx);
-                const SubjectIcon = theme.icon || CheckCircle2;
-                return (
-                  <div
-                    key={item.subject}
-                    className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
-                        style={{ background: theme.gradient || '#6366f1' }}
-                      >
-                        <SubjectIcon size={15} />
-                      </span>
-                      <span className="text-base font-black text-[var(--color-text)]">
-                        %{item.accuracyPct}
-                      </span>
-                    </div>
-                    <p className="mt-2 truncate text-xs font-extrabold text-[var(--color-text)]">{item.subject}</p>
-                    <p className="text-[11px] text-[var(--color-text-muted)]">
-                      {item.correct} D · {item.wrong} Y ({item.total} soru)
-                    </p>
-                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-surface)]">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{
-                          width: `${item.total > 0 ? Math.max(6, item.accuracyPct) : 0}%`,
-                          background: theme.gradient || theme.accent || '#6366f1'
-                        }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+          {/* Subject Competency Grid */}
+          <section className="rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-5 shadow-sm backdrop-blur-xl">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-black text-[var(--color-text)]">🎯 Derslerin Başarı Yetkinliği</h3>
+              <button
+                type="button"
+                onClick={() => navigate('/wrong-answers')}
+                className="inline-flex items-center gap-1 text-xs font-extrabold text-rose-600 hover:underline dark:text-rose-300"
+              >
+                <AlertTriangle size={12} />
+                <span>Yanlış Defteri</span>
+              </button>
             </div>
+
+            {subjectPerformance.length === 0 ? (
+              <p className="mt-3 text-xs text-[var(--color-text-muted)]">
+                Test çözdükçe ders bazlı başarı yetkinliğin burada listelenecek.
+              </p>
+            ) : (
+              <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3">
+                {subjectPerformance.map((item, idx) => {
+                  const theme = getSubjectTheme(item.subject, idx);
+                  const SubjectIcon = theme.icon || CheckCircle2;
+                  return (
+                    <div
+                      key={item.subject}
+                      className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/85 p-3 transition hover:border-indigo-400/50"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
+                          style={{ background: theme.gradient || '#6366f1' }}
+                        >
+                          <SubjectIcon size={15} />
+                        </span>
+                        <span className="text-base font-black tabular-nums text-[var(--color-text)]">
+                          %{item.accuracyPct}
+                        </span>
+                      </div>
+                      <p className="mt-2 truncate text-xs font-black text-[var(--color-text)]">{item.subject}</p>
+                      <p className="text-[11px] font-medium text-[var(--color-text-muted)]">
+                        {item.correct} D · {item.wrong} Y ({item.total} s)
+                      </p>
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-surface)]">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{
+                            width: `${item.total > 0 ? Math.max(6, item.accuracyPct) : 0}%`,
+                            background: theme.gradient || theme.accent || '#6366f1'
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
         </div>
 
         {/* Right 5 cols: Goals + Badges */}
         <div className="flex flex-col gap-5 lg:col-span-5">
           {/* Goals Widget */}
-          <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 p-5 shadow-sm backdrop-blur-md">
+          <section className="rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-5 shadow-sm backdrop-blur-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-black text-[var(--color-text)]">🏁 Hedeflerim</h3>
               <button
@@ -245,9 +273,9 @@ export default function AnalyticsTabPanel({
                       className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-xs font-extrabold text-[var(--color-text)]">{g.title}</span>
+                        <span className="truncate text-xs font-black text-[var(--color-text)]">{g.title}</span>
                         <div className="flex shrink-0 items-center gap-1.5">
-                          <span className="text-[11px] font-black text-indigo-600 dark:text-indigo-300">
+                          <span className="text-[11px] font-black tabular-nums text-indigo-600 dark:text-indigo-300">
                             {g.effectiveCurrent} / {g.target}
                           </span>
                           {!g.isAutoTracked && onUpdateGoalProgress && (
@@ -286,7 +314,7 @@ export default function AnalyticsTabPanel({
           </section>
 
           {/* Badges Showcase */}
-          <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 p-5 shadow-sm backdrop-blur-md">
+          <section className="rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-5 shadow-sm backdrop-blur-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-black text-[var(--color-text)]">🏅 Rozet Vitrini</h3>
               <button
@@ -300,9 +328,19 @@ export default function AnalyticsTabPanel({
             </div>
 
             {badgePreview.length === 0 ? (
-              <p className="mt-3 text-xs text-[var(--color-text-muted)]">
-                Test çözdükçe ilk rozetlerin burada parlayacak!
-              </p>
+              <div className="mt-3.5 rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-center">
+                <p className="text-xs font-semibold text-[var(--color-text-muted)]">
+                  Test çözdükçe ilk rozetlerin burada parlayacak!
+                </p>
+                <button
+                  type="button"
+                  onClick={onOpenGamificationModal}
+                  className="mt-2.5 inline-flex items-center gap-1 text-xs font-extrabold text-fuchsia-600 hover:underline dark:text-fuchsia-300"
+                >
+                  <span>Rozet Hedeflerini Gör</span>
+                  <ChevronRight size={13} />
+                </button>
+              </div>
             ) : (
               <div className="mt-3.5 grid grid-cols-2 gap-2.5">
                 {badgePreview.map((badge) => (
@@ -310,12 +348,12 @@ export default function AnalyticsTabPanel({
                     key={badge.id}
                     type="button"
                     onClick={onOpenGamificationModal}
-                    className="flex items-center gap-2.5 rounded-2xl border border-amber-500/20 bg-gradient-to-br from-amber-500/10 to-fuchsia-500/5 p-2.5 text-left transition hover:border-amber-400/50"
+                    className="flex items-center gap-2.5 rounded-2xl border border-amber-500/25 bg-gradient-to-br from-amber-500/12 to-fuchsia-500/6 p-3 text-left transition hover:-translate-y-0.5 hover:border-amber-400/60"
                   >
                     <span className="text-xl leading-none">{badge.icon || '🏆'}</span>
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-extrabold text-[var(--color-text)]">{badge.title}</p>
-                      <p className="text-[10px] font-bold text-amber-600 dark:text-amber-300">+{badge.xpReward || 0} XP</p>
+                      <p className="truncate text-xs font-black text-[var(--color-text)]">{badge.title}</p>
+                      <p className="text-[10px] font-extrabold text-amber-600 dark:text-amber-300">+{badge.xpReward || 0} XP</p>
                     </div>
                   </button>
                 ))}
@@ -326,7 +364,7 @@ export default function AnalyticsTabPanel({
       </div>
 
       {/* Recent Solved Tests */}
-      <section className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 p-5 shadow-sm backdrop-blur-md">
+      <section className="rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-5 shadow-sm backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-black text-[var(--color-text)]">📝 Son Çözülen Çalışmalar</h3>
           <button
@@ -340,14 +378,14 @@ export default function AnalyticsTabPanel({
         </div>
 
         {recentList.length === 0 ? (
-          <div className="mt-3.5 rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg)] p-5 text-center">
-            <Award size={22} className="mx-auto text-[var(--color-text-muted)]" />
-            <p className="mt-1.5 text-xs font-semibold text-[var(--color-text-muted)]">
+          <div className="mt-3.5 rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg)] p-6 text-center">
+            <Award size={24} className="mx-auto text-[var(--color-text-muted)]" />
+            <p className="mt-2 text-xs font-semibold text-[var(--color-text-muted)]">
               Henüz değerlendirilmiş test kaydın yok.
             </p>
           </div>
         ) : (
-          <div className="mt-3.5 space-y-2">
+          <div className="mt-3.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
             {recentList.map((test, idx) => {
               const subject = test.subjectName || test.subject || 'Genel';
               const theme = getSubjectTheme(subject, idx);
@@ -360,7 +398,7 @@ export default function AnalyticsTabPanel({
               return (
                 <div
                   key={test.submissionId || test.id || idx}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3.5 py-2.5"
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/85 px-3.5 py-3 transition hover:border-indigo-400/50"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -373,7 +411,7 @@ export default function AnalyticsTabPanel({
                       >
                         {subject}
                       </span>
-                      <span className="text-[11px] font-semibold text-[var(--color-text-muted)]">
+                      <span className="text-[11px] font-semibold tabular-nums text-[var(--color-text-muted)]">
                         {c} D · {w} Y · {e} B
                       </span>
                     </div>
@@ -383,7 +421,7 @@ export default function AnalyticsTabPanel({
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-black text-emerald-600 dark:text-emerald-300">
+                    <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-black tabular-nums text-emerald-600 dark:text-emerald-300">
                       %{pct}
                     </span>
                     <button

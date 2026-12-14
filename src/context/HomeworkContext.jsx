@@ -548,8 +548,9 @@ export function HomeworkProvider({ children }) {
   };
 
   const submitHomework = (hwId, studentId, score, totalQuestions, extraData = {}) => {
+    const hwUuid = toUUID(hwId);
     setHomeworks(prev => prev.map(hw => {
-      if (String(hw.id) === String(hwId)) {
+      if (String(hw.id) === String(hwId) || (hwUuid && toUUID(hw.id) === hwUuid)) {
         const targetTestId = extraData.testId || extraData.bookTestId;
         const existingList = Array.isArray(hw.submissions) ? [...hw.submissions] : [];
         const existingIdx = existingList.findIndex(s => {
@@ -578,8 +579,9 @@ export function HomeworkProvider({ children }) {
   };
 
   const updateHomeworkSubmission = (hwId, studentOrSubId, updatedSubData) => {
+    const hwUuid = toUUID(hwId);
     setHomeworks(prev => prev.map(hw => {
-      if (String(hw.id) === String(hwId)) {
+      if (String(hw.id) === String(hwId) || (hwUuid && toUUID(hw.id) === hwUuid)) {
         const targetTestId = updatedSubData?.testId || updatedSubData?.bookTestId;
         const existingList = Array.isArray(hw.submissions) ? [...hw.submissions] : [];
         const foundIdx = existingList.findIndex(s => {

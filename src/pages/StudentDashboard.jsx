@@ -3699,7 +3699,10 @@ export default function StudentDashboard() {
                 const s = studentMembers.find(st => String(st.id) === String(e.target.value));
                 if (s) {
                   setSelectedStudent(s);
-                  try { localStorage.setItem('etest_selected_student_id', s.id); } catch {}
+                  try {
+                    localStorage.setItem('etest_selected_student_id', s.id);
+                    window.dispatchEvent(new CustomEvent('etest_selected_student_changed', { detail: { studentId: s.id } }));
+                  } catch {}
                 }
               }}
               style={{
@@ -3800,6 +3803,30 @@ export default function StudentDashboard() {
                 <span>{gradeLabel}</span>
               </span>
             )}
+
+            <button
+              type="button"
+              onClick={() => navigate('/student-v2')}
+              className="sd-quick-pill"
+              style={{
+                background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.85), rgba(168, 85, 247, 0.85))',
+                border: '1px solid rgba(255, 255, 255, 0.35)',
+                borderRadius: 99,
+                padding: '3px 11px',
+                fontSize: isMobile ? '0.64rem' : '0.72rem',
+                fontWeight: 900,
+                color: '#ffffff',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                boxShadow: '0 4px 12px rgba(99, 102, 241, 0.35)'
+              }}
+              title="Yeni Öğrenci Komuta Merkezine geç"
+            >
+              <Sparkles size={12} />
+              <span>Yeni Tasarım (v2)</span>
+            </button>
 
             {(coachingNote || nextMeetingCount > 0) && (
               <button

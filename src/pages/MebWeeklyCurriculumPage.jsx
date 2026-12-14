@@ -31,6 +31,8 @@ import {
   findActiveMebWeek
 } from '../data/meb5WeeklyPlan';
 import { PageShell, PageHeader, StatCard, EmptyState } from '../components/v2';
+import { useIsEmbeddedHub } from '../components/v2/PageShell';
+import { useWorkspace } from '../context/WorkspaceContext';
 
 function mebStorageKey(studentId) {
   return `etest_meb_studied_${studentId || 'guest'}`;
@@ -83,6 +85,8 @@ export default function MebWeeklyCurriculumPage() {
   const [subjectFilter, setSubjectFilter] = useState('all'); // 'all' | subjectId
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedUnitsMap, setExpandedUnitsMap] = useState({});
+  const isEmbedded = useIsEmbeddedHub();
+  const workspace = useWorkspace();
 
   const isStudentRole = currentUser?.role === 'student';
   const isTeacherOrAdmin = currentUser?.role === 'teacher' || currentUser?.role === 'admin';
@@ -100,13 +104,15 @@ export default function MebWeeklyCurriculumPage() {
   });
 
   useEffect(() => {
-    if (isTeacherOrAdmin && urlStudentId) {
-      setSelectedStudentId(urlStudentId);
+    if (!isTeacherOrAdmin) return;
+    const nextId = urlStudentId || workspace.selectedStudentId;
+    if (nextId && String(nextId) !== String(selectedStudentId)) {
+      setSelectedStudentId(nextId);
       try {
-        localStorage.setItem('etest_selected_student_id', urlStudentId);
+        localStorage.setItem('etest_selected_student_id', nextId);
       } catch {}
     }
-  }, [isTeacherOrAdmin, urlStudentId]);
+  }, [isTeacherOrAdmin, urlStudentId, workspace.selectedStudentId]);
 
   const activeStudent = useMemo(() => {
     if (isStudentRole && currentUser) return currentUser;
@@ -381,7 +387,7 @@ export default function MebWeeklyCurriculumPage() {
         />
 
         {/* Top Control Bar: Locked Grade Badge (Students) OR Grade Switcher + Student Selector (Teachers/Admins) */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 px-4 py-2.5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 px-4 py-2.5 shadow-2xs backdrop-blur-xl">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">Sınıf Düzeyi:</span>
             {isStudentRole ? (
@@ -413,7 +419,7 @@ export default function MebWeeklyCurriculumPage() {
             )}
           </div>
 
-          {!isStudentRole && studentMembers.length > 0 && (
+          {!isStudentRole && !isEmbedded && studentMembers.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 justify-end">
               <Users size={15} className="text-indigo-500 shrink-0" />
               <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">
@@ -423,9 +429,7 @@ export default function MebWeeklyCurriculumPage() {
                 value={targetStudentId}
                 onChange={(e) => {
                   setSelectedStudentId(e.target.value);
-                  try {
-                    localStorage.setItem('etest_selected_student_id', e.target.value);
-                  } catch {}
+                  workspace.selectStudent(e.target.value);
                 }}
                 className="min-w-[170px] max-w-xs flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
               >
@@ -478,7 +482,7 @@ export default function MebWeeklyCurriculumPage() {
         </div>
 
         {/* Main Toolbar */}
-        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 sm:p-4 flex flex-col gap-3 shadow-sm">
+        <div className="flex flex-col gap-3 rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-3.5 shadow-sm backdrop-blur-xl sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             {/* View Mode Toggle */}
             <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">

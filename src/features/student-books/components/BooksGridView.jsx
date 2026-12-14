@@ -84,7 +84,7 @@ export default function BooksGridView({
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
           {displayedBooks.map((book, idx) => {
             const theme = getSubjectTheme(book.primarySubject || book.title, idx);
             const SubjectIcon = theme.icon || BookOpen;
@@ -95,22 +95,22 @@ export default function BooksGridView({
             return (
               <div
                 key={book.id}
-                className="flex flex-col justify-between rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-4 shadow-xs backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-indigo-400/50 hover:shadow-md"
+                className="flex flex-col justify-between rounded-2xl sm:rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-3 sm:p-4 shadow-xs backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-indigo-400/50 hover:shadow-md"
               >
                 <div>
                   {/* Header */}
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-2 sm:gap-3">
                     <div
-                      className="flex h-12 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
+                      className="flex h-10 w-8 sm:h-12 sm:w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
                       style={{ background: theme.gradient || 'linear-gradient(135deg, #6366f1, #4f46e5)' }}
                     >
-                      <SubjectIcon size={19} />
+                      <SubjectIcon size={16} />
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
                         <span
-                          className="truncate rounded-full px-2 py-0.5 text-[10px] font-extrabold"
+                          className="truncate rounded-full px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold"
                           style={{
                             backgroundColor: theme.badgeBg || 'rgba(99,102,241,0.14)',
                             color: theme.color || theme.text || '#6366f1'
@@ -119,18 +119,18 @@ export default function BooksGridView({
                           {rank.label}
                         </span>
                         {isUrgent && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-extrabold text-rose-600 dark:text-rose-300">
-                            <Clock size={10} />
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500/15 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-extrabold text-rose-600 dark:text-rose-300">
+                            <Clock size={9} />
                             {book.remainingDays}g
                           </span>
                         )}
                       </div>
 
-                      <h3 className="mt-1.5 line-clamp-2 text-sm font-black leading-snug text-[var(--color-text)]">
+                      <h3 className="mt-1 line-clamp-2 text-xs sm:text-sm font-black leading-snug text-[var(--color-text)]">
                         {book.title}
                       </h3>
                       {book.publisher && (
-                        <p className="mt-0.5 truncate text-[11px] font-semibold text-[var(--color-text-muted)]">
+                        <p className="mt-0.5 truncate text-[10px] sm:text-[11px] font-semibold text-[var(--color-text-muted)]">
                           {book.publisher}
                         </p>
                       )}
@@ -138,14 +138,14 @@ export default function BooksGridView({
                   </div>
 
                   {/* Progress & Stats */}
-                  <div className="mt-4">
-                    <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold">
+                  <div className="mt-3 sm:mt-4">
+                    <div className="mb-1 flex items-center justify-between text-[10px] sm:text-[11px] font-bold">
                       <span className="text-[var(--color-text-muted)]">
-                        {book.totalSolvedTests} / {book.totalAssignedTests} test
+                        {book.totalSolvedTests}/{book.totalAssignedTests}
                       </span>
                       <span className="font-black text-[var(--color-text)]">%{book.progressPct}</span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--color-bg)]">
+                    <div className="h-1.5 sm:h-2 w-full overflow-hidden rounded-full bg-[var(--color-bg)]">
                       <div
                         className="h-full rounded-full transition-all duration-500"
                         style={{
@@ -157,23 +157,23 @@ export default function BooksGridView({
                   </div>
 
                   {/* D/Y/B Mini Strip */}
-                  <div className="mt-3 flex items-center justify-between rounded-xl bg-[var(--color-bg)] px-3 py-2 text-[11px] font-bold">
-                    <span className="text-emerald-600 dark:text-emerald-300">{book.totalCorrect || 0} D</span>
-                    <span className="text-rose-600 dark:text-rose-300">{book.totalWrong || 0} Y</span>
-                    <span className="text-[var(--color-text-muted)]">{book.totalBlank || 0} B</span>
+                  <div className="mt-2.5 sm:mt-3 flex items-center justify-between rounded-xl bg-[var(--color-bg)] px-2 sm:px-3 py-1.5 sm:py-2 text-[10px] sm:text-[11px] font-bold">
+                    <span className="text-emerald-600 dark:text-emerald-300">{book.totalCorrect || 0}D</span>
+                    <span className="text-rose-600 dark:text-rose-300">{book.totalWrong || 0}Y</span>
+                    <span className="text-[var(--color-text-muted)]">{book.totalBlank || 0}B</span>
                     <span className="font-black text-indigo-600 dark:text-indigo-300">%{book.successRate || 0}</span>
                   </div>
 
                   {nextTest && (
-                    <p className="mt-2.5 truncate text-[11px] font-semibold text-[var(--color-text-muted)]">
-                      <Sparkles size={11} className="mr-1 inline text-indigo-500" />
-                      Sıradaki: <span className="font-bold text-[var(--color-text)]">{nextTest.name || nextTest.title}</span>
+                    <p className="mt-2 truncate text-[10px] sm:text-[11px] font-semibold text-[var(--color-text-muted)]">
+                      <Sparkles size={10} className="mr-1 inline text-indigo-500" />
+                      <span className="font-bold text-[var(--color-text)]">{nextTest.name || nextTest.title}</span>
                     </p>
                   )}
                 </div>
 
                 {/* Actions */}
-                <div className="mt-4 flex items-center gap-2">
+                <div className="mt-3 sm:mt-4 flex items-center gap-1.5 sm:gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -183,19 +183,19 @@ export default function BooksGridView({
                         navigate(`/student/books/${book.id}`);
                       }
                     }}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:brightness-110"
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-extrabold text-white shadow-xs transition hover:brightness-110"
                   >
-                    <Play size={12} fill="currentColor" />
-                    <span>{nextTest ? 'Testi Çöz' : 'Tekrar Çöz'}</span>
+                    <Play size={11} fill="currentColor" />
+                    <span>{nextTest ? 'Çöz' : 'Tekrar'}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => navigate(`/student/books/${book.id}`)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs font-bold text-[var(--color-text)] transition hover:border-indigo-400 hover:text-indigo-500"
+                    className="inline-flex items-center gap-0.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-[var(--color-text)] transition hover:border-indigo-400 hover:text-indigo-500"
                   >
                     <span>Detay</span>
-                    <ChevronRight size={13} />
+                    <ChevronRight size={12} />
                   </button>
                 </div>
               </div>

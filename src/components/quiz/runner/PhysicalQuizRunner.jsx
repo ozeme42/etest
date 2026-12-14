@@ -200,7 +200,7 @@ export default function PhysicalQuizRunner({ test, questions, onSubmit, onAutoSa
   useEffect(() => {
     if (timeLeft === 0 && !hasAutoSubmittedRef.current) {
       hasAutoSubmittedRef.current = true;
-      handleSubmit();
+      handleSubmit(true);
     }
   }, [timeLeft]);
 

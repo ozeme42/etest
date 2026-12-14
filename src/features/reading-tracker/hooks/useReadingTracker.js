@@ -10,6 +10,12 @@ import {
 export function useReadingTracker() {
   const {
     books,
+    isLoading,
+    activeStudentId,
+    setActiveStudentId,
+    isTeacherPreview,
+    studentMembers,
+    refreshReading,
     stats,
     addBook,
     addBooksBulk,
@@ -334,6 +340,12 @@ export function useReadingTracker() {
   }, []);
 
   return {
+    isLoading,
+    activeStudentId,
+    setActiveStudentId,
+    isTeacherPreview,
+    studentMembers,
+    refreshReading,
     stats,
     readingBooks,
     toReadBooks,

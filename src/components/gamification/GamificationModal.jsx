@@ -1,8 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Trophy, Award, X, Sparkles, Flame, CheckCircle2, Lock,
-  Crown, Star, Zap, Shield, TrendingUp, Users, Target, Filter,
-  Check, ArrowRight, ChevronLeft
+  X,
+  Sparkles,
+  CheckCircle2,
+  Lock,
+  Check,
+  ChevronLeft,
+  Flame,
+  Star,
+  Crown
 } from 'lucide-react';
 import {
   computeStudentGamificationData,
@@ -11,7 +17,6 @@ import {
   STREAK_TIERS,
   BADGE_DEFINITIONS
 } from '../../services/gamificationService';
-import { useTheme } from '../../context/ThemeContext';
 
 const BADGE_CATEGORIES = [
   { key: 'all', label: 'Tümü' },
@@ -35,16 +40,8 @@ export default function GamificationModal({
   users = [],
   onClose
 }) {
-  const { isDark } = useTheme();
   const [activeTab, setActiveTab] = useState('badges'); // 'badges' | 'streaks' | 'leaderboard' | 'levels'
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 768);
-
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 768);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   const gamification = useMemo(() => {
     return computeStudentGamificationData({
@@ -74,12 +71,12 @@ export default function GamificationModal({
 
   const filteredUnlockedBadges = useMemo(() => {
     if (selectedCategory === 'all') return unlockedBadges;
-    return unlockedBadges.filter(b => b.category === selectedCategory);
+    return unlockedBadges.filter((b) => b.category === selectedCategory);
   }, [unlockedBadges, selectedCategory]);
 
   const filteredLockedBadges = useMemo(() => {
     if (selectedCategory === 'all') return lockedBadges;
-    return lockedBadges.filter(b => b.category === selectedCategory);
+    return lockedBadges.filter((b) => b.category === selectedCategory);
   }, [lockedBadges, selectedCategory]);
 
   useEffect(() => {
@@ -90,167 +87,176 @@ export default function GamificationModal({
     return () => window.removeEventListener('keydown', handleEsc);
   }, [onClose]);
 
+  const tabs = [
+    { key: 'badges', label: 'Rozetler', icon: '🏆', count: `${unlockedBadges.length}/${BADGE_DEFINITIONS.length}`, grad: 'from-amber-500 to-orange-500' },
+    { key: 'streaks', label: 'Seri', icon: '🔥', count: `${stats.dailyStreak}g`, grad: 'from-rose-500 to-orange-500' },
+    { key: 'leaderboard', label: 'Liderlik', icon: '🥇', count: `${leaderboard.length}`, grad: 'from-indigo-500 to-violet-600' },
+    { key: 'levels', label: 'Rütbeler', icon: '⭐', count: `${LEVEL_TIERS.length}`, grad: 'from-fuchsia-500 to-purple-600' }
+  ];
+
   return (
     <div
-      className="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-md"
+      className="fixed inset-0 z-[99999] flex items-end justify-center bg-slate-950/70 backdrop-blur-md sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-[820px] h-[94dvh] sm:h-auto sm:max-h-[92vh] rounded-t-3xl sm:rounded-3xl bg-[var(--color-surface)] text-[var(--color-text)] border-t sm:border border-[var(--color-border)] shadow-2xl flex flex-col overflow-hidden"
+        className="relative flex h-[92dvh] w-full flex-col overflow-hidden rounded-t-[28px] border-t border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-[840px] sm:rounded-[28px] sm:border"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* ── NATIVE DRAG HANDLE (MOBİL TUTAMAÇ ÇUBUĞU) ── */}
-        {isMobile && (
-          <div className="pt-2 pb-0.5 flex justify-center bg-[var(--color-surface-hover)]">
-            <div className="w-9 h-1 rounded-full bg-slate-400/40" />
-          </div>
-        )}
+        {/* Mobile Drag Handle */}
+        <div className="flex justify-center bg-[var(--color-bg)]/60 pt-2.5 pb-1 sm:hidden">
+          <div className="h-1 w-10 rounded-full bg-slate-400/40" />
+        </div>
 
-        {/* ── 1. MODAL HEADER (NATIVE APP BAR) ── */}
-        <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-[var(--color-border)] flex items-center justify-between bg-[var(--color-surface-hover)]">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            {isMobile ? (
+        {/* Hero Modal Header */}
+        <div className="relative shrink-0 overflow-hidden border-b border-[var(--color-border)] bg-gradient-to-r from-indigo-500/10 via-violet-500/8 to-amber-500/10 px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="relative flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
                 onClick={onClose}
-                className="w-8 h-8 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)] flex items-center justify-center cursor-pointer shrink-0"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] sm:hidden"
+                aria-label="Geri"
               >
                 <ChevronLeft size={18} />
               </button>
-            ) : (
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-white flex items-center justify-center shadow-md shadow-amber-500/25 text-xl shrink-0">
-                {levelInfo.icon}
-              </div>
-            )}
 
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm sm:text-base font-black m-0 truncate">
-                  Başarılar &amp; Liderlik
-                </h2>
-                <span
-                  className="text-[11px] font-black px-2 py-0.5 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] shrink-0"
-                  style={{ color: levelInfo.color }}
-                >
-                  Lv. {levelInfo.level}
-                </span>
+              <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 text-2xl text-white shadow-md shadow-amber-500/25 sm:flex">
+                {levelInfo.icon || '🏆'}
               </div>
-              <p className="text-[11px] sm:text-xs text-[var(--color-text-muted)] m-0 mt-0.5 truncate">
-                {levelInfo.title} • <strong style={{ color: levelInfo.color }}>{xp.toLocaleString('tr-TR')} XP</strong> • 🔥 {stats.dailyStreak} Gün ({streakTierInfo?.multiplier}x)
-              </p>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="m-0 truncate text-base font-black text-[var(--color-text)] sm:text-lg">
+                    Başarılar &amp; Liderlik
+                  </h2>
+                  <span
+                    className="rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-black ring-1 ring-[var(--color-border)]"
+                    style={{ color: levelInfo.color || '#6366f1' }}
+                  >
+                    Sv. {levelInfo.level} · {levelInfo.title}
+                  </span>
+                </div>
+
+                <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-xs font-bold text-[var(--color-text-muted)]">
+                  <span className="tabular-nums text-indigo-600 dark:text-indigo-300">
+                    {xp.toLocaleString('tr-TR')} XP
+                  </span>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-300">
+                    <Flame size={12} />
+                    {stats.dailyStreak} Gün Seri ({streakTierInfo?.multiplier || 1}x)
+                  </span>
+                </div>
+
+                <div className="mt-2 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-[var(--color-bg)]">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-amber-500 transition-all duration-500"
+                    style={{ width: `${Math.max(8, levelInfo.progressPercent || 0)}%` }}
+                  />
+                </div>
+              </div>
             </div>
-          </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Kapat"
-            className="w-8 h-8 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] flex items-center justify-center cursor-pointer transition shrink-0"
-          >
-            <X size={16} />
-          </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Kapat"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] transition hover:border-rose-400 hover:text-rose-500"
+            >
+              <X size={17} />
+            </button>
+          </div>
         </div>
 
-        {/* ── 2. NATIVE SEGMENTED TABS ── */}
-        <div className="flex gap-1.5 px-3 py-2 sm:px-5 border-b border-[var(--color-border)] bg-[var(--color-surface-hover)] overflow-x-auto scrollbar-none">
-          {[
-            { key: 'badges', label: '🏆 Rozetler', count: `${unlockedBadges.length}/${BADGE_DEFINITIONS.length}` },
-            { key: 'streaks', label: '🔥 Seri', count: `${stats.dailyStreak}g • ${streakTierInfo?.multiplier}x` },
-            { key: 'leaderboard', label: '🥇 Liderlik', count: `${leaderboard.length} Kişi` },
-            { key: 'levels', label: '⭐ Rütbeler', count: `${LEVEL_TIERS.length} Seviye` }
-          ].map(t => {
+        {/* Segmented Modal Tabs */}
+        <div className="grid shrink-0 grid-cols-4 gap-1.5 border-b border-[var(--color-border)] bg-[var(--color-bg)]/70 p-2 sm:px-5">
+          {tabs.map((t) => {
             const isActive = activeTab === t.key;
             return (
               <button
                 key={t.key}
                 type="button"
                 onClick={() => setActiveTab(t.key)}
-                className={`flex-1 min-w-fit px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-extrabold transition ${
                   isActive
-                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/25'
-                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface)]'
+                    ? `bg-gradient-to-r ${t.grad} text-white shadow-sm`
+                    : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface)] hover:text-[var(--color-text)]'
                 }`}
               >
-                <span>{t.label}</span>
-                <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-md ${
-                  isActive ? 'bg-white/20 text-white' : 'bg-[var(--color-surface)] text-[var(--color-text-muted)]'
-                }`}>
-                  ({t.count})
+                <span>{t.icon}</span>
+                <span className="hidden truncate sm:inline">{t.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-black leading-none ${
+                    isActive ? 'bg-white/25 text-white' : 'bg-[var(--color-surface)] text-[var(--color-text-muted)]'
+                  }`}
+                >
+                  {t.count}
                 </span>
               </button>
             );
           })}
         </div>
 
-        {/* ── 3. SCROLLABLE BODY ── */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: isMobile ? '0.85rem 0.95rem 2rem 0.95rem' : '1.25rem 1.5rem', WebkitOverflowScrolling: 'touch' }}>
-          
+        {/* Scrollable Body */}
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
           {/* ════ TAB 1: BADGES ════ */}
           {activeTab === 'badges' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div className="flex flex-col gap-5">
               {/* Category Filter Chips */}
-              <div style={{ display: 'flex', gap: 5, overflowX: 'auto', paddingBottom: 2, scrollbarWidth: 'none' }}>
-                {BADGE_CATEGORIES.map(cat => (
-                  <button
-                    key={cat.key}
-                    onClick={() => setSelectedCategory(cat.key)}
-                    style={{
-                      padding: isMobile ? '4px 9px' : '5px 11px',
-                      borderRadius: 8,
-                      border: selectedCategory === cat.key ? '1px solid #6366f1' : '1px solid var(--color-border)',
-                      background: selectedCategory === cat.key ? (isDark ? 'rgba(99,102,241,0.2)' : '#eef2ff') : 'transparent',
-                      color: selectedCategory === cat.key ? '#6366f1' : 'var(--color-text-muted)',
-                      fontWeight: 800,
-                      fontSize: isMobile ? '0.72rem' : '0.76rem',
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0
-                    }}
-                  >
-                    {cat.label}
-                  </button>
-                ))}
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {BADGE_CATEGORIES.map((cat) => {
+                  const isSel = selectedCategory === cat.key;
+                  return (
+                    <button
+                      key={cat.key}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat.key)}
+                      className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs font-extrabold transition ${
+                        isSel
+                          ? 'border-indigo-500 bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
+                          : 'border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  );
+                })}
               </div>
 
-              {/* Unlocked Badges Section */}
+              {/* Unlocked Badges */}
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 8 }}>
+                <div className="mb-2.5 flex items-center gap-1.5">
                   <Sparkles size={15} className="text-amber-500" />
-                  <h3 style={{ fontSize: isMobile ? '0.82rem' : '0.9rem', fontWeight: 900, margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  <h3 className="m-0 text-xs font-black uppercase tracking-wider text-[var(--color-text)]">
                     Kazanılan Rozetler ({filteredUnlockedBadges.length})
                   </h3>
                 </div>
 
                 {filteredUnlockedBadges.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '1.25rem', background: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc', borderRadius: 14, border: '1px dashed var(--color-border)' }}>
-                    <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
-                      Bu kategoride henüz kazanılmış bir rozetin bulunmuyor. Test çözerek rozetleri açabilirsin! 🎯
+                  <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg)] p-6 text-center">
+                    <p className="m-0 text-xs font-semibold text-[var(--color-text-muted)]">
+                      Bu kategoride henüz kazanılmış rozetin yok. Test çözerek yeni rozetlerin kilidini açabilirsin! 🎯
                     </p>
                   </div>
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(auto-fill, minmax(210px, 1fr))', gap: isMobile ? 8 : 10 }}>
-                    {filteredUnlockedBadges.map(b => (
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    {filteredUnlockedBadges.map((b) => (
                       <div
                         key={b.id}
-                        style={{
-                          padding: isMobile ? '0.7rem' : '0.85rem',
-                          borderRadius: 14,
-                          background: isDark ? 'rgba(245, 158, 11, 0.08)' : '#fffbeb',
-                          border: '1.5px solid rgba(245, 158, 11, 0.3)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 4
-                        }}
+                        className="flex flex-col justify-between gap-2 rounded-2xl border border-amber-500/35 bg-gradient-to-br from-amber-500/12 via-orange-500/6 to-[var(--color-bg)] p-3.5 shadow-xs"
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <span style={{ fontSize: isMobile ? '1.5rem' : '1.7rem' }}>{b.icon}</span>
-                          <span style={{ fontSize: '0.65rem', fontWeight: 900, color: '#d97706', background: 'rgba(245,158,11,0.18)', padding: '1px 5px', borderRadius: 5 }}>
-                            +{b.xpReward} XP
-                          </span>
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-2xl leading-none">{b.icon}</span>
+                            <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-black text-amber-700 dark:text-amber-300">
+                              +{b.xpReward} XP
+                            </span>
+                          </div>
+                          <h4 className="mt-2 text-xs font-black text-[var(--color-text)] sm:text-sm">{b.title}</h4>
+                          <p className="mt-0.5 text-[11px] leading-snug text-[var(--color-text-muted)]">{b.desc}</p>
                         </div>
-                        <div style={{ fontWeight: 900, fontSize: isMobile ? '0.8rem' : '0.86rem', lineHeight: 1.2 }}>{b.title}</div>
-                        <div style={{ fontSize: isMobile ? '0.68rem' : '0.72rem', color: 'var(--color-text-muted)', lineHeight: 1.25 }}>{b.desc}</div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 3, marginTop: 2, fontSize: '0.66rem', color: '#16a34a', fontWeight: 800 }}>
+                        <div className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400">
                           <CheckCircle2 size={12} />
                           <span>Tamamlandı</span>
                         </div>
@@ -260,49 +266,44 @@ export default function GamificationModal({
                 )}
               </div>
 
-              {/* Locked Badges Section */}
+              {/* Locked Badges */}
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 8 }}>
-                  <Lock size={14} className="text-slate-400" />
-                  <h3 style={{ fontSize: isMobile ? '0.82rem' : '0.9rem', fontWeight: 900, margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--color-text-muted)' }}>
+                <div className="mb-2.5 flex items-center gap-1.5">
+                  <Lock size={14} className="text-[var(--color-text-muted)]" />
+                  <h3 className="m-0 text-xs font-black uppercase tracking-wider text-[var(--color-text-muted)]">
                     Kilitli Rozetler ({filteredLockedBadges.length})
                   </h3>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(auto-fill, minmax(210px, 1fr))', gap: isMobile ? 8 : 10 }}>
-                  {filteredLockedBadges.map(b => {
-                    const pct = Math.round((b.progress.current / b.progress.target) * 100);
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {filteredLockedBadges.map((b) => {
+                    const pct = Math.min(100, Math.round((b.progress.current / Math.max(1, b.progress.target)) * 100));
                     return (
                       <div
                         key={b.id}
-                        style={{
-                          padding: isMobile ? '0.7rem' : '0.85rem',
-                          borderRadius: 14,
-                          background: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
-                          border: '1.5px solid var(--color-border)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 4,
-                          opacity: 0.85
-                        }}
+                        className="flex flex-col justify-between gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/80 p-3.5 opacity-85"
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <span style={{ fontSize: isMobile ? '1.5rem' : '1.7rem', filter: 'grayscale(1)' }}>{b.icon}</span>
-                          <span style={{ fontSize: '0.65rem', fontWeight: 800, color: 'var(--color-text-muted)', background: 'var(--color-border)', padding: '1px 5px', borderRadius: 5 }}>
-                            +{b.xpReward} XP
-                          </span>
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-2xl leading-none grayscale">{b.icon}</span>
+                            <span className="rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-muted)]">
+                              +{b.xpReward} XP
+                            </span>
+                          </div>
+                          <h4 className="mt-2 text-xs font-black text-[var(--color-text)] sm:text-sm">{b.title}</h4>
+                          <p className="mt-0.5 text-[11px] leading-snug text-[var(--color-text-muted)]">{b.desc}</p>
                         </div>
-                        <div style={{ fontWeight: 900, fontSize: isMobile ? '0.8rem' : '0.86rem', color: 'var(--color-text)', lineHeight: 1.2 }}>{b.title}</div>
-                        <div style={{ fontSize: isMobile ? '0.68rem' : '0.72rem', color: 'var(--color-text-muted)', lineHeight: 1.25 }}>{b.desc}</div>
 
-                        {/* Progress Bar */}
-                        <div style={{ marginTop: 3 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.64rem', fontWeight: 800, color: 'var(--color-text-muted)', marginBottom: 2 }}>
+                        <div>
+                          <div className="mb-1 flex justify-between text-[10px] font-extrabold tabular-nums text-[var(--color-text-muted)]">
                             <span>İlerleme</span>
                             <span>{b.progress.current}/{b.progress.target}</span>
                           </div>
-                          <div style={{ width: '100%', height: 5, borderRadius: 99, background: isDark ? 'rgba(255,255,255,0.1)' : '#e2e8f0', overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${pct}%`, background: '#6366f1', borderRadius: 99 }} />
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-surface)]">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500"
+                              style={{ width: `${pct}%` }}
+                            />
                           </div>
                         </div>
                       </div>
@@ -315,104 +316,74 @@ export default function GamificationModal({
 
           {/* ════ TAB 2: STREAKS ════ */}
           {activeTab === 'streaks' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {/* Active Streak Hero Banner */}
-              <div
-                style={{
-                  padding: isMobile ? '0.9rem' : '1.25rem',
-                  borderRadius: 16,
-                  background: 'linear-gradient(135deg, rgba(245,158,11,0.15), rgba(239,68,68,0.15))',
-                  border: '1.5px solid rgba(245,158,11,0.3)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div style={{ fontSize: isMobile ? '2rem' : '2.5rem' }}>🔥</div>
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-amber-500/30 bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-rose-500/10 p-4 sm:p-5">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-2xl text-white shadow-md shadow-orange-500/25">
+                    🔥
+                  </span>
                   <div>
-                    <div style={{ fontWeight: 900, fontSize: isMobile ? '0.95rem' : '1.1rem', color: 'var(--color-text)' }}>
-                      {stats.dailyStreak} Günlük Seri
-                    </div>
-                    <div style={{ fontSize: isMobile ? '0.72rem' : '0.8rem', color: 'var(--color-text-muted)', marginTop: 1 }}>
-                      Çarpan: <strong style={{ color: '#f59e0b' }}>{streakTierInfo?.multiplier}x XP</strong> • Bonus: <strong>+{stats.cumulativeStreakBonus || 0} XP</strong>
+                    <div className="text-lg font-black text-[var(--color-text)]">{stats.dailyStreak} Günlük Seri</div>
+                    <div className="text-xs font-semibold text-[var(--color-text-muted)]">
+                      Çarpan: <strong className="text-amber-600 dark:text-amber-300">{streakTierInfo?.multiplier}x XP</strong> · Toplam Seri Bonusu: <strong>+{stats.cumulativeStreakBonus || 0} XP</strong>
                     </div>
                   </div>
                 </div>
 
                 <span
-                  style={{
-                    fontSize: isMobile ? '0.72rem' : '0.8rem',
-                    fontWeight: 900,
-                    padding: isMobile ? '4px 9px' : '6px 14px',
-                    borderRadius: 10,
-                    background: stats.isTodaySolved ? '#22c55e' : '#f59e0b',
-                    color: 'white',
-                    whiteSpace: 'nowrap'
-                  }}
+                  className={`rounded-xl px-3.5 py-2 text-xs font-black text-white shadow-xs ${
+                    stats.isTodaySolved
+                      ? 'bg-gradient-to-r from-emerald-500 to-teal-600'
+                      : 'bg-gradient-to-r from-amber-500 to-orange-500'
+                  }`}
                 >
-                  {stats.isTodaySolved ? '✅ Seri Güvende' : '⚡ Test Çöz!'}
+                  {stats.isTodaySolved ? '✅ Seri Güvende' : '⚡ Bugün Test Çöz!'}
                 </span>
               </div>
 
-              {/* Tiers List */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {STREAK_TIERS.filter(t => t.minDays > 0).map(t => {
+              <div className="space-y-2.5">
+                {STREAK_TIERS.filter((t) => t.minDays > 0).map((t) => {
                   const isReached = stats.dailyStreak >= t.minDays;
                   const isCurrent = streakTierInfo?.minDays === t.minDays;
                   return (
                     <div
                       key={t.minDays}
-                      style={{
-                        padding: isMobile ? '0.75rem 0.9rem' : '1rem 1.25rem',
-                        borderRadius: 14,
-                        background: isCurrent
-                          ? (isDark ? 'rgba(245, 158, 11, 0.15)' : '#fef3c7')
+                      className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 sm:p-4 ${
+                        isCurrent
+                          ? 'border-amber-500 bg-amber-500/12'
                           : isReached
-                            ? (isDark ? 'rgba(34, 197, 94, 0.1)' : '#f0fdf4')
-                            : (isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc'),
-                        border: isCurrent
-                          ? '2px solid #f59e0b'
-                          : isReached
-                            ? '1.5px solid rgba(34, 197, 94, 0.3)'
-                            : '1.5px solid var(--color-border)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8
-                      }}
+                            ? 'border-emerald-500/30 bg-emerald-500/8'
+                            : 'border-[var(--color-border)] bg-[var(--color-bg)]'
+                      }`}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <div style={{ fontSize: isMobile ? '1.5rem' : '1.8rem' }}>{t.icon}</div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-2xl">{t.icon}</span>
                         <div>
-                          <div style={{ fontWeight: 900, fontSize: isMobile ? '0.85rem' : '0.95rem', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <div className="flex flex-wrap items-center gap-1.5 text-sm font-black text-[var(--color-text)]">
                             <span>{t.title}</span>
-                            <span style={{ fontSize: '0.68rem', fontWeight: 900, background: '#f59e0b', color: 'white', padding: '1px 5px', borderRadius: 5 }}>
+                            <span className="rounded-md bg-amber-500 px-1.5 py-0.5 text-[10px] font-black text-white">
                               {t.multiplier}x
                             </span>
-                            <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#16a34a' }}>
-                              +{t.dailyBonusXp} XP/g
+                            <span className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400">
+                              +{t.dailyBonusXp} XP/gün
                             </span>
                           </div>
-                          <div style={{ fontSize: isMobile ? '0.68rem' : '0.75rem', color: 'var(--color-text-muted)', marginTop: 2 }}>
-                            {t.minDays} Gün Seri
-                          </div>
+                          <div className="text-xs font-semibold text-[var(--color-text-muted)]">{t.minDays} Gün Seri</div>
                         </div>
                       </div>
 
-                      <div>
+                      <div className="shrink-0">
                         {isCurrent ? (
-                          <span style={{ fontSize: '0.68rem', fontWeight: 900, color: '#f59e0b', background: 'rgba(245,158,11,0.2)', padding: '3px 8px', borderRadius: 6 }}>
+                          <span className="rounded-full bg-amber-500/20 px-2.5 py-1 text-[11px] font-black text-amber-700 dark:text-amber-300">
                             Aktif
                           </span>
                         ) : isReached ? (
-                          <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#16a34a', display: 'flex', alignItems: 'center', gap: 3 }}>
+                          <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
                             <Check size={14} /> Açıldı
                           </span>
                         ) : (
-                          <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--color-text-muted)' }}>
-                            {t.minDays - stats.dailyStreak}g Kaldı
+                          <span className="text-xs font-bold text-[var(--color-text-muted)]">
+                            {t.minDays - stats.dailyStreak}g kaldı
                           </span>
                         )}
                       </div>
@@ -425,110 +396,81 @@ export default function GamificationModal({
 
           {/* ════ TAB 3: LEADERBOARD ════ */}
           {activeTab === 'leaderboard' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {/* Top 3 Podium */}
+            <div className="flex flex-col gap-4">
               {leaderboard.length >= 3 && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: isMobile ? 6 : 10, alignItems: 'flex-end', paddingTop: 6, paddingBottom: 6 }}>
-                  {/* 2nd Place */}
-                  <div
-                    style={{
-                      padding: isMobile ? '0.75rem 0.4rem' : '1rem 0.75rem',
-                      borderRadius: 16,
-                      background: isDark ? 'rgba(148, 163, 184, 0.12)' : '#f1f5f9',
-                      border: '2px solid #cbd5e1',
-                      textAlign: 'center',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: 2
-                    }}
-                  >
-                    <div style={{ fontSize: isMobile ? '1.3rem' : '1.6rem' }}>🥈</div>
-                    <div style={{ fontWeight: 900, fontSize: isMobile ? '0.76rem' : '0.85rem', color: 'var(--color-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{leaderboard[1].name}</div>
-                    <div style={{ fontSize: isMobile ? '0.68rem' : '0.75rem', fontWeight: 800, color: '#64748b' }}>{leaderboard[1].xp.toLocaleString('tr-TR')} XP</div>
+                <div className="grid grid-cols-3 items-end gap-2.5 pt-2">
+                  {/* 2nd */}
+                  <div className="flex flex-col items-center rounded-2xl border border-slate-300/60 bg-slate-500/10 p-3 text-center">
+                    <span className="text-2xl">🥈</span>
+                    <div className="mt-1 w-full truncate text-xs font-black text-[var(--color-text)]">{leaderboard[1].name}</div>
+                    <div className="text-[11px] font-extrabold tabular-nums text-[var(--color-text-muted)]">
+                      {leaderboard[1].xp.toLocaleString('tr-TR')} XP
+                    </div>
                   </div>
 
-                  {/* 1st Place */}
-                  <div
-                    style={{
-                      padding: isMobile ? '0.95rem 0.4rem' : '1.25rem 0.75rem',
-                      borderRadius: 18,
-                      background: isDark ? 'rgba(245, 158, 11, 0.15)' : '#fef3c7',
-                      border: '2px solid #f59e0b',
-                      textAlign: 'center',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: 2,
-                      boxShadow: '0 6px 20px rgba(245, 158, 11, 0.25)'
-                    }}
-                  >
-                    <div style={{ fontSize: isMobile ? '1.6rem' : '2rem' }}>👑</div>
-                    <div style={{ fontWeight: 900, fontSize: isMobile ? '0.82rem' : '0.95rem', color: '#d97706', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{leaderboard[0].name}</div>
-                    <div style={{ fontSize: isMobile ? '0.74rem' : '0.82rem', fontWeight: 900, color: '#b45309' }}>{leaderboard[0].xp.toLocaleString('tr-TR')} XP</div>
+                  {/* 1st */}
+                  <div className="flex flex-col items-center rounded-2xl border-2 border-amber-400 bg-gradient-to-b from-amber-400/20 to-orange-500/10 p-4 text-center shadow-lg shadow-amber-500/15">
+                    <Crown size={24} className="text-amber-500" />
+                    <div className="mt-1 w-full truncate text-sm font-black text-amber-600 dark:text-amber-300">
+                      {leaderboard[0].name}
+                    </div>
+                    <div className="text-xs font-black tabular-nums text-amber-700 dark:text-amber-200">
+                      {leaderboard[0].xp.toLocaleString('tr-TR')} XP
+                    </div>
                   </div>
 
-                  {/* 3rd Place */}
-                  <div
-                    style={{
-                      padding: isMobile ? '0.75rem 0.4rem' : '1rem 0.75rem',
-                      borderRadius: 16,
-                      background: isDark ? 'rgba(217, 119, 6, 0.12)' : '#ffedd5',
-                      border: '2px solid #fdba74',
-                      textAlign: 'center',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: 2
-                    }}
-                  >
-                    <div style={{ fontSize: isMobile ? '1.3rem' : '1.6rem' }}>🥉</div>
-                    <div style={{ fontWeight: 900, fontSize: isMobile ? '0.76rem' : '0.85rem', color: 'var(--color-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{leaderboard[2].name}</div>
-                    <div style={{ fontSize: isMobile ? '0.68rem' : '0.75rem', fontWeight: 800, color: '#c2410c' }}>{leaderboard[2].xp.toLocaleString('tr-TR')} XP</div>
+                  {/* 3rd */}
+                  <div className="flex flex-col items-center rounded-2xl border border-orange-400/40 bg-orange-500/10 p-3 text-center">
+                    <span className="text-2xl">🥉</span>
+                    <div className="mt-1 w-full truncate text-xs font-black text-[var(--color-text)]">{leaderboard[2].name}</div>
+                    <div className="text-[11px] font-extrabold tabular-nums text-orange-600 dark:text-orange-300">
+                      {leaderboard[2].xp.toLocaleString('tr-TR')} XP
+                    </div>
                   </div>
                 </div>
               )}
 
-              {/* Ranking List */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div className="space-y-2">
                 {leaderboard.map((user, idx) => {
                   const isCurrent = String(user.id) === String(student?.id);
                   return (
                     <div
                       key={user.id}
-                      style={{
-                        padding: isMobile ? '0.6rem 0.8rem' : '0.75rem 1rem',
-                        borderRadius: 12,
-                        background: isCurrent
-                          ? (isDark ? 'rgba(99, 102, 241, 0.2)' : '#e0e7ff')
-                          : (isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc'),
-                        border: isCurrent ? '1.5px solid #6366f1' : '1px solid var(--color-border)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8
-                      }}
+                      className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 ${
+                        isCurrent
+                          ? 'border-indigo-500 bg-indigo-500/12'
+                          : 'border-[var(--color-border)] bg-[var(--color-bg)]'
+                      }`}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                        <span style={{ fontWeight: 900, fontSize: '0.82rem', width: 20, textAlign: 'center', color: idx < 3 ? '#f59e0b' : 'var(--color-text-muted)', flexShrink: 0 }}>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          className={`w-6 shrink-0 text-center text-xs font-black ${
+                            idx < 3 ? 'text-amber-500' : 'text-[var(--color-text-muted)]'
+                          }`}
+                        >
                           #{idx + 1}
                         </span>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 900, fontSize: isMobile ? '0.82rem' : '0.88rem', color: 'var(--color-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {user.name} {isCurrent && <span style={{ fontSize: '0.68rem', color: '#6366f1' }}>(Sen)</span>}
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-black text-[var(--color-text)] sm:text-sm">
+                            {user.name}{' '}
+                            {isCurrent && (
+                              <span className="ml-1 rounded-full bg-indigo-500/20 px-2 py-0.5 text-[10px] font-extrabold text-indigo-600 dark:text-indigo-300">
+                                Sen
+                              </span>
+                            )}
                           </div>
-                          <div style={{ fontSize: '0.68rem', color: 'var(--color-text-muted)' }}>
-                            {user.levelInfo.icon} Lv.{user.levelInfo.level} • {user.solvedCount} Soru
+                          <div className="text-[11px] font-medium text-[var(--color-text-muted)]">
+                            {user.levelInfo.icon} Sv.{user.levelInfo.level} · {user.solvedCount} soru
                           </div>
                         </div>
                       </div>
 
-                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontWeight: 900, fontSize: isMobile ? '0.82rem' : '0.9rem', color: '#6366f1' }}>
+                      <div className="shrink-0 text-right">
+                        <div className="text-xs font-black tabular-nums text-indigo-600 dark:text-indigo-300 sm:text-sm">
                           {user.xp.toLocaleString('tr-TR')} XP
                         </div>
                         {user.streak > 0 && (
-                          <div style={{ fontSize: '0.66rem', color: '#d97706', fontWeight: 800 }}>
+                          <div className="text-[10px] font-extrabold text-amber-600 dark:text-amber-300">
                             🔥 {user.streak}g
                           </div>
                         )}
@@ -542,63 +484,53 @@ export default function GamificationModal({
 
           {/* ════ TAB 4: LEVELS ROADMAP ════ */}
           {activeTab === 'levels' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {LEVEL_TIERS.map(tier => {
+            <div className="space-y-2.5">
+              {LEVEL_TIERS.map((tier) => {
                 const isCurrent = levelInfo.level === tier.level;
                 const isPassed = levelInfo.level > tier.level;
                 return (
                   <div
                     key={tier.level}
-                    style={{
-                      padding: isMobile ? '0.7rem 0.9rem' : '0.9rem 1.1rem',
-                      borderRadius: 14,
-                      background: isCurrent
-                        ? (isDark ? 'rgba(99, 102, 241, 0.15)' : '#eef2ff')
-                        : (isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc'),
-                      border: isCurrent ? `2px solid ${tier.color}` : '1.5px solid var(--color-border)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 8
-                    }}
+                    className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 ${
+                      isCurrent
+                        ? 'border-indigo-500 bg-indigo-500/12'
+                        : 'border-[var(--color-border)] bg-[var(--color-bg)]'
+                    }`}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div className="flex items-center gap-3">
                       <div
-                        style={{
-                          width: isMobile ? 36 : 44,
-                          height: isMobile ? 36 : 44,
-                          borderRadius: isMobile ? 10 : 12,
-                          background: tier.bgGradient,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: isMobile ? '1.2rem' : '1.4rem',
-                          flexShrink: 0
-                        }}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl shadow-xs"
+                        style={{ background: tier.bgGradient }}
                       >
                         {tier.icon}
                       </div>
                       <div>
-                        <div style={{ fontWeight: 900, fontSize: isMobile ? '0.85rem' : '0.95rem' }}>
-                          {tier.title} <span style={{ fontSize: '0.72rem', color: tier.color }}>(Lv. {tier.level})</span>
+                        <div className="text-sm font-black text-[var(--color-text)]">
+                          {tier.title}{' '}
+                          <span className="text-xs font-extrabold" style={{ color: tier.color }}>
+                            (Sv. {tier.level})
+                          </span>
                         </div>
-                        <div style={{ fontSize: isMobile ? '0.68rem' : '0.75rem', color: 'var(--color-text-muted)' }}>
-                          Gereken: <strong>{tier.minXp.toLocaleString('tr-TR')} XP</strong>
+                        <div className="text-xs font-medium text-[var(--color-text-muted)]">
+                          Gereken: <strong className="tabular-nums">{tier.minXp.toLocaleString('tr-TR')} XP</strong>
                         </div>
                       </div>
                     </div>
 
-                    <div style={{ flexShrink: 0 }}>
+                    <div className="shrink-0">
                       {isCurrent ? (
-                        <span style={{ fontSize: '0.68rem', fontWeight: 900, color: tier.color, background: `${tier.color}20`, padding: '3px 8px', borderRadius: 6 }}>
-                          Mevcut
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-black"
+                          style={{ color: tier.color, background: `${tier.color}20` }}
+                        >
+                          <Star size={11} /> Mevcut
                         </span>
                       ) : isPassed ? (
-                        <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#16a34a', display: 'flex', alignItems: 'center', gap: 3 }}>
+                        <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
                           <CheckCircle2 size={13} /> Açıldı
                         </span>
                       ) : (
-                        <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: 3 }}>
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--color-text-muted)]">
                           <Lock size={12} /> Kilitli
                         </span>
                       )}

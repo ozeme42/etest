@@ -171,7 +171,7 @@ export default function StudentWrongAnswersPage() {
 
         {/* Teacher Student Picker */}
         {isTeacher && studentMembers.length > 0 && (
-          <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 px-4 py-2.5 shadow-2xs backdrop-blur-xl">
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--color-text-muted)]">
               <GraduationCap size={15} className="text-indigo-500" /> Öğrenci Seçimi:
             </span>
@@ -232,7 +232,7 @@ export default function StudentWrongAnswersPage() {
         </div>
 
         {/* 5-Tab Bar */}
-        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto shadow-sm">
+        <div className="flex items-center gap-1.5 overflow-x-auto rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-1.5 shadow-sm backdrop-blur-xl sm:p-2">
           {TABS.map((t) => {
             const Icon = t.icon;
             const isActive = activeMainTab === t.id;

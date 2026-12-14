@@ -255,17 +255,20 @@ export function useBookDetails() {
       .filter(Boolean);
   }, [subjectProgress, testSearchQuery, testStatusFilter]);
 
+  // Keep units/topics closed by default under subjects; only auto-expand matches during active search
   useEffect(() => {
-    if (filteredSubjectProgress.length > 0) {
-      const firstSubj = filteredSubjectProgress[0];
-      if (firstSubj?.topics?.length > 0) {
-        const firstTopicId = firstSubj.topics[0].id;
-        setOpenTopics((prev) =>
-          !prev || Object.keys(prev).length === 0 ? { [firstTopicId]: true } : prev
-        );
-      }
+    const q = testSearchQuery.trim();
+    if (!q) return;
+    const matchedTopics = {};
+    filteredSubjectProgress.forEach((subj) => {
+      (subj.topics || []).forEach((tp) => {
+        matchedTopics[tp.id] = true;
+      });
+    });
+    if (Object.keys(matchedTopics).length > 0) {
+      setOpenTopics((prev) => ({ ...prev, ...matchedTopics }));
     }
-  }, [filteredSubjectProgress]);
+  }, [testSearchQuery, filteredSubjectProgress]);
 
   useEffect(() => {
     if (isBulkSettingsModalOpen) {
@@ -594,6 +597,7 @@ export function useBookDetails() {
     if (!test) return;
     const taskPayload = {
       id: test.id,
+      testId: test.id,
       realTestId: test.id,
       bookTestId: test.id,
       bookId: book?.id,
@@ -603,6 +607,9 @@ export function useBookDetails() {
       subject: subjectName || test.subjectName || book?.subject || 'Genel',
       unit: topicName || subjectName || '',
       topic: topicName || test.topicName || '',
+      pdfUrl: test.pdfUrl || test.pdf_url || book?.pdfUrl || book?.pdf_url || '',
+      maxPage: book?.maxPage || book?.raw_data?.maxPage || null,
+      hideAnswerKey: book?.hideAnswerKey !== false,
       questionCount:
         Number(test.questionCount) ||
         (test.answer_key

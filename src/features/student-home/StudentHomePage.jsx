@@ -11,6 +11,7 @@ import NextActionCard from './components/NextActionCard';
 import TodayTaskList from './components/TodayTaskList';
 import WeeklyMiniProgress from './components/WeeklyMiniProgress';
 import ContinueBooksCard from './components/ContinueBooksCard';
+import QuickStudyPulseCard from './components/QuickStudyPulseCard';
 import StudentAreasGrid from './components/StudentAreasGrid';
 
 const GamificationModal = lazy(() => import('../../components/gamification/GamificationModal'));
@@ -20,7 +21,7 @@ const AnalyticsTabPanel = lazy(() => import('./components/tabs/AnalyticsTabPanel
 
 function TabLoadingState({ label = 'Yükleniyor...' }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 py-14 shadow-sm backdrop-blur-md">
+    <div className="flex flex-col items-center justify-center gap-3 rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 py-14 shadow-sm backdrop-blur-xl">
       <div className="h-9 w-9 animate-spin rounded-full border-3 border-indigo-500/25 border-t-indigo-500" />
       <span className="text-xs font-extrabold text-[var(--color-text-muted)]">{label}</span>
     </div>
@@ -28,9 +29,9 @@ function TabLoadingState({ label = 'Yükleniyor...' }) {
 }
 
 /**
- * StudentHomePage (v2)
- * Unified, modern, colorful v2 student cockpit with 4 cohesive tabs:
- * Görevler, Kütüphane, Telafi Havuzu, and Arena & Analiz.
+ * StudentHomePage (v2 Redesign)
+ * Modern bento-grid student command center with 4 cohesive tabs:
+ * Bugün & Plan, Kütüphanem, Telafi Havuzu, and Arena & Analiz.
  */
 export default function StudentHomePage() {
   const navigate = useNavigate();
@@ -44,14 +45,14 @@ export default function StudentHomePage() {
   return (
     <SmartPullToRefresh onRefresh={data.handleRefresh}>
       <div className="relative min-h-screen overflow-hidden bg-[var(--color-bg)] pb-24">
-        {/* Subtle ambient color glows for depth without visual noise */}
+        {/* Ambient soft mesh glows */}
         <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-          <div className="absolute -top-32 left-1/4 h-80 w-80 rounded-full bg-indigo-500/12 blur-3xl dark:bg-indigo-500/18" />
-          <div className="absolute top-24 right-1/6 h-72 w-72 rounded-full bg-fuchsia-500/10 blur-3xl dark:bg-fuchsia-500/14" />
-          <div className="absolute bottom-16 left-1/3 h-72 w-72 rounded-full bg-cyan-500/8 blur-3xl dark:bg-cyan-500/12" />
+          <div className="absolute -top-36 left-1/5 h-96 w-96 rounded-full bg-indigo-500/10 blur-3xl dark:bg-indigo-500/18" />
+          <div className="absolute top-28 right-1/6 h-80 w-80 rounded-full bg-fuchsia-500/8 blur-3xl dark:bg-fuchsia-500/14" />
+          <div className="absolute bottom-12 left-1/3 h-80 w-80 rounded-full bg-cyan-500/8 blur-3xl dark:bg-cyan-500/12" />
         </div>
 
-        <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pt-4 sm:px-6 sm:pt-6">
+        <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 pt-3 sm:gap-5 sm:px-6 sm:pt-6">
           <StudentPreviewBar
             isTeacherPreview={data.isTeacherPreview}
             studentMembers={data.studentMembers}
@@ -67,6 +68,7 @@ export default function StudentHomePage() {
             gradeLabel={data.gradeLabel}
             status={data.status}
             onOpenGamification={() => setIsGamificationOpen(true)}
+            onOpenAnalytics={() => setActiveTab('analytics')}
             onSwitchToClassic={() => navigate('/student')}
           />
 
@@ -76,15 +78,16 @@ export default function StudentHomePage() {
             counts={data.tabCounts}
           />
 
-          {/* ── TAB 1: GÖREVLER & BUGÜN ── */}
+          {/* ── TAB 1: BUGÜN & PLAN ── */}
           {activeTab === 'tasks' && (
             <>
               <NextActionCard
                 nextAction={data.nextAction}
                 onStart={data.handlePrimaryAction}
+                onOpenBooksTab={() => setActiveTab('books')}
               />
 
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
                 <div className="lg:col-span-7">
                   <TodayTaskList
                     daysOfWeek={weeklySchedule.daysOfWeek}
@@ -101,11 +104,20 @@ export default function StudentHomePage() {
                   />
                 </div>
 
-                <div className="flex flex-col gap-5 lg:col-span-5">
-                  <WeeklyMiniProgress weeklyBars={data.weeklyBars} />
+                <div className="flex flex-col gap-4 sm:gap-5 lg:col-span-5">
+                  <WeeklyMiniProgress
+                    weeklyBars={data.weeklyBars}
+                    weeklySolvedQuestions={data.status.weeklySolvedQuestions}
+                  />
                   <ContinueBooksCard
                     booksSummary={data.booksSummary}
                     studentId={data.selectedStudent?.id}
+                  />
+                  <QuickStudyPulseCard
+                    gradeLevel={data.gradeLevel}
+                    activeReadingBook={data.activeReadingBook}
+                    readingStats={data.readingStats}
+                    onQuickLogReading={data.onQuickLogReading}
                   />
                 </div>
               </div>
@@ -114,11 +126,12 @@ export default function StudentHomePage() {
                 pendingHomeworksCount={data.pendingHomeworks.length}
                 goalsCount={data.studentGoalsCount}
                 readingBooksCount={data.readingBooksCount}
+                gradeLevel={data.gradeLevel}
               />
             </>
           )}
 
-          {/* ── TAB 2: KÜTÜPHANE ── */}
+          {/* ── TAB 2: KÜTÜPHANEM ── */}
           {activeTab === 'books' && (
             <Suspense fallback={<TabLoadingState label="📚 Kütüphane yükleniyor..." />}>
               <BooksTabPanel {...data.booksTabProps} />

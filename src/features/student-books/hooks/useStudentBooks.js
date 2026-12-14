@@ -205,6 +205,7 @@ export function useStudentBooks() {
       setSelectedStudentId(id);
       try {
         localStorage.setItem('etest_selected_student_id', id);
+        window.dispatchEvent(new CustomEvent('etest_selected_student_changed', { detail: { studentId: id } }));
       } catch {}
     },
     booksLoading,

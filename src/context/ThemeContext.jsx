@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { syncNativeStatusBar } from '../services/nativeMobileService';
 
 const ThemeContext = createContext();
 
@@ -50,6 +51,8 @@ export function ThemeProvider({ children }) {
       body.classList.add('light');
       body.classList.remove('dark');
     }
+
+    syncNativeStatusBar(theme === THEMES.DARK);
   }, [theme]);
 
   const toggleTheme = () => {

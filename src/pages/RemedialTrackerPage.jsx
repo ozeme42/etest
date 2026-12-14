@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertCircle, Scissors, Search, Sparkles, Users } from 'lucide-react';
 import { PageHeader, PageShell, StatCard } from '../components/v2';
+import { useIsEmbeddedHub } from '../components/v2/PageShell';
 import TeacherRemedialTracker from '../components/teacher/TeacherRemedialTracker';
 import TeacherStudentMistakesPool from '../components/teacher/TeacherStudentMistakesPool';
 import PdfQuestionSlicerModal from '../components/question-bank/PdfQuestionSlicerModal';
@@ -8,6 +9,7 @@ import { useRemedialTracker } from '../features/teacher-ops/hooks/useRemedialTra
 
 export default function RemedialTrackerPage() {
   const r = useRemedialTracker();
+  const isEmbedded = useIsEmbeddedHub();
   const activeMetrics = r.selectedStudentId ? r.studentMetrics[String(r.selectedStudentId)] : null;
 
   return (
@@ -51,7 +53,8 @@ export default function RemedialTrackerPage() {
         />
       </div>
 
-      {/* Student Selector Card */}
+      {/* Student Selector Card (standalone only; Hubs use global ActiveStudentBar) */}
+      {!isEmbedded && (
       <div className="rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900/90 p-4 sm:p-5 shadow-sm mb-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5">
           <div className="flex items-center gap-2">
@@ -153,6 +156,7 @@ export default function RemedialTrackerPage() {
           })}
         </div>
       </div>
+      )}
 
       {/* Tab Pill Strip */}
       <div className="flex flex-wrap gap-2 mb-4">

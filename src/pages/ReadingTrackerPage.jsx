@@ -8,6 +8,8 @@ import {
   Sparkles,
   Plus,
   Play,
+  Eye,
+  RefreshCw,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -34,6 +36,12 @@ export default function ReadingTrackerPage() {
   const tracker = useReadingTracker();
 
   const {
+    isLoading,
+    activeStudentId,
+    setActiveStudentId,
+    isTeacherPreview,
+    studentMembers,
+    refreshReading,
     stats,
     readingBooks,
     toReadBooks,
@@ -98,6 +106,26 @@ export default function ReadingTrackerPage() {
 
   return (
     <PageShell>
+      {isTeacherPreview && studentMembers.length > 0 && (
+        <div className="mb-3 flex items-center gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 px-3.5 py-2 shadow-xs backdrop-blur-md">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-extrabold text-pink-500">
+            <Eye size={14} />
+            Öğrenci:
+          </span>
+          <select
+            value={activeStudentId || ''}
+            onChange={(e) => setActiveStudentId(e.target.value)}
+            className="min-w-0 flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)] outline-none focus:border-pink-500"
+          >
+            {studentMembers.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name || s.username || s.email} {s.className ? `(${s.className})` : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       <PageHeader
         title="Kitap Okuma Takibi"
         subtitle="Düzenli kitap oku, sayfalarını kaydet, okuma planını oluştur ve serini koru"
@@ -105,6 +133,15 @@ export default function ReadingTrackerPage() {
         iconGradient="from-pink-500 to-rose-500 shadow-pink-500/30"
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={refreshReading}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-700 dark:text-slate-100 text-xs font-extrabold hover:border-pink-400 cursor-pointer disabled:opacity-50"
+              title="Buluttan kitapları yenile"
+            >
+              <RefreshCw size={13} className={isLoading ? 'animate-spin text-pink-500' : ''} /> Yenile
+            </button>
             <button
               type="button"
               onClick={() => navigate('/study-room')}
@@ -192,8 +229,8 @@ export default function ReadingTrackerPage() {
       {/* Son 7 Günlük Sayfa Grafiği */}
       <ReadingActivityStrip last7Days={stats.last7Days} max7DayPages={max7DayPages} />
 
-      {/* 3 Sekmeli Gezinti Çubuğu */}
-      <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-100/80 dark:bg-slate-900/70 mb-6 w-fit">
+      {/* 3 Sekmeli Tek Satır Şık Gezinti Çubuğu */}
+      <div className="mb-5 grid w-full grid-cols-3 gap-1.5 rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-1.5 shadow-sm backdrop-blur-xl sm:mb-6 sm:w-fit sm:p-2">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -201,19 +238,19 @@ export default function ReadingTrackerPage() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+              className={`min-w-0 inline-flex items-center justify-center gap-[3px] sm:gap-2 px-1 sm:px-4 py-2 sm:py-2.5 rounded-xl text-[10.5px] sm:text-sm font-extrabold tracking-tight transition-all duration-200 cursor-pointer whitespace-nowrap ${
                 isActive
                   ? `bg-gradient-to-r ${tab.activeBg} text-white shadow-md`
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/70 dark:hover:bg-white/5'
               }`}
             >
-              <span>{tab.icon}</span>
-              <span>{tab.label}</span>
+              <span className="text-[11px] sm:text-sm leading-none shrink-0">{tab.icon}</span>
+              <span className="truncate">{tab.label}</span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
+                className={`px-1 sm:px-2 py-0.5 rounded-full text-[9.5px] sm:text-[11px] font-black leading-none shrink-0 ${
                   isActive
                     ? 'bg-white/25 text-white'
-                    : 'bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300'
+                    : 'bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-300'
                 }`}
               >
                 {tab.count}
@@ -224,67 +261,86 @@ export default function ReadingTrackerPage() {
       </div>
 
       {/* Sekme İçerikleri */}
-      {activeTab === 'reading' && (
-        <ReadingBooksTabPanel
-          books={readingBooks}
-          viewMode={viewMode}
-          setViewMode={setViewMode}
-          isDark={isDark}
-          onOpenAdd={actions.handleOpenAdd}
-          onOpenProgress={actions.handleOpenProgress}
-          onOpenFinish={actions.handleOpenFinish}
-          onOpenEdit={actions.handleOpenEdit}
-          onDeleteBook={actions.deleteBook}
-        />
-      )}
+      {isLoading && readingBooks.length === 0 && toReadBooks.length === 0 && completedBooks.length === 0 ? (
+        <div className="rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-slate-900/75 p-10 text-center shadow-sm">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-pink-500/15 text-pink-500">
+            <RefreshCw size={22} className="animate-spin" />
+          </div>
+          <div className="text-sm font-black text-slate-800 dark:text-white">
+            Kayıtlı okuma kitapları yükleniyor...
+          </div>
+          <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+            Kitapların buluttan senkronize ediliyor.
+          </p>
+        </div>
+      ) : (
+        <>
+          {activeTab === 'reading' && (
+            <ReadingBooksTabPanel
+              books={readingBooks}
+              viewMode={viewMode}
+              setViewMode={setViewMode}
+              isDark={isDark}
+              isMobile={isMobile}
+              onOpenAdd={actions.handleOpenAdd}
+              onOpenProgress={actions.handleOpenProgress}
+              onOpenFinish={actions.handleOpenFinish}
+              onOpenEdit={actions.handleOpenEdit}
+              onDeleteBook={actions.deleteBook}
+            />
+          )}
 
-      {activeTab === 'to_read' && (
-        <ToReadQueueTabPanel
-          books={toReadBooks}
-          totalToReadPages={totalToReadPages}
-          cumulativeRanges={cumulativeRanges}
-          duplicateCount={stats.duplicateCount || 0}
-          viewMode={viewMode}
-          setViewMode={setViewMode}
-          isSelectMode={isSelectMode}
-          setIsSelectMode={setIsSelectMode}
-          selectedBookIds={selectedBookIds}
-          setSelectedBookIds={setSelectedBookIds}
-          draggedBookId={draggedBookId}
-          dragOverBookId={dragOverBookId}
-          isDark={isDark}
-          onOpenAdd={actions.handleOpenAdd}
-          onOpenBulk={() => setIsBulkModalOpen(true)}
-          onOpenReorder={() => setIsReorderModalOpen(true)}
-          onOpenSchedule={openScheduleModalWithIds}
-          onOpenEdit={actions.handleOpenEdit}
-          onDeleteBook={actions.deleteBook}
-          onCleanDuplicates={actions.handleCleanDuplicates}
-          onSelectAll={actions.handleSelectAllToRead}
-          onToggleSelect={actions.toggleSelectBook}
-          onDeleteSelected={actions.handleDeleteSelected}
-          onStartReading={actions.startReadingBook}
-          onMoveBookOrder={actions.moveBookOrder}
-          onSetBookOrderRank={actions.setBookOrderRank}
-          onPromptOrderRank={actions.handlePromptOrderRank}
-          onDragStart={actions.handleDragStart}
-          onDragOver={actions.handleDragOver}
-          onDrop={actions.handleDrop}
-          onDragEnd={actions.handleDragEnd}
-        />
-      )}
+          {activeTab === 'to_read' && (
+            <ToReadQueueTabPanel
+              books={toReadBooks}
+              totalToReadPages={totalToReadPages}
+              cumulativeRanges={cumulativeRanges}
+              duplicateCount={stats.duplicateCount || 0}
+              viewMode={viewMode}
+              setViewMode={setViewMode}
+              isSelectMode={isSelectMode}
+              setIsSelectMode={setIsSelectMode}
+              selectedBookIds={selectedBookIds}
+              setSelectedBookIds={setSelectedBookIds}
+              draggedBookId={draggedBookId}
+              dragOverBookId={dragOverBookId}
+              isDark={isDark}
+              isMobile={isMobile}
+              onOpenAdd={actions.handleOpenAdd}
+              onOpenBulk={() => setIsBulkModalOpen(true)}
+              onOpenReorder={() => setIsReorderModalOpen(true)}
+              onOpenSchedule={openScheduleModalWithIds}
+              onOpenEdit={actions.handleOpenEdit}
+              onDeleteBook={actions.deleteBook}
+              onCleanDuplicates={actions.handleCleanDuplicates}
+              onSelectAll={actions.handleSelectAllToRead}
+              onToggleSelect={actions.toggleSelectBook}
+              onDeleteSelected={actions.handleDeleteSelected}
+              onStartReading={actions.startReadingBook}
+              onMoveBookOrder={actions.moveBookOrder}
+              onSetBookOrderRank={actions.setBookOrderRank}
+              onPromptOrderRank={actions.handlePromptOrderRank}
+              onDragStart={actions.handleDragStart}
+              onDragOver={actions.handleDragOver}
+              onDrop={actions.handleDrop}
+              onDragEnd={actions.handleDragEnd}
+            />
+          )}
 
-      {activeTab === 'completed' && (
-        <CompletedBooksTabPanel
-          books={completedBooks}
-          viewMode={viewMode}
-          setViewMode={setViewMode}
-          isDark={isDark}
-          onUncompleteBook={actions.uncompleteBook}
-          onStartReadingBook={actions.startReadingBook}
-          onOpenEdit={actions.handleOpenEdit}
-          onDeleteBook={actions.deleteBook}
-        />
+          {activeTab === 'completed' && (
+            <CompletedBooksTabPanel
+              books={completedBooks}
+              viewMode={viewMode}
+              setViewMode={setViewMode}
+              isDark={isDark}
+              isMobile={isMobile}
+              onUncompleteBook={actions.uncompleteBook}
+              onStartReadingBook={actions.startReadingBook}
+              onOpenEdit={actions.handleOpenEdit}
+              onDeleteBook={actions.deleteBook}
+            />
+          )}
+        </>
       )}
 
       {/* Modallar */}

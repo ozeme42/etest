@@ -34,6 +34,7 @@ export default function ToReadQueueTabPanel({
   draggedBookId,
   dragOverBookId,
   isDark,
+  isMobile = false,
   onOpenAdd,
   onOpenBulk,
   onOpenReorder,
@@ -256,7 +257,7 @@ export default function ToReadQueueTabPanel({
 
       {/* Grid / Tablo */}
       {viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4">
           {books.map((book, idx) => {
             const rankInfo = cumulativeRanges.get(book.id) || {
               rank: idx + 1,
@@ -279,7 +280,7 @@ export default function ToReadQueueTabPanel({
                 onClick={() => {
                   if (isSelectMode) onToggleSelect(book.id);
                 }}
-                className={`relative rounded-3xl p-5 flex flex-col items-center text-center transition-all ${
+                className={`relative rounded-2xl sm:rounded-3xl p-3 sm:p-5 flex flex-col items-center text-center transition-all ${
                   isDragOver
                     ? 'border-2 border-dashed border-indigo-500 scale-[1.02] shadow-lg shadow-indigo-500/25'
                     : isSelected
@@ -341,11 +342,11 @@ export default function ToReadQueueTabPanel({
                 </div>
 
                 {/* Dairesel Kitap Özeti */}
-                <div className="mt-7 mb-3">
+                <div className="mt-7 mb-2.5 sm:mb-3">
                   <CircularProgressRing
                     pct={0}
-                    size={128}
-                    stroke={8}
+                    size={isMobile ? 92 : 128}
+                    stroke={isMobile ? 7 : 8}
                     color={colorObj.bg}
                     trackColor={isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)'}
                     glow={false}

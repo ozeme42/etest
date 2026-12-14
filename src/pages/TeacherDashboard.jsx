@@ -5,8 +5,9 @@ import {
   Search, BarChart3, TrendingUp, UserPlus, CheckCircle2,
   AlertCircle, Scissors, Sparkles, Map, Bell, ArrowRight,
   Calendar, RotateCcw, CheckSquare, Layers, Eye, Filter,
-  SlidersHorizontal, ChevronLeft, ChevronRight, Check, Clock
+  SlidersHorizontal, ChevronLeft, ChevronRight, Check, Clock, Compass
 } from 'lucide-react';
+import { useWorkspace } from '../context/WorkspaceContext';
 import { useCurriculum } from '../context/CurriculumContext';
 import { useQuestionBank } from '../context/QuestionBankContext';
 import { useHomework } from '../context/HomeworkContext';
@@ -66,6 +67,7 @@ export default function TeacherDashboard() {
     mockExams = []
   } = useCoaching();
   const navigate = useNavigate();
+  const { openStudentWorkspace, openStudentPreview, openOperations, openContentStudio } = useWorkspace();
 
   /* ── State ── */
   const [activeTab, setActiveTab] = useState('students'); // 'students' | 'submissions' | 'homeworks' | 'analytics'
@@ -1118,13 +1120,40 @@ export default function TeacherDashboard() {
                   <BookOpen size={15} />
                   <span>Konu &amp; Soru Takibi</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => openStudentWorkspace()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white text-xs sm:text-sm font-black shadow-md shadow-sky-500/20 hover:opacity-95 cursor-pointer"
+                  title="Seçili öğrencinin tüm modüllerini tek çalışma alanında yönet"
+                >
+                  <Compass size={15} />
+                  <span>Çalışma Alanı</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openOperations('approvals')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-500/12 border border-rose-500/35 text-rose-700 dark:text-rose-300 text-xs sm:text-sm font-extrabold hover:bg-rose-500/20 cursor-pointer"
+                  title="Onaylar, Ödevler, Telafi ve Denemeleri tek operasyon merkezinde yönet"
+                >
+                  <ClipboardCheck size={15} />
+                  <span>Operasyon Merkezi</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openStudentPreview()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-500/12 border border-sky-500/35 text-sky-700 dark:text-sky-300 text-xs sm:text-sm font-extrabold hover:bg-sky-500/20 cursor-pointer"
+                  title="Öğrencinin v2 kokpit deneyimini tek tıkla önizle"
+                >
+                  <Eye size={15} />
+                  <span>Öğrenci Kokpiti (v2)</span>
+                </button>
               </div>
             }
           />
 
           {/* 2. BEKLEYEN İŞLEMLER BİLDİRİMİ */}
           {totalPendingActionCount > 0 && (
-            <div className="rounded-2xl border border-rose-300/60 dark:border-rose-700/60 bg-gradient-to-r from-rose-500/10 via-amber-500/10 to-orange-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-[24px] border border-rose-500/25 bg-gradient-to-r from-rose-500/10 via-amber-500/10 to-orange-500/10 p-4 backdrop-blur-xl flex flex-wrap items-center justify-between gap-3 shadow-sm">
               <div className="flex items-center gap-3">
                 <span className="w-9 h-9 rounded-full bg-rose-500/15 text-rose-500 flex items-center justify-center shrink-0">
                   <AlertCircle size={18} />
@@ -1189,20 +1218,20 @@ export default function TeacherDashboard() {
           {/* 4. HIZLI EYLEM KARTLARI */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {[
-              { title: 'MEB Konu Takip', desc: '5./6. Sınıf MEB konularını çalışıldı olarak takip et', emoji: '📅', tone: 'from-indigo-500 to-violet-600', onClick: () => navigate('/meb-curriculum') },
-              { title: 'Konu & Soru Takibi', desc: 'Kaynak ekle, soru bankasından çöz ve başarıyı gör', emoji: '🎯', tone: 'from-emerald-500 to-teal-600', onClick: () => navigate('/konu-takibi') },
-              { title: 'Ödev Ver & Dağıt', desc: 'Sınıfa veya öğrenciye test ödevi ata', emoji: '📚', tone: 'from-amber-400 to-orange-500', onClick: () => navigate('/homeworks') },
-              { title: 'Kitaplar & Soru Bankaları', desc: 'Bumerang ve takip kitaplarını yönet', emoji: '🗂️', tone: 'from-indigo-500 to-violet-600', onClick: () => navigate('/books') },
-              { title: 'Soru Bankası Havuzu', desc: 'Merkezi soru havuzu ve soru arşivi', emoji: '📝', tone: 'from-sky-500 to-blue-600', onClick: () => navigate('/questions') },
+              { title: 'Öğrenci Çalışma Alanı', desc: 'Öğrenci seçip tüm modüllerini tek ekranda yönet', emoji: '🧭', tone: 'from-sky-500 to-indigo-600', onClick: () => openStudentWorkspace() },
+              { title: 'Operasyon & Onay', desc: 'Onaylar, ödevler, telafi ve fiziki denemeler', emoji: '⚙️', tone: 'from-rose-500 to-pink-600', onClick: () => openOperations('approvals') },
+              { title: 'İçerik & Müfredat Stüdyosu', desc: 'Kitap, soru bankası, özet, yol haritası & MEB', emoji: '🎨', tone: 'from-emerald-500 to-teal-600', onClick: () => openContentStudio('books') },
+              { title: 'Ödev Ver & Dağıt', desc: 'Sınıfa veya öğrenciye test ödevi ata', emoji: '📚', tone: 'from-amber-400 to-orange-500', onClick: () => openOperations('homeworks') },
+              { title: 'Soru Bankası & Havuz', desc: 'Merkezi soru havuzu ve soru arşivi', emoji: '📝', tone: 'from-indigo-500 to-violet-600', onClick: () => openContentStudio('questions') },
               { title: 'Yapay Zeka Soru Üret', desc: 'Müfredata uygun yeni nesil soru türet', emoji: '✨', tone: 'from-violet-500 to-fuchsia-600', onClick: () => setIsAiModalOpen(true) },
               { title: 'PDF Soru Kırpıcı', desc: 'Kitap veya denemeden soru kırpıp ekle', emoji: '✂️', tone: 'from-cyan-500 to-sky-600', onClick: () => navigate('/pdf-slicer') },
-              { title: 'Onay & Değerlendirme', desc: 'Manuel sınavları ve kağıtları onayla', emoji: '🛡️', tone: 'from-emerald-500 to-teal-600', onClick: () => navigate('/approvals') },
+              { title: 'MEB Konu & Kaynak', desc: 'MEB kazanım ve soru bankası takip alanı', emoji: '📅', tone: 'from-emerald-500 to-cyan-600', onClick: () => openContentStudio('meb') },
             ].map((act) => (
               <button
                 key={act.title}
                 type="button"
                 onClick={act.onClick}
-                className="group flex items-center gap-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900/90 p-3.5 text-left shadow-sm hover:-translate-y-0.5 hover:border-indigo-400 dark:hover:border-indigo-500 transition-all cursor-pointer"
+                className="group flex items-center gap-3.5 rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-3.5 text-left shadow-sm backdrop-blur-xl hover:-translate-y-0.5 hover:border-indigo-400 dark:hover:border-indigo-500 transition-all cursor-pointer"
               >
                 <span className={`w-11 h-11 rounded-xl bg-gradient-to-br ${act.tone} text-white flex items-center justify-center text-lg shadow-sm shrink-0`}>
                   {act.emoji}
@@ -1220,7 +1249,7 @@ export default function TeacherDashboard() {
           </div>
 
           {/* 5. V2 SEKME ÇUBUĞU */}
-          <nav className="rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900/90 p-2 shadow-sm flex flex-wrap gap-1.5">
+          <nav className="rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-2 shadow-sm backdrop-blur-xl flex flex-wrap gap-1.5">
             {[
               { id: 'students', label: 'Öğrencilerim', icon: '👥', badge: students.length },
               { id: 'submissions', label: 'Son Çözülen Sınavlar', icon: '✅', badge: teacherSubmissions.length },
@@ -1254,7 +1283,7 @@ export default function TeacherDashboard() {
               SEKME 1: ÖĞRENCİLERİM (VARSAYILAN / EN ÇOK KULLANILAN)
               ═══════════════════════════════════════════════════ */}
           {activeTab === 'students' && (
-            <div className="teacher-simple-card">
+            <div className="rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-5 shadow-sm backdrop-blur-xl">
               <div className="teacher-filter-bar">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flex: 1, minWidth: 240 }}>
                   <div style={{ position: 'relative', flex: 1 }}>
@@ -1348,7 +1377,39 @@ export default function TeacherDashboard() {
                               </span>
                             </td>
                             <td style={{ textAlign: 'right' }}>
-                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => openStudentWorkspace(std.id, 'overview')}
+                                  style={{
+                                    padding: '0.35rem 0.7rem', borderRadius: '0.65rem',
+                                    border: '1px solid rgba(99, 102, 241, 0.4)',
+                                    background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.16), rgba(139, 92, 246, 0.14))',
+                                    color: '#4f46e5',
+                                    fontSize: '0.73rem', fontWeight: 900, cursor: 'pointer',
+                                    display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap'
+                                  }}
+                                  title="Bu öğrencinin tek ekran yönetim çalışma alanını aç"
+                                >
+                                  <Compass size={13} /> Çalışma Alanı
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => openStudentPreview(std.id)}
+                                  style={{
+                                    padding: '0.35rem 0.65rem', borderRadius: '0.65rem',
+                                    border: '1px solid rgba(14, 165, 233, 0.35)',
+                                    background: 'rgba(14, 165, 233, 0.12)',
+                                    color: '#0284c7',
+                                    fontSize: '0.74rem', fontWeight: 800, cursor: 'pointer',
+                                    display: 'inline-flex', alignItems: 'center', gap: 3
+                                  }}
+                                  title="Bu öğrencinin gözünden v2 Öğrenci Kokpitini aç"
+                                >
+                                  <Eye size={13} /> Önizle
+                                </button>
+
                                 <button
                                   onClick={() => setSelectedReportStudent(std)}
                                   className="btn-secondary-action"
@@ -1444,7 +1505,7 @@ export default function TeacherDashboard() {
               SEKME 2: SON ÇÖZÜLEN SINAVLAR, TELAFİ HAVUZU & ÖĞRENCİ PROGRAMLARI
               ═══════════════════════════════════════════════════ */}
           {activeTab === 'submissions' && (
-            <div className="teacher-simple-card">
+            <div className="rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-5 shadow-sm backdrop-blur-xl">
               {/* 🧭 ÜÇLÜ ALT SEKME KONTROLÜ */}
               <div className="teacher-subtab-container">
                 <div className="teacher-subtab-nav">
@@ -2314,7 +2375,7 @@ export default function TeacherDashboard() {
               SEKME 3: VERİLEN ÖDEVLER (BEKLEYENLER & ÇÖZÜLENLER SON 10)
               ═══════════════════════════════════════════════════ */}
           {activeTab === 'homeworks' && (
-            <div className="teacher-simple-card">
+            <div className="rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-5 shadow-sm backdrop-blur-xl">
               {/* 🧭 ALT SEKME GEÇİŞİ */}
               <div className="teacher-subtab-container">
                 <div className="teacher-subtab-nav">
@@ -2700,7 +2761,7 @@ export default function TeacherDashboard() {
               SEKME 4: SINIF ANALİZİ & GRAFİKLER
               ═══════════════════════════════════════════════════ */}
           {activeTab === 'analytics' && (
-            <div className="teacher-simple-card">
+            <div className="rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-5 shadow-sm backdrop-blur-xl">
               <TeacherClassAnalytics
                 submissions={submissions}
                 students={students}
