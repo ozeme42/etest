@@ -31,6 +31,7 @@ import { useTrackedBooks } from '../context/TrackedBookContext';
 import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useNavBadges } from '../hooks/useNavBadges';
 import { getSubjectTheme } from '../config/subjectThemes';
 
 export default function CommandPalette() {
@@ -48,6 +49,7 @@ export default function CommandPalette() {
   const { users = [] } = useUser();
   const { isDark, toggleTheme } = useTheme();
   const { selectStudent, openStudentWorkspace, openStudentPreview } = useWorkspace();
+  const { assignedRoadmapCount, hasLegacyStudyPlan } = useNavBadges();
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -93,8 +95,8 @@ export default function CommandPalette() {
       return [
         { id: 'qs-home', title: 'Yeni Ana Sayfa', url: '/student-v2', icon: Sparkles, tone: 'from-indigo-500 to-violet-600' },
         { id: 'qs-study', title: 'Çalışma Odası', url: '/study-room', icon: Headphones, tone: 'from-fuchsia-500 to-rose-500' },
-        { id: 'qs-konu', title: 'Konu & Soru Takibi', url: '/student/konu-takibi', icon: GraduationCap, tone: 'from-emerald-500 to-teal-600' },
-        { id: 'qs-meb', title: 'MEB Konu Takip', url: '/student/meb-curriculum', icon: Calendar, tone: 'from-violet-500 to-indigo-600' },
+        ...(assignedRoadmapCount > 0 ? [{ id: 'qs-konu', title: 'Konu Yol Haritam', url: '/student/konu-takibi', icon: GraduationCap, tone: 'from-emerald-500 to-teal-600' }] : []),
+        { id: 'qs-meb', title: 'Okul Takvimi (MEB)', url: '/student/meb-curriculum', icon: Calendar, tone: 'from-violet-500 to-indigo-600' },
         { id: 'qs-hw', title: 'Ödevlerim', url: '/student/homeworks', icon: BookMarked, tone: 'from-rose-500 to-orange-500' },
         { id: 'qs-books', title: 'Kitaplarım', url: '/student/books', icon: BookOpen, tone: 'from-sky-400 to-blue-600' },
         { id: 'qs-wrong', title: 'Hatalarım & Boşlarım', url: '/wrong-answers', icon: AlertTriangle, tone: 'from-amber-500 to-rose-500' },
@@ -115,8 +117,8 @@ export default function CommandPalette() {
         { id: 'qt-ops', title: 'Operasyon & Onay', url: '/operations', icon: ShieldCheck, tone: 'from-rose-500 to-pink-600' },
         { id: 'qt-studio', title: 'İçerik Stüdyosu', url: '/studio', icon: BookOpen, tone: 'from-cyan-500 to-teal-600' },
         { id: 'qt-preview', title: 'Öğrenci Önizle (v2)', url: '/student-v2', icon: Eye, tone: 'from-fuchsia-500 to-violet-600' },
-        { id: 'qt-meb', title: 'MEB Konu Takip', url: '/meb-curriculum', icon: Calendar, tone: 'from-violet-500 to-indigo-600' },
-        { id: 'qt-konu', title: 'Konu & Soru Takibi', url: '/konu-takibi', icon: GraduationCap, tone: 'from-emerald-500 to-teal-600' },
+        { id: 'qt-meb', title: 'Okul Takvimi (MEB)', url: '/meb-curriculum', icon: Calendar, tone: 'from-violet-500 to-indigo-600' },
+        { id: 'qt-konu', title: 'Konu Yol Haritaları', url: '/konu-takibi', icon: GraduationCap, tone: 'from-emerald-500 to-teal-600' },
         { id: 'qt-theme', title: isDark ? 'Açık Tema' : 'Koyu Tema', action: toggleTheme, icon: isDark ? Sun : Moon, tone: 'from-slate-600 to-slate-800' }
       ];
     }
@@ -124,7 +126,7 @@ export default function CommandPalette() {
     return [
       { id: 'qg-theme', title: isDark ? 'Açık Tema' : 'Koyu Tema', action: toggleTheme, icon: isDark ? Sun : Moon, tone: 'from-indigo-500 to-violet-600' }
     ];
-  }, [isStudent, isTeacherOrAdmin, currentUser?.role, isDark, toggleTheme]);
+  }, [isStudent, isTeacherOrAdmin, currentUser?.role, isDark, toggleTheme, assignedRoadmapCount]);
 
   const searchableItems = useMemo(() => {
     const items = [];
@@ -145,8 +147,8 @@ export default function CommandPalette() {
         { id: 'p-dash', title: 'Klasik Öğrenci Paneli', category: 'Sayfalar', url: '/student', icon: GraduationCap },
         { id: 'p-hw', title: 'Ödevlerim', category: 'Sayfalar', url: '/student/homeworks', icon: BookMarked },
         { id: 'p-study', title: 'Çalışma Odası (Pomodoro)', category: 'Sayfalar', url: '/study-room', icon: Headphones },
-        { id: 'p-meb', title: 'MEB Konu Takip', category: 'Sayfalar', url: '/student/meb-curriculum', icon: Calendar },
-        { id: 'p-konu-takibi', title: 'Konu & Soru Takibi', category: 'Sayfalar', url: '/student/konu-takibi', icon: GraduationCap },
+        { id: 'p-meb', title: 'Okul Takvimi (MEB)', category: 'Sayfalar', url: '/student/meb-curriculum', icon: Calendar },
+        ...(assignedRoadmapCount > 0 ? [{ id: 'p-konu-takibi', title: 'Konu Yol Haritam', category: 'Sayfalar', url: '/student/konu-takibi', icon: GraduationCap }] : []),
         { id: 'p-sum', title: 'Ders Özetleri', category: 'Sayfalar', url: '/student/summaries', icon: FileText },
         { id: 'p-books', title: 'Kitaplarım', category: 'Sayfalar', url: '/student/books', icon: BookOpen },
         { id: 'p-read', title: 'Kitap Okuma Takibi', category: 'Sayfalar', url: '/student/reading', icon: BookMarked },
@@ -155,7 +157,7 @@ export default function CommandPalette() {
         { id: 'p-wrong', title: 'Hatalarım & Boşlarım', category: 'Sayfalar', url: '/wrong-answers', icon: AlertTriangle },
         { id: 'p-prog', title: 'Çalışma Planım', category: 'Sayfalar', url: '/my-program', icon: Calendar },
         { id: 'p-goals', title: 'Hedefler & Rutinler', category: 'Sayfalar', url: '/goals', icon: Target },
-        { id: 'p-road', title: 'Yol Haritası', category: 'Sayfalar', url: '/student/roadmap', icon: Compass },
+        ...(hasLegacyStudyPlan ? [{ id: 'p-road', title: 'Adım Planım', category: 'Sayfalar', url: '/student/roadmap', icon: Compass }] : []),
         { id: 'p-coach', title: 'Koçluk Dosyam', category: 'Sayfalar', url: '/my-coaching', icon: Target }
       );
     }
@@ -175,12 +177,12 @@ export default function CommandPalette() {
         { id: 'p-thw', title: 'Ödev Yönetimi & Dağıtım', category: 'Sayfalar', url: '/homeworks', icon: BookMarked },
         { id: 'p-trem', title: 'Telafi & Ustalık Merkezi', category: 'Sayfalar', url: '/remedials', icon: Scissors },
         { id: 'p-teval', title: 'Değerlendirmeler & Raporlar', category: 'Sayfalar', url: '/evaluations', icon: ClipboardCheck },
-        { id: 'p-tmeb', title: 'MEB Konu Takip', category: 'Sayfalar', url: '/meb-curriculum', icon: Calendar },
-        { id: 'p-tkonu', title: 'Konu & Soru Takibi', category: 'Sayfalar', url: '/konu-takibi', icon: GraduationCap },
+        { id: 'p-tmeb', title: 'Okul Takvimi (MEB)', category: 'Sayfalar', url: '/meb-curriculum', icon: Calendar },
+        { id: 'p-tkonu', title: 'Konu Yol Haritaları', category: 'Sayfalar', url: '/konu-takibi', icon: GraduationCap },
         { id: 'p-tq', title: 'Soru Bankası & Testler', category: 'Sayfalar', url: '/questions', icon: BookOpen },
         { id: 'p-tbooks', title: 'Kitap Takip Merkezi', category: 'Sayfalar', url: '/books', icon: BookMarked },
         { id: 'p-tsum', title: 'Ders Özetleri Editörü', category: 'Sayfalar', url: '/summaries', icon: FileText },
-        { id: 'p-tplans', title: 'Yol Haritası Planları', category: 'Sayfalar', url: '/study-plans', icon: Compass },
+        { id: 'p-tplans', title: 'Adım Zinciri Planları', category: 'Sayfalar', url: '/study-plans', icon: Compass },
         { id: 'p-tread', title: 'Kitap Okuma Takibi', category: 'Sayfalar', url: '/reading', icon: BookMarked },
         { id: 'p-tscales', title: 'Gözlem & Değerlendirme Ölçekleri', category: 'Sayfalar', url: '/scales', icon: Award },
         { id: 'p-toptik', title: 'Fiziki Deneme & Optik', category: 'Sayfalar', url: '/physical-exam', icon: Award },
@@ -239,7 +241,7 @@ export default function CommandPalette() {
     });
 
     return items;
-  }, [isStudent, isTeacherOrAdmin, currentUser?.role, isDark, toggleTheme, curData, books, tests, users, openStudentWorkspace]);
+  }, [isStudent, isTeacherOrAdmin, currentUser?.role, isDark, toggleTheme, curData, books, tests, users, openStudentWorkspace, assignedRoadmapCount, hasLegacyStudyPlan]);
 
   const categories = useMemo(() => {
     const base = ['Tümü', 'Sayfalar'];

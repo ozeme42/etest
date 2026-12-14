@@ -14,6 +14,7 @@ import CommandPalette from './components/CommandPalette';
 import { useTheme } from './context/ThemeContext';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { useNavBadges } from './hooks/useNavBadges';
+import { useRoadmaps } from './context/RoadmapContext';
 import { isDeviceOnline } from './services/offlineSyncService';
 import { detectStudentGradeLevel } from './utils/dersligPoolHelpers';
 
@@ -120,9 +121,9 @@ const MOBILE_ROUTE_LABELS = [
   ['/student/program', 'Çalışma Planım'],
   ['/my-program', 'Çalışma Planım'],
   ['/student/summaries', 'Ders Özetleri'],
-  ['/student/konu-takibi', 'Konu & Soru Takibi'],
-  ['/konu-takibi', 'Konu & Soru Takibi'],
-  ['/student/meb-curriculum', 'MEB Konu Takip'],
+  ['/student/konu-takibi', 'Konu Yol Haritam'],
+  ['/konu-takibi', 'Konu Yol Haritaları'],
+  ['/student/meb-curriculum', 'Okul Takvimi (MEB)'],
   ['/student/reading', 'Kitap Okuma'],
   ['/student/exams', 'Denemelerim'],
   ['/student-results', 'Sonuçlarım'],
@@ -130,8 +131,8 @@ const MOBILE_ROUTE_LABELS = [
   ['/results', 'Sonuçlarım'],
   ['/wrong-answers', 'Hatalarım & Boşlarım'],
   ['/student/wrong-answers', 'Hatalarım & Boşlarım'],
-  ['/student/roadmap', 'Yol Haritası'],
-  ['/student/study-plan', 'Yol Haritası'],
+  ['/student/roadmap', 'Adım Planım'],
+  ['/student/study-plan', 'Adım Planım'],
   ['/my-coaching', 'Koçluk Dosyam'],
   ['/goals', 'Hedefler & Takvim'],
   ['/student/goals', 'Hedefler & Takvim'],
@@ -153,8 +154,8 @@ const MOBILE_ROUTE_LABELS = [
   ['/books', 'Kitap Takip'],
   ['/summaries', 'Ders Özetleri'],
   ['/reading', 'Kitap Okuma'],
-  ['/study-plans', 'Yol Haritası'],
-  ['/meb-curriculum', 'MEB Konu Takip'],
+  ['/study-plans', 'Adım Zinciri Planları'],
+  ['/meb-curriculum', 'Okul Takvimi (MEB)'],
   ['/scales', 'Ölçek & Takip'],
   ['/statistics', 'İstatistik & Analiz'],
   ['/coaching/', 'Öğrenci Koçluğu'],
@@ -216,8 +217,10 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
   const [isOnline, setIsOnline] = useState(() => isDeviceOnline());
   const { currentUser, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent } = useNavBadges();
+  const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent, assignedRoadmapCount, hasLegacyStudyPlan } = useNavBadges();
   const studentGradeLevel = detectStudentGradeLevel(currentUser);
+  const { getRoadmapsForStudent } = useRoadmaps();
+  const studentRoadmapCount = currentUser?.role === 'student' ? getRoadmapsForStudent(currentUser).length : 0;
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -485,23 +488,26 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 to="/student/meb-curriculum" 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip={`MEB Konu Takip (${studentGradeLevel}. Sınıf)`}
+                data-tooltip={`Okul Takvimi · MEB (${studentGradeLevel}. Sınıf)`}
                 data-tone="violet"
               >
                 <div className="tready-nav-icon"><Calendar size={17} /></div>
-                <span className="tready-nav-label">MEB Konu Takip ({studentGradeLevel}. Sınıf)</span>
+                <span className="tready-nav-label">Okul Takvimi · MEB ({studentGradeLevel}. Sınıf)</span>
               </NavLink>
 
-              <NavLink 
-                to="/student/konu-takibi" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip={`Konu & Soru Takibi (${studentGradeLevel}. Sınıf)`}
-                data-tone="emerald"
-              >
-                <div className="tready-nav-icon"><GraduationCap size={17} /></div>
-                <span className="tready-nav-label">Konu &amp; Soru Takibi ({studentGradeLevel}. Sınıf)</span>
-              </NavLink>
+              {assignedRoadmapCount > 0 && (
+                <NavLink 
+                  to="/student/konu-takibi" 
+                  className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                  onClick={closeSidebar}
+                  data-tooltip="Konu Yol Haritam"
+                  data-tone="emerald"
+                >
+                  <div className="tready-nav-icon"><GraduationCap size={17} /></div>
+                  <span className="tready-nav-label">Konu Yol Haritam</span>
+                  <span className="tready-nav-badge">{assignedRoadmapCount}</span>
+                </NavLink>
+              )}
 
               <NavLink 
                 to="/student/reading" 
@@ -549,16 +555,18 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 <span className="tready-nav-label">Hatalarım &amp; Boşlarım</span>
               </NavLink>
 
-              <NavLink 
-                to="/student/roadmap" 
-                className={({ isActive }) => `tready-nav-link ${(isActive || location.pathname.startsWith('/student/study-plan')) ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Yol Haritası"
-                data-tone="violet"
-              >
-                <div className="tready-nav-icon"><Compass size={17} /></div>
-                <span className="tready-nav-label">Yol Haritası</span>
-              </NavLink>
+              {hasLegacyStudyPlan && (
+                <NavLink 
+                  to="/student/roadmap" 
+                  className={({ isActive }) => `tready-nav-link ${(isActive || location.pathname.startsWith('/student/study-plan')) ? 'active' : ''}`}
+                  onClick={closeSidebar}
+                  data-tooltip="Adım Planım"
+                  data-tone="violet"
+                >
+                  <div className="tready-nav-icon"><Compass size={17} /></div>
+                  <span className="tready-nav-label">Adım Planım</span>
+                </NavLink>
+              )}
 
               {isCoachedStudent && (
                 <NavLink 

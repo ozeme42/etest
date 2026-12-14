@@ -23,7 +23,9 @@ import {
   Printer,
   Download,
   AlertTriangle,
-  Trophy
+  Trophy,
+  Users,
+  Settings
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useUser } from '../context/UserContext';
@@ -33,6 +35,7 @@ import { useTrackedBooks, getDeletedBookIds } from '../context/TrackedBookContex
 import { useEvaluation } from '../context/EvaluationContext';
 import { useHomework } from '../context/HomeworkContext';
 import { useCoaching } from '../context/CoachingContext';
+import { useRoadmaps } from '../context/RoadmapContext';
 import { useSummaries } from '../context/SummaryContext';
 import {
   toUUID,
@@ -44,8 +47,7 @@ import { useIsEmbeddedHub } from '../components/v2/PageShell';
 import { useWorkspace } from '../context/WorkspaceContext';
 import Modal from '../components/ui/Modal';
 import { showToast } from '../components/ui/Toast';
-import { DERSLIG_5_SUBJECTS } from '../data/derslig5Curriculum';
-import { buildGrade6SubjectsFromDb } from '../data/derslig6Curriculum';
+import { computeRoadmapStats, makeRoadmapTopicKey } from '../services/studyRoadmapService';
 import BookshelfCarousel from '../components/derslig/BookshelfCarousel';
 import AddToStudyPlanModal from '../components/derslig/AddToStudyPlanModal';
 import DersligExcelPrintModal from '../components/derslig/DersligExcelPrintModal';
@@ -341,15 +343,49 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
     () => detectStudentGradeLevel(activeStudent, curData?.grades),
     [activeStudent, curData?.grades]
   );
-  const [manualGrade, setManualGrade] = useState(null);
-  React.useEffect(() => {
-    setManualGrade(null);
+  const {
+    roadmaps = [],
+    getRoadmapsForStudent,
+    toggleStudentRoadmapAssignment
+  } = useRoadmaps();
+
+  const assignedRoadmaps = useMemo(
+    () => getRoadmapsForStudent(activeStudent),
+    [getRoadmapsForStudent, activeStudent]
+  );
+
+  const [selectedRoadmapId, setSelectedRoadmapId] = useState('');
+  const [teacherPreviewTemplateMode, setTeacherPreviewTemplateMode] = useState(false);
+  const [quickAssignModalOpen, setQuickAssignModalOpen] = useState(false);
+
+  useEffect(() => {
+    setTeacherPreviewTemplateMode(false);
   }, [studentId]);
-  const activeGrade = isTeacherPreview ? manualGrade || autoGrade : autoGrade;
+
+  const activeRoadmap = useMemo(() => {
+    if (!isTeacherPreview) {
+      return assignedRoadmaps.find((r) => String(r.id) === String(selectedRoadmapId)) || assignedRoadmaps[0] || null;
+    }
+    if (assignedRoadmaps.length > 0 && !teacherPreviewTemplateMode) {
+      return assignedRoadmaps.find((r) => String(r.id) === String(selectedRoadmapId)) || assignedRoadmaps[0] || null;
+    }
+    if (teacherPreviewTemplateMode) {
+      return roadmaps.find((r) => String(r.id) === String(selectedRoadmapId)) || roadmaps[0] || null;
+    }
+    return null;
+  }, [isTeacherPreview, assignedRoadmaps, roadmaps, selectedRoadmapId, teacherPreviewTemplateMode]);
+
+  useEffect(() => {
+    if (activeRoadmap && String(selectedRoadmapId) !== String(activeRoadmap.id)) {
+      setSelectedRoadmapId(activeRoadmap.id);
+    }
+  }, [activeRoadmap, selectedRoadmapId]);
+
+  const activeGrade = activeRoadmap?.gradeNum || autoGrade;
 
   const gradeSubjectsCatalog = useMemo(
-    () => (activeGrade === 6 ? buildGrade6SubjectsFromDb(curData) : DERSLIG_5_SUBJECTS),
-    [activeGrade, curData]
+    () => (activeRoadmap?.subjects ? activeRoadmap.subjects : []),
+    [activeRoadmap]
   );
 
   const [topicStatusMap, setTopicStatusMap] = useState(() => {
@@ -364,16 +400,26 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
   const [customStudyResources, setCustomStudyResources] = useState(() => loadGlobalStudyResources(activeGrade));
   const [studyModalTarget, setStudyModalTarget] = useState(null);
 
-  // Reload progress & study metadata when switching student or grade
+  // Reload progress & study metadata when switching student (merging local + remote coachingProfile)
   useEffect(() => {
+    let localMap = {};
     try {
       const saved = localStorage.getItem(topicStorageKey(studentId));
-      setTopicStatusMap(saved ? JSON.parse(saved) : {});
-    } catch {
-      setTopicStatusMap({});
-    }
-    setTopicStudyMetaMap(loadStudentStudyMetaMap(studentId));
-  }, [studentId]);
+      localMap = saved ? JSON.parse(saved) : {};
+    } catch {}
+    const sidStr = String(studentId || '');
+    const sidUuid = String(toUUID(sidStr) || '');
+    const prof = (coachingProfiles || []).find((p) => {
+      const pSid = String(p?.studentId || p?.userId || p?.id || '');
+      return pSid === sidStr || (sidUuid && (pSid === sidUuid || toUUID(pSid) === sidUuid));
+    });
+    const remoteMap = prof?.dersligTopicStatusMap && typeof prof.dersligTopicStatusMap === 'object' ? prof.dersligTopicStatusMap : {};
+    setTopicStatusMap({ ...remoteMap, ...localMap });
+
+    const localMeta = loadStudentStudyMetaMap(studentId);
+    const remoteMeta = prof?.dersligStudyMetaMap && typeof prof.dersligStudyMetaMap === 'object' ? prof.dersligStudyMetaMap : {};
+    setTopicStudyMetaMap({ ...remoteMeta, ...localMeta });
+  }, [studentId, coachingProfiles]);
 
   useEffect(() => {
     const localList = loadGlobalStudyResources(activeGrade);
@@ -396,6 +442,29 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
       cancelled = true;
     };
   }, [activeGrade]);
+
+  // Active student's coaching profile (for assigned plan tests/books & progress sync)
+  const activeStudentCoachingProfile = useMemo(() => {
+    if (!studentId) return null;
+    const sidStr = String(studentId);
+    const sidUuid = String(toUUID(sidStr) || '');
+    if (
+      coachingProfile &&
+      (String(coachingProfile.studentId || coachingProfile.userId || '') === sidStr ||
+        (sidUuid && toUUID(coachingProfile.studentId || coachingProfile.userId) === sidUuid))
+    ) {
+      return coachingProfile;
+    }
+    return (
+      (coachingProfiles || []).find((p) => {
+        if (!p) return false;
+        const pSid = String(p.studentId || p.userId || p.id || '');
+        return pSid === sidStr || (sidUuid && (pSid === sidUuid || toUUID(pSid) === sidUuid));
+      }) ||
+      getCoachingProfileForStudent?.(studentId) ||
+      null
+    );
+  }, [studentId, coachingProfile, coachingProfiles, getCoachingProfileForStudent]);
 
   const updateTopicStatus = useCallback(
     (topicKey, nextStatus, sourceMeta = null) => {
@@ -426,10 +495,28 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
           };
         }
         saveStudentStudyMetaMap(studentId, next);
+        if (saveCoachingProfile && studentId) {
+          const baseProf = activeStudentCoachingProfile || { studentId };
+          try {
+            saveCoachingProfile({
+              ...baseProf,
+              studentId,
+              dersligTopicStatusMap: (() => {
+                try {
+                  const cur = localStorage.getItem(topicStorageKey(studentId));
+                  return cur ? JSON.parse(cur) : {};
+                } catch {
+                  return {};
+                }
+              })(),
+              dersligStudyMetaMap: next
+            });
+          } catch {}
+        }
         return next;
       });
     },
-    [studentId]
+    [studentId, saveCoachingProfile, activeStudentCoachingProfile]
   );
 
   const handleAddCustomStudyResource = useCallback(
@@ -458,7 +545,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
     [activeGrade]
   );
 
-  const [selectedSubjectId, setSelectedSubjectId] = useState(DERSLIG_5_SUBJECTS[0].id);
+  const [selectedSubjectId, setSelectedSubjectId] = useState('turkce');
   const [selectedSourceId, setSelectedSourceId] = useState('all'); // 'all' or specific Soru Bankası / Book sourceId
   useEffect(() => {
     setSelectedSourceId('all');
@@ -487,28 +574,6 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
     return { grades, subjects, units, topics };
   }, [curData]);
 
-  // Active student's coaching profile (for assigned plan tests/books & progress sync)
-  const activeStudentCoachingProfile = useMemo(() => {
-    if (!studentId) return null;
-    const sidStr = String(studentId);
-    const sidUuid = String(toUUID(sidStr) || '');
-    if (
-      coachingProfile &&
-      (String(coachingProfile.studentId || coachingProfile.userId || '') === sidStr ||
-        (sidUuid && toUUID(coachingProfile.studentId || coachingProfile.userId) === sidUuid))
-    ) {
-      return coachingProfile;
-    }
-    return (
-      (coachingProfiles || []).find((p) => {
-        if (!p) return false;
-        const pSid = String(p.studentId || p.userId || p.id || '');
-        return pSid === sidStr || (sidUuid && (pSid === sidUuid || toUUID(pSid) === sidUuid));
-      }) ||
-      getCoachingProfileForStudent?.(studentId) ||
-      null
-    );
-  }, [studentId, coachingProfile, coachingProfiles, getCoachingProfileForStudent]);
 
   // Prepare searchable pool of active target-grade QuestionBank + ONLY student-assigned Tracked Books
   const {
@@ -857,8 +922,8 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
 
           const enrichedTopics = unit.topics.map((topicName, idx) => {
             totalTopics += 1;
-            const topicKey = `${unit.id}__${idx}`;
-            const status = topicStatusMap[topicKey] || 'pending';
+            const topicKey = makeRoadmapTopicKey(activeRoadmap?.id, unit.id, idx);
+            const status = topicStatusMap[topicKey] || topicStatusMap[`${unit.id}__${idx}`] || 'pending';
             if (status === 'studied') studiedCount += 1;
 
             const matches = resolveTestsForNode(subj.id, unit.name, topicName);
@@ -1045,16 +1110,17 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
   }, [enrichedSubjects, resolveSubmissionSource]);
 
   const currentSubject = useMemo(
-    () => enrichedSubjects.find((s) => s.id === selectedSubjectId) || enrichedSubjects[0],
+    () => enrichedSubjects.find((s) => s.id === selectedSubjectId) || enrichedSubjects[0] || null,
     [enrichedSubjects, selectedSubjectId]
   );
 
   const filterBarSources = useMemo(() => {
+    if (!currentSubject) return availableSources;
     const scopeAll = viewMode === 'table' && tableScope === 'all';
     return availableSources.filter(
       (s) => s.sourceId === selectedSourceId || scopeAll || s.subjectKeys.has(currentSubject.id)
     );
-  }, [availableSources, viewMode, tableScope, currentSubject.id, selectedSourceId]);
+  }, [availableSources, viewMode, tableScope, currentSubject, selectedSourceId]);
 
   const activeSourceLabel = useMemo(() => {
     if (selectedSourceId === 'all') return 'Tüm Soru Bankaları';
@@ -1063,10 +1129,11 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
 
   // Next unstudied topic spotlight for active subject
   const nextRecommendedTopic = useMemo(() => {
+    if (!currentSubject) return null;
     for (const theme of currentSubject.themes) {
       for (const unit of theme.units) {
         for (let idx = 0; idx < unit.topics.length; idx++) {
-          const topicKey = `${unit.id}__${idx}`;
+          const topicKey = makeRoadmapTopicKey(activeRoadmap?.id, unit.id, idx);
           if (topicStatusMap[topicKey] !== 'studied') {
             return {
               subject: currentSubject,
@@ -1266,7 +1333,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
   );
 
   const tableSubjects = useMemo(() => {
-    const list = tableScope === 'all' ? enrichedSubjects : [currentSubject];
+    const list = tableScope === 'all' ? enrichedSubjects : (currentSubject ? [currentSubject] : []);
     return list
       .map((subj) => {
         const themes = filterSubjectThemes(subj);
@@ -1381,8 +1448,8 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
   }, [planModalTarget, customStudyResources, summaries, curData]);
 
   const subjectPoolCount = useMemo(
-    () => practicePool.filter((it) => it.subjectKey === currentSubject.id).length,
-    [practicePool, currentSubject.id]
+    () => (currentSubject ? practicePool.filter((it) => it.subjectKey === currentSubject.id).length : 0),
+    [practicePool, currentSubject]
   );
 
   return (
@@ -1391,37 +1458,30 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
         {/* Top Control Strip: Locked Grade for Students • Grade Switcher + Student Selector for Teachers/Admins */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 px-3.5 py-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">Sınıf Düzeyi:</span>
-            {isTeacherPreview ? (
-              <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-0.5 rounded-xl">
-                {[5, 6].map((gNum) => (
-                  <button
-                    key={gNum}
-                    type="button"
-                    onClick={() => setManualGrade(gNum)}
-                    className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
-                      activeGrade === gNum
-                        ? 'bg-indigo-600 text-white shadow-xs'
-                        : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-                    }`}
-                  >
-                    {gNum}. Sınıf
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1 text-xs font-black text-white shadow-xs">
-                🎓 {activeGrade}. Sınıf Müfredatı
-              </span>
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1 text-xs font-black text-white shadow-xs">
+              🗺️ Yol Haritası ({assignedRoadmaps.length} Atanan)
+            </span>
+            {isTeacherPreview && (
+              <button
+                type="button"
+                onClick={() => setQuickAssignModalOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/35 bg-indigo-500/12 px-3 py-1 text-xs font-black text-indigo-600 hover:bg-indigo-500/20 dark:text-indigo-300"
+              >
+                <Users size={13} /> Öğrenciye Yol Haritası Ata
+              </button>
             )}
-            {activeGrade === 6 && (
-              <span className="hidden sm:inline-block rounded-md bg-emerald-500/12 px-2 py-0.5 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-300">
-                Veritabanı Müfredatı Aktif
-              </span>
+            {isTeacherPreview && currentUser?.role === 'admin' && (
+              <button
+                type="button"
+                onClick={() => navigate('/admin?tab=curriculum&subtab=roadmaps')}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3 py-1 text-xs font-black text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+              >
+                <Settings size={13} /> Şablonları Yönet
+              </button>
             )}
             {!isTeacherPreview && (
               <span className="hidden sm:inline-block text-[11px] font-bold text-[var(--color-text-muted)]">
-                · Kayıtlı sınıfına göre otomatik gösterilir
+                · Yalnızca size atanan yol haritaları görüntülenir
               </span>
             )}
           </div>
@@ -1459,11 +1519,11 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
         </div>
 
         <PageHeader
-          title={`Konu, Kaynak & Başarı Takibi · ${activeGrade}. Sınıf`}
+          title={activeRoadmap ? activeRoadmap.title : 'Yol Haritam & Konu Çalışma Takibi'}
           subtitle={
-            activeGrade === 6
-              ? 'Veritabanı Müfredatı · Seçili kaynaktan konuyu çalış • Kendi Soru Bankandan çöz • Kaynak & Başarı durumunu takip et'
-              : 'Sınıf Müfredatı · Seçili kaynaktan konuyu çalış • Kendi Soru Bankandan çöz • Kaynak & Başarı durumunu takip et'
+            activeRoadmap
+              ? `${activeRoadmap.grade} · ${activeRoadmap.publisher || 'Konu Yol Haritası'} · Konuyu çalış • Soru Bankandan çöz • Başarı durumunu takip et`
+              : 'Size atanan ders ve konu çalışma yol haritaları burada listelenir.'
           }
           icon="🎓"
           iconGradient="from-indigo-500 via-violet-500 to-cyan-500"
@@ -1498,6 +1558,95 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
           }
         />
 
+        {/* Atanan Yol Haritaları Seçici */}
+        {(assignedRoadmaps.length > 0 || (isTeacherPreview && teacherPreviewTemplateMode && roadmaps.length > 0)) && (
+          <div className="flex flex-col gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 p-3 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-black uppercase tracking-wide text-[var(--color-text-muted)]">
+                {teacherPreviewTemplateMode && assignedRoadmaps.length === 0
+                  ? '👁️ Öğretmen Önizleme Şablonları (Öğrenciye Atanmamış)'
+                  : `🗺️ Atanan Yol Haritaları (${assignedRoadmaps.length})`}
+              </span>
+              {isTeacherPreview && teacherPreviewTemplateMode && (
+                <button
+                  type="button"
+                  onClick={() => setTeacherPreviewTemplateMode(false)}
+                  className="cursor-pointer rounded-lg border border-amber-500/35 bg-amber-500/12 px-2.5 py-1 text-[11px] font-black text-amber-700 dark:text-amber-300"
+                >
+                  Önizlemeyi Kapat
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(teacherPreviewTemplateMode && assignedRoadmaps.length === 0 ? roadmaps : assignedRoadmaps).map((rm) => {
+                const st = computeRoadmapStats(rm, topicStatusMap);
+                const isSel = activeRoadmap && String(activeRoadmap.id) === String(rm.id);
+                return (
+                  <button
+                    key={rm.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedRoadmapId(rm.id);
+                      if (rm.subjects?.[0]?.id) setSelectedSubjectId(rm.subjects[0].id);
+                    }}
+                    className={`flex cursor-pointer items-center gap-2.5 rounded-2xl border px-3.5 py-2 text-left transition ${
+                      isSel
+                        ? 'border-indigo-500 bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
+                        : 'border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] hover:border-indigo-400'
+                    }`}
+                  >
+                    <Compass size={16} className={isSel ? 'text-white' : 'text-indigo-500'} />
+                    <div>
+                      <div className="text-xs font-black leading-tight">{rm.title}</div>
+                      <div className={`text-[10px] font-bold ${isSel ? 'text-white/85' : 'text-[var(--color-text-muted)]'}`}>
+                        {rm.grade} · {st.studiedCount}/{st.totalTopics} Konu · %{st.pct}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {!activeRoadmap || !currentSubject ? (
+          <div className="rounded-3xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-8 sm:p-12 text-center shadow-sm">
+            <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-500/12 text-indigo-500">
+              <Compass size={32} />
+            </div>
+            <h3 className="text-lg font-black text-[var(--color-text)]">
+              {isTeacherPreview
+                ? `${activeStudent?.name || 'Bu öğrenci'} için henüz Yol Haritası atanmamış`
+                : 'Henüz Size Atanmış Bir Yol Haritası Yok'}
+            </h3>
+            <p className="mx-auto mt-1.5 max-w-lg text-xs sm:text-sm font-semibold text-[var(--color-text-muted)]">
+              {isTeacherPreview
+                ? 'Öğrenci tarafında bu ekran boş görünür. Soru bankalarında olduğu gibi, öğrenciye yol haritası şablonu atadığınızda konu çalışma takibi aktif olur.'
+                : 'Öğretmeniniz veya yöneticiniz sizin için bir konu yol haritası şablonu atadığında dersleriniz, üniteleriniz ve konu çalışma takibiniz burada açılacaktır.'}
+            </p>
+            {isTeacherPreview && (
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setQuickAssignModalOpen(true)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-xs font-black text-white shadow-sm"
+                >
+                  <Users size={15} /> Bu Öğrenciye Yol Haritası Ata
+                </button>
+                {roadmaps.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setTeacherPreviewTemplateMode(true)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-2.5 text-xs font-extrabold text-[var(--color-text)] hover:border-indigo-400"
+                  >
+                    <Eye size={15} /> Admin Şablonunu Önizle (Yalnızca Öğretmen)
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+        <>
         {/* 3-Tab Derslig Study Center Navigation */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-sm">
           <button
@@ -2709,7 +2858,78 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
         )}
           </>
         )}
+        </>
+        )}
       </div>
+
+      {/* Teacher/Admin Quick Assign Roadmap Modal */}
+      {isTeacherPreview && (
+        <Modal
+          isOpen={quickAssignModalOpen}
+          onClose={() => setQuickAssignModalOpen(false)}
+          title={`Yol Haritası Ata — ${activeStudent?.name || 'Öğrenci'}`}
+          subtitle="Seçili yol haritaları bu öğrenciye açılır; işareti kaldırılanları öğrenci göremez."
+          icon={Users}
+          iconGradient="from-indigo-500 to-violet-600"
+          maxWidth="max-w-lg"
+          footer={
+            <button
+              type="button"
+              onClick={() => setQuickAssignModalOpen(false)}
+              className="cursor-pointer rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-2 text-xs font-black text-white"
+            >
+              Tamam
+            </button>
+          }
+        >
+          <div className="space-y-2 max-h-80 overflow-y-auto">
+            {roadmaps.length === 0 ? (
+              <p className="text-xs font-bold text-[var(--color-text-muted)]">
+                Henüz Admin panelinde yol haritası şablonu oluşturulmamış.
+              </p>
+            ) : (
+              roadmaps.map((rm) => {
+                const isAssgn = assignedRoadmaps.some((a) => String(a.id) === String(rm.id));
+                const st = computeRoadmapStats(rm, topicStatusMap);
+                return (
+                  <button
+                    key={rm.id}
+                    type="button"
+                    onClick={async () => {
+                      await toggleStudentRoadmapAssignment(rm.id, activeStudent?.id, !isAssgn);
+                      showToast(
+                        !isAssgn ? `"${rm.title}" öğrenciye atandı` : `"${rm.title}" ataması kaldırıldı`,
+                        'info'
+                      );
+                    }}
+                    className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3 text-left transition ${
+                      isAssgn
+                        ? 'border-indigo-500 bg-indigo-500/10'
+                        : 'border-[var(--color-border)] bg-[var(--color-bg)] hover:border-indigo-400'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-[var(--color-text)]">{rm.title}</div>
+                      <div className="text-[11px] font-semibold text-[var(--color-text-muted)]">
+                        {rm.grade} · {rm.publisher} · {st.totalSubjects} Ders · {st.totalTopics} Konu
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-xl px-3 py-1 text-[11px] font-black ${
+                        isAssgn
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                      }`}
+                    >
+                      {isAssgn ? '✓ Atandı' : '+ Ata'}
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </Modal>
+      )}
 
       {/* Practice Launcher Modal */}
       <Modal

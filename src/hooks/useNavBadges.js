@@ -3,6 +3,8 @@ import { useAuth } from '../context/AuthContext';
 import { useCoaching } from '../context/CoachingContext';
 import { useEvaluation } from '../context/EvaluationContext';
 import { useHomework } from '../context/HomeworkContext';
+import { useRoadmaps } from '../context/RoadmapContext';
+import { useStudyPlan } from '../context/StudyPlanContext';
 import { isHomeworkForStudent } from '../utils/testResolver';
 import { toUUID } from '../services/supabaseService';
 
@@ -15,6 +17,8 @@ export function useNavBadges() {
   const { isStudentCoached, mockExams = [] } = useCoaching();
   const { submissions = [] } = useEvaluation();
   const { homeworks = [] } = useHomework();
+  const { getRoadmapsForStudent } = useRoadmaps();
+  const { studyAssignments = [] } = useStudyPlan();
 
   const studentOverdueBadgeCount = useMemo(() => {
     if (!currentUser || currentUser.role !== 'student') return 0;
@@ -132,9 +136,28 @@ export function useNavBadges() {
     return Boolean(isStudentCoached(currentUser.id));
   }, [currentUser, isStudentCoached]);
 
+  const assignedRoadmapCount = useMemo(() => {
+    if (!currentUser || currentUser.role !== 'student') return 0;
+    return getRoadmapsForStudent(currentUser).length;
+  }, [currentUser, getRoadmapsForStudent]);
+
+  const hasLegacyStudyPlan = useMemo(() => {
+    if (!currentUser || currentUser.role !== 'student') return false;
+    const sid = String(currentUser.id || '').trim();
+    const sUuid = String(toUUID(sid) || '');
+    return (studyAssignments || []).some((a) => {
+      if (!a) return false;
+      const aSid = String(a.studentId || a.userId || '').trim();
+      if (aSid === sid || (sUuid && (aSid === sUuid || toUUID(aSid) === sUuid))) return true;
+      return Array.isArray(a.studentIds) && a.studentIds.some((x) => String(x) === sid || (sUuid && String(x) === sUuid));
+    });
+  }, [currentUser, studyAssignments]);
+
   return {
     studentOverdueBadgeCount,
     pendingApprovalsCount,
     isCoachedStudent: coached,
+    assignedRoadmapCount,
+    hasLegacyStudyPlan,
   };
 }

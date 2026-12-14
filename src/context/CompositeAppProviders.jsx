@@ -4,6 +4,7 @@ import { UserProvider } from './UserContext.jsx';
 import { AuthProvider } from './AuthContext.jsx';
 import { WorkspaceProvider } from './WorkspaceContext.jsx';
 import { CurriculumProvider } from './CurriculumContext.jsx';
+import { RoadmapProvider } from './RoadmapContext.jsx';
 import { SummaryProvider } from './SummaryContext.jsx';
 import { QuestionBankProvider } from './QuestionBankContext.jsx';
 import { HomeworkProvider } from './HomeworkContext.jsx';
@@ -22,6 +23,7 @@ const providers = [
   AuthProvider,
   WorkspaceProvider,
   CurriculumProvider,
+  RoadmapProvider,
   SummaryProvider,
   QuestionBankProvider,
   HomeworkProvider,

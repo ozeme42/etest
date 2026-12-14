@@ -5,9 +5,10 @@ import {
   Search, BarChart3, TrendingUp, UserPlus, CheckCircle2,
   AlertCircle, Scissors, Sparkles, Map, Bell, ArrowRight,
   Calendar, RotateCcw, CheckSquare, Layers, Eye, Filter,
-  SlidersHorizontal, ChevronLeft, ChevronRight, Check, Clock, Compass
+  SlidersHorizontal, ChevronLeft, ChevronRight, Check, Clock, Compass, Printer
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import StudentMebSourcePrintModal from '../components/reports/StudentMebSourcePrintModal';
 import { useCurriculum } from '../context/CurriculumContext';
 import { useQuestionBank } from '../context/QuestionBankContext';
 import { useHomework } from '../context/HomeworkContext';
@@ -113,6 +114,7 @@ export default function TeacherDashboard() {
   const [editStudentGrade, setEditStudentGrade] = useState('');
 
   const [selectedReportStudent, setSelectedReportStudent] = useState(null);
+  const [printReportState, setPrintReportState] = useState({ open: false, studentId: null, preferLatest: true });
 
   // Test Creator Modal
   const [showTestModal, setShowTestModal] = useState(false);
@@ -1140,6 +1142,15 @@ export default function TeacherDashboard() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => setPrintReportState({ open: true, studentId: null, preferLatest: true })}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/12 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-black hover:bg-emerald-500/20 cursor-pointer"
+                  title="En son aktif öğrencinin MEB konu, kaynak çözüm ve başarı çizelgesini yazdır"
+                >
+                  <Printer size={15} />
+                  <span>Son Öğrenci Çizelgesi</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => openStudentPreview()}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-500/12 border border-sky-500/35 text-sky-700 dark:text-sky-300 text-xs sm:text-sm font-extrabold hover:bg-sky-500/20 cursor-pointer"
                   title="Öğrencinin v2 kokpit deneyimini tek tıkla önizle"
@@ -1417,6 +1428,22 @@ export default function TeacherDashboard() {
                                   title="Gelişim karnesini ve net durumunu gör"
                                 >
                                   <BarChart3 size={13} /> Karne Aç
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => setPrintReportState({ open: true, studentId: std.id, preferLatest: false })}
+                                  style={{
+                                    padding: '0.35rem 0.65rem', borderRadius: '0.65rem',
+                                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                                    background: 'rgba(16, 185, 129, 0.12)',
+                                    color: '#059669',
+                                    fontSize: '0.74rem', fontWeight: 800, cursor: 'pointer',
+                                    display: 'inline-flex', alignItems: 'center', gap: 3, whiteSpace: 'nowrap'
+                                  }}
+                                  title="MEB konu çalışma, kaynak soru çözme ve başarı çizelgesini yazdır"
+                                >
+                                  <Printer size={13} /> Çizelge
                                 </button>
 
                                 <button
@@ -3185,6 +3212,13 @@ export default function TeacherDashboard() {
             isDark={isDark}
           />
         )}
+
+        <StudentMebSourcePrintModal
+          isOpen={printReportState.open}
+          onClose={() => setPrintReportState({ open: false, studentId: null, preferLatest: true })}
+          initialStudentId={printReportState.studentId}
+          preferLatestActiveStudent={printReportState.preferLatest}
+        />
 
       </PageShell>
     </SmartPullToRefresh>

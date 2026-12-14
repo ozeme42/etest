@@ -4030,3 +4030,46 @@ export async function dbGetDeletedItems() {
 }
 
 
+
+// ==========================================
+// STUDY ROADMAPS / KONU YOL HARİTALARI
+// ==========================================
+export async function dbGetStudyRoadmaps() {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    const { data, error } = await supabase
+      .from('coaching_profiles')
+      .select('extra_data')
+      .eq('id', 'global_study_roadmaps_store')
+      .maybeSingle();
+    if (!error && data?.extra_data) {
+      const parsed = typeof data.extra_data === 'string' ? JSON.parse(data.extra_data) : data.extra_data;
+      if (Array.isArray(parsed)) return parsed;
+    }
+    return null;
+  } catch (err) {
+    console.warn('[Supabase] dbGetStudyRoadmaps error:', err.message);
+    return null;
+  }
+}
+
+export async function dbSaveStudyRoadmaps(roadmaps = []) {
+  if (!isSupabaseConfigured()) return false;
+  try {
+    const payload = {
+      id: 'global_study_roadmaps_store',
+      student_id: 'system_study_roadmaps',
+      teacher_id: 'admin_1',
+      extra_data: JSON.stringify(Array.isArray(roadmaps) ? roadmaps : [])
+    };
+    const { error } = await supabase.from('coaching_profiles').upsert([payload], { onConflict: 'id' });
+    if (error) {
+      console.warn('[Supabase] dbSaveStudyRoadmaps error:', error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('[Supabase] dbSaveStudyRoadmaps error:', err.message);
+    return false;
+  }
+}

@@ -1,6 +1,7 @@
-import React, { lazy, Suspense } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Award, BarChart2, ListTree, TrendingUp } from 'lucide-react';
+import { Award, BarChart2, ListTree, Printer, TrendingUp } from 'lucide-react';
+import StudentMebSourcePrintModal from '../../components/reports/StudentMebSourcePrintModal';
 import { PageHeader, PageShell } from '../../components/v2';
 import { EmbeddedHubProvider } from '../../components/v2/PageShell';
 import ActiveStudentBar from '../../components/workspace/ActiveStudentBar';
@@ -22,6 +23,7 @@ function AnalyticsFallback() {
 export default function AnalyticsHub() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { selectedStudent } = useWorkspace();
+  const [showPrintChart, setShowPrintChart] = useState(false);
   const activeTab = searchParams.get('tab') || 'statistics';
 
   const setActiveTab = (tabId) => {
@@ -46,6 +48,15 @@ export default function AnalyticsHub() {
         iconGradient="from-emerald-500 via-teal-500 to-indigo-600"
         backTo="/teacher"
         backLabel="Öğretmen Masası"
+        actions={
+          <button
+            type="button"
+            onClick={() => setShowPrintChart(true)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-2 text-xs font-black text-white shadow-sm hover:opacity-95"
+          >
+            <Printer size={14} /> Çizelge Yazdır (MEB · Kaynak)
+          </button>
+        }
       />
 
       <ActiveStudentBar compact />
@@ -83,6 +94,12 @@ export default function AnalyticsHub() {
           {activeTab === 'scales' && <ScalePage />}
         </Suspense>
       </EmbeddedHubProvider>
+      <StudentMebSourcePrintModal
+        isOpen={showPrintChart}
+        onClose={() => setShowPrintChart(false)}
+        initialStudentId={selectedStudent?.id || null}
+        preferLatestActiveStudent={!selectedStudent?.id}
+      />
     </PageShell>
   );
 }

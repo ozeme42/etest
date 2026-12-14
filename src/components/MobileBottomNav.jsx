@@ -76,7 +76,7 @@ export default function MobileBottomNav() {
   const navigate = useNavigate();
   const { currentUser, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent } = useNavBadges();
+  const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent, assignedRoadmapCount, hasLegacyStudyPlan } = useNavBadges();
 
   const [isHubOpen, setIsHubOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() => isDeviceOnline());
@@ -153,8 +153,10 @@ export default function MobileBottomNav() {
             { label: 'Çalışma Planım', path: '/my-program', icon: Calendar, grad: 'from-indigo-500 to-violet-600' },
             { label: 'Kitaplarım', path: '/student/books', icon: BookOpen, grad: 'from-sky-400 to-blue-600' },
             { label: 'Ödevlerim', path: '/student/homeworks', icon: BookMarked, grad: 'from-rose-500 to-pink-600', badge: studentOverdueBadgeCount },
-            { label: 'MEB Konu Takip', path: '/student/meb-curriculum', icon: Calendar, grad: 'from-violet-500 to-indigo-600' },
-            { label: 'Konu & Soru Takibi', path: '/student/konu-takibi', icon: BookOpen, grad: 'from-emerald-500 to-teal-600' },
+            { label: 'Okul Takvimi (MEB)', path: '/student/meb-curriculum', icon: Calendar, grad: 'from-violet-500 to-indigo-600' },
+            ...(assignedRoadmapCount > 0
+              ? [{ label: 'Konu Yol Haritam', path: '/student/konu-takibi', icon: BookOpen, grad: 'from-emerald-500 to-teal-600', badge: assignedRoadmapCount }]
+              : []),
             { label: 'Ders Özetleri', path: '/student/summaries', icon: FileText, grad: 'from-cyan-500 to-teal-600' },
             { label: 'Kitap Okuma', path: '/student/reading', icon: BookMarked, grad: 'from-amber-400 to-orange-500' },
             { label: 'Hedeflerim', path: '/goals', icon: Target, grad: 'from-emerald-400 to-teal-600' },
@@ -166,7 +168,9 @@ export default function MobileBottomNav() {
             { label: 'Sonuçlarım', path: '/student-results', icon: BarChart2, grad: 'from-emerald-500 to-green-600' },
             { label: 'Denemelerim', path: '/student/exams', icon: Award, grad: 'from-amber-500 to-orange-600' },
             { label: 'Hatalarım', path: '/wrong-answers', icon: AlertTriangle, grad: 'from-rose-500 to-red-600' },
-            { label: 'Yol Haritası', path: '/student/roadmap', icon: Compass, grad: 'from-violet-500 to-purple-600' },
+            ...(hasLegacyStudyPlan
+              ? [{ label: 'Adım Planım', path: '/student/roadmap', icon: Compass, grad: 'from-violet-500 to-purple-600' }]
+              : []),
             ...(isCoachedStudent
               ? [{ label: 'Koçluk Dosyam', path: '/my-coaching', icon: Target, grad: 'from-teal-500 to-emerald-600' }]
               : []),
@@ -196,11 +200,11 @@ export default function MobileBottomNav() {
         items: [
           { label: 'Soru Bankası', path: '/questions', icon: Database, grad: 'from-cyan-500 to-blue-600' },
           { label: 'Kitap Takip', path: '/books', icon: BookOpen, grad: 'from-sky-500 to-indigo-600' },
-          { label: 'MEB Konu Takip', path: '/meb-curriculum', icon: Compass, grad: 'from-indigo-500 to-violet-600' },
-          { label: 'Konu & Soru Takibi', path: '/konu-takibi', icon: BookOpen, grad: 'from-emerald-500 to-teal-600' },
+          { label: 'Okul Takvimi (MEB)', path: '/meb-curriculum', icon: Compass, grad: 'from-indigo-500 to-violet-600' },
+          { label: 'Konu Yol Haritaları', path: '/konu-takibi', icon: BookOpen, grad: 'from-emerald-500 to-teal-600' },
           { label: 'Ders Özetleri', path: '/summaries', icon: FileText, grad: 'from-fuchsia-500 to-pink-600' },
           { label: 'Kitap Okuma', path: '/reading', icon: BookMarked, grad: 'from-amber-500 to-orange-600' },
-          { label: 'Yol Haritası', path: '/study-plans', icon: Compass, grad: 'from-violet-500 to-indigo-600' },
+          { label: 'Adım Zinciri Planları', path: '/study-plans', icon: Compass, grad: 'from-violet-500 to-indigo-600' },
           { label: 'Ölçek & Takip', path: '/scales', icon: ListTree, grad: 'from-emerald-500 to-teal-600' },
           { label: 'PDF Kırpıcı', path: '/pdf-slicer', icon: Layers, grad: 'from-teal-500 to-cyan-600' },
         ],
@@ -217,7 +221,7 @@ export default function MobileBottomNav() {
         ],
       },
     ];
-  }, [role, studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent]);
+  }, [role, studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent, assignedRoadmapCount, hasLegacyStudyPlan]);
 
   if (!currentUser) return null;
 

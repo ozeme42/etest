@@ -164,20 +164,22 @@ function allocateUnitsToWeeks(subject, totalInstructionalWeeks) {
     const topics = entry.unit.topics || [];
 
     for (let w = 0; w < spanWeeks; w++) {
-      // Slice topics cleanly across the unit's week span
-      const startTopic = Math.floor((w / spanWeeks) * topics.length);
-      const endTopic =
-        w === spanWeeks - 1
-          ? topics.length
-          : Math.max(startTopic + (topics.length > spanWeeks ? 1 : 0), Math.floor(((w + 1) / spanWeeks) * topics.length));
-      const sliceFromIdx =
-        topics.slice(startTopic, endTopic).length > 0
-          ? startTopic
-          : Math.min(w, Math.max(0, topics.length - 1));
+      // Slice topics monotonically across the unit's week span without skipping or backtracking
+      const startTopic = Math.min(
+        Math.max(0, topics.length - 1),
+        Math.floor((w * topics.length) / spanWeeks)
+      );
+      const nextTopic = Math.min(
+        topics.length,
+        Math.floor(((w + 1) * topics.length) / spanWeeks)
+      );
+      const sliceFromIdx = topics.length > 0 ? startTopic : 0;
       const sliceToIdx =
-        topics.slice(startTopic, endTopic).length > 0
-          ? endTopic
-          : sliceFromIdx + 1;
+        topics.length === 0
+          ? 0
+          : w === spanWeeks - 1
+          ? topics.length
+          : Math.max(sliceFromIdx + 1, nextTopic);
       const topicEntriesThisWeek = [];
       for (let tIdx = sliceFromIdx; tIdx < sliceToIdx && tIdx < topics.length; tIdx++) {
         topicEntriesThisWeek.push({

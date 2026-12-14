@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Award, BookMarked, BookOpen, Calendar, Eye, LayoutGrid, Map as MapIcon, Scissors, UserCheck } from 'lucide-react';
+import { Award, BookMarked, BookOpen, Calendar, Eye, LayoutGrid, Map as MapIcon, Printer, Scissors, UserCheck } from 'lucide-react';
+import StudentMebSourcePrintModal from '../../components/reports/StudentMebSourcePrintModal';
 import { EmptyState, PageHeader, PageShell, StatCard } from '../../components/v2';
 import { EmbeddedHubProvider } from '../../components/v2/PageShell';
 import ActiveStudentBar from '../../components/workspace/ActiveStudentBar';
@@ -71,6 +72,7 @@ export default function TeacherStudentWorkspace() {
   const [remedialSubTab, setRemedialSubTab] = useState('tracker');
   const [openComposerOnHw, setOpenComposerOnHw] = useState(false);
   const [noteText, setNoteText] = useState('');
+  const [isPrintChartOpen, setIsPrintChartOpen] = useState(false);
   const [isSavingNote, setIsSavingNote] = useState(false);
 
   useEffect(() => {
@@ -219,6 +221,13 @@ export default function TeacherStudentWorkspace() {
                 }`}
               >
                 <UserCheck size={14} /> {isCoached ? 'Koçlukta (Aktif)' : 'Koçluğa Al'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsPrintChartOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3.5 py-2 text-xs font-black text-emerald-600 transition hover:bg-emerald-500/20 dark:text-emerald-300"
+              >
+                <Printer size={14} /> Çizelge Yazdır (MEB · Kaynak)
               </button>
               <button
                 type="button"
@@ -452,6 +461,12 @@ export default function TeacherStudentWorkspace() {
           )}
         </>
       )}
+
+      <StudentMebSourcePrintModal
+        isOpen={isPrintChartOpen}
+        onClose={() => setIsPrintChartOpen(false)}
+        initialStudentId={selectedStudent?.id || null}
+      />
     </PageShell>
   );
 }

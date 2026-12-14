@@ -34,9 +34,9 @@ export default function ContentStudioHub() {
     { id: 'books', label: 'Kitaplar & Kaynaklar', icon: BookOpen },
     { id: 'questions', label: 'Soru Bankası', icon: Database },
     { id: 'summaries', label: 'Ders Özetleri', icon: FileText },
-    { id: 'plans', label: 'Yol Haritaları', icon: Map },
-    { id: 'meb', label: 'MEB Konu Takip', icon: Calendar },
-    { id: 'konu', label: 'Konu & Soru Takibi', icon: GraduationCap }
+    { id: 'plans', label: 'Adım Zinciri Planları', icon: Map },
+    { id: 'meb', label: 'Okul Takvimi (MEB)', icon: Calendar },
+    { id: 'konu', label: 'Konu Yol Haritaları', icon: GraduationCap }
   ];
 
   return (

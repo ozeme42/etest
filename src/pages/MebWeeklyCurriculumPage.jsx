@@ -14,8 +14,10 @@ import {
   Sparkles,
   Table2,
   LayoutGrid,
-  Users
+  Users,
+  Printer
 } from 'lucide-react';
+import StudentMebSourcePrintModal from '../components/reports/StudentMebSourcePrintModal';
 import { useAuth } from '../context/AuthContext';
 import { useUser } from '../context/UserContext';
 import { useCurriculum } from '../context/CurriculumContext';
@@ -85,6 +87,7 @@ export default function MebWeeklyCurriculumPage() {
   const [subjectFilter, setSubjectFilter] = useState('all'); // 'all' | subjectId
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedUnitsMap, setExpandedUnitsMap] = useState({});
+  const [showChartModal, setShowChartModal] = useState(false);
   const isEmbedded = useIsEmbeddedHub();
   const workspace = useWorkspace();
 
@@ -384,6 +387,15 @@ export default function MebWeeklyCurriculumPage() {
           iconGradient="from-indigo-500 via-violet-500 to-emerald-500"
           backTo={backTarget}
           backLabel={backLabel}
+          actions={
+            <button
+              type="button"
+              onClick={() => setShowChartModal(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-2 text-xs font-black text-white shadow-sm hover:opacity-95"
+            >
+              <Printer size={14} /> Çizelge Yazdır (MEB · Kaynak · Başarı)
+            </button>
+          }
         />
 
         {/* Top Control Bar: Locked Grade Badge (Students) OR Grade Switcher + Student Selector (Teachers/Admins) */}
@@ -1042,6 +1054,12 @@ export default function MebWeeklyCurriculumPage() {
           )
         )}
       </div>
+
+      <StudentMebSourcePrintModal
+        isOpen={showChartModal}
+        onClose={() => setShowChartModal(false)}
+        initialStudentId={activeStudent?.id || null}
+      />
     </PageShell>
   );
 }

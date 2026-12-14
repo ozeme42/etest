@@ -10,9 +10,12 @@ import {
   Layers,
   Plus,
   Search,
-  Trash2
+  Trash2,
+  Compass
 } from 'lucide-react';
 import { useCurriculum, naturalSort } from '../../context/CurriculumContext';
+import { useSearchParams } from 'react-router-dom';
+import AdminRoadmapManager from './AdminRoadmapManager';
 import Modal from '../../components/ui/Modal';
 import { showToast } from '../../components/ui/Toast';
 
@@ -31,6 +34,9 @@ export default function AdminCurriculumManager() {
   const [selectedGrade, setSelectedGrade] = useState(null);
   const [selectedSubject, setSelectedSubject] = useState(null);
   const [selectedUnit, setSelectedUnit] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const subTabParam = searchParams.get('subtab');
+  const [curriculumSubTab, setCurriculumSubTab] = useState(subTabParam === 'tree' ? 'tree' : 'roadmaps');
   const [mobileStep, setMobileStep] = useState('grade');
 
   const [inputs, setInputs] = useState({ grades: '', subjects: '', units: '', topics: '' });
@@ -244,8 +250,46 @@ export default function AdminCurriculumManager() {
     </div>
   );
 
+  const handleSwitchSubTab = (next) => {
+    setCurriculumSubTab(next);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('subtab', next);
+    setSearchParams(nextParams, { replace: true });
+  };
+
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => handleSwitchSubTab('roadmaps')}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black transition ${
+              curriculumSubTab === 'roadmaps'
+                ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
+                : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]'
+            }`}
+          >
+            <Compass size={14} /> Yol Haritası Şablonları &amp; Öğrenci Atamaları
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSwitchSubTab('tree')}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black transition ${
+              curriculumSubTab === 'tree'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm'
+                : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]'
+            }`}
+          >
+            <FolderTree size={14} /> Sistem Müfredat Ağacı (Sınıf / Ders / Ünite / Konu)
+          </button>
+        </div>
+      </div>
+
+      {curriculumSubTab === 'roadmaps' ? (
+        <AdminRoadmapManager />
+      ) : (
+      <>
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 px-4 py-3 shadow-sm backdrop-blur-xl">
         <div className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold">
           <span className="text-indigo-500">YOL:</span>
@@ -506,6 +550,8 @@ export default function AdminCurriculumManager() {
           className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3 font-mono text-xs text-[var(--color-text)] outline-none focus:border-indigo-500"
         />
       </Modal>
+      </>
+      )}
     </div>
   );
 }
