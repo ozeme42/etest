@@ -253,6 +253,47 @@ function getSuccessMeta(pct) {
   };
 }
 
+function Ring({ pct = 0, size = 84, stroke = 8, light = false, children }) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const p = Math.max(0, Math.min(100, pct || 0));
+  return (
+    <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          strokeWidth={stroke}
+          style={{ stroke: light ? 'rgba(255,255,255,.3)' : 'var(--color-border)' }}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - p / 100)}
+          className={light ? 'stroke-white' : p >= 100 ? 'stroke-emerald-500' : 'stroke-indigo-500'}
+          style={{ transition: 'stroke-dashoffset .5s ease' }}
+        />
+      </svg>
+      {children != null && (
+        <span className="absolute inset-0 flex items-center justify-center text-lg font-bold tabular-nums text-[var(--color-text)]">
+          {children}
+        </span>
+      )}
+    </span>
+  );
+}
+
+// Mobilde 44px dokunma alanı, geniş ekranda kompakt
+const BTN =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition sm:min-h-9 sm:px-3.5';
+
 export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1441,111 +1482,111 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
 
   return (
     <PageShell maxWidth="max-w-7xl">
-      <div className="flex flex-col gap-5 pb-12">
+      <div className="flex min-w-0 flex-col gap-5 pb-16">
+        {/* Öğretmen / yönetici önizleme çubuğu */}
         {isTeacherPreview && (
-          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 px-3.5 py-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setQuickAssignModalOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/35 bg-indigo-500/12 px-3 py-1.5 text-xs font-black text-indigo-600 hover:bg-indigo-500/20 dark:text-indigo-300"
-              >
-                <Users size={14} /> Öğrenciye Yol Haritası Ata
-              </button>
-              {currentUser?.role === 'admin' && (
-                <button
-                  type="button"
-                  onClick={() => navigate('/admin?tab=curriculum&subtab=roadmaps')}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3 py-1.5 text-xs font-black text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
-                >
-                  <Settings size={14} /> Şablonları Yönet
-                </button>
-              )}
-            </div>
+          <div className="flex flex-col gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 sm:flex-row sm:items-center sm:justify-between">
             {!isEmbedded && studentMembers.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 justify-end">
-                <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-extrabold text-indigo-500">
-                  <Eye size={14} /> Öğrenci:
-                </span>
+              <label className="flex min-w-0 flex-1 items-center gap-2.5 sm:max-w-md">
+                <Eye size={16} className="shrink-0 text-indigo-500" />
+                <span className="sr-only">Öğrenci</span>
                 <select
                   value={activeStudent?.id || ''}
                   onChange={(e) => {
                     setSelectedStudentId(e.target.value);
                     workspace.selectStudent(e.target.value);
                   }}
-                  className="min-w-[160px] max-w-xs flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-text)] outline-none focus:border-indigo-500"
+                  className="min-h-11 w-full min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-sm font-medium text-[var(--color-text)] outline-none focus:border-indigo-500 sm:min-h-9"
                 >
                   {studentMembers.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.name} ({detectStudentGradeLevel(s, curData?.grades)}. Sınıf{s.className ? ` · ${s.className}` : ''})
+                      {s.name} ({detectStudentGradeLevel(s, curData?.grades)}. sınıf{s.className ? ` · ${s.className}` : ''})
                     </option>
                   ))}
                 </select>
+              </label>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setQuickAssignModalOpen(true)}
+                className={`${BTN} border border-indigo-500/35 bg-indigo-500/10 text-indigo-700 hover:bg-indigo-500/20 dark:text-indigo-300`}
+              >
+                <Users size={15} /> Yol haritası ata
+              </button>
+              {currentUser?.role === 'admin' && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin?tab=curriculum&subtab=roadmaps')}
+                  className={`${BTN} border border-[var(--color-border)] text-[var(--color-text)] hover:border-emerald-500`}
+                >
+                  <Settings size={15} /> Şablonlar
+                </button>
+              )}
+              {!isEmbedded && (
                 <button
                   type="button"
                   onClick={() => navigate(currentUser?.role === 'admin' ? '/admin' : '/teacher')}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)] hover:border-indigo-400"
+                  className={`${BTN} border border-[var(--color-border)] text-[var(--color-text)] hover:border-indigo-400`}
                 >
-                  Yönetim Paneli
+                  Yönetim paneli
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         )}
 
         <PageHeader
-          title={activeRoadmap ? activeRoadmap.title : 'Yol Haritam & Konu Çalışma Takibi'}
+          title={activeRoadmap ? activeRoadmap.title : 'Yol haritam'}
           subtitle={
             activeRoadmap
-              ? `${activeRoadmap.grade} · Konunu seç, kaynaktan çalış ve testlerini çöz`
-              : 'Size atanan ders ve konu çalışma yol haritaları burada listelenir.'
+              ? `${activeRoadmap.grade} · konunu seç, kaynaktan çalış, testini çöz`
+              : 'Sana atanan ders ve konu yol haritaları burada listelenir.'
           }
           icon="🎓"
           iconGradient="from-indigo-500 via-violet-500 to-cyan-500"
           backTo={isTeacherPreview ? (currentUser?.role === 'admin' ? '/admin' : '/teacher') : '/student-v2'}
-          backLabel={isTeacherPreview ? 'Yönetim Paneli' : 'Ana Sayfa'}
+          backLabel={isTeacherPreview ? 'Yönetim paneli' : 'Ana sayfa'}
           actions={
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => navigate(isTeacherPreview ? '/summaries' : '/student/summaries')}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-2.5 text-sm font-extrabold text-indigo-600 dark:text-indigo-300 transition hover:bg-indigo-500/20"
+                className={`${BTN} border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:border-indigo-400`}
               >
-                <BookOpen size={16} /> Ders Özetleri
+                <BookOpen size={15} className="text-indigo-500" /> Ders özetleri
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  navigate(isTeacherPreview && studentId ? `/my-program?studentId=${studentId}` : '/my-program')
-                }
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-4 py-2.5 text-sm font-extrabold text-emerald-600 dark:text-emerald-300 transition hover:bg-emerald-500/20"
+                onClick={() => navigate(isTeacherPreview && studentId ? `/my-program?studentId=${studentId}` : '/my-program')}
+                className={`${BTN} bg-emerald-600 text-white shadow-sm hover:brightness-110`}
               >
-                <CalendarPlus size={16} /> Çalışma Planım
+                <CalendarPlus size={15} /> Çalışma planım
               </button>
             </div>
           }
         />
 
-        {/* Atanan Yol Haritaları Seçici */}
+        {/* Yol haritası seçici */}
         {(assignedRoadmaps.length > 1 || (isTeacherPreview && teacherPreviewTemplateMode && roadmaps.length > 0)) && (
-          <div className="flex flex-col gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 p-3 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-black uppercase tracking-wide text-[var(--color-text-muted)]">
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2 px-1">
+              <span className="text-sm font-semibold text-[var(--color-text)]">
                 {teacherPreviewTemplateMode && assignedRoadmaps.length === 0
-                  ? '👁️ Öğretmen Önizleme Şablonları (Öğrenciye Atanmamış)'
-                  : `🗺️ Atanan Yol Haritaları (${assignedRoadmaps.length})`}
+                  ? 'Önizleme şablonları (öğrenciye atanmamış)'
+                  : `Yol haritaların (${assignedRoadmaps.length})`}
               </span>
               {isTeacherPreview && teacherPreviewTemplateMode && (
                 <button
                   type="button"
                   onClick={() => setTeacherPreviewTemplateMode(false)}
-                  className="cursor-pointer rounded-lg border border-amber-500/35 bg-amber-500/12 px-2.5 py-1 text-[11px] font-black text-amber-700 dark:text-amber-300"
+                  className="cursor-pointer rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300"
                 >
-                  Önizlemeyi Kapat
+                  Önizlemeyi kapat
                 </button>
               )}
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
               {(teacherPreviewTemplateMode && assignedRoadmaps.length === 0 ? roadmaps : assignedRoadmaps).map((rm) => {
                 const st = computeRoadmapStats(rm, topicStatusMap);
                 const isSel = activeRoadmap && String(activeRoadmap.id) === String(rm.id);
@@ -1553,23 +1594,24 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                   <button
                     key={rm.id}
                     type="button"
+                    aria-pressed={Boolean(isSel)}
                     onClick={() => {
                       setSelectedRoadmapId(rm.id);
                       if (rm.subjects?.[0]?.id) setSelectedSubjectId(rm.subjects[0].id);
                     }}
-                    className={`flex cursor-pointer items-center gap-2.5 rounded-2xl border px-3.5 py-2 text-left transition ${
+                    className={`flex min-h-14 w-[230px] shrink-0 cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2 text-left transition ${
                       isSel
-                        ? 'border-indigo-500 bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
-                        : 'border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] hover:border-indigo-400'
+                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-md'
+                        : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:border-indigo-400'
                     }`}
                   >
-                    <Compass size={16} className={isSel ? 'text-white' : 'text-indigo-500'} />
-                    <div>
-                      <div className="text-xs font-black leading-tight">{rm.title}</div>
-                      <div className={`text-[10px] font-bold ${isSel ? 'text-white/85' : 'text-[var(--color-text-muted)]'}`}>
-                        {rm.grade} · {st.studiedCount}/{st.totalTopics} Konu · %{st.pct}
-                      </div>
-                    </div>
+                    <Ring pct={st.pct} size={34} stroke={4} light={isSel} />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold">{rm.title}</span>
+                      <span className={`block text-xs tabular-nums ${isSel ? 'text-white/80' : 'text-[var(--color-text-muted)]'}`}>
+                        {rm.grade} · {st.studiedCount}/{st.totalTopics} konu
+                      </span>
+                    </span>
                   </button>
                 );
               })}
@@ -1578,94 +1620,76 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
         )}
 
         {!activeRoadmap || !currentSubject ? (
-          <div className="rounded-3xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-8 sm:p-12 text-center shadow-sm">
-            <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-500/12 text-indigo-500">
-              <Compass size={32} />
+          <div className="rounded-3xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-12 text-center">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-500/10 text-indigo-500">
+              <Compass size={28} />
             </div>
-            <h3 className="text-lg font-black text-[var(--color-text)]">
+            <h3 className="m-0 text-lg font-bold text-[var(--color-text)]">
               {isTeacherPreview
-                ? `${activeStudent?.name || 'Bu öğrenci'} için henüz Yol Haritası atanmamış`
-                : 'Henüz Size Atanmış Bir Yol Haritası Yok'}
+                ? `${activeStudent?.name || 'Bu öğrenci'} için henüz yol haritası atanmamış`
+                : 'Sana atanmış bir yol haritası yok'}
             </h3>
-            <p className="mx-auto mt-1.5 max-w-lg text-xs sm:text-sm font-semibold text-[var(--color-text-muted)]">
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[var(--color-text-muted)]">
               {isTeacherPreview
-                ? 'Öğrenci tarafında bu ekran boş görünür. Soru bankalarında olduğu gibi, öğrenciye yol haritası şablonu atadığınızda konu çalışma takibi aktif olur.'
-                : 'Öğretmeniniz veya yöneticiniz sizin için bir konu yol haritası şablonu atadığında dersleriniz, üniteleriniz ve konu çalışma takibiniz burada açılacaktır.'}
+                ? 'Öğrenci tarafında bu ekran boş görünür. Yol haritası şablonu atadığında konu takibi açılır.'
+                : 'Öğretmenin bir yol haritası atadığında dersler, üniteler ve konu takibin burada açılır.'}
             </p>
             {isTeacherPreview && (
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              <div className="mt-6 flex flex-col items-stretch justify-center gap-2 sm:flex-row sm:items-center">
                 <button
                   type="button"
                   onClick={() => setQuickAssignModalOpen(true)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-xs font-black text-white shadow-sm"
+                  className={`${BTN} bg-indigo-600 text-white shadow-sm hover:brightness-110`}
                 >
-                  <Users size={15} /> Bu Öğrenciye Yol Haritası Ata
+                  <Users size={15} /> Bu öğrenciye yol haritası ata
                 </button>
                 {roadmaps.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setTeacherPreviewTemplateMode(true)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-2.5 text-xs font-extrabold text-[var(--color-text)] hover:border-indigo-400"
+                    className={`${BTN} border border-[var(--color-border)] text-[var(--color-text)] hover:border-indigo-400`}
                   >
-                    <Eye size={15} /> Admin Şablonunu Önizle (Yalnızca Öğretmen)
+                    <Eye size={15} /> Şablonu önizle
                   </button>
                 )}
               </div>
             )}
           </div>
         ) : (
-        <>
-        {/* 3-Tab Derslig Study Center Navigation */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-sm">
-          <button
-            type="button"
-            onClick={() => handleChangeHubTab('curriculum')}
-            className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-black transition ${
-              hubTab === 'curriculum'
-                ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
-                : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]'
-            }`}
-          >
-            <BookOpen size={15} /> Konu Çalış &amp; Soru Çöz
-          </button>
+          <>
+            {/* Sekmeler */}
+            <nav className="flex border-b border-[var(--color-border)]" role="tablist" aria-label="Çalışma merkezi">
+              {[
+                ['curriculum', 'Konu çalış', BookOpen],
+                ['remedial', 'Telafi', AlertTriangle],
+                ['report', 'Rapor', FileSpreadsheet]
+              ].map(([id, label, Icon]) => {
+                const on = hubTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    onClick={() => handleChangeHubTab(id)}
+                    className={`-mb-px flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 border-b-2 px-3 text-sm font-semibold transition sm:flex-none sm:px-6 ${
+                      on
+                        ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-300'
+                        : 'border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                    }`}
+                  >
+                    <Icon size={16} /> {label}
+                    {id === 'remedial' && remedialGapSummary.counts.total > 0 && (
+                      <span className="rounded-full bg-rose-500 px-1.5 text-[11px] font-bold leading-5 text-white">
+                        {remedialGapSummary.counts.total}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
 
-          <button
-            type="button"
-            onClick={() => handleChangeHubTab('remedial')}
-            className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-black transition ${
-              hubTab === 'remedial'
-                ? 'bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-sm'
-                : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]'
-            }`}
-          >
-            <AlertTriangle size={15} /> Eksikler &amp; Telafi
-            {remedialGapSummary.counts.total > 0 && (
-              <span
-                className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
-                  hubTab === 'remedial'
-                    ? 'bg-white/25 text-white'
-                    : 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
-                }`}
-              >
-                {remedialGapSummary.counts.total}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleChangeHubTab('report')}
-            className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-black transition ${
-              hubTab === 'report'
-                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm'
-                : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]'
-            }`}
-          >
-            <FileSpreadsheet size={15} /> Excel &amp; Başarı Raporu
-          </button>
-        </div>
-
-        {hubTab === 'remedial' ? (
+            {hubTab === 'remedial' ? (
           <RemedialLoopTab
             enrichedSubjects={enrichedSubjects}
             topicStudyMetaMap={topicStudyMetaMap}
@@ -1684,377 +1708,328 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
             }
             onGoToTeacherRemedials={isTeacherPreview ? () => navigate('/remedials') : undefined}
           />
-        ) : (
-          <>
-            {hubTab === 'report' && (
-              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/8 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs sm:text-sm font-black text-[var(--color-text)]">
-                    📊 {activeStudent?.name || 'Öğrenci'} · {activeGrade}. Sınıf Ders Bazlı Başarı &amp; Kaynak Raporu
-                  </div>
-                  <div className="text-[11px] font-bold text-[var(--color-text-muted)]">
-                    Konu çalışma durumu, çalışılan kaynak, çözülen soru bankaları ve başarı yüzdelerini tek tıkla yazdırın veya Excel indirin.
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsExcelModalOpen(true)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-[var(--color-surface)] px-3.5 py-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15"
-                  >
-                    <Printer size={14} /> A4 Önizle &amp; Yazdır
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const exportSubjects = enrichedSubjects.map((subj) => {
-                        const rows = [];
-                        subj.themes.forEach((th) => {
-                          th.units.forEach((u) => {
-                            u.enrichedTopics.forEach((item) => rows.push({ theme: th, unit: u, item }));
-                          });
-                        });
-                        return { subject: subj, rows, extraBookGroups: subj.extraBookGroups || [] };
-                      });
-                      downloadDersligExcelWorkbook({
-                        studentName: activeStudent?.name || 'Öğrenci',
-                        className: activeStudent?.className || '',
-                        gradeLevel: activeGrade,
-                        sourceFilterLabel: activeSourceLabel,
-                        statusFilterLabel: 'Tüm Alt Başlıklar',
-                        scopeLabel: `${enrichedSubjects.length} Ders Tüm Müfredat`,
-                        tableSubjects: exportSubjects
-                      });
-                      showToast(`${activeStudent?.name || 'Öğrenci'} için Excel (.xls) raporu indirildi.`, 'success');
-                    }}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-emerald-700"
-                  >
-                    <FileSpreadsheet size={14} /> Excel (.xls) İndir
-                  </button>
-                </div>
-              </div>
-            )}
-
-        {/* Sleek Level-Up Quest HUD (Main Tab) OR Report KPIs (Report Tab) */}
-        {hubTab === 'report' ? (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <StatCard
-              label={`${activeGrade}. Sınıf Müfredatı`}
-              value={`${gradeSubjectsCatalog.length} Ders`}
-              subtext={`${subjectStats.totalUnits} Bölüm • ${subjectStats.totalTopics} Alt Başlık`}
-              icon={<BookOpen size={18} />}
-              tone="indigo"
-            />
-            <StatCard
-              label="Çalışılan Alt Başlık"
-              value={`${subjectStats.totalStudied} / ${subjectStats.totalTopics}`}
-              subtext={`Genel ilerleme %${progressPct}`}
-              icon={<CheckCircle2 size={18} />}
-              tone="emerald"
-              progressPct={progressPct}
-            />
-            <StatCard
-              label={`${currentSubject.name} Hazır Test`}
-              value={`${subjectPoolCount} Test`}
-              subtext={`Atanan Soru Bankası + Kitaplar`}
-              icon={<FileQuestion size={18} />}
-              tone="sky"
-            />
-            <StatCard
-              label="Çözülen Soru & Başarı"
-              value={
-                subjectStats.overallQuizSummary.totalQuestions > 0
-                  ? `${subjectStats.overallQuizSummary.totalQuestions} Soru`
-                  : '0 Soru'
-              }
-              subtext={
-                subjectStats.overallQuizSummary.totalQuestions > 0
-                  ? `${subjectStats.overallQuizSummary.correct}D · ${subjectStats.overallQuizSummary.wrong}Y · %${subjectStats.overallQuizSummary.successPct ?? 0} Başarı`
-                  : '1. Konu Kaynağı → 2. Soru Bankasından Çöz'
-              }
-              icon={<Sparkles size={18} />}
-              tone="rose"
-              progressPct={subjectStats.overallQuizSummary.successPct ?? undefined}
-            />
-          </div>
-        ) : (
-          <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5 shadow-xs">
-            {nextRecommendedTopic ? (
-              <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs">
-                    <Target size={22} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[var(--color-text-muted)]">
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-black text-emerald-700 dark:text-emerald-300">
-                        Sıradaki Konun
-                      </span>
-                      <span>{currentSubject.emoji} {nextRecommendedTopic.unit.name}</span>
-                      <span>•</span>
-                      <span>{questSummary.completedTopics}/{questSummary.totalTopics} Konu Tamam (%{progressPct})</span>
-                      {subjectStats.overallQuizSummary.totalQuestions > 0 && (
-                        <>
-                          <span>•</span>
-                          <span className="font-black text-emerald-600 dark:text-emerald-300">
-                            %{subjectStats.overallQuizSummary.successPct ?? 0} Başarı
-                          </span>
-                        </>
-                      )}
-                    </div>
-                    <h3 className="m-0 mt-1 truncate text-base sm:text-lg font-black text-[var(--color-text)]">
-                      {nextRecommendedTopic.topic}
-                    </h3>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleOpenStudyModal(
-                        nextRecommendedTopic.subject,
-                        nextRecommendedTopic.theme,
-                        nextRecommendedTopic.unit,
-                        nextRecommendedTopic.topic,
-                        nextRecommendedTopic.topicKey
-                      )
-                    }
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-500/35 bg-sky-500/10 px-4 py-2 text-sm font-extrabold text-sky-700 dark:text-sky-300 hover:bg-sky-500/20"
-                  >
-                    <BookOpen size={15} /> Kaynak Aç
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateTopicStatus(nextRecommendedTopic.topicKey, 'studied');
-                      showToast(`"${nextRecommendedTopic.topic}" tamamlandı olarak işaretlendi.`, 'success');
-                    }}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-4 py-2 text-sm font-extrabold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
-                  >
-                    <Check size={15} /> Tamamladım
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleOpenPracticeModal(
-                        nextRecommendedTopic.subject,
-                        nextRecommendedTopic.theme,
-                        nextRecommendedTopic.unit,
-                        nextRecommendedTopic.topic,
-                        nextRecommendedTopic.topicKey
-                      )
-                    }
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-sm font-black text-white shadow-xs hover:brightness-110"
-                  >
-                    <PlayCircle size={15} /> Test Çöz
-                  </button>
-                </div>
-              </div>
             ) : (
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 text-white text-lg">✓</span>
-                <div>
-                  <div className="text-base font-black text-[var(--color-text)]">
-                    {currentSubject.name} dersindeki tüm konular tamamlandı!
-                  </div>
-                  <div className="text-xs font-semibold text-[var(--color-text-muted)]">
-                    {questSummary.completedTopics}/{questSummary.totalTopics} konu · {subjectPoolCount} hazır test
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+              <>
+                {hubTab === 'report' ? (
+                  <section className="flex flex-col gap-4 rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-sm sm:p-5">
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="min-w-0">
+                        <h2 className="m-0 text-base font-bold text-[var(--color-text)]">
+                          {activeStudent?.name || 'Öğrenci'} · {activeGrade}. sınıf başarı ve kaynak raporu
+                        </h2>
+                        <p className="m-0 mt-1 text-sm text-[var(--color-text-muted)]">
+                          Konu durumu, çalışılan kaynaklar ve çözülen soruların başarısını yazdır veya Excel olarak indir.
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 lg:flex lg:shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setIsExcelModalOpen(true)}
+                          className={`${BTN} border border-[var(--color-border)] text-[var(--color-text)] hover:border-emerald-500`}
+                        >
+                          <Printer size={15} /> A4 yazdır
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const exportSubjects = enrichedSubjects.map((subj) => {
+                              const rows = [];
+                              subj.themes.forEach((th) => {
+                                th.units.forEach((u) => {
+                                  u.enrichedTopics.forEach((item) => rows.push({ theme: th, unit: u, item }));
+                                });
+                              });
+                              return { subject: subj, rows, extraBookGroups: subj.extraBookGroups || [] };
+                            });
+                            downloadDersligExcelWorkbook({
+                              studentName: activeStudent?.name || 'Öğrenci',
+                              className: activeStudent?.className || '',
+                              gradeLevel: activeGrade,
+                              sourceFilterLabel: activeSourceLabel,
+                              statusFilterLabel: 'Tüm Alt Başlıklar',
+                              scopeLabel: `${enrichedSubjects.length} Ders Tüm Müfredat`,
+                              tableSubjects: exportSubjects
+                            });
+                            showToast(`${activeStudent?.name || 'Öğrenci'} için Excel (.xls) raporu indirildi.`, 'success');
+                          }}
+                          className={`${BTN} bg-emerald-600 text-white shadow-sm hover:bg-emerald-700`}
+                        >
+                          <Download size={15} /> Excel indir
+                        </button>
+                      </div>
+                    </div>
 
-        {/* Sade Ders Seçici */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          {gradeSubjectsCatalog.map((subj) => {
-            const isSel = subj.id === currentSubject.id;
-            const st = subjectStats.perSubject[subj.id] || { totalTopics: 0, studiedCount: 0, totalUnits: 0 };
-            const subjPct = st.totalTopics > 0 ? Math.round((st.studiedCount / st.totalTopics) * 100) : 0;
-            return (
-              <button
-                key={subj.id}
-                type="button"
-                onClick={() => {
-                  setSelectedSubjectId(subj.id);
-                  if (viewMode === 'table' && tableScope === 'all') {
-                    const el = document.getElementById(`derslig-table-${subj.id}`);
-                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }
-                }}
-                className={`group flex flex-col gap-2 cursor-pointer rounded-2xl border p-3.5 text-left transition-all ${
-                  isSel
-                    ? `border-transparent bg-gradient-to-br ${subj.gradient} text-white shadow-md -translate-y-0.5`
-                    : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:border-indigo-400/60 hover:-translate-y-0.5 hover:shadow-sm'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 w-full">
-                  <span className="text-2xl leading-none shrink-0">{subj.emoji}</span>
-                  <span className={`text-xs font-black ${isSel ? 'text-white/95' : 'text-[var(--color-text-muted)]'}`}>
-                    %{subjPct}
-                  </span>
-                </div>
-                <div className="min-w-0 w-full">
-                  <div className={`truncate text-sm font-black ${isSel ? 'text-white' : 'text-[var(--color-text)]'}`}>
-                    {subj.name}
-                  </div>
-                  <div className={`mt-0.5 text-xs font-bold ${isSel ? 'text-white/90' : 'text-[var(--color-text-muted)]'}`}>
-                    {st.studiedCount} / {st.totalTopics} Konu
-                  </div>
-                  <div className={`mt-2 h-1.5 w-full rounded-full overflow-hidden ${isSel ? 'bg-white/25' : 'bg-[var(--color-surface-hover)]'}`}>
-                    <div
-                      className={`h-full rounded-full transition-all ${isSel ? 'bg-white' : 'bg-gradient-to-r from-emerald-500 to-teal-400'}`}
-                      style={{ width: `${subjPct}%` }}
-                    />
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Sade Arama, Kaynak ve Görünüm Çubuğu */}
-        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 flex flex-col gap-3 shadow-xs">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative flex-1 min-w-[220px]">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={
-                  viewMode === 'table' && tableScope === 'all'
-                    ? 'Tüm derslerde konu ara...'
-                    : `${currentSubject.name} içinde konu ara...`
-                }
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] text-sm font-bold outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            {filterBarSources.length > 0 && (
-              <select
-                value={selectedSourceId}
-                onChange={(e) => setSelectedSourceId(e.target.value)}
-                className="max-w-xs rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-sm font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
-                aria-label="Soru Bankası Filtresi"
-              >
-                <option value="all">Tüm Kaynaklar ({filterBarSources.length})</option>
-                {filterBarSources.map((src) => (
-                  <option key={src.id} value={src.id}>
-                    {src.name} ({src.solvedCount}/{src.totalTests} Test)
-                  </option>
-                ))}
-              </select>
-            )}
-
-            <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
-              <button
-                type="button"
-                onClick={() => setViewMode('cards')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold cursor-pointer transition ${
-                  viewMode === 'cards' ? 'bg-indigo-600 text-white shadow-xs' : 'text-[var(--color-text-muted)]'
-                }`}
-              >
-                <LayoutGrid size={14} /> Harita
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold cursor-pointer transition ${
-                  viewMode === 'table' ? 'bg-indigo-600 text-white shadow-xs' : 'text-[var(--color-text-muted)]'
-                }`}
-              >
-                <Table2 size={14} /> Tablo
-              </button>
-            </div>
-
-            {viewMode === 'cards' && jumpUnits.length >= 2 && (
-              <button
-                type="button"
-                onClick={toggleAllVisibleUnits}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs sm:text-sm font-extrabold text-[var(--color-text)] hover:border-indigo-400"
-              >
-                {jumpUnits.some((ju) => !expandedUnits[ju.id]) ? 'Tümünü Aç' : 'Tümünü Kapat'}
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
-              {[
-                { id: 'all', label: 'Tümü' },
-                { id: 'pending', label: 'Bekleyen' },
-                { id: 'studied', label: 'Çalıştım' },
-                { id: 'solved', label: 'Soru Çözülen' },
-                { id: 'low_score', label: 'Telafi Gereken' }
-              ].map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setStatusFilter(f.id)}
-                  className={`px-3 py-1 rounded-lg text-xs sm:text-sm font-extrabold cursor-pointer transition ${
-                    statusFilter === f.id ? 'bg-indigo-600 text-white' : 'text-[var(--color-text-muted)]'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-
-            {viewMode === 'table' && (
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
-                  <button
-                    type="button"
-                    onClick={() => setTableScope('all')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
-                      tableScope === 'all' ? 'bg-violet-600 text-white' : 'text-[var(--color-text-muted)]'
-                    }`}
+                    <dl className="m-0 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-border)] lg:grid-cols-4">
+                      {[
+                        [`${activeGrade}. sınıf müfredatı`, `${gradeSubjectsCatalog.length} ders`, `${subjectStats.totalUnits} bölüm · ${subjectStats.totalTopics} alt başlık`],
+                        ['Çalışılan alt başlık', `${subjectStats.totalStudied}/${subjectStats.totalTopics}`, `genel ilerleme %${progressPct}`],
+                        [`${currentSubject.name} hazır test`, `${subjectPoolCount}`, 'soru bankası ve kitaplar'],
+                        [
+                          'Çözülen soru',
+                          `${subjectStats.overallQuizSummary.totalQuestions}`,
+                          subjectStats.overallQuizSummary.totalQuestions > 0
+                            ? `${subjectStats.overallQuizSummary.correct}D · ${subjectStats.overallQuizSummary.wrong}Y · %${subjectStats.overallQuizSummary.successPct ?? 0} başarı`
+                            : 'önce konuyu çalış, sonra test çöz'
+                        ]
+                      ].map(([label, value, sub]) => (
+                        <div key={label} className="flex flex-col gap-1 bg-[var(--color-surface)] p-3.5">
+                          <dt className="text-xs text-[var(--color-text-muted)]">{label}</dt>
+                          <dd className="m-0 text-xl font-bold tabular-nums text-[var(--color-text)]">{value}</dd>
+                          <dd className="m-0 text-xs text-[var(--color-text-muted)]">{sub}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </section>
+                ) : (
+                  <section
+                    className={`overflow-hidden rounded-3xl bg-gradient-to-br ${currentSubject.gradient} p-4 text-white shadow-md sm:p-6`}
                   >
-                    Tüm Dersler
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTableScope('selected')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
-                      tableScope === 'selected' ? 'bg-violet-600 text-white' : 'text-[var(--color-text-muted)]'
-                    }`}
-                  >
-                    {currentSubject.name}
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsExcelModalOpen(true)}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3 py-1.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
-                >
-                  <Printer size={13} /> Yazdır
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    downloadDersligExcelWorkbook({
-                      studentName: activeStudent?.name || 'Öğrenci',
-                      className: activeStudent?.className || '',
-                      gradeLevel: activeGrade,
-                      sourceFilterLabel: activeSourceLabel,
-                      statusFilterLabel: statusFilter === 'all' ? 'Tümü' : statusFilter,
-                      scopeLabel: tableScope === 'all' ? '6 Ders Ayrı Tablo' : `Sadece ${currentSubject.name}`,
-                      tableSubjects
-                    });
-                    showToast('Görüntülenen tablo Excel (.xls) olarak indirildi.', 'success');
-                  }}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-emerald-700"
-                >
-                  <Download size={13} /> Excel
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+                    {nextRecommendedTopic ? (
+                      <div className="flex flex-col gap-5">
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="min-w-0">
+                            <div className="text-sm text-white/85">
+                              {currentSubject.emoji} {currentSubject.name} · {nextRecommendedTopic.unit.name}
+                            </div>
+                            <div className="mt-3 text-xs font-semibold text-white/75">Sıradaki konun</div>
+                            <h3 className="m-0 mt-1 break-words text-xl font-bold leading-snug sm:text-2xl">{nextRecommendedTopic.topic}</h3>
+                            <p className="m-0 mt-2 text-sm text-white/85 tabular-nums">
+                              {questSummary.completedTopics}/{questSummary.totalTopics} konu tamam
+                              {subjectStats.overallQuizSummary.totalQuestions > 0
+                                ? ` · soru başarın %${subjectStats.overallQuizSummary.successPct ?? 0}`
+                                : ''}
+                            </p>
+                          </div>
+                          <Ring pct={progressPct} size={76} stroke={7} light>
+                            <span className="text-base text-white">{progressPct}%</span>
+                          </Ring>
+                        </div>
 
+                        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleOpenPracticeModal(
+                                nextRecommendedTopic.subject,
+                                nextRecommendedTopic.theme,
+                                nextRecommendedTopic.unit,
+                                nextRecommendedTopic.topic,
+                                nextRecommendedTopic.topicKey
+                              )
+                            }
+                            className={`${BTN} col-span-2 bg-white text-slate-900 shadow-sm hover:bg-white/90 sm:col-span-1`}
+                          >
+                            <PlayCircle size={16} /> Test çöz
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleOpenStudyModal(
+                                nextRecommendedTopic.subject,
+                                nextRecommendedTopic.theme,
+                                nextRecommendedTopic.unit,
+                                nextRecommendedTopic.topic,
+                                nextRecommendedTopic.topicKey
+                              )
+                            }
+                            className={`${BTN} bg-white/20 text-white hover:bg-white/30`}
+                          >
+                            <BookOpen size={16} /> Kaynağı aç
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateTopicStatus(nextRecommendedTopic.topicKey, 'studied');
+                              showToast(`"${nextRecommendedTopic.topic}" tamamlandı olarak işaretlendi.`, 'success');
+                            }}
+                            className={`${BTN} bg-white/20 text-white hover:bg-white/30`}
+                          >
+                            <Check size={16} /> Tamamladım
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-4">
+                        <Ring pct={100} size={64} stroke={7} light>
+                          <Check size={24} className="text-white" />
+                        </Ring>
+                        <div>
+                          <div className="text-lg font-bold">{currentSubject.name} dersinde tüm konular tamam</div>
+                          <div className="text-sm text-white/85 tabular-nums">
+                            {questSummary.completedTopics}/{questSummary.totalTopics} konu · {subjectPoolCount} hazır test
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {/* Ders seçici */}
+                <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]" role="tablist" aria-label="Dersler">
+                  {gradeSubjectsCatalog.map((subj) => {
+                    const isSel = subj.id === currentSubject.id;
+                    const st = subjectStats.perSubject[subj.id] || { totalTopics: 0, studiedCount: 0 };
+                    const pct = st.totalTopics > 0 ? Math.round((st.studiedCount / st.totalTopics) * 100) : 0;
+                    return (
+                      <button
+                        key={subj.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isSel}
+                        title={`${st.studiedCount}/${st.totalTopics} konu`}
+                        onClick={() => {
+                          setSelectedSubjectId(subj.id);
+                          if (viewMode === 'table' && tableScope === 'all') {
+                            const el = document.getElementById(`derslig-table-${subj.id}`);
+                            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                          }
+                        }}
+                        className={`inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border pl-3.5 pr-2.5 text-sm font-semibold transition ${
+                          isSel
+                            ? `border-transparent bg-gradient-to-r ${subj.gradient} text-white shadow-md`
+                            : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:border-indigo-400'
+                        }`}
+                      >
+                        <span>{subj.emoji}</span>
+                        <span>{subj.name}</span>
+                        <Ring pct={pct} size={26} stroke={3} light={isSel} />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Arama, filtre ve görünüm */}
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <div className="relative min-w-0 flex-1">
+                      <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
+                      <input
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder={viewMode === 'table' && tableScope === 'all' ? 'Tüm derslerde konu ara' : `${currentSubject.name} içinde konu ara`}
+                        className="min-h-11 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] pl-10 pr-3 text-base font-medium text-[var(--color-text)] outline-none focus:border-indigo-500 sm:min-h-10 sm:text-sm"
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      {filterBarSources.length > 0 && (
+                        <select
+                          value={selectedSourceId}
+                          onChange={(e) => setSelectedSourceId(e.target.value)}
+                          aria-label="Soru bankası filtresi"
+                          className="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm font-medium text-[var(--color-text)] outline-none focus:border-indigo-500 sm:min-h-10 sm:max-w-[220px]"
+                        >
+                          <option value="all">Tüm kaynaklar ({filterBarSources.length})</option>
+                          {filterBarSources.map((src) => (
+                            <option key={src.id} value={src.id}>
+                              {src.name} ({src.solvedCount}/{src.totalTests} test)
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <div className="flex shrink-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] p-0.5">
+                        {[
+                          ['cards', 'Harita', LayoutGrid],
+                          ['table', 'Tablo', Table2]
+                        ].map(([id, label, Icon]) => (
+                          <button
+                            key={id}
+                            type="button"
+                            aria-pressed={viewMode === id}
+                            onClick={() => setViewMode(id)}
+                            className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition sm:min-h-9 ${
+                              viewMode === id ? 'bg-indigo-600 text-white shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                            }`}
+                          >
+                            <Icon size={15} /> <span className="hidden min-[400px]:inline">{label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+                      {[
+                        ['all', 'Tümü'],
+                        ['pending', 'Bekleyen'],
+                        ['studied', 'Çalıştım'],
+                        ['solved', 'Soru çözülen'],
+                        ['low_score', 'Telafi gereken']
+                      ].map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={statusFilter === id}
+                          onClick={() => setStatusFilter(id)}
+                          className={`min-h-10 shrink-0 cursor-pointer rounded-full border px-3.5 text-sm font-medium transition ${
+                            statusFilter === id
+                              ? 'border-indigo-600 bg-indigo-600 text-white'
+                              : 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-indigo-400 hover:text-[var(--color-text)]'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    {viewMode === 'cards' && jumpUnits.length >= 2 && (
+                      <button
+                        type="button"
+                        onClick={toggleAllVisibleUnits}
+                        className="min-h-10 shrink-0 cursor-pointer rounded-xl px-3 text-sm font-semibold text-indigo-600 hover:bg-indigo-500/10 dark:text-indigo-300"
+                      >
+                        {jumpUnits.some((ju) => !expandedUnits[ju.id]) ? 'Tümünü aç' : 'Tümünü kapat'}
+                      </button>
+                    )}
+                  </div>
+
+                  {viewMode === 'table' && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] p-0.5">
+                        {[
+                          ['all', 'Tüm dersler'],
+                          ['selected', currentSubject.name]
+                        ].map(([id, label]) => (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => setTableScope(id)}
+                            className={`min-h-9 cursor-pointer rounded-lg px-3 text-sm font-semibold transition ${
+                              tableScope === id ? 'bg-violet-600 text-white' : 'text-[var(--color-text-muted)]'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsExcelModalOpen(true)}
+                        className={`${BTN} border border-[var(--color-border)] text-[var(--color-text)] hover:border-emerald-500`}
+                      >
+                        <Printer size={14} /> Yazdır
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          downloadDersligExcelWorkbook({
+                            studentName: activeStudent?.name || 'Öğrenci',
+                            className: activeStudent?.className || '',
+                            gradeLevel: activeGrade,
+                            sourceFilterLabel: activeSourceLabel,
+                            statusFilterLabel: statusFilter === 'all' ? 'Tümü' : statusFilter,
+                            scopeLabel: tableScope === 'all' ? '6 Ders Ayrı Tablo' : `Sadece ${currentSubject.name}`,
+                            tableSubjects
+                          });
+                          showToast('Görüntülenen tablo Excel (.xls) olarak indirildi.', 'success');
+                        }}
+                        className={`${BTN} bg-emerald-600 text-white hover:bg-emerald-700`}
+                      >
+                        <Download size={14} /> Excel
+                      </button>
+                    </div>
+                  )}
+                </div>
         {/* Table View (Separate Table Per Subject) OR Card View */}
         {viewMode === 'table' ? (
           tableSubjects.length === 0 ? (
@@ -2141,9 +2116,9 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
             onOpenAddToPlanModal={handleOpenAddToPlanModal}
           />
         )}
+              </>
+            )}
           </>
-        )}
-        </>
         )}
       </div>
 
