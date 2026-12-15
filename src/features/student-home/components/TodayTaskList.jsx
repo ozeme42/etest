@@ -57,7 +57,7 @@ export default function TodayTaskList({
         <button
           type="button"
           onClick={onOpenAddTask}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm shadow-indigo-500/25 transition hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98]"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-sm shadow-indigo-500/25 transition hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98]"
         >
           <Plus size={14} strokeWidth={2.5} />
           <span>Görev Ekle</span>
@@ -86,7 +86,7 @@ export default function TodayTaskList({
               key={day.key}
               type="button"
               onClick={() => onSelectDay(day.key)}
-              className={`relative flex flex-col items-center justify-center rounded-xl py-2 text-center text-xs font-extrabold transition ${
+              className={`relative flex flex-col items-center justify-center rounded-xl py-2.5 text-center text-xs sm:text-sm font-extrabold transition ${
                 isActive
                   ? 'bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/25'
                   : isToday

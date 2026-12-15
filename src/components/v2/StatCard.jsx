@@ -82,16 +82,16 @@ export default function StatCard({
           </span>
         )}
         {badge && (
-          <span className={`truncate rounded-full px-2.5 py-0.5 text-[10px] font-black ${styles.badge}`}>
+          <span className={`truncate rounded-full px-2.5 py-0.5 text-xs font-black ${styles.badge}`}>
             {badge}
           </span>
         )}
       </div>
 
-      <p className="mt-2.5 sm:mt-3 truncate text-[11px] sm:text-xs font-bold text-[var(--color-text-muted)]">{label}</p>
-      <p className="mt-0.5 truncate text-lg sm:text-2xl font-black tabular-nums text-[var(--color-text)]">{value}</p>
+      <p className="mt-2.5 sm:mt-3 truncate text-xs sm:text-sm font-bold text-[var(--color-text-muted)]">{label}</p>
+      <p className="mt-0.5 truncate text-xl sm:text-2xl font-black tabular-nums text-[var(--color-text)]">{value}</p>
       {subtext && (
-        <p className="mt-0.5 truncate text-[11px] font-semibold text-[var(--color-text-muted)]">{subtext}</p>
+        <p className="mt-0.5 truncate text-xs font-semibold text-[var(--color-text-muted)]">{subtext}</p>
       )}
       {progressPct !== null && (
         <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-bg)]">

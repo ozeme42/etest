@@ -5,8 +5,6 @@ import {
   CheckCircle2,
   PlayCircle,
   Search,
-  ChevronDown,
-  ChevronRight,
   Target,
   Sparkles,
   FileQuestion,
@@ -17,13 +15,11 @@ import {
   Compass,
   Table2,
   LayoutGrid,
-  Library,
   CalendarPlus,
   FileSpreadsheet,
   Printer,
   Download,
   AlertTriangle,
-  Trophy,
   Users,
   Settings
 } from 'lucide-react';
@@ -48,12 +44,12 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import Modal from '../components/ui/Modal';
 import { showToast } from '../components/ui/Toast';
 import { computeRoadmapStats, makeRoadmapTopicKey } from '../services/studyRoadmapService';
-import BookshelfCarousel from '../components/derslig/BookshelfCarousel';
 import AddToStudyPlanModal from '../components/derslig/AddToStudyPlanModal';
 import DersligExcelPrintModal from '../components/derslig/DersligExcelPrintModal';
 import TopicStudyResourceModal from '../components/derslig/TopicStudyResourceModal';
 import RemedialLoopTab from '../components/derslig/RemedialLoopTab';
 import QuestSubjectStageMap from '../components/derslig/QuestSubjectStageMap';
+import DersligSubjectTable from '../components/derslig/DersligSubjectTable';
 import { computeQuestSummary } from '../utils/questProgressionHelpers';
 import {
   buildActivePracticePool,
@@ -70,7 +66,6 @@ import {
 } from '../utils/dersligPoolHelpers';
 import {
   buildRemedialCandidates,
-  getStudySourceTypeMeta,
   loadGlobalStudyResources,
   loadStudentStudyMetaMap,
   resolveStudyResourcesForNode,
@@ -1377,14 +1372,6 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
     setExpandedUnits((prev) => ({ ...prev, [unitId]: !prev[unitId] }));
   };
 
-  const scrollToUnit = (unitId) => {
-    setExpandedUnits((prev) => ({ ...prev, [unitId]: true }));
-    setTimeout(() => {
-      const el = document.getElementById(`derslig-unit-${unitId}`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 50);
-  };
-
   const toggleAllVisibleUnits = () => {
     const anyCollapsed = jumpUnits.some((ju) => !expandedUnits[ju.id]);
     if (anyCollapsed) {
@@ -1455,74 +1442,62 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
   return (
     <PageShell maxWidth="max-w-7xl">
       <div className="flex flex-col gap-5 pb-12">
-        {/* Top Control Strip: Locked Grade for Students • Grade Switcher + Student Selector for Teachers/Admins */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 px-3.5 py-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1 text-xs font-black text-white shadow-xs">
-              🗺️ Yol Haritası ({assignedRoadmaps.length} Atanan)
-            </span>
-            {isTeacherPreview && (
+        {isTeacherPreview && (
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 px-3.5 py-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setQuickAssignModalOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/35 bg-indigo-500/12 px-3 py-1 text-xs font-black text-indigo-600 hover:bg-indigo-500/20 dark:text-indigo-300"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/35 bg-indigo-500/12 px-3 py-1.5 text-xs font-black text-indigo-600 hover:bg-indigo-500/20 dark:text-indigo-300"
               >
-                <Users size={13} /> Öğrenciye Yol Haritası Ata
+                <Users size={14} /> Öğrenciye Yol Haritası Ata
               </button>
-            )}
-            {isTeacherPreview && currentUser?.role === 'admin' && (
-              <button
-                type="button"
-                onClick={() => navigate('/admin?tab=curriculum&subtab=roadmaps')}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3 py-1 text-xs font-black text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
-              >
-                <Settings size={13} /> Şablonları Yönet
-              </button>
-            )}
-            {!isTeacherPreview && (
-              <span className="hidden sm:inline-block text-[11px] font-bold text-[var(--color-text-muted)]">
-                · Yalnızca size atanan yol haritaları görüntülenir
-              </span>
+              {currentUser?.role === 'admin' && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin?tab=curriculum&subtab=roadmaps')}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3 py-1.5 text-xs font-black text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                >
+                  <Settings size={14} /> Şablonları Yönet
+                </button>
+              )}
+            </div>
+            {!isEmbedded && studentMembers.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 justify-end">
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-extrabold text-indigo-500">
+                  <Eye size={14} /> Öğrenci:
+                </span>
+                <select
+                  value={activeStudent?.id || ''}
+                  onChange={(e) => {
+                    setSelectedStudentId(e.target.value);
+                    workspace.selectStudent(e.target.value);
+                  }}
+                  className="min-w-[160px] max-w-xs flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-text)] outline-none focus:border-indigo-500"
+                >
+                  {studentMembers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({detectStudentGradeLevel(s, curData?.grades)}. Sınıf{s.className ? ` · ${s.className}` : ''})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => navigate(currentUser?.role === 'admin' ? '/admin' : '/teacher')}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)] hover:border-indigo-400"
+                >
+                  Yönetim Paneli
+                </button>
+              </div>
             )}
           </div>
-
-          {isTeacherPreview && !isEmbedded && studentMembers.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 justify-end">
-              <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-extrabold text-indigo-500">
-                <Eye size={14} />
-                Öğrenci Yönetimi:
-              </span>
-              <select
-                value={activeStudent?.id || ''}
-                onChange={(e) => {
-                  setSelectedStudentId(e.target.value);
-                  workspace.selectStudent(e.target.value);
-                }}
-                className="min-w-[160px] max-w-xs flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text)] outline-none focus:border-indigo-500"
-              >
-                {studentMembers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({detectStudentGradeLevel(s, curData?.grades)}. Sınıf{s.className ? ` · ${s.className}` : ''})
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => navigate(currentUser?.role === 'admin' ? '/admin' : '/teacher')}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--color-text)] hover:border-indigo-400"
-                title="Öğretmen panelinde öğrenci listesine dön veya sınıf değiştir"
-              >
-                Öğretmen Paneli
-              </button>
-            </div>
-          )}
-        </div>
+        )}
 
         <PageHeader
           title={activeRoadmap ? activeRoadmap.title : 'Yol Haritam & Konu Çalışma Takibi'}
           subtitle={
             activeRoadmap
-              ? `${activeRoadmap.grade} · ${activeRoadmap.publisher || 'Konu Yol Haritası'} · Konuyu çalış • Soru Bankandan çöz • Başarı durumunu takip et`
+              ? `${activeRoadmap.grade} · Konunu seç, kaynaktan çalış ve testlerini çöz`
               : 'Size atanan ders ve konu çalışma yol haritaları burada listelenir.'
           }
           icon="🎓"
@@ -1530,36 +1505,29 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
           backTo={isTeacherPreview ? (currentUser?.role === 'admin' ? '/admin' : '/teacher') : '/student-v2'}
           backLabel={isTeacherPreview ? 'Yönetim Paneli' : 'Ana Sayfa'}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => navigate(isTeacherPreview ? '/summaries' : '/student/summaries')}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-300 transition hover:bg-indigo-500/20"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-2.5 text-sm font-extrabold text-indigo-600 dark:text-indigo-300 transition hover:bg-indigo-500/20"
               >
-                <BookOpen size={14} /> Ders Özetleri
+                <BookOpen size={16} /> Ders Özetleri
               </button>
               <button
                 type="button"
                 onClick={() =>
                   navigate(isTeacherPreview && studentId ? `/my-program?studentId=${studentId}` : '/my-program')
                 }
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-3 py-2 text-xs font-extrabold text-emerald-600 dark:text-emerald-300 transition hover:bg-emerald-500/20"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-4 py-2.5 text-sm font-extrabold text-emerald-600 dark:text-emerald-300 transition hover:bg-emerald-500/20"
               >
-                <CalendarPlus size={14} /> Çalışma Planım
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/study-room')}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:brightness-110"
-              >
-                <Headphones size={14} /> Çalışma Odası
+                <CalendarPlus size={16} /> Çalışma Planım
               </button>
             </div>
           }
         />
 
         {/* Atanan Yol Haritaları Seçici */}
-        {(assignedRoadmaps.length > 0 || (isTeacherPreview && teacherPreviewTemplateMode && roadmaps.length > 0)) && (
+        {(assignedRoadmaps.length > 1 || (isTeacherPreview && teacherPreviewTemplateMode && roadmaps.length > 0)) && (
           <div className="flex flex-col gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 p-3 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-black uppercase tracking-wide text-[var(--color-text-muted)]">
@@ -1810,90 +1778,37 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
             />
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-            {/* Left: Player Level & XP Bar */}
-            <div className="lg:col-span-5 rounded-3xl border border-indigo-500/30 bg-gradient-to-br from-indigo-600/12 via-violet-600/8 to-cyan-500/8 p-4 flex flex-col justify-between gap-3 shadow-sm">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white shadow-md">
-                    <span className="text-[9px] font-black uppercase tracking-wider opacity-85 leading-none">SEVİYE</span>
-                    <span className="text-lg font-black leading-tight">{questSummary.levelInfo.level}</span>
+          <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5 shadow-xs">
+            {nextRecommendedTopic ? (
+              <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs">
+                    <Target size={22} />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <Trophy size={14} className="text-amber-500 shrink-0" />
-                      <span className="text-sm sm:text-base font-black text-[var(--color-text)] truncate">
-                        {questSummary.levelInfo.title}
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[var(--color-text-muted)]">
+                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-black text-emerald-700 dark:text-emerald-300">
+                        Sıradaki Konun
                       </span>
+                      <span>{currentSubject.emoji} {nextRecommendedTopic.unit.name}</span>
+                      <span>•</span>
+                      <span>{questSummary.completedTopics}/{questSummary.totalTopics} Konu Tamam (%{progressPct})</span>
+                      {subjectStats.overallQuizSummary.totalQuestions > 0 && (
+                        <>
+                          <span>•</span>
+                          <span className="font-black text-emerald-600 dark:text-emerald-300">
+                            %{subjectStats.overallQuizSummary.successPct ?? 0} Başarı
+                          </span>
+                        </>
+                      )}
                     </div>
-                    <div className="text-[11px] font-bold text-[var(--color-text-muted)]">
-                      {questSummary.totalXp} XP · {questSummary.completedTopics}/{questSummary.totalTopics} Adım Tamam
-                    </div>
-                  </div>
-                </div>
-                <span className="rounded-xl bg-amber-500/15 border border-amber-500/30 px-2.5 py-1 text-xs font-black text-amber-700 dark:text-amber-300 shrink-0">
-                  ⭐ {questSummary.totalStars}
-                </span>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between text-[10px] font-black text-[var(--color-text-muted)] mb-1">
-                  <span>Sonraki Seviyeye İlerleme</span>
-                  <span>
-                    {questSummary.levelInfo.xpIntoLevel} / {questSummary.levelInfo.xpPerLevel} XP
-                  </span>
-                </div>
-                <div className="h-2.5 w-full rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] overflow-hidden p-0.5">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-400 transition-all duration-300"
-                    style={{ width: `${Math.max(4, questSummary.levelInfo.pctInLevel)}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold">
-                <span className="rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] px-2 py-0.5 text-[var(--color-text)]">
-                  👑 {questSummary.masteredUnits}/{questSummary.totalUnits} Bölüm Bitti
-                </span>
-                <span className="rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] px-2 py-0.5 text-[var(--color-text)]">
-                  🎯 {subjectPoolCount} {currentSubject.name} Testi
-                </span>
-                {subjectStats.overallQuizSummary.totalQuestions > 0 && (
-                  <span className="rounded-lg bg-emerald-500/15 px-2 py-0.5 text-emerald-700 dark:text-emerald-300">
-                    %{subjectStats.overallQuizSummary.successPct ?? 0} Başarı
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Right: Active Quest Spotlight */}
-            {nextRecommendedTopic ? (
-              <div className="lg:col-span-7 rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-sky-500/8 to-transparent p-4 flex flex-col justify-between gap-3 shadow-sm">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
-                      <Target size={20} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white">
-                          🎯 Sıradaki Görev
-                        </span>
-                        <span className="text-[11px] font-bold text-[var(--color-text-muted)] truncate">
-                          {currentSubject.emoji} {nextRecommendedTopic.unit.name}
-                        </span>
-                      </div>
-                      <h3 className="m-0 mt-1 text-sm sm:text-base font-black text-[var(--color-text)]">
-                        {nextRecommendedTopic.topic}
-                      </h3>
-                      <p className="m-0 mt-0.5 text-[11px] font-semibold text-[var(--color-text-muted)]">
-                        Önce kaynaktan çalış (+20 XP), ardından atanan soru bankandan çöz (+30 XP &amp; ★★★ kazan)!
-                      </p>
-                    </div>
+                    <h3 className="m-0 mt-1 truncate text-base sm:text-lg font-black text-[var(--color-text)]">
+                      {nextRecommendedTopic.topic}
+                    </h3>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() =>
@@ -1905,19 +1820,19 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                         nextRecommendedTopic.topicKey
                       )
                     }
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:brightness-110"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-500/35 bg-sky-500/10 px-4 py-2 text-sm font-extrabold text-sky-700 dark:text-sky-300 hover:bg-sky-500/20"
                   >
-                    <BookOpen size={13} /> 1. Kaynak Aç
+                    <BookOpen size={15} /> Kaynak Aç
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       updateTopicStatus(nextRecommendedTopic.topicKey, 'studied');
-                      showToast(`"${nextRecommendedTopic.topic}" tamamlandı! +20 XP kazandın.`, 'success');
+                      showToast(`"${nextRecommendedTopic.topic}" tamamlandı olarak işaretlendi.`, 'success');
                     }}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3 py-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-4 py-2 text-sm font-extrabold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
                   >
-                    <Check size={13} /> Tamamladım (+20 XP)
+                    <Check size={15} /> Tamamladım
                   </button>
                   <button
                     type="button"
@@ -1930,38 +1845,21 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                         nextRecommendedTopic.topicKey
                       )
                     }
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:brightness-110"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-sm font-black text-white shadow-xs hover:brightness-110"
                   >
-                    <PlayCircle size={14} /> 2. Test Çöz
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleOpenAddToPlanModal(
-                        nextRecommendedTopic.subject,
-                        nextRecommendedTopic.theme,
-                        nextRecommendedTopic.unit,
-                        nextRecommendedTopic.topic,
-                        nextRecommendedTopic.topicKey
-                      )
-                    }
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-violet-500/35 bg-violet-500/10 px-3 py-2 text-xs font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
-                  >
-                    <CalendarPlus size={14} /> Plan
+                    <PlayCircle size={15} /> Test Çöz
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="lg:col-span-7 rounded-3xl border border-emerald-500/35 bg-gradient-to-br from-emerald-500/12 to-teal-500/8 p-5 flex items-center gap-3.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500 text-white text-xl shadow-sm">
-                  👑
-                </div>
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 text-white text-lg">✓</span>
                 <div>
-                  <div className="text-sm sm:text-base font-black text-[var(--color-text)]">
-                    Tebrikler! {currentSubject.name} dersindeki tüm adımlar tamamlandı!
+                  <div className="text-base font-black text-[var(--color-text)]">
+                    {currentSubject.name} dersindeki tüm konular tamamlandı!
                   </div>
                   <div className="text-xs font-semibold text-[var(--color-text-muted)]">
-                    Başarı durumunu pekiştirmek için atanan soru bankalarından test çözmeye devam edebilirsin.
+                    {questSummary.completedTopics}/{questSummary.totalTopics} konu · {subjectPoolCount} hazır test
                   </div>
                 </div>
               </div>
@@ -1969,14 +1867,12 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
           </div>
         )}
 
-        {/* Subject Worlds Grid */}
+        {/* Sade Ders Seçici */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {gradeSubjectsCatalog.map((subj) => {
             const isSel = subj.id === currentSubject.id;
             const st = subjectStats.perSubject[subj.id] || { totalTopics: 0, studiedCount: 0, totalUnits: 0 };
-            const sq = questSummary.perSubject?.[subj.id] || { stars: 0, levelInfo: { level: 1 }, completedTopics: 0 };
             const subjPct = st.totalTopics > 0 ? Math.round((st.studiedCount / st.totalTopics) * 100) : 0;
-            const subjTestCnt = practicePool.filter((it) => it.subjectKey === subj.id).length;
             return (
               <button
                 key={subj.id}
@@ -1988,46 +1884,26 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }
                 }}
-                className={`group flex flex-col gap-2 cursor-pointer rounded-2xl border p-3 text-left transition-all ${
+                className={`group flex flex-col gap-2 cursor-pointer rounded-2xl border p-3.5 text-left transition-all ${
                   isSel
                     ? `border-transparent bg-gradient-to-br ${subj.gradient} text-white shadow-md -translate-y-0.5`
                     : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:border-indigo-400/60 hover:-translate-y-0.5 hover:shadow-sm'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1.5 w-full">
-                  <span className="text-xl leading-none shrink-0">{subj.emoji}</span>
-                  <div className="flex items-center gap-1">
-                    {sq.stars > 0 && (
-                      <span
-                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
-                          isSel ? 'bg-white/20 text-white' : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
-                        }`}
-                      >
-                        ⭐{sq.stars}
-                      </span>
-                    )}
-                    <span
-                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
-                        isSel
-                          ? 'bg-white/20 text-white'
-                          : subjTestCnt > 0
-                          ? 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-300'
-                          : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
-                      }`}
-                    >
-                      Lv.{sq.levelInfo?.level || 1}
-                    </span>
-                  </div>
+                <div className="flex items-center justify-between gap-2 w-full">
+                  <span className="text-2xl leading-none shrink-0">{subj.emoji}</span>
+                  <span className={`text-xs font-black ${isSel ? 'text-white/95' : 'text-[var(--color-text-muted)]'}`}>
+                    %{subjPct}
+                  </span>
                 </div>
                 <div className="min-w-0 w-full">
-                  <div className={`truncate text-xs sm:text-sm font-black ${isSel ? 'text-white' : 'text-[var(--color-text)]'}`}>
+                  <div className={`truncate text-sm font-black ${isSel ? 'text-white' : 'text-[var(--color-text)]'}`}>
                     {subj.name}
                   </div>
-                  <div className={`mt-0.5 flex items-center justify-between text-[10px] font-bold ${isSel ? 'text-white/90' : 'text-[var(--color-text-muted)]'}`}>
-                    <span>{st.studiedCount}/{st.totalTopics} Adım</span>
-                    <span>%{subjPct}</span>
+                  <div className={`mt-0.5 text-xs font-bold ${isSel ? 'text-white/90' : 'text-[var(--color-text-muted)]'}`}>
+                    {st.studiedCount} / {st.totalTopics} Konu
                   </div>
-                  <div className={`mt-1.5 h-1.5 w-full rounded-full overflow-hidden ${isSel ? 'bg-white/25' : 'bg-[var(--color-surface-hover)]'}`}>
+                  <div className={`mt-2 h-1.5 w-full rounded-full overflow-hidden ${isSel ? 'bg-white/25' : 'bg-[var(--color-surface-hover)]'}`}>
                     <div
                       className={`h-full rounded-full transition-all ${isSel ? 'bg-white' : 'bg-gradient-to-r from-emerald-500 to-teal-400'}`}
                       style={{ width: `${subjPct}%` }}
@@ -2039,189 +1915,144 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
           })}
         </div>
 
-        {/* Horizontal Bookshelf Showcase for Soru Bankaları / Kitaplar */}
-        <BookshelfCarousel
-          sources={filterBarSources}
-          selectedSourceId={selectedSourceId}
-          onSelectSource={setSelectedSourceId}
-          overallSummary={subjectStats.overallQuizSummary}
-        />
-
-        {/* Filter, Search & Section Quick-Jump Bar */}
-        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="relative flex-1 min-w-[240px]">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
+        {/* Sade Arama, Kaynak ve Görünüm Çubuğu */}
+        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 flex flex-col gap-3 shadow-xs">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={
                   viewMode === 'table' && tableScope === 'all'
-                    ? 'Tüm derslerde bölüm veya alt başlık ara...'
-                    : `${currentSubject.name} içinde bölüm veya alt başlık ara...`
+                    ? 'Tüm derslerde konu ara...'
+                    : `${currentSubject.name} içinde konu ara...`
                 }
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] text-xs sm:text-sm font-bold outline-none focus:border-indigo-500"
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] text-sm font-bold outline-none focus:border-indigo-500"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {/* View Mode Switcher: Kart vs Tablo */}
-              <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('cards')}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
-                    viewMode === 'cards' ? 'bg-indigo-600 text-white shadow-xs' : 'text-[var(--color-text-muted)]'
-                  }`}
-                >
-                  <LayoutGrid size={13} /> Aşamalı Harita
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('table')}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
-                    viewMode === 'table' ? 'bg-indigo-600 text-white shadow-xs' : 'text-[var(--color-text-muted)]'
-                  }`}
-                >
-                  <Table2 size={13} /> Tablo Görünümü
-                </button>
-              </div>
-
-              {viewMode === 'table' && (
-                <>
-                  <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
-                    <button
-                      type="button"
-                      onClick={() => setTableScope('all')}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
-                        tableScope === 'all' ? 'bg-violet-600 text-white' : 'text-[var(--color-text-muted)]'
-                      }`}
-                    >
-                      6 Ders Ayrı Tablo
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTableScope('selected')}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
-                        tableScope === 'selected' ? 'bg-violet-600 text-white' : 'text-[var(--color-text-muted)]'
-                      }`}
-                    >
-                      Sadece {currentSubject.name}
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsExcelModalOpen(true)}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-1.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
-                  >
-                    <Printer size={13} /> Yazdır / Önizle
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      downloadDersligExcelWorkbook({
-                        studentName: activeStudent?.name || 'Öğrenci',
-                        className: activeStudent?.className || '',
-                        gradeLevel: activeGrade,
-                        sourceFilterLabel: activeSourceLabel,
-                        statusFilterLabel: statusFilter === 'all' ? 'Tümü' : statusFilter,
-                        scopeLabel: tableScope === 'all' ? '6 Ders Ayrı Tablo' : `Sadece ${currentSubject.name}`,
-                        tableSubjects
-                      });
-                      showToast('Görüntülenen tablo Excel (.xls) olarak indirildi.', 'success');
-                    }}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs font-extrabold text-white hover:bg-emerald-700"
-                  >
-                    <Download size={13} /> Excel (.xls)
-                  </button>
-                </>
-              )}
-
-              <div className="flex flex-wrap bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
-                {[
-                  { id: 'all', label: 'Tümü' },
-                  { id: 'pending', label: 'Bekleyen' },
-                  { id: 'studied', label: 'Çalıştım' },
-                  { id: 'solved', label: 'Soru Çözülen' },
-                  { id: 'low_score', label: '⚠️ Telafi Gereken' },
-                  { id: 'with_tests', label: 'Hazır Testli' }
-                ].map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setStatusFilter(f.id)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
-                      statusFilter === f.id ? 'bg-indigo-600 text-white' : 'text-[var(--color-text-muted)]'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
+            {filterBarSources.length > 0 && (
+              <select
+                value={selectedSourceId}
+                onChange={(e) => setSelectedSourceId(e.target.value)}
+                className="max-w-xs rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-sm font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
+                aria-label="Soru Bankası Filtresi"
+              >
+                <option value="all">Tüm Kaynaklar ({filterBarSources.length})</option>
+                {filterBarSources.map((src) => (
+                  <option key={src.id} value={src.id}>
+                    {src.name} ({src.solvedCount}/{src.totalTests} Test)
+                  </option>
                 ))}
-              </div>
+              </select>
+            )}
+
+            <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
               <button
                 type="button"
-                onClick={() =>
-                  handleOpenStudyModal(currentSubject, null, { id: currentSubject.id, name: currentSubject.name }, '', null, 'pending')
-                }
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)] hover:border-indigo-400"
+                onClick={() => setViewMode('cards')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold cursor-pointer transition ${
+                  viewMode === 'cards' ? 'bg-indigo-600 text-white shadow-xs' : 'text-[var(--color-text-muted)]'
+                }`}
               >
-                <BookOpen size={13} /> {currentSubject.name} Kaynakları
+                <LayoutGrid size={14} /> Harita
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold cursor-pointer transition ${
+                  viewMode === 'table' ? 'bg-indigo-600 text-white shadow-xs' : 'text-[var(--color-text-muted)]'
+                }`}
+              >
+                <Table2 size={14} /> Tablo
               </button>
             </div>
+
+            {viewMode === 'cards' && jumpUnits.length >= 2 && (
+              <button
+                type="button"
+                onClick={toggleAllVisibleUnits}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs sm:text-sm font-extrabold text-[var(--color-text)] hover:border-indigo-400"
+              >
+                {jumpUnits.some((ju) => !expandedUnits[ju.id]) ? 'Tümünü Aç' : 'Tümünü Kapat'}
+              </button>
+            )}
           </div>
 
-          {selectedSourceId !== 'all' && (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--color-border)] text-xs font-bold">
-              <span className="inline-flex items-center gap-1.5 text-violet-600 dark:text-violet-300">
-                <Library size={13} /> Aktif Kitap Filtresi: <strong>{activeSourceLabel}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => setSelectedSourceId('all')}
-                className="cursor-pointer rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-[11px] font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
-              >
-                Tüm Kitapları Göster ✕
-              </button>
-            </div>
-          )}
-
-          {viewMode === 'cards' && jumpUnits.length >= 1 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-[var(--color-border)]">
-              <span className="inline-flex items-center gap-1 text-[11px] font-black text-[var(--color-text-muted)] shrink-0 pr-1">
-                <Compass size={12} className="text-indigo-500" /> Bölümler:
-              </span>
-              {jumpUnits.length >= 2 && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
+              {[
+                { id: 'all', label: 'Tümü' },
+                { id: 'pending', label: 'Bekleyen' },
+                { id: 'studied', label: 'Çalıştım' },
+                { id: 'solved', label: 'Soru Çözülen' },
+                { id: 'low_score', label: 'Telafi Gereken' }
+              ].map((f) => (
                 <button
+                  key={f.id}
                   type="button"
-                  onClick={toggleAllVisibleUnits}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-[11px] font-extrabold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20"
+                  onClick={() => setStatusFilter(f.id)}
+                  className={`px-3 py-1 rounded-lg text-xs sm:text-sm font-extrabold cursor-pointer transition ${
+                    statusFilter === f.id ? 'bg-indigo-600 text-white' : 'text-[var(--color-text-muted)]'
+                  }`}
                 >
-                  {jumpUnits.some((ju) => !expandedUnits[ju.id]) ? 'Tümünü Aç' : 'Tümünü Kapat'}
+                  {f.label}
                 </button>
-              )}
-              {jumpUnits.map((ju) => {
-                const isUnitOpen = Boolean(expandedUnits[ju.id]);
-                return (
+              ))}
+            </div>
+
+            {viewMode === 'table' && (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
                   <button
-                    key={ju.id}
                     type="button"
-                    onClick={() => scrollToUnit(ju.id)}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap transition ${
-                      isUnitOpen
-                        ? 'border-indigo-500 bg-indigo-500/10 text-indigo-700 dark:text-indigo-200'
-                        : 'border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] hover:border-indigo-400'
+                    onClick={() => setTableScope('all')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
+                      tableScope === 'all' ? 'bg-violet-600 text-white' : 'text-[var(--color-text-muted)]'
                     }`}
                   >
-                    <span className="max-w-[190px] truncate">{ju.name}</span>
-                    <span className="rounded-md bg-[var(--color-surface-hover)] px-1.5 py-0.5 text-[10px] text-[var(--color-text-muted)]">
-                      {ju.done}/{ju.total}
-                    </span>
+                    Tüm Dersler
                   </button>
-                );
-              })}
-            </div>
-          )}
+                  <button
+                    type="button"
+                    onClick={() => setTableScope('selected')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer transition ${
+                      tableScope === 'selected' ? 'bg-violet-600 text-white' : 'text-[var(--color-text-muted)]'
+                    }`}
+                  >
+                    {currentSubject.name}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsExcelModalOpen(true)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3 py-1.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
+                >
+                  <Printer size={13} /> Yazdır
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadDersligExcelWorkbook({
+                      studentName: activeStudent?.name || 'Öğrenci',
+                      className: activeStudent?.className || '',
+                      gradeLevel: activeGrade,
+                      sourceFilterLabel: activeSourceLabel,
+                      statusFilterLabel: statusFilter === 'all' ? 'Tümü' : statusFilter,
+                      scopeLabel: tableScope === 'all' ? '6 Ders Ayrı Tablo' : `Sadece ${currentSubject.name}`,
+                      tableSubjects
+                    });
+                    showToast('Görüntülenen tablo Excel (.xls) olarak indirildi.', 'success');
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-emerald-700"
+                >
+                  <Download size={13} /> Excel
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Table View (Separate Table Per Subject) OR Card View */}
@@ -2244,584 +2075,38 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                 const tblStats = buildSubjectExcelStats(tblSubj, rows);
                 const subjSummary = tblSubj.subjectQuizSummary;
                 const subjSuccess = getSuccessMeta(subjSummary.successPct);
-                const studiedInRows = tblStats.studiedCount;
-                const solvedTopicInRows = tblStats.solvedTopicCount;
-                let lastUnitId = null;
 
                 return (
-                  <section
+                  <DersligSubjectTable
                     key={tblSubj.id}
-                    id={`derslig-table-${tblSubj.id}`}
-                    className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden shadow-sm scroll-mt-4"
-                  >
-                    {/* Subject Table Header */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-[var(--color-border)] bg-[var(--color-surface-hover)]/75">
-                      <button
-                        type="button"
-                        onClick={() => toggleTableCollapse(tblSubj.id)}
-                        className="flex items-center gap-3 cursor-pointer text-left min-w-0 flex-1"
-                      >
-                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${tblSubj.gradient} text-lg text-white shadow-xs`}>
-                          {tblSubj.emoji}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="m-0 text-sm sm:text-base font-black text-[var(--color-text)]">
-                              {tblSubj.name} Müfredat &amp; Başarı Tablosu
-                            </h2>
-                            <span className="rounded-md bg-[var(--color-bg)] border border-[var(--color-border)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--color-text-muted)]">
-                              {rows.length} Alt Başlık
-                            </span>
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-bold text-[var(--color-text-muted)]">
-                            <span className="text-emerald-600 dark:text-emerald-300">
-                              ✓ {tblSubj.studiedCount}/{tblSubj.totalTopics} Konu Çalışıldı
-                            </span>
-                            <span>·</span>
-                            <span>
-                              📝 {subjSummary.solvedCount} Test ({subjSummary.totalQuestions} Soru)
-                            </span>
-                            {subjSummary.totalQuestions > 0 && (
-                              <>
-                                <span>·</span>
-                                <span className="text-emerald-600 dark:text-emerald-300">{subjSummary.correct} Doğru</span>
-                                <span className="text-rose-500">{subjSummary.wrong} Yanlış</span>
-                                <span className={`rounded-md px-1.5 py-0.5 font-black ${subjSuccess.badgeClass}`}>
-                                  %{subjSummary.successPct} {subjSuccess.label}
-                                </span>
-                              </>
-                            )}
-                          </div>
-                          {subjSummary.bySource.length > 0 && (
-                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                              {subjSummary.bySource.map((src) => {
-                                const isActiveSrc = selectedSourceId === src.sourceId;
-                                return (
-                                  <span
-                                    key={src.sourceId}
-                                    role="button"
-                                    tabIndex={0}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setSelectedSourceId(isActiveSrc ? 'all' : src.sourceId);
-                                    }}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter' || e.key === ' ') {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                        setSelectedSourceId(isActiveSrc ? 'all' : src.sourceId);
-                                      }
-                                    }}
-                                    title={`${src.sourceName} filtresi uygula`}
-                                    className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-extrabold transition ${
-                                      isActiveSrc
-                                        ? 'border-violet-600 bg-violet-600 text-white'
-                                        : 'border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-200 hover:border-indigo-400'
-                                    }`}
-                                  >
-                                    📚 <span className="max-w-[160px] truncate">{src.sourceName}</span>
-                                    <span className="opacity-85">
-                                      ({src.solvedCount}T · {src.totalQuestions}S · %{src.successPct ?? 0})
-                                    </span>
-                                  </span>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      </button>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => toggleTableCollapse(tblSubj.id)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs font-extrabold text-[var(--color-text)]"
-                        >
-                          {isTableCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-                          {isTableCollapsed ? 'Aç' : 'Gizle'}
-                        </button>
-                      </div>
-                    </div>
-
-                    {!isTableCollapsed && (
-                      <div className="overflow-x-auto">
-                        <table className="w-full border-collapse text-left text-xs">
-                          <thead>
-                            <tr className="border-b border-[var(--color-border)] bg-[var(--color-bg)]/60 text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
-                              <th className="py-2.5 px-2 text-center w-9">#</th>
-                              <th className="py-2.5 px-2.5 min-w-[170px]">Bölüm &amp; Alt Başlık</th>
-                              <th className="py-2.5 px-2 whitespace-nowrap">Çalışıldı mı?</th>
-                              <th className="py-2.5 px-2 whitespace-nowrap">Çözüldü mü?</th>
-                              <th className="py-2.5 px-2 whitespace-nowrap">Tüm Sorular</th>
-                              <th className="py-2.5 px-2 text-center whitespace-nowrap">Soru</th>
-                              <th className="py-2.5 px-2 text-center whitespace-nowrap">Doğru</th>
-                              <th className="py-2.5 px-2 text-center whitespace-nowrap">Yanlış</th>
-                              <th className="py-2.5 px-2 min-w-[105px]">Başarı</th>
-                              <th className="py-2.5 px-2.5 text-right whitespace-nowrap">İşlem</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[var(--color-border)]">
-                            {rows.length === 0 && extraBookGroups.length === 0 ? (
-                              <tr>
-                                <td colSpan={10} className="py-8 text-center text-xs font-bold text-[var(--color-text-muted)]">
-                                  Bu filtreye uyan alt başlık veya kitap testi bulunamadı.
-                                </td>
-                              </tr>
-                            ) : (
-                              <>
-                                {rows.map(({ theme, unit, item }, rowIdx) => {
-                                  const showUnitBanner =
-                                    unit.id !== lastUnitId &&
-                                    (unit.unitTestPoolCount > 0 || (unit.unitSummary?.solvedCount || 0) > 0);
-                                  lastUnitId = unit.id;
-
-                                  const isStudied = item.status === 'studied';
-                                  const isStudying = item.status === 'studying';
-                                  const tm = item.topicMetrics;
-                                  const comp = item.completionInfo || {
-                                    state: 'no_tests',
-                                    shortLabel: '— Test Yok',
-                                    isAllSolved: false,
-                                    isPartialSolved: false,
-                                    remainingSources: []
-                                  };
-                                  const hasTopicSolved = tm.solvedCount > 0;
-                                  const successMeta = getSuccessMeta(tm.successPct);
-                                  const unitSummary = unit.unitSummary || {
-                                    solvedCount: 0,
-                                    totalQuestions: 0,
-                                    correct: 0,
-                                    wrong: 0,
-                                    blank: 0,
-                                    successPct: null,
-                                    bySource: []
-                                  };
-                                  const unitComp = unit.unitCompletion || { total: 0, solved: 0, remaining: 0 };
-                                  const unitSuccessMeta = getSuccessMeta(unitSummary.successPct);
-
-                                  return (
-                                    <React.Fragment key={item.topicKey}>
-                                      {showUnitBanner && (
-                                        <tr className="bg-sky-500/[0.06] border-t-2 border-sky-500/20">
-                                          <td className="py-2 px-2 text-center font-black text-sky-600 dark:text-sky-300">
-                                            📂
-                                          </td>
-                                          <td className="py-2 px-2.5">
-                                            <div className="font-black text-sky-800 dark:text-sky-200 text-xs">
-                                              {unit.name} · Bölüm / Tema Havuzu Özeti
-                                            </div>
-                                            <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                                              <span className="text-[10px] font-bold text-[var(--color-text-muted)]">
-                                                Alt başlığa özel olmayan genel ünite/bölüm testleri burada özetlenir
-                                              </span>
-                                              {unitSummary.bySource?.map((src) => (
-                                                <span
-                                                  key={src.sourceId}
-                                                  className="inline-flex items-center gap-1 rounded-md border border-sky-500/25 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-extrabold text-sky-700 dark:text-sky-200"
-                                                >
-                                                  📘 {src.sourceName} ({src.solvedCount}T · {src.correct}D/{src.wrong}Y · %{src.successPct ?? 0})
-                                                </span>
-                                              ))}
-                                            </div>
-                                          </td>
-                                          <td className="py-2 px-2 whitespace-nowrap text-[11px] font-extrabold text-emerald-600 dark:text-emerald-300">
-                                            {unit.unitStudiedCount}/{unit.topics.length} Konu
-                                          </td>
-                                          <td className="py-2 px-2 whitespace-nowrap">
-                                            {unitSummary.solvedCount > 0 ? (
-                                              <span className="inline-flex items-center gap-1 rounded-lg bg-sky-500/15 px-2 py-0.5 text-[11px] font-extrabold text-sky-700 dark:text-sky-200">
-                                                📚 {unitSummary.solvedCount} Bölüm Testi
-                                              </span>
-                                            ) : (
-                                              <span className="text-[11px] font-bold text-[var(--color-text-muted)]">
-                                                ○ Çözülmedi
-                                              </span>
-                                            )}
-                                          </td>
-                                          <td className="py-2 px-2 whitespace-nowrap">
-                                            <span
-                                              className={`inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-extrabold ${
-                                                unitComp.total > 0 && unitComp.remaining === 0
-                                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
-                                                  : unitComp.solved > 0
-                                                  ? 'bg-sky-500/15 text-sky-700 dark:text-sky-200'
-                                                  : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
-                                              }`}
-                                            >
-                                              {unitComp.total > 0
-                                                ? unitComp.remaining === 0
-                                                  ? `✓ Tümü (${unitComp.solved}/${unitComp.total})`
-                                                  : `${unitComp.solved}/${unitComp.total} Test (${unitComp.remaining} Kalan)`
-                                                : '—'}
-                                            </span>
-                                          </td>
-                                          <td className="py-2 px-2 text-center font-black text-sky-800 dark:text-sky-200 whitespace-nowrap">
-                                            {unitSummary.totalQuestions > 0 ? unitSummary.totalQuestions : '—'}
-                                          </td>
-                                          <td className="py-2 px-2 text-center font-black text-emerald-600 dark:text-emerald-300 whitespace-nowrap">
-                                            {unitSummary.totalQuestions > 0 ? unitSummary.correct : '—'}
-                                          </td>
-                                          <td className="py-2 px-2 text-center font-black text-rose-500 whitespace-nowrap">
-                                            {unitSummary.totalQuestions > 0
-                                              ? `${unitSummary.wrong}${unitSummary.blank > 0 ? `+${unitSummary.blank}B` : ''}`
-                                              : '—'}
-                                          </td>
-                                          <td className="py-2 px-2 whitespace-nowrap">
-                                            {unitSummary.successPct !== null ? (
-                                              <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${unitSuccessMeta.badgeClass}`}>
-                                                Bölüm %{unitSummary.successPct} ({unitSuccessMeta.label})
-                                              </span>
-                                            ) : (
-                                              <span className="text-[11px] text-[var(--color-text-muted)]">—</span>
-                                            )}
-                                          </td>
-                                          <td className="py-2 px-2.5 text-right whitespace-nowrap">
-                                            <button
-                                              type="button"
-                                              onClick={() => handleOpenPracticeModal(tblSubj, theme, unit, '', null)}
-                                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-500/35 bg-sky-500/12 px-2 py-1 text-[11px] font-extrabold text-sky-700 dark:text-sky-200 hover:bg-sky-500/20"
-                                            >
-                                              <PlayCircle size={11} /> Bölüm Testleri
-                                            </button>
-                                          </td>
-                                        </tr>
-                                      )}
-
-                                      <tr
-                                        className={`transition-colors hover:bg-[var(--color-surface-hover)]/60 ${
-                                          isStudied ? 'bg-emerald-500/[0.03]' : ''
-                                        }`}
-                                      >
-                                        <td className="py-2.5 px-2 text-center font-black text-[var(--color-text-muted)]">
-                                          {rowIdx + 1}
-                                        </td>
-                                        <td className="py-2.5 px-2.5">
-                                          <div className="font-extrabold text-[var(--color-text)] text-xs sm:text-[13px] leading-snug">
-                                            {item.topicName}
-                                          </div>
-                                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[var(--color-text-muted)]">
-                                            <span>{unit.name}</span>
-                                            {item.matches.exactTests.length > 0 && (
-                                              <span className="rounded bg-indigo-500/12 px-1.5 py-0.2 text-[10px] font-bold text-indigo-600 dark:text-indigo-300">
-                                                🎯 {item.matches.exactTests.length} Doğrudan Test
-                                              </span>
-                                            )}
-                                          </div>
-                                          {tm.bySource.length > 0 ? (
-                                            <div className="mt-1 flex flex-wrap items-center gap-1">
-                                              {tm.bySource.map((src) => (
-                                                <span
-                                                  key={src.sourceId}
-                                                  title={`${src.sourceName} — ${src.solvedCount} Test · ${src.totalQuestions} Soru · ${src.correct}D ${src.wrong}Y`}
-                                                  className="inline-flex items-center gap-1 rounded-md border border-indigo-500/25 bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-extrabold text-indigo-700 dark:text-indigo-200"
-                                                >
-                                                  📘 <span className="max-w-[155px] truncate">{src.sourceName}</span>
-                                                  <span className="opacity-80">
-                                                    ({src.correct}D/{src.wrong}Y)
-                                                  </span>
-                                                </span>
-                                              ))}
-                                            </div>
-                                          ) : item.availableSourceNames?.length > 0 ? (
-                                            <div className="mt-1 flex flex-wrap items-center gap-1">
-                                              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--color-surface-hover)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-text-muted)]">
-                                                📚 {item.availableSourceNames.slice(0, 2).join(', ')}
-                                                {item.availableSourceNames.length > 2 ? ` +${item.availableSourceNames.length - 2}` : ''}
-                                              </span>
-                                            </div>
-                                          ) : null}
-                                        </td>
-                                        <td className="py-2.5 px-2 whitespace-nowrap">
-                                          <div className="flex flex-col gap-0.5">
-                                            <button
-                                              type="button"
-                                              onClick={() => updateTopicStatus(item.topicKey, isStudied ? null : 'studied')}
-                                              className={`inline-flex w-fit cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-extrabold transition ${
-                                                isStudied
-                                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30'
-                                                  : isStudying
-                                                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30'
-                                                  : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)] border border-[var(--color-border)] hover:border-emerald-500/50'
-                                              }`}
-                                              title="Konu çalışma durumunu değiştir"
-                                            >
-                                              {isStudied ? '✓ Çalışıldı' : isStudying ? '⏳ Sürüyor' : '○ Çalışılmadı'}
-                                            </button>
-                                            {topicStudyMetaMap[item.topicKey]?.sourceType && (
-                                              <span className="text-[10px] font-bold text-[var(--color-text-muted)] max-w-[140px] truncate">
-                                                {getStudySourceTypeMeta(topicStudyMetaMap[item.topicKey].sourceType).emoji}{' '}
-                                                {topicStudyMetaMap[item.topicKey].sourceLabel ||
-                                                  getStudySourceTypeMeta(topicStudyMetaMap[item.topicKey].sourceType).label}
-                                              </span>
-                                            )}
-                                          </div>
-                                        </td>
-                                        <td className="py-2.5 px-2 whitespace-nowrap">
-                                          {hasTopicSolved ? (
-                                            <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/15 px-2 py-1 text-[11px] font-extrabold text-indigo-600 dark:text-indigo-300">
-                                              ✓ Çözüldü ({tm.solvedCount})
-                                            </span>
-                                          ) : item.matches.exactTests.length > 0 ? (
-                                            <span className="inline-flex items-center rounded-lg bg-[var(--color-surface-hover)] px-2 py-1 text-[11px] font-bold text-[var(--color-text-muted)]">
-                                              ○ Çözülmedi
-                                            </span>
-                                          ) : (
-                                            <span className="inline-flex items-center rounded-lg bg-[var(--color-surface-hover)] px-2 py-1 text-[11px] font-semibold text-[var(--color-text-muted)]">
-                                              — Konu Testi Yok
-                                            </span>
-                                          )}
-                                        </td>
-                                        <td className="py-2.5 px-2 whitespace-nowrap">
-                                          <div className="flex flex-col gap-0.5">
-                                            <span
-                                              className={`inline-flex w-fit items-center rounded-lg px-2 py-1 text-[11px] font-extrabold ${
-                                                comp.isAllSolved
-                                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
-                                                  : comp.isPartialSolved || comp.state === 'direct_extra'
-                                                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
-                                                  : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
-                                              }`}
-                                              title={comp.excelLabel}
-                                            >
-                                              {comp.shortLabel}
-                                            </span>
-                                            {comp.remainingSources?.length > 0 && comp.solvedPoolTests > 0 && (
-                                              <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-300 max-w-[165px] truncate">
-                                                Kalan: {comp.remainingSources.map((s) => `${s.sourceName} (${s.count})`).join(', ')}
-                                              </span>
-                                            )}
-                                          </div>
-                                        </td>
-                                        <td className="py-2.5 px-2 text-center font-black text-[var(--color-text)] whitespace-nowrap">
-                                          {hasTopicSolved ? tm.totalQuestions : '—'}
-                                        </td>
-                                        <td className="py-2.5 px-2 text-center whitespace-nowrap">
-                                          {hasTopicSolved ? (
-                                            <span className="inline-flex min-w-[26px] justify-center rounded-md bg-emerald-500/15 px-1.5 py-0.5 font-black text-emerald-600 dark:text-emerald-300">
-                                              {tm.correct}
-                                            </span>
-                                          ) : (
-                                            <span className="text-[var(--color-text-muted)]">—</span>
-                                          )}
-                                        </td>
-                                        <td className="py-2.5 px-2 text-center whitespace-nowrap">
-                                          {hasTopicSolved ? (
-                                            <span className="inline-flex min-w-[26px] justify-center rounded-md bg-rose-500/15 px-1.5 py-0.5 font-black text-rose-600 dark:text-rose-300">
-                                              {tm.wrong}
-                                              {tm.blank > 0 ? <span className="ml-0.5 text-[10px] opacity-75">+{tm.blank}B</span> : null}
-                                            </span>
-                                          ) : (
-                                            <span className="text-[var(--color-text-muted)]">—</span>
-                                          )}
-                                        </td>
-                                        <td className="py-2.5 px-2">
-                                          {hasTopicSolved && tm.successPct !== null ? (
-                                            <div className="flex flex-col gap-1">
-                                              <div className="flex items-center justify-between gap-1">
-                                                <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${successMeta.badgeClass}`}>
-                                                  %{tm.successPct} {successMeta.label}
-                                                </span>
-                                              </div>
-                                              <div className="h-1.5 w-full rounded-full bg-[var(--color-surface-hover)] overflow-hidden">
-                                                <div
-                                                  className={`h-full rounded-full ${successMeta.barClass}`}
-                                                  style={{ width: `${Math.min(100, Math.max(4, tm.successPct))}%` }}
-                                                />
-                                              </div>
-                                            </div>
-                                          ) : (
-                                            <span className="text-[11px] font-semibold text-[var(--color-text-muted)] whitespace-nowrap">
-                                              —
-                                            </span>
-                                          )}
-                                        </td>
-                                        <td className="py-2.5 px-2.5 text-right whitespace-nowrap">
-                                          <div className="inline-flex items-center gap-1">
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                handleOpenStudyModal(tblSubj, theme, unit, item.topicName, item.topicKey, item.status)
-                                              }
-                                              title="YouTube / EBA / Konu Kitabı / Web kaynaklarını aç"
-                                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[11px] font-extrabold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20"
-                                            >
-                                              <BookOpen size={11} /> Kaynak
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                handleOpenAddToPlanModal(tblSubj, theme, unit, item.topicName, item.topicKey)
-                                              }
-                                              title="Konuyu ve seçilen soru bankalarını Çalışma Planına ekle"
-                                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-violet-500/35 bg-violet-500/10 px-2 py-1 text-[11px] font-extrabold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20"
-                                            >
-                                              <CalendarPlus size={11} /> Plan
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                handleOpenPracticeModal(tblSubj, theme, unit, item.topicName, item.topicKey)
-                                              }
-                                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-2 py-1 text-[11px] font-extrabold text-white hover:brightness-110"
-                                            >
-                                              <PlayCircle size={11} />
-                                              {hasTopicSolved ? 'İncele' : 'Çöz'}
-                                            </button>
-                                          </div>
-                                        </td>
-                                      </tr>
-                                    </React.Fragment>
-                                  );
-                                })}
-
-                                {extraBookGroups.length > 0 && (
-                                  <>
-                                    <tr className="bg-violet-500/[0.08] border-t-2 border-violet-500/25">
-                                      <td colSpan={10} className="py-2 px-3 text-[11px] font-black text-violet-700 dark:text-violet-300">
-                                        📘 Konu / Tema Başlıkları Dışındaki Fasikül &amp; Kitap Testleri ({extraBookGroups.length} Grup)
-                                      </td>
-                                    </tr>
-                                    {extraBookGroups.map((eg, egIdx) => {
-                                      const egMeta = getSuccessMeta(eg.metrics.successPct);
-                                      const isAllEgSolved = eg.totalTests > 0 && eg.remainingTests === 0;
-                                      return (
-                                        <tr key={eg.id} className="bg-violet-500/[0.02] hover:bg-[var(--color-surface-hover)]/60">
-                                          <td className="py-2.5 px-2 text-center font-black text-violet-500">
-                                            F{egIdx + 1}
-                                          </td>
-                                          <td className="py-2.5 px-2.5">
-                                            <div className="font-extrabold text-[var(--color-text)] text-xs leading-snug">
-                                              {eg.unitLabel}
-                                            </div>
-                                            <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-bold text-violet-700 dark:text-violet-300">
-                                              <span>📘 {eg.sourceName}</span>
-                                              {eg.metrics.solvedCount > 0 && (
-                                                <span className="opacity-80">
-                                                  ({eg.metrics.correct}D/{eg.metrics.wrong}Y)
-                                                </span>
-                                              )}
-                                            </div>
-                                          </td>
-                                          <td className="py-2.5 px-2 whitespace-nowrap text-[11px] font-semibold text-[var(--color-text-muted)]">
-                                            — Fasikül / Kitap
-                                          </td>
-                                          <td className="py-2.5 px-2 whitespace-nowrap">
-                                            {eg.solvedTests > 0 ? (
-                                              <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/15 px-2 py-1 text-[11px] font-extrabold text-indigo-600 dark:text-indigo-300">
-                                                ✓ Çözüldü ({eg.solvedTests})
-                                              </span>
-                                            ) : (
-                                              <span className="inline-flex items-center rounded-lg bg-[var(--color-surface-hover)] px-2 py-1 text-[11px] font-bold text-[var(--color-text-muted)]">
-                                                ○ Çözülmedi
-                                              </span>
-                                            )}
-                                          </td>
-                                          <td className="py-2.5 px-2 whitespace-nowrap">
-                                            <span
-                                              className={`inline-flex items-center rounded-lg px-2 py-1 text-[11px] font-extrabold ${
-                                                isAllEgSolved
-                                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
-                                                  : eg.solvedTests > 0
-                                                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
-                                                  : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
-                                              }`}
-                                            >
-                                              {isAllEgSolved
-                                                ? `✓ Tümü (${eg.solvedTests}/${eg.totalTests})`
-                                                : eg.solvedTests > 0
-                                                ? `◐ ${eg.solvedTests}/${eg.totalTests} (${eg.remainingTests} Kalan)`
-                                                : `○ 0/${eg.totalTests} Test`}
-                                            </span>
-                                          </td>
-                                          <td className="py-2.5 px-2 text-center font-black text-[var(--color-text)] whitespace-nowrap">
-                                            {eg.metrics.totalQuestions > 0 ? eg.metrics.totalQuestions : '—'}
-                                          </td>
-                                          <td className="py-2.5 px-2 text-center font-black text-emerald-600 dark:text-emerald-300 whitespace-nowrap">
-                                            {eg.metrics.totalQuestions > 0 ? eg.metrics.correct : '—'}
-                                          </td>
-                                          <td className="py-2.5 px-2 text-center font-black text-rose-500 whitespace-nowrap">
-                                            {eg.metrics.totalQuestions > 0
-                                              ? `${eg.metrics.wrong}${eg.metrics.blank > 0 ? `+${eg.metrics.blank}B` : ''}`
-                                              : '—'}
-                                          </td>
-                                          <td className="py-2.5 px-2 whitespace-nowrap">
-                                            {eg.metrics.successPct !== null ? (
-                                              <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${egMeta.badgeClass}`}>
-                                                %{eg.metrics.successPct} {egMeta.label}
-                                              </span>
-                                            ) : (
-                                              <span className="text-[11px] text-[var(--color-text-muted)]">—</span>
-                                            )}
-                                          </td>
-                                          <td className="py-2.5 px-2.5 text-right whitespace-nowrap">
-                                            {eg.tests.length > 0 && (
-                                              <button
-                                                type="button"
-                                                onClick={() => {
-                                                  setModalSourceId('all');
-                                                  setPracticeModalTarget({
-                                                    subject: tblSubj,
-                                                    theme: { name: eg.sourceName },
-                                                    unit: { id: eg.id, name: eg.unitLabel, url: tblSubj.url },
-                                                    topicName: eg.unitLabel,
-                                                    topicKey: null,
-                                                    matches: { exactTests: eg.tests, unitTests: [], subjectTests: [] }
-                                                  });
-                                                }}
-                                                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-2 py-1 text-[11px] font-extrabold text-white hover:brightness-110"
-                                              >
-                                                <PlayCircle size={11} />
-                                                {eg.solvedTests > 0 ? 'İncele / Çöz' : 'Çöz'}
-                                              </button>
-                                            )}
-                                          </td>
-                                        </tr>
-                                      );
-                                    })}
-                                  </>
-                                )}
-                              </>
-                            )}
-                          </tbody>
-                          {(rows.length > 0 || extraBookGroups.length > 0) && (
-                            <tfoot>
-                              <tr className="border-t-2 border-[var(--color-border)] bg-[var(--color-surface-hover)]/80 font-black text-xs">
-                                <td className="py-2.5 px-2 text-center">—</td>
-                                <td className="py-2.5 px-2.5 text-[var(--color-text)]">
-                                  {tblSubj.name} Toplam
-                                </td>
-                                <td className="py-2.5 px-2 text-emerald-600 dark:text-emerald-300 whitespace-nowrap">
-                                  {studiedInRows}/{rows.length}
-                                </td>
-                                <td className="py-2.5 px-2 text-indigo-600 dark:text-indigo-300 whitespace-nowrap">
-                                  {subjSummary.solvedCount} Test ({solvedTopicInRows} Konu)
-                                </td>
-                                <td className="py-2.5 px-2 text-emerald-600 dark:text-emerald-300 whitespace-nowrap">
-                                  {tblStats.allSolvedTopicCount}/{tblStats.topicsWithPoolTests} Tümü
-                                </td>
-                                <td className="py-2.5 px-2 text-center text-[var(--color-text)]">
-                                  {subjSummary.totalQuestions}
-                                </td>
-                                <td className="py-2.5 px-2 text-center text-emerald-600 dark:text-emerald-300">
-                                  {subjSummary.correct}
-                                </td>
-                                <td className="py-2.5 px-2 text-center text-rose-500">
-                                  {subjSummary.wrong}
-                                  {subjSummary.blank > 0 ? `+${subjSummary.blank}B` : ''}
-                                </td>
-                                <td className="py-2.5 px-2 whitespace-nowrap">
-                                  <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-black ${subjSuccess.badgeClass}`}>
-                                    {subjSummary.successPct !== null ? `%${subjSummary.successPct} ${subjSuccess.label}` : '—'}
-                                  </span>
-                                </td>
-                                <td className="py-2.5 px-2.5" />
-                              </tr>
-                            </tfoot>
-                          )}
-                        </table>
-                      </div>
-                    )}
-                  </section>
+                    tblSubj={tblSubj}
+                    rows={rows}
+                    extraBookGroups={extraBookGroups}
+                    tblStats={tblStats}
+                    subjSummary={subjSummary}
+                    subjSuccess={subjSuccess}
+                    selectedSourceId={selectedSourceId}
+                    onSelectSourceId={setSelectedSourceId}
+                    isTableCollapsed={isTableCollapsed}
+                    onToggleCollapse={toggleTableCollapse}
+                    autoExpandAll={Boolean(searchNorm) || statusFilter !== 'all'}
+                    topicStudyMetaMap={topicStudyMetaMap}
+                    onToggleTopicStudied={updateTopicStatus}
+                    onOpenStudyModal={handleOpenStudyModal}
+                    onOpenPracticeModal={handleOpenPracticeModal}
+                    onOpenAddToPlanModal={handleOpenAddToPlanModal}
+                    onOpenExtraGroupModal={(subj, eg) => {
+                      setModalSourceId('all');
+                      setPracticeModalTarget({
+                        subject: subj,
+                        theme: { name: eg.sourceName },
+                        unit: { id: eg.id, name: eg.unitLabel, url: subj.url },
+                        topicName: eg.unitLabel,
+                        topicKey: null,
+                        matches: { exactTests: eg.tests, unitTests: [], subjectTests: [] }
+                      });
+                    }}
+                  />
                 );
               })}
             </div>

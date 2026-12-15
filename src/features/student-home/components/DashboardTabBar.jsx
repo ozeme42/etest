@@ -78,7 +78,7 @@ export default function DashboardTabBar({
             <span className="truncate sm:hidden">{tab.mobileLabel}</span>
             {tab.count > 0 && (
               <span
-                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums ${
+                className={`shrink-0 rounded-full px-1.5 py-0.5 text-xs font-black leading-none tabular-nums ${
                   isActive ? 'bg-white/25 text-white' : tab.badgeTone
                 }`}
               >

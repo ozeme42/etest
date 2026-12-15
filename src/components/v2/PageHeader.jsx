@@ -43,7 +43,7 @@ export default function PageHeader({
             {title}
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div className="flex flex-wrap items-center gap-2.5">{actions}</div>
       </div>
     );
   }
@@ -82,7 +82,7 @@ export default function PageHeader({
               {title}
             </h1>
             {subtitle && (
-              <p className="mt-0.5 truncate text-xs font-semibold text-[var(--color-text-muted)]">
+              <p className="mt-1 line-clamp-2 text-xs sm:text-sm font-semibold text-[var(--color-text-muted)]">
                 {subtitle}
               </p>
             )}
@@ -90,7 +90,7 @@ export default function PageHeader({
         </div>
 
         {actions && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             {actions}
           </div>
         )}

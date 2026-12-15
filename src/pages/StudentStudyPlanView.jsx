@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Clock,
   Compass,
-  Play,
   Plus,
   Sparkles,
   Target,
@@ -151,29 +150,47 @@ export default function StudentStudyPlanView() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+          <div className="mx-auto grid max-w-2xl grid-cols-1 gap-2.5 text-left sm:grid-cols-3">
+            {[
+              { n: '1', t: 'Planını Oluştur', d: 'Hazır şablon seç ya da konuları yapıştır' },
+              { n: '2', t: 'Kolayca Tarihle', d: 'Her gün veya 2 günde 1 günlere dağıt' },
+              { n: '3', t: 'Takip Et & Aktar', d: 'Bitirdiklerini işaretle, takvime aktar' }
+            ].map((step) => (
+              <div key={step.n} className="flex items-start gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/80 p-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-black text-white">
+                  {step.n}
+                </span>
+                <div>
+                  <div className="text-sm font-black text-[var(--color-text)]">{step.t}</div>
+                  <div className="text-xs font-medium text-[var(--color-text-muted)]">{step.d}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
               type="button"
               onClick={() => setCreatorOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3 text-xs sm:text-sm font-black text-white shadow-md hover:brightness-110"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-3.5 text-sm sm:text-base font-black text-white shadow-md hover:brightness-110"
             >
-              <Plus size={16} /> Kendi Planımı Oluştur / Toplu Ekle
+              <Plus size={18} /> Kendi Planımı Oluştur / Toplu Ekle
             </button>
 
             <button
               type="button"
               onClick={handleQuickStartMeb5}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-emerald-500/35 bg-emerald-500/12 px-5 py-3 text-xs sm:text-sm font-black text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-emerald-500/35 bg-emerald-500/12 px-6 py-3.5 text-sm sm:text-base font-black text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
             >
-              <Sparkles size={16} /> 5. Sınıf MEB TYMM İle Hemen Başla
+              <Sparkles size={18} /> 5. Sınıf MEB TYMM İle Hemen Başla
             </button>
 
             <button
               type="button"
               onClick={() => navigate('/my-program')}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-3 text-xs font-extrabold text-[var(--color-text)] hover:border-indigo-400"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] px-5 py-3.5 text-sm font-extrabold text-[var(--color-text)] hover:border-indigo-400"
             >
-              <Calendar size={15} /> Çalışma Planımı Aç
+              <Calendar size={17} /> Çalışma Planımı Aç
             </button>
           </div>
         </div>
@@ -201,50 +218,36 @@ export default function StudentStudyPlanView() {
           rm.selectedDersName ? rm.setSelectedDersName(null) : navigate('/student-v2')
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => setCreatorOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3 py-2 text-xs font-black text-white shadow-xs hover:brightness-110"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 whitespace-nowrap px-3.5 py-2 text-sm font-black text-white shadow-sm hover:brightness-110"
             >
-              <Plus size={14} /> Yeni Adım Planı
+              <Plus size={16} /> Yeni Plan
             </button>
             <button
               type="button"
               onClick={() => openBulkTools('schedule', rm.selectedDersName, 'all')}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/35 bg-indigo-500/12 px-3 py-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-300"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/35 bg-indigo-500/12 whitespace-nowrap px-3.5 py-2 text-sm font-extrabold text-indigo-600 dark:text-indigo-300"
             >
-              <Wand2 size={14} /> Tarihle &amp; Toplu Ekle
+              <Wand2 size={16} /> Tarihle &amp; Ekle
             </button>
             <button
               type="button"
               onClick={() => openBulkTools('weekly_push', rm.selectedDersName, 'all')}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3 py-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-300"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 whitespace-nowrap px-3.5 py-2 text-sm font-extrabold text-emerald-700 dark:text-emerald-300"
             >
-              <CalendarPlus size={14} /> Çalışma Planıma Aktar
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/my-program')}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs font-extrabold text-[var(--color-text)]"
-            >
-              <Calendar size={14} /> Çalışma Planım
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/study-room')}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm shadow-amber-500/25 hover:brightness-105"
-            >
-              <Play size={12} fill="currentColor" /> Çalışma Odası
+              <CalendarPlus size={16} /> Takvime Aktar
             </button>
             {rm.isOwnPlan && (
               <button
                 type="button"
                 onClick={() => setDeletePlanConfirm(true)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-rose-500/30 bg-rose-500/10 p-2 text-rose-600 hover:bg-rose-500/20 dark:text-rose-300"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-rose-600 hover:bg-rose-500/20 dark:text-rose-300"
                 title="Bu Planı Sil"
               >
-                <Trash2 size={14} />
+                <Trash2 size={16} />
               </button>
             )}
           </div>

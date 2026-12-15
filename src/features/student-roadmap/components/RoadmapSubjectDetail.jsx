@@ -370,11 +370,8 @@ export default function RoadmapSubjectDetail({
                                   topic.stepIdx
                                 )}
                               </span>
-                              <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 text-[11px] font-black text-slate-700 dark:text-slate-200">
-                                ADIM {topic.stepIdx}
-                              </span>
-                              <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[10px] font-black">
-                                +25 XP
+                              <span className="px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-white/10 text-xs font-black text-slate-700 dark:text-slate-200">
+                                {topic.stepIdx}. Adım
                               </span>
                             </div>
 
@@ -407,7 +404,7 @@ export default function RoadmapSubjectDetail({
                           </div>
 
                           <h4
-                            className={`text-sm font-black leading-snug m-0 ${
+                            className={`text-base font-black leading-snug m-0 ${
                               topic.isCompleted
                                 ? 'line-through text-slate-400 dark:text-slate-500'
                                 : 'text-slate-900 dark:text-white'
@@ -416,7 +413,7 @@ export default function RoadmapSubjectDetail({
                             {topic.name}
                           </h4>
 
-                          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
                             <span>📝 {testResult?.totalQuestions || 20} Soru</span>
                             {testResult &&
                               (testResult.correctCount > 0 || testResult.wrongCount > 0) && (
@@ -512,7 +509,7 @@ export default function RoadmapSubjectDetail({
                                   topicId: topic.id,
                                 })
                               }
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-extrabold cursor-pointer transition ${
+                              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs sm:text-sm font-extrabold cursor-pointer transition ${
                                 topic.isCompleted
                                   ? 'border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-slate-200'
                                   : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
@@ -546,7 +543,7 @@ export default function RoadmapSubjectDetail({
                                 <button
                                   type="button"
                                   onClick={() => onMarkCompleted(topic.id)}
-                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-black shadow-sm cursor-pointer hover:brightness-105"
+                                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-sm font-black shadow-sm cursor-pointer hover:brightness-105"
                                 >
                                   <CheckCircle2 size={13} /> Bitirdim
                                 </button>

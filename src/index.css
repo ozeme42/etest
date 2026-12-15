@@ -98,8 +98,8 @@
 }
 
 html {
-  /* Crisp, compact typography scale: Balanced across mobile, tablet and desktop */
-  font-size: 13.5px;
+  /* Comfortable, accessible typography scale across mobile, tablet and desktop */
+  font-size: 15px;
   background-color: var(--color-bg);
   color: var(--color-text);
   overflow-y: auto;
@@ -109,13 +109,13 @@ html {
 
 @media (min-width: 768px) {
   html {
-    font-size: 13px;
+    font-size: 15.5px;
   }
 }
 
 @media (min-width: 1280px) {
   html {
-    font-size: 13px;
+    font-size: 16px;
   }
 }
 
@@ -289,12 +289,13 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.55rem 1.15rem;
+  padding: 0.65rem 1.25rem;
+  min-height: 40px;
   background: var(--color-primary, #6366f1);
   color: #ffffff;
-  border-radius: 0.75rem;
+  border-radius: 0.85rem;
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: 0.92rem;
   border: 1px solid transparent;
   cursor: pointer;
   box-shadow: 0 2px 10px rgba(99, 102, 241, 0.28);
@@ -315,12 +316,13 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.55rem 1.25rem;
+  padding: 0.65rem 1.35rem;
+  min-height: 40px;
   background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
   color: #ffffff;
   border-radius: 0.85rem;
   font-weight: 800;
-  font-size: 0.85rem;
+  font-size: 0.92rem;
   border: none;
   cursor: pointer;
   box-shadow: 0 4px 16px rgba(124, 58, 237, 0.3);
@@ -341,13 +343,14 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.55rem 1.15rem;
+  padding: 0.65rem 1.25rem;
+  min-height: 40px;
   background: var(--color-surface, #ffffff);
   color: var(--color-text, #1e293b);
   border: 1.5px solid var(--color-border, #cbd5e1);
-  border-radius: 0.75rem;
+  border-radius: 0.85rem;
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: 0.92rem;
   cursor: pointer;
   transition: all 0.2s ease;
   user-select: none;

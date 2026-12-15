@@ -415,12 +415,11 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 to="/student-v2" 
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Ana Kokpitim (v2)"
+                data-tooltip="Ana Sayfa"
                 data-tone="violet"
               >
                 <div className="tready-nav-icon"><Sparkles size={17} /></div>
-                <span className="tready-nav-label">Ana Kokpitim</span>
-                <span className="tready-nav-badge">v2</span>
+                <span className="tready-nav-label">Ana Sayfa</span>
               </NavLink>
 
               <NavLink 
@@ -432,7 +431,6 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
               >
                 <div className="tready-nav-icon"><Headphones size={17} /></div>
                 <span className="tready-nav-label">Çalışma Odası</span>
-                <span className="tready-nav-badge">CANLI</span>
               </NavLink>
 
               <div className="tready-section-title">DERSLER &amp; PLAN</div>
@@ -791,10 +789,10 @@ function AppContent() {
     try {
       const saved = localStorage.getItem('sidebar_collapsed');
       if (saved !== null) return JSON.parse(saved);
-      // Öğrenci için masaüstünde de varsayılan olarak gizli (collapsed) gelsin
-      return true;
+      // İlk açılışta menü isimleri net görünsün (kullanıcı dilerse daraltabilir)
+      return false;
     } catch {
-      return true;
+      return false;
     }
   });
 
@@ -807,11 +805,7 @@ function AppContent() {
         setIsSidebarCollapsed(JSON.parse(savedRolePref));
       } else {
         // Öğrenci için varsayılan gizli (collapsed), öğretmen/yönetici için varsayılan açık
-        if (currentUser.role === 'student') {
-          setIsSidebarCollapsed(true);
-        } else {
-          setIsSidebarCollapsed(false);
-        }
+        setIsSidebarCollapsed(false);
       }
     } catch {}
   }, [currentUser?.role, currentUser?.id]);

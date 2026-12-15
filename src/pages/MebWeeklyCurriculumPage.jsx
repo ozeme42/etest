@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   Calendar,
   CalendarDays,
@@ -7,11 +7,9 @@ import {
   CheckCheck,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Coffee,
   Layers,
   Search,
-  Sparkles,
   Table2,
   LayoutGrid,
   Users,
@@ -58,18 +56,7 @@ function saveLocalMebMap(studentId, mapObj) {
   } catch {}
 }
 
-function computeNextMilestone(todayYMD) {
-  const milestones = [
-    { start: MEB_2026_2027_CALENDAR_META.term1BreakStart, label: '1. Ara Tatil', dateText: '16–20 Kas 2026' },
-    { start: MEB_2026_2027_CALENDAR_META.semesterBreakStart, label: 'Yarıyıl Tatili', dateText: '25 Oca – 5 Şub 2027' },
-    { start: MEB_2026_2027_CALENDAR_META.term2BreakStart, label: '2. Ara Tatil', dateText: '8–12 Mar 2027' },
-    { start: MEB_2026_2027_CALENDAR_META.academicEnd, label: 'Dönem Kapanışı', dateText: '25 Haz 2027' }
-  ];
-  return milestones.find((m) => todayYMD <= m.start) || milestones[milestones.length - 1];
-}
-
 export default function MebWeeklyCurriculumPage() {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { currentUser } = useAuth();
   const { users = [] } = useUser();
@@ -319,13 +306,6 @@ export default function MebWeeklyCurriculumPage() {
     };
   }, [selectedWeek, gradeSubjects, isTopicStudied]);
 
-  const todayYMD = useMemo(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }, []);
-
-  const nextMilestone = useMemo(() => computeNextMilestone(todayYMD), [todayYMD]);
-
   const toggleUnitExpand = (key) => {
     setExpandedUnitsMap((prev) => ({ ...prev, [key]: !prev[key] }));
   };
@@ -398,15 +378,10 @@ export default function MebWeeklyCurriculumPage() {
           }
         />
 
-        {/* Top Control Bar: Locked Grade Badge (Students) OR Grade Switcher + Student Selector (Teachers/Admins) */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 px-4 py-2.5 shadow-2xs backdrop-blur-xl">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">Sınıf Düzeyi:</span>
-            {isStudentRole ? (
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1 text-xs font-black text-white shadow-xs">
-                🎓 {activeGrade}. Sınıf MEB Müfredatı
-              </span>
-            ) : (
+        {!isStudentRole && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 px-4 py-2.5 shadow-2xs backdrop-blur-xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">Sınıf Düzeyi:</span>
               <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-0.5 rounded-xl">
                 {[5, 6].map((gNum) => (
                   <button
@@ -423,47 +398,35 @@ export default function MebWeeklyCurriculumPage() {
                   </button>
                 ))}
               </div>
-            )}
-            {isStudentRole && (
-              <span className="hidden sm:inline-block text-[11px] font-bold text-[var(--color-text-muted)]">
-                · Kayıtlı sınıfına göre gösterilir
-              </span>
+            </div>
+            {!isEmbedded && studentMembers.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 justify-end">
+                <Users size={15} className="text-indigo-500 shrink-0" />
+                <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">Öğrenci Takibi:</span>
+                <select
+                  value={targetStudentId}
+                  onChange={(e) => {
+                    setSelectedStudentId(e.target.value);
+                    workspace.selectStudent(e.target.value);
+                  }}
+                  className="min-w-[170px] max-w-xs flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
+                >
+                  {studentMembers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({detectStudentGradeLevel(s, curData?.grades)}. Sınıf{s.className ? ` · ${s.className}` : ''})
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
           </div>
+        )}
 
-          {!isStudentRole && !isEmbedded && studentMembers.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 justify-end">
-              <Users size={15} className="text-indigo-500 shrink-0" />
-              <span className="text-xs font-extrabold text-[var(--color-text-muted)] shrink-0">
-                Öğrenci Takibi:
-              </span>
-              <select
-                value={targetStudentId}
-                onChange={(e) => {
-                  setSelectedStudentId(e.target.value);
-                  workspace.selectStudent(e.target.value);
-                }}
-                className="min-w-[170px] max-w-xs flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
-              >
-                {studentMembers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({detectStudentGradeLevel(s, curData?.grades)}. Sınıf{s.className ? ` · ${s.className}` : ''})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
-
-        {/* 4 Pure MEB Study-Tracking KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {/* 3 Sade İlerleme Kartı */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           <StatCard
             label="Bugünkü MEB Haftası"
-            value={
-              activeWeekRow?.isBreak
-                ? activeWeekRow.breakTitle
-                : `${activeWeekRow?.weekNo || 1}. Hafta`
-            }
+            value={activeWeekRow?.isBreak ? activeWeekRow.breakTitle : `${activeWeekRow?.weekNo || 1}. Hafta`}
             subtext={`${activeWeekRow?.dateRangeLabel || ''} · ${activeWeekRow?.term || 1}. Dönem`}
             icon={<Calendar size={18} />}
             tone="indigo"
@@ -479,17 +442,10 @@ export default function MebWeeklyCurriculumPage() {
           <StatCard
             label="Genel Yıllık İlerleme"
             value={`${curriculumCounts.studiedTotal} / ${curriculumCounts.topicCnt}`}
-            subtext={`${curriculumCounts.unitCnt} Ünite · %${curriculumCounts.overallPct} Çalışıldı`}
+            subtext={`${gradeSubjects.length} Ders · %${curriculumCounts.overallPct} Çalışıldı`}
             icon={<Layers size={18} />}
             tone="emerald"
             progressPct={curriculumCounts.overallPct}
-          />
-          <StatCard
-            label={`Yaklaşan: ${nextMilestone.label}`}
-            value={nextMilestone.dateText}
-            subtext={`${gradeSubjects.length} Ders · ${schedule.weeklyHoursTotal} Ders Saati/Hafta`}
-            icon={<Sparkles size={18} />}
-            tone="rose"
           />
         </div>
 
@@ -632,37 +588,7 @@ export default function MebWeeklyCurriculumPage() {
             )}
           </div>
 
-          {/* Quick Milestones Strip in Weekly Mode */}
-          {viewMode === 'weekly' && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--color-border)]">
-              <span className="text-[11px] font-black text-[var(--color-text-muted)] mr-1">Hızlı Geçiş:</span>
-              {[
-                { label: '1. Dönem Başı (Hafta 1)', targetId: 'week_1' },
-                { label: '1. Ara Tatil (16 Kas)', targetId: 'break_2026-11-16' },
-                { label: 'Yarıyıl Tatili (25 Oca)', targetId: 'break_2027-01-25' },
-                { label: '2. Dönem Başı', targetId: 'week_19' },
-                { label: '2. Ara Tatil (8 Mar)', targetId: 'break_2027-03-08' }
-              ].map((m) => {
-                const exists = schedule.rows.some((r) => r.id === m.targetId);
-                if (!exists) return null;
-                const isActive = selectedWeek?.id === m.targetId;
-                return (
-                  <button
-                    key={m.targetId}
-                    type="button"
-                    onClick={() => setSelectedWeekId(m.targetId)}
-                    className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-extrabold transition ${
-                      isActive
-                        ? 'border-violet-600 bg-violet-600 text-white'
-                        : 'border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] hover:border-violet-400'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+
         </div>
 
         {/* WEEKLY VIEW */}
@@ -713,78 +639,62 @@ export default function MebWeeklyCurriculumPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {gradeSubjects.map((subj) => {
                   const assign = selectedWeek.subjects?.[subj.id];
-                  const weeklyHrs = activeWeeklyHours[subj.id] || 2;
                   const unitKey = `${selectedWeek.id}_${subj.id}`;
                   const isExpanded = Boolean(expandedUnitsMap[unitKey]);
-                  const topicEntries = assign
-                    ? assign.topicEntriesThisWeek || assign.topicsThisWeek.map((name) => ({ name, key: null }))
-                    : [];
+                  const topicEntries = assign ? assign.topicEntriesThisWeek || assign.topicsThisWeek.map((name) => ({ name, key: null })) : [];
+                  const allUnitEntries = (assign?.unitId && unitTopicKeysMap.get(assign.unitId)) || [];
                   const weekKeys = topicEntries.map((e) => e.key).filter(Boolean);
                   const studiedInWeekCount = topicEntries.filter((e) => isTopicStudied(e.key)).length;
                   const isAllWeekStudied = topicEntries.length > 0 && studiedInWeekCount === topicEntries.length;
-                  const allUnitEntries = assign ? unitTopicKeysMap.get(assign.unitId) || [] : [];
 
                   return (
                     <article
                       key={subj.id}
-                      className="flex flex-col justify-between rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden shadow-xs"
+                      className={`rounded-3xl border bg-[var(--color-surface)] overflow-hidden shadow-sm transition hover:shadow-md flex flex-col justify-between ${
+                        isAllWeekStudied ? 'border-emerald-500/45' : 'border-[var(--color-border)]'
+                      }`}
                     >
                       <div>
-                        {/* Subject Gradient Header */}
-                        <div className={`bg-gradient-to-r ${subj.gradient} px-4 py-3 text-white flex items-center justify-between gap-2`}>
-                          <div className="flex items-center gap-2 min-w-0">
+                        <div className={`bg-gradient-to-r ${subj.gradient} px-4 py-3 flex items-center justify-between gap-2`}>
+                          <div className="flex items-center gap-2.5 min-w-0">
                             <span className="text-xl leading-none shrink-0">{subj.emoji}</span>
-                            <div className="min-w-0">
-                              <h3 className="m-0 truncate text-sm font-black text-white">{subj.name}</h3>
-                              <div className="text-[10px] font-bold text-white/85 flex items-center gap-1">
-                                <Clock size={10} /> Haftalık {weeklyHrs} Ders Saati
-                              </div>
-                            </div>
+                            <h3 className="m-0 truncate text-sm sm:text-base font-black text-white">{subj.name}</h3>
                           </div>
                           {assign && (
-                            <span className="rounded-lg bg-white/20 px-2.5 py-1 text-[11px] font-black text-white shrink-0">
-                              {isAllWeekStudied
-                                ? `✓ ${studiedInWeekCount}/${topicEntries.length}`
-                                : `${studiedInWeekCount}/${topicEntries.length}`}
+                            <span className="rounded-lg bg-white/20 px-2.5 py-0.5 text-xs font-black text-white shrink-0">
+                              {isAllWeekStudied ? `✓ ${studiedInWeekCount}/${topicEntries.length}` : `${studiedInWeekCount}/${topicEntries.length}`}
                             </span>
                           )}
                         </div>
 
                         {assign ? (
                           <div className="p-4 flex flex-col gap-3">
-                            {/* Theme & Unit Info */}
-                            <div>
-                              <div className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
-                                {assign.themeName}
-                              </div>
-                              <div className="mt-0.5 flex flex-wrap items-center justify-between gap-1.5">
-                                <span className="text-xs sm:text-sm font-black text-[var(--color-text)]">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-indigo-600 dark:text-indigo-300 truncate">
+                                  {assign.themeName} · {assign.weekInUnit}/{assign.unitSpanWeeks}. Hafta
+                                </div>
+                                <h4 className="m-0 mt-0.5 text-sm sm:text-base font-black text-[var(--color-text)] leading-snug">
                                   {assign.unitName}
-                                </span>
-                                <span className="rounded-md bg-[var(--color-surface-hover)] border border-[var(--color-border)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--color-text-muted)]">
-                                  Ünite {assign.weekInUnit}/{assign.unitSpanWeeks}. Haftası
-                                </span>
+                                </h4>
                               </div>
+                              {weekKeys.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleWeekUnitStudied(weekKeys, !isAllWeekStudied)}
+                                  className={`shrink-0 inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-extrabold transition ${
+                                    isAllWeekStudied
+                                      ? 'bg-emerald-500 text-white shadow-xs'
+                                      : 'border border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20'
+                                  }`}
+                                >
+                                  <CheckCheck size={13} />
+                                  {isAllWeekStudied ? 'Tamam' : 'Tümünü Çalıştım'}
+                                </button>
+                              )}
                             </div>
 
-                            {/* Weekly Topics Checklist */}
                             <div className="flex flex-col gap-1.5">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-[11px] font-black text-[var(--color-text-muted)]">
-                                  Bu Haftanın Konuları ({topicEntries.length}):
-                                </span>
-                                {weekKeys.length > 1 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleWeekUnitStudied(weekKeys, !isAllWeekStudied)}
-                                    className="inline-flex cursor-pointer items-center gap-1 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-300 hover:underline"
-                                  >
-                                    <CheckCheck size={12} />
-                                    {isAllWeekStudied ? 'İşaretleri Kaldır' : 'Tümünü Çalıştım'}
-                                  </button>
-                                )}
-                              </div>
-
                               {topicEntries.map((entry, tIdx) => {
                                 const isStudied = isTopicStudied(entry.key);
                                 return (
@@ -792,55 +702,37 @@ export default function MebWeeklyCurriculumPage() {
                                     key={`${entry.name}_${tIdx}`}
                                     type="button"
                                     onClick={() => entry.key && toggleTopicStudied(entry.key)}
-                                    className={`w-full flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 text-left transition cursor-pointer ${
+                                    className={`w-full flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition cursor-pointer ${
                                       isStudied
                                         ? 'border-emerald-500/45 bg-emerald-500/10'
                                         : 'border-[var(--color-border)] bg-[var(--color-bg)]/60 hover:border-indigo-400'
                                     }`}
                                   >
-                                    <div className="flex items-center gap-2.5 min-w-0">
-                                      <span
-                                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-black transition ${
-                                          isStudied
-                                            ? 'bg-emerald-500 text-white'
-                                            : 'border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]'
-                                        }`}
-                                      >
-                                        {isStudied ? <Check size={12} /> : ''}
-                                      </span>
-                                      <span
-                                        className={`text-xs font-extrabold leading-snug ${
-                                          isStudied ? 'text-emerald-700 dark:text-emerald-200' : 'text-[var(--color-text)]'
-                                        }`}
-                                      >
-                                        {entry.name}
-                                      </span>
-                                    </div>
                                     <span
-                                      className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-black ${
+                                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition ${
                                         isStudied
-                                          ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-200'
-                                          : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                                          ? 'border-emerald-500 bg-emerald-500 text-white'
+                                          : 'border-slate-300 dark:border-slate-600 bg-[var(--color-surface)] text-transparent'
                                       }`}
                                     >
-                                      {isStudied ? 'Çalışıldı' : 'Çalışılmadı'}
+                                      <Check size={12} strokeWidth={3} />
+                                    </span>
+                                    <span className={`text-xs sm:text-sm font-bold leading-snug ${isStudied ? 'text-emerald-700 dark:text-emerald-200' : 'text-[var(--color-text)]'}`}>
+                                      {entry.name}
                                     </span>
                                   </button>
                                 );
                               })}
                             </div>
 
-                            {/* Expandable Full Unit Topic List */}
                             {allUnitEntries.length > topicEntries.length && (
-                              <div>
+                              <div className="pt-1 border-t border-[var(--color-border)]/70">
                                 <button
                                   type="button"
                                   onClick={() => toggleUnitExpand(unitKey)}
-                                  className="cursor-pointer text-[11px] font-extrabold text-indigo-600 dark:text-indigo-300 hover:underline"
+                                  className="cursor-pointer text-xs font-extrabold text-indigo-600 dark:text-indigo-300 hover:underline"
                                 >
-                                  {isExpanded
-                                    ? 'Ünitenin tüm konularını gizle ▲'
-                                    : `Ünitenin tüm konularını gör (${allUnitEntries.length}) ▼`}
+                                  {isExpanded ? 'Ünitenin diğer konularını gizle ▲' : `Ünitenin tüm konularını gör (${allUnitEntries.length}) ▼`}
                                 </button>
                                 {isExpanded && (
                                   <div className="mt-2 flex flex-col gap-1">
@@ -851,18 +743,14 @@ export default function MebWeeklyCurriculumPage() {
                                           key={`${uItem.key}_${uIdx}`}
                                           type="button"
                                           onClick={() => toggleTopicStudied(uItem.key)}
-                                          className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-[11px] font-bold transition cursor-pointer ${
+                                          className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs font-bold transition cursor-pointer ${
                                             uStudied
                                               ? 'border-emerald-500/35 bg-emerald-500/8 text-emerald-700 dark:text-emerald-200'
                                               : 'border-[var(--color-border)] bg-[var(--color-bg)]/40 text-[var(--color-text-muted)] hover:border-indigo-400'
                                           }`}
                                         >
-                                          <span className="truncate">
-                                            {uStudied ? '✓' : '○'} {uItem.name}
-                                          </span>
-                                          <span className="shrink-0 text-[10px] font-black">
-                                            {uStudied ? 'Çalışıldı' : 'Bekliyor'}
-                                          </span>
+                                          <span className={uStudied ? 'text-emerald-500 font-black' : ''}>{uStudied ? '✓' : '○'}</span>
+                                          <span className="truncate">{uItem.name}</span>
                                         </button>
                                       );
                                     })}
@@ -877,15 +765,6 @@ export default function MebWeeklyCurriculumPage() {
                           </div>
                         )}
                       </div>
-
-                      {assign && (
-                        <div className="border-t border-[var(--color-border)] bg-[var(--color-surface-hover)]/45 px-4 py-2 flex items-center justify-between text-[11px] font-bold text-[var(--color-text-muted)]">
-                          <span>Ünite süresi: {assign.unitHours} ders saati</span>
-                          <span className={isAllWeekStudied ? 'text-emerald-600 dark:text-emerald-300 font-black' : ''}>
-                            {isAllWeekStudied ? '✓ Hafta Tamamlandı' : `${studiedInWeekCount}/${topicEntries.length} Çalışıldı`}
-                          </span>
-                        </div>
-                      )}
                     </article>
                   );
                 })}
@@ -909,17 +788,24 @@ export default function MebWeeklyCurriculumPage() {
             />
           ) : (
             <div className="rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--color-border)] bg-[var(--color-surface-hover)]/60 text-xs font-bold text-[var(--color-text-muted)]">
+                <span>
+                  {subjectFilter === 'all' && !searchNorm
+                    ? 'Her hücrede o haftanın ünitesi ve hızlı tamamla tiki yer alır. Detaylı konular için haftaya tıklayın veya üstten tek ders seçin.'
+                    : 'Seçili filtreye göre haftalık konu detayları listeleniyor — doğrudan tik atabilirsiniz.'}
+                </span>
+                <span className="font-black text-[var(--color-text)]">{filteredAnnualRows.length} Hafta</span>
+              </div>
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-xs">
+                <table className="w-full min-w-[780px] lg:min-w-0 lg:table-fixed border-collapse text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[11px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
-                      <th className="py-3 px-3 min-w-[140px]">Hafta / Tarih</th>
+                    <tr className="border-b border-[var(--color-border)] bg-[var(--color-bg)]/85 text-[11px] font-black uppercase tracking-wider text-[var(--color-text-muted)] divide-x divide-[var(--color-border)]/60">
+                      <th className="py-2.5 px-2 w-[124px] whitespace-nowrap">Hafta</th>
                       {visibleTableSubjects.map((s) => (
-                        <th key={s.id} className="py-3 px-3 min-w-[185px]">
+                        <th key={s.id} className="py-2.5 px-2">
                           <span className="inline-flex items-center gap-1">
                             <span>{s.emoji}</span>
-                            <span>{s.name}</span>
-                            <span className="text-[10px] font-bold opacity-75">({activeWeeklyHours[s.id] || 2}sa)</span>
+                            <span className="truncate">{s.name.replace(' ve Ahlak Bilgisi', '')}</span>
                           </span>
                         </th>
                       ))}
@@ -928,19 +814,20 @@ export default function MebWeeklyCurriculumPage() {
                   <tbody className="divide-y divide-[var(--color-border)]">
                     {filteredAnnualRows.map((row) => {
                       const isCurrent = activeWeekRow?.id === row.id;
+                      const showInlineTopics = subjectFilter !== 'all' || Boolean(searchNorm);
 
                       if (row.isBreak) {
                         return (
                           <tr
                             key={row.id}
-                            className="bg-amber-500/10 text-amber-800 dark:text-amber-200 font-black"
+                            className="bg-amber-500/10 text-amber-800 dark:text-amber-200 font-black divide-x divide-amber-500/20"
                           >
                             <td className="py-2.5 px-3 whitespace-nowrap">
                               <div>🌴 Tatil</div>
-                              <div className="text-[10px] font-bold opacity-80">{row.dateRangeLabel}</div>
+                              <div className="text-[11px] font-bold opacity-80">{row.dateRangeLabel}</div>
                             </td>
-                            <td colSpan={visibleTableSubjects.length} className="py-2.5 px-3">
-                              {row.breakTitle} — MEB {MEB_2026_2027_CALENDAR_META.academicYear} Çalışma Takvimi
+                            <td colSpan={visibleTableSubjects.length} className="py-2.5 px-3 text-xs sm:text-sm">
+                              {row.breakTitle}
                             </td>
                           </tr>
                         );
@@ -953,32 +840,25 @@ export default function MebWeeklyCurriculumPage() {
                             setSelectedWeekId(row.id);
                             setViewMode('weekly');
                           }}
-                          className={`cursor-pointer transition-colors hover:bg-[var(--color-surface-hover)]/65 ${
-                            isCurrent ? 'bg-indigo-500/10 ring-1 ring-inset ring-indigo-500/35' : ''
+                          className={`cursor-pointer transition-colors divide-x divide-[var(--color-border)]/50 hover:bg-indigo-500/[0.04] ${
+                            isCurrent ? 'bg-indigo-500/[0.08]' : 'even:bg-[var(--color-bg)]/35'
                           }`}
                         >
-                          <td className="py-3 px-3 align-top whitespace-nowrap">
+                          <td className="py-2.5 px-3 align-top whitespace-nowrap">
                             <div className="flex items-center gap-1.5">
                               <span
-                                className={`rounded-md px-2 py-0.5 text-[11px] font-black ${
-                                  isCurrent
-                                    ? 'bg-indigo-600 text-white'
-                                    : 'bg-[var(--color-surface-hover)] text-[var(--color-text)]'
+                                className={`rounded-md px-2 py-0.5 text-xs font-black ${
+                                  isCurrent ? 'bg-indigo-600 text-white' : 'bg-[var(--color-surface-hover)] text-[var(--color-text)]'
                                 }`}
                               >
                                 {row.weekNo}. Hafta
                               </span>
                               {isCurrent && (
-                                <span className="text-[10px] font-black text-emerald-600 dark:text-emerald-300">
-                                  📍 Aktif
-                                </span>
+                                <span className="text-[11px] font-black text-emerald-600 dark:text-emerald-300">● Aktif</span>
                               )}
                             </div>
                             <div className="mt-1 text-[11px] font-bold text-[var(--color-text-muted)]">
-                              {row.dateRangeLabel}
-                            </div>
-                            <div className="text-[10px] font-semibold text-[var(--color-text-muted)]">
-                              {row.term}. Dönem
+                              {row.dateRangeLabel} · {row.term}.D
                             </div>
                           </td>
 
@@ -986,61 +866,78 @@ export default function MebWeeklyCurriculumPage() {
                             const assign = row.subjects?.[s.id];
                             if (!assign) {
                               return (
-                                <td key={s.id} className="py-3 px-3 text-[var(--color-text-muted)]">
+                                <td key={s.id} className="py-2.5 px-3 text-[var(--color-text-muted)]">
                                   —
                                 </td>
                               );
                             }
-                            const entries =
-                              assign.topicEntriesThisWeek ||
-                              assign.topicsThisWeek.map((name) => ({ name, key: null }));
+                            const entries = assign.topicEntriesThisWeek || assign.topicsThisWeek.map((name) => ({ name, key: null }));
+                            const weekKeys = entries.map((e) => e.key).filter(Boolean);
                             const studiedCnt = entries.filter((e) => isTopicStudied(e.key)).length;
+                            const isAllDone = entries.length > 0 && studiedCnt === entries.length;
 
                             return (
-                              <td key={s.id} className="py-3 px-3 align-top">
-                                <div className="text-[10px] font-black text-indigo-600 dark:text-indigo-300 truncate max-w-[215px]">
-                                  {assign.unitName}
-                                </div>
-                                <div className="mt-1 flex items-center gap-1 text-[10px] font-extrabold">
-                                  <span
-                                    className={`rounded px-1.5 py-0.2 ${
-                                      studiedCnt === entries.length && entries.length > 0
-                                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                              <td key={s.id} className="py-2 px-2 align-top">
+                                <div className="flex flex-col gap-1.5">
+                                  <div className="min-w-0">
+                                    <div className="text-[11px] sm:text-xs font-extrabold text-[var(--color-text)] leading-snug line-clamp-2">
+                                      {assign.unitName}
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="text-[10px] font-bold text-[var(--color-text-muted)]">
+                                      {assign.weekInUnit}/{assign.unitSpanWeeks}.H
+                                    </span>
+
+                                    <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (weekKeys.length > 0) toggleWeekUnitStudied(weekKeys, !isAllDone);
+                                    }}
+                                    title={isAllDone ? 'Bu haftanın tiklerini kaldır' : 'Bu haftanın konularına tik at'}
+                                    className={`shrink-0 inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-black transition ${
+                                      isAllDone
+                                        ? 'border-emerald-500 bg-emerald-500 text-white'
                                         : studiedCnt > 0
-                                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
-                                        : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                                        ? 'border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                                        : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-emerald-500'
                                     }`}
                                   >
-                                    {studiedCnt === entries.length && entries.length > 0
-                                      ? `✓ Tümü (${studiedCnt}/${entries.length})`
-                                      : studiedCnt > 0
-                                      ? `✓ ${studiedCnt}/${entries.length} Çalışıldı`
-                                      : `○ 0/${entries.length} Çalışıldı`}
-                                  </span>
+                                    <Check size={10} strokeWidth={3} />
+                                    <span>{studiedCnt}/{entries.length}</span>
+                                  </button>
+                                  </div>
                                 </div>
-                                <ul className="m-0 mt-1.5 pl-0 list-none flex flex-col gap-1">
-                                  {entries.slice(0, 3).map((entry, i) => {
-                                    const isSt = isTopicStudied(entry.key);
-                                    return (
-                                      <li
-                                        key={`${entry.name}_${i}`}
-                                        className="flex items-start gap-1 text-[11px] font-bold leading-snug"
-                                      >
-                                        <span className={isSt ? 'text-emerald-500 font-black' : 'text-[var(--color-text-muted)]'}>
-                                          {isSt ? '✓' : '○'}
-                                        </span>
-                                        <span className={isSt ? 'text-emerald-700 dark:text-emerald-300' : 'text-[var(--color-text)]'}>
-                                          {entry.name}
-                                        </span>
-                                      </li>
-                                    );
-                                  })}
-                                  {entries.length > 3 && (
-                                    <li className="text-[10px] font-bold text-[var(--color-text-muted)]">
-                                      +{entries.length - 3} konu daha
-                                    </li>
-                                  )}
-                                </ul>
+
+                                {showInlineTopics && (
+                                  <ul className="m-0 mt-2 pl-0 list-none flex flex-col gap-1 border-t border-[var(--color-border)]/60 pt-1.5">
+                                    {entries.map((entry, i) => {
+                                      const isSt = isTopicStudied(entry.key);
+                                      return (
+                                        <li key={`${entry.name}_${i}`} className="flex items-start gap-1.5 text-xs font-bold leading-snug">
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              if (entry.key) toggleTopicStudied(entry.key);
+                                            }}
+                                            className={`mt-0.5 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded border transition ${
+                                              isSt
+                                                ? 'border-emerald-500 bg-emerald-500 text-white'
+                                                : 'border-slate-300 dark:border-slate-600 bg-[var(--color-surface)] text-transparent hover:border-emerald-500'
+                                            }`}
+                                          >
+                                            <Check size={10} strokeWidth={3} />
+                                          </button>
+                                          <span className={isSt ? 'text-emerald-700 dark:text-emerald-300' : 'text-[var(--color-text)]'}>
+                                            {entry.name}
+                                          </span>
+                                        </li>
+                                      );
+                                    })}
+                                  </ul>
+                                )}
                               </td>
                             );
                           })}

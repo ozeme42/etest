@@ -1,15 +1,10 @@
 import React from 'react';
 import {
   BookOpen,
-  Calendar,
   BarChart3,
   Headphones,
   ChevronRight,
   GraduationCap,
-  FileText,
-  Compass,
-  Target,
-  BookMarked
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
@@ -18,8 +13,6 @@ import { useNavigate } from 'react-router-dom';
  */
 export default function StudentAreasGrid({
   pendingHomeworksCount = 0,
-  goalsCount = 0,
-  readingBooksCount = 0,
   gradeLevel = 5
 }) {
   const navigate = useNavigate();
@@ -67,79 +60,39 @@ export default function StudentAreasGrid({
     }
   ];
 
-  const quickChips = [
-    { label: 'Ders Özetleri', to: '/student/summaries', icon: FileText },
-    { label: 'Yol Haritası', to: '/student/roadmap', icon: Compass },
-    { label: goalsCount > 0 ? `Hedeflerim (${goalsCount})` : 'Hedefler & Takvim', to: '/goals', icon: Target },
-    { label: `Kitap Okuma (${readingBooksCount})`, to: '/student/reading', icon: BookMarked },
-    { label: 'Çalışma Planım', to: '/my-program', icon: Calendar }
-  ];
-
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-black text-[var(--color-text)]">🚀 Çalışma Ekosistemin</h3>
-        <span className="text-[11px] font-semibold text-[var(--color-text-muted)]">
-          Tüm araçlara tek dokunuşla eriş
+        <h3 className="text-base font-black text-[var(--color-text)]">⚡ Hızlı Geçişler</h3>
+        <span className="text-xs font-semibold text-[var(--color-text-muted)]">
+          İhtiyacın olan bölüme hemen git
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3.5 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {areas.map((area) => {
           const Icon = area.icon;
           return (
-            <div
-              key={area.title}
-              className={`flex flex-col justify-between rounded-[22px] border bg-gradient-to-br bg-[var(--color-surface)] p-3.5 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-4 ${area.cardTint}`}
-            >
-              <button
-                type="button"
-                onClick={() => navigate(area.to)}
-                className="flex items-start gap-3 text-left"
-              >
-                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-md sm:h-10 sm:w-10 sm:rounded-2xl ${area.iconBox}`}>
-                  <Icon size={17} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="truncate text-xs font-black text-[var(--color-text)] sm:text-sm">
-                      {area.title}
-                    </span>
-                    <ChevronRight size={13} className="shrink-0 text-[var(--color-text-muted)]" />
-                  </div>
-                  <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-[var(--color-text-muted)]">
-                    {area.subtitle}
-                  </p>
-                </div>
-              </button>
-
-              {area.secondaryLink && (
-                <button
-                  type="button"
-                  onClick={() => navigate(area.secondaryLink.to)}
-                  className={`mt-3 border-t border-[var(--color-border)]/70 pt-2.5 text-left text-[11px] font-extrabold hover:underline ${area.linkColor}`}
-                >
-                  {area.secondaryLink.label} →
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Quick Utility Strip */}
-      <div className="flex flex-wrap items-center gap-2 pt-0.5">
-        {quickChips.map((chip) => {
-          const ChipIcon = chip.icon;
-          return (
             <button
-              key={chip.to}
+              key={area.title}
               type="button"
-              onClick={() => navigate(chip.to)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]/85 px-3 py-1.5 text-xs font-bold text-[var(--color-text-secondary)] shadow-2xs transition hover:-translate-y-0.5 hover:border-indigo-400/60 hover:text-indigo-600 dark:hover:text-indigo-300"
+              onClick={() => navigate(area.to)}
+              className={`flex cursor-pointer items-start gap-3.5 rounded-[22px] border bg-gradient-to-br bg-[var(--color-surface)] p-4 text-left shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${area.cardTint}`}
             >
-              <ChipIcon size={13} className="text-indigo-500" />
-              <span>{chip.label}</span>
+              <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-md ${area.iconBox}`}>
+                <Icon size={19} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="truncate text-sm font-black text-[var(--color-text)] sm:text-base">
+                    {area.title}
+                  </span>
+                  <ChevronRight size={15} className="shrink-0 text-[var(--color-text-muted)]" />
+                </div>
+                <p className="mt-1 line-clamp-2 text-xs leading-snug text-[var(--color-text-muted)]">
+                  {area.subtitle}
+                </p>
+              </div>
             </button>
           );
         })}

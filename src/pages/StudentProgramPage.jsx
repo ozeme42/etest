@@ -218,41 +218,34 @@ export default function StudentProgramPage() {
             <button
               type="button"
               onClick={() => handlePrintWeekly('standard')}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs font-extrabold text-[var(--color-text)] shadow-xs transition hover:border-indigo-400"
+              title="Programı Yazdır"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2.5 text-sm font-extrabold text-[var(--color-text)] shadow-xs transition hover:border-indigo-400"
             >
-              <Printer size={14} />
+              <Printer size={16} />
               <span className="hidden sm:inline">Yazdır</span>
             </button>
             <button
               type="button"
               onClick={() => setShowTemplatesModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs font-extrabold text-violet-600 transition hover:bg-violet-500 hover:text-white dark:text-violet-300"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3.5 py-2.5 text-sm font-extrabold text-violet-600 transition hover:bg-violet-500 hover:text-white dark:text-violet-300"
             >
-              <Layers size={14} />
+              <Layers size={16} />
               <span>Şablonlar</span>
             </button>
             <button
               type="button"
               onClick={() => setShowBookDistributorModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs font-extrabold text-cyan-600 transition hover:bg-cyan-500 hover:text-white dark:text-cyan-300"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-2.5 text-sm font-extrabold text-cyan-600 transition hover:bg-cyan-500 hover:text-white dark:text-cyan-300"
             >
-              <BookOpen size={14} />
+              <BookOpen size={16} />
               <span>Kitap Dağıt</span>
             </button>
             <button
               type="button"
-              onClick={() => navigate('/study-room')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:brightness-110"
-            >
-              <Headphones size={14} />
-              <span className="hidden sm:inline">Çalışma Odası</span>
-            </button>
-            <button
-              type="button"
               onClick={() => setIsAddTaskModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition hover:brightness-110"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:brightness-110"
             >
-              <Plus size={14} strokeWidth={2.5} />
+              <Plus size={16} strokeWidth={2.5} />
               <span>Görev Ekle</span>
             </button>
           </>

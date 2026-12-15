@@ -1,6 +1,5 @@
 import React from 'react';
-import { Flame, CheckCircle2, ArrowLeftRight, Headphones, Zap, GraduationCap, Search } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Flame, CheckCircle2, Zap, GraduationCap, Search } from 'lucide-react';
 
 /**
  * Command-center hero header for StudentHomePage.
@@ -14,10 +13,8 @@ export default function StatusHeader({
   gradeLabel,
   status = {},
   onOpenGamification,
-  onOpenAnalytics,
-  onSwitchToClassic
+  onOpenAnalytics
 }) {
-  const navigate = useNavigate();
   const cleanName = String(studentName || 'Öğrenci').trim();
   const firstName = cleanName.split(' ')[0] || 'Öğrenci';
   const initials = cleanName
@@ -39,7 +36,7 @@ export default function StatusHeader({
   const todayMainValue = hasTasksToday ? `${completedToday}/${totalToday} Görev` : `${todayQuestions} Soru`;
   const todaySubLabel = hasTasksToday
     ? `+${todayQuestions} soru bugün`
-    : 'BUGÜN ÇÖZÜLEN';
+    : 'BUGÜN';
 
   let statusSubtitle = 'Hedeflerine adım adım yaklaşmaya hazırsın.';
   if (hasTasksToday && remainingToday === 0 && pendingHwCount === 0) {
@@ -80,44 +77,24 @@ export default function StatusHeader({
           </button>
 
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-[var(--color-text-muted)]">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[var(--color-text-muted)]">
               <span className="capitalize">{todayLabel}</span>
 
               {gradeLabel && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/12 px-2.5 py-0.5 text-[11px] font-extrabold text-indigo-600 ring-1 ring-indigo-500/20 dark:text-indigo-300">
-                  <GraduationCap size={11} />
+                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/12 px-2.5 py-0.5 text-xs font-extrabold text-indigo-600 ring-1 ring-indigo-500/20 dark:text-indigo-300">
+                  <GraduationCap size={12} />
                   {gradeLabel}
                 </span>
               )}
 
               <button
                 type="button"
-                onClick={() => navigate('/study-room')}
-                className="inline-flex items-center gap-1 rounded-full bg-fuchsia-500/12 px-2.5 py-0.5 text-[11px] font-extrabold text-fuchsia-600 ring-1 ring-fuchsia-500/20 transition hover:bg-fuchsia-500 hover:text-white dark:text-fuchsia-300"
-              >
-                <Headphones size={11} />
-                <span>Çalışma Odası</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--color-border)] bg-[var(--color-bg)]/80 px-2 py-0.5 text-[11px] font-bold text-[var(--color-text-muted)] transition hover:border-indigo-400 hover:text-indigo-500"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--color-border)] bg-[var(--color-bg)]/80 px-2.5 py-0.5 text-xs font-bold text-[var(--color-text-muted)] transition hover:border-indigo-400 hover:text-indigo-500"
                 title="Hızlı Arama ve Kısayollar (Ctrl+K)"
               >
-                <Search size={10} />
+                <Search size={12} />
                 <span>Ara</span>
-                <kbd className="hidden rounded bg-[var(--color-surface)] px-1 text-[9px] font-black sm:inline">⌘K</kbd>
-              </button>
-
-              <button
-                type="button"
-                onClick={onSwitchToClassic}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--color-border)] bg-[var(--color-bg)]/80 px-2 py-0.5 text-[11px] font-semibold text-[var(--color-text-muted)] transition hover:border-indigo-400 hover:text-indigo-500"
-                title="Eski klasik öğrenci sayfasına geç"
-              >
-                <ArrowLeftRight size={10} />
-                <span>Klasik</span>
               </button>
             </div>
 
@@ -129,14 +106,14 @@ export default function StatusHeader({
               <span aria-hidden="true" className="text-lg sm:text-2xl">👋</span>
             </h1>
 
-            <p className="mt-0.5 text-xs font-semibold text-[var(--color-text-muted)] sm:text-[13px]">
+            <p className="mt-1 text-xs sm:text-sm font-semibold text-[var(--color-text-muted)]">
               {statusSubtitle}
             </p>
           </div>
         </div>
 
         {/* Right: 4-Metric Bento Telemetry Dock */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:w-[570px] xl:shrink-0">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:w-[600px] xl:shrink-0">
           {/* 1. Seri */}
           <button
             type="button"
@@ -147,10 +124,10 @@ export default function StatusHeader({
               <Flame size={15} />
             </span>
             <div className="min-w-0 flex-1 leading-tight">
-              <div className="truncate text-xs font-black tabular-nums text-amber-700 dark:text-amber-300 sm:text-[13px]">
+              <div className="truncate text-sm font-black tabular-nums text-amber-700 dark:text-amber-300 sm:text-[13px]">
                 {status.streakDays || 0} Gün
               </div>
-              <div className="mt-0.5 truncate text-[10px] font-extrabold text-amber-600/80 dark:text-amber-200/70">
+              <div className="mt-0.5 truncate text-xs font-bold text-amber-600/80 dark:text-amber-200/70">
                 {status.streakMultiplier > 1 ? `${status.streakMultiplier}x XP` : 'SERİ'}
               </div>
             </div>
@@ -162,10 +139,10 @@ export default function StatusHeader({
               <CheckCircle2 size={15} />
             </span>
             <div className="min-w-0 flex-1 leading-tight">
-              <div className="truncate text-xs font-black tabular-nums text-emerald-700 dark:text-emerald-300 sm:text-[13px]">
+              <div className="truncate text-sm font-black tabular-nums text-emerald-700 dark:text-emerald-300 sm:text-[13px]">
                 {todayMainValue}
               </div>
-              <div className="mt-0.5 truncate text-[10px] font-extrabold text-emerald-600/80 dark:text-emerald-200/70">
+              <div className="mt-0.5 truncate text-xs font-bold text-emerald-600/80 dark:text-emerald-200/70">
                 {todaySubLabel}
               </div>
             </div>
@@ -182,10 +159,10 @@ export default function StatusHeader({
               <Zap size={15} />
             </span>
             <div className="min-w-0 flex-1 leading-tight">
-              <div className="truncate text-xs font-black tabular-nums text-sky-700 dark:text-sky-300 sm:text-[13px]">
+              <div className="truncate text-sm font-black tabular-nums text-sky-700 dark:text-sky-300 sm:text-[13px]">
                 {weeklyQuestions.toLocaleString('tr-TR')} Soru
               </div>
-              <div className="mt-0.5 truncate text-[10px] font-extrabold text-sky-600/80 dark:text-sky-200/70">
+              <div className="mt-0.5 truncate text-xs font-bold text-sky-600/80 dark:text-sky-200/70">
                 TOP. {totalQuestions.toLocaleString('tr-TR')}
               </div>
             </div>
@@ -200,9 +177,9 @@ export default function StatusHeader({
             <div className="flex min-w-0 items-center gap-1.5 leading-tight">
               <span className="shrink-0 text-sm leading-none">{status.levelIcon || '🎖️'}</span>
               <div className="min-w-0 flex-1">
-                <div className="flex items-baseline justify-between gap-1 truncate text-xs font-black tabular-nums text-[var(--color-text)] sm:text-[13px]">
+                <div className="flex items-baseline justify-between gap-1 truncate text-sm font-black tabular-nums text-[var(--color-text)] sm:text-[13px]">
                   <span className="truncate">Sv.{status.level || 1}</span>
-                  <span className="shrink-0 text-[10px] font-extrabold text-indigo-600 dark:text-indigo-300">
+                  <span className="shrink-0 text-xs font-extrabold text-indigo-600 dark:text-indigo-300">
                     {(status.totalXp || 0).toLocaleString('tr-TR')} XP
                   </span>
                 </div>

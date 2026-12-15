@@ -142,8 +142,8 @@ export default function MobileBottomNav() {
         {
           title: 'Bugün & Odak',
           items: [
-            { label: 'Ana Kokpitim', path: '/student-v2', icon: Sparkles, grad: 'from-violet-500 to-fuchsia-500', pill: 'v2' },
-            { label: 'Çalışma Odası', path: '/study-room', icon: Headphones, grad: 'from-fuchsia-500 to-rose-500', pill: 'CANLI' },
+            { label: 'Ana Sayfa', path: '/student-v2', icon: Sparkles, grad: 'from-violet-500 to-fuchsia-500' },
+            { label: 'Çalışma Odası', path: '/study-room', icon: Headphones, grad: 'from-fuchsia-500 to-rose-500' },
             { label: 'PDF Kırpıcı', path: '/pdf-slicer', icon: Scissors, grad: 'from-cyan-500 to-sky-600' },
           ],
         },
