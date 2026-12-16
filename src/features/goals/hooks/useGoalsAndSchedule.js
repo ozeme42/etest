@@ -6,6 +6,7 @@ import { useCoaching } from '../../../context/CoachingContext';
 import { useEvaluation } from '../../../context/EvaluationContext';
 import { useHomework } from '../../../context/HomeworkContext';
 import { useTrackedBooks } from '../../../context/TrackedBookContext';
+import { computeStudentGamificationData } from '../../../services/gamificationService';
 import {
   DEFAULT_MONTHLY_GOALS,
   DEFAULT_WEEKLY_HABITS,
@@ -20,7 +21,7 @@ import {
 } from '../domain/goalsSelectors';
 
 export function useGoalsAndSchedule() {
-  const { goals, addGoal, deleteGoal, updateGoalProgress } = useGoal();
+  const { goals, addGoal, updateGoal, deleteGoal, updateGoalProgress } = useGoal();
   const { users } = useUser();
   const { currentUser } = useAuth();
   const {
@@ -33,7 +34,7 @@ export function useGoalsAndSchedule() {
   const { homeworks } = useHomework();
   const { books = [], bookTests = [] } = useTrackedBooks();
 
-  const [activeTab, setActiveTab] = useState('habits');
+  const [activeTab, setActiveTab] = useState('visual');
 
   const students = useMemo(() => (users || []).filter((u) => u.role === 'student'), [users]);
   const defaultStudentId =
@@ -113,6 +114,7 @@ export function useGoalsAndSchedule() {
   const [periodFilter, setPeriodFilter] = useState('Tümü');
   const [typeFilter, setTypeFilter] = useState('Tümü');
   const [showGoalModal, setShowGoalModal] = useState(false);
+  const [editingGoalId, setEditingGoalId] = useState(null);
   const [newGoal, setNewGoal] = useState({
     title: '',
     type: 'Soru',
@@ -148,15 +150,30 @@ export function useGoalsAndSchedule() {
     }
   }, [coachingProfile]);
 
+  const studentXpStats = useMemo(() => {
+    if (!selectedStudent?.id) return { todayXp: 0, weekXp: 0, totalXp: 0 };
+    const g = computeStudentGamificationData({
+      studentId: selectedStudent.id,
+      submissions,
+      homeworks,
+      books,
+      bookTests,
+      mockExams,
+      coachingProfile
+    });
+    return { todayXp: g.todayXp || 0, weekXp: g.weekXp || 0, totalXp: g.xp || 0 };
+  }, [selectedStudent?.id, submissions, homeworks, books, bookTests, mockExams, coachingProfile]);
+
   const studentGoals = useMemo(
     () =>
       computeStudentGoals({
         goals,
         selectedStudent,
         users,
-        solvedQuestionsStats
+        solvedQuestionsStats,
+        xpStats: studentXpStats
       }),
-    [goals, selectedStudent, users, solvedQuestionsStats]
+    [goals, selectedStudent, users, solvedQuestionsStats, studentXpStats]
   );
 
   const filteredVisualGoals = useMemo(
@@ -293,15 +310,44 @@ export function useGoalsAndSchedule() {
     setDailyHabitItems(next);
     saveAllProfilesWithLists(monthlyItems, weeklyHabitItems, next);
   };
-  const handleAddDailyHabitItem = (text) => {
+  const handleAddDailyHabitItem = (input) => {
+    const payload = typeof input === 'string' ? { text: input } : input || {};
+    const cleanText = String(payload.text || '').trim();
+    if (!cleanText) return;
     const next = [
       ...dailyHabitItems,
       {
         id: `d_${Date.now()}`,
-        text,
+        text: cleanText,
+        category: payload.category || 'Genel',
+        startDate: payload.startDate || '',
+        endDate: payload.endDate || '',
+        reminderTime: payload.reminderTime || '',
+        targetDays:
+          Array.isArray(payload.targetDays) && payload.targetDays.length > 0
+            ? payload.targetDays
+            : ['Pzt', 'Sal', 'Çrş', 'Prş', 'Cum', 'Cts', 'Paz'],
         days: { Pzt: false, Sal: false, Çrş: false, Prş: false, Cum: false, Cts: false, Paz: false }
       }
     ];
+    setDailyHabitItems(next);
+    saveAllProfilesWithLists(monthlyItems, weeklyHabitItems, next);
+  };
+  const handleUpdateDailyHabitItem = (id, patch = {}) => {
+    const next = dailyHabitItems.map((item) => {
+      if (item.id !== id) return item;
+      const cleanText = patch.text !== undefined ? String(patch.text).trim() : item.text;
+      if (!cleanText) return item;
+      return {
+        ...item,
+        ...patch,
+        text: cleanText,
+        targetDays:
+          Array.isArray(patch.targetDays) && patch.targetDays.length > 0
+            ? patch.targetDays
+            : item.targetDays
+      };
+    });
     setDailyHabitItems(next);
     saveAllProfilesWithLists(monthlyItems, weeklyHabitItems, next);
   };
@@ -311,11 +357,43 @@ export function useGoalsAndSchedule() {
     saveAllProfilesWithLists(monthlyItems, weeklyHabitItems, next);
   };
 
+  const openNewGoalModal = () => {
+    setEditingGoalId(null);
+    setNewGoal({ title: '', type: 'Soru', period: 'Günlük', target: 50 });
+    setShowGoalModal(true);
+  };
+
+  const openEditGoalModal = (goal) => {
+    if (!goal) return;
+    setEditingGoalId(goal.id);
+    setNewGoal({
+      title: goal.title || '',
+      type: goal.type || 'Soru',
+      period: goal.period || 'Günlük',
+      target: Number(goal.target) || 1
+    });
+    setShowGoalModal(true);
+  };
+
+  const closeGoalModal = () => {
+    setShowGoalModal(false);
+    setEditingGoalId(null);
+  };
+
   const handleSaveGoal = (e) => {
     e.preventDefault();
-    if (newGoal.title && newGoal.target > 0) {
-      addGoal({ ...newGoal, studentId: selectedStudent?.id });
-      setShowGoalModal(false);
+    if (newGoal.title && Number(newGoal.target) > 0) {
+      if (editingGoalId && updateGoal) {
+        updateGoal(editingGoalId, {
+          title: newGoal.title.trim(),
+          type: newGoal.type,
+          period: newGoal.period,
+          target: Number(newGoal.target)
+        });
+      } else {
+        addGoal({ ...newGoal, target: Number(newGoal.target), studentId: selectedStudent?.id });
+      }
+      closeGoalModal();
       setNewGoal({ title: '', type: 'Soru', period: 'Günlük', target: 50 });
     }
   };
@@ -342,6 +420,7 @@ export function useGoalsAndSchedule() {
     monthlyItems,
     handleToggleDailyMatrixDay,
     handleAddDailyHabitItem,
+    handleUpdateDailyHabitItem,
     handleDeleteDailyHabitItem,
     handleToggleWeeklyMatrixDay,
     handleAddWeeklyHabitItem,
@@ -359,6 +438,10 @@ export function useGoalsAndSchedule() {
     // Modal
     showGoalModal,
     setShowGoalModal,
+    editingGoalId,
+    openNewGoalModal,
+    openEditGoalModal,
+    closeGoalModal,
     newGoal,
     setNewGoal,
     handleSaveGoal,

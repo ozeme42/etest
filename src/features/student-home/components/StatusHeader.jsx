@@ -1,10 +1,30 @@
-import React from 'react';
-import { Flame, CheckCircle2, Zap, GraduationCap, Search } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  Calendar,
+  ClipboardCheck,
+  Flame,
+  GraduationCap,
+  Plus,
+  Search,
+  Sparkles,
+  Timer,
+  Trophy
+} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+
+const DASHBOARD_QUOTES = [
+  { quote: 'Başarı, her gün tekrarlanan küçük çabaların toplamıdır.', author: 'Robert Collier', emoji: '🔥' },
+  { quote: 'Disiplin, ne istediğin ile en çok ne istediğin arasındaki seçimdir.', author: 'Abraham Lincoln', emoji: '🎯' },
+  { quote: 'Zorluklar, başarının değerini artıran süslerdir.', author: 'Molière', emoji: '💪' },
+  { quote: "Zafer, 'vazgeçmeyenlerindir'.", author: 'Mustafa Kemal Atatürk', emoji: '⭐' },
+  { quote: 'Gelecek, bugün ne yaptığına bağlıdır.', author: 'Mahatma Gandhi', emoji: '⚡' },
+  { quote: 'Zirveye tırmanmak yorucudur ama oradaki manzara her şeye değer.', author: 'Anonim', emoji: '🏆' },
+  { quote: 'Başarı, her gün biraz daha iyi olmakla gelir.', author: 'Günün Mottosu', emoji: '🌱' },
+  { quote: 'Kendine inan. Dünya, kendine inanan insanların peşinden gider.', author: 'Oprah Winfrey', emoji: '✨' }
+];
 
 /**
- * Command-center hero header for StudentHomePage.
- * Combines student identity, contextual daily summary, quick focus launcher,
- * and a 4-card telemetry strip (Seri, Bugün, Haftalık Tempo, Seviye & XP).
+ * Eski öğrenci sayfasının koyu indigo/mor oyuncu karşılama üst bölümü.
  */
 export default function StatusHeader({
   studentName,
@@ -12,188 +32,213 @@ export default function StatusHeader({
   todayLabel,
   gradeLabel,
   status = {},
+  coachSummary,
   onOpenGamification,
-  onOpenAnalytics
+  onOpenAnalytics,
+  onOpenAddTask,
+  onOpenManualTest
 }) {
+  const navigate = useNavigate();
+  const [quoteIdx, setQuoteIdx] = useState(0);
+
   const cleanName = String(studentName || 'Öğrenci').trim();
-  const firstName = cleanName.split(' ')[0] || 'Öğrenci';
-  const initials = cleanName
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join('') || 'Ö';
-
-  const totalToday = Number(status.totalToday || 0);
-  const completedToday = Number(status.completedToday || 0);
-  const remainingToday = Math.max(0, totalToday - completedToday);
-  const todayQuestions = Number(status.todaySolvedQuestions || 0);
-  const weeklyQuestions = Number(status.weeklySolvedQuestions || 0);
-  const totalQuestions = Number(status.totalQuestionsSolved || 0);
-  const pendingHwCount = Number(status.pendingHomeworksCount || 0);
-
-  const hasTasksToday = totalToday > 0;
-  const todayMainValue = hasTasksToday ? `${completedToday}/${totalToday} Görev` : `${todayQuestions} Soru`;
-  const todaySubLabel = hasTasksToday
-    ? `+${todayQuestions} soru bugün`
-    : 'BUGÜN';
-
-  let statusSubtitle = 'Hedeflerine adım adım yaklaşmaya hazırsın.';
-  if (hasTasksToday && remainingToday === 0 && pendingHwCount === 0) {
-    statusSubtitle = 'Bugünkü planını eksiksiz tamamladın, harikasın!';
-  } else if (remainingToday > 0 && pendingHwCount > 0) {
-    statusSubtitle = `Bugün ${remainingToday} görevin ve ${pendingHwCount} açık ödevin var.`;
-  } else if (remainingToday > 0) {
-    statusSubtitle = `Bugün tamamlanacak ${remainingToday} görevin seni bekliyor.`;
-  } else if (pendingHwCount > 0) {
-    statusSubtitle = `Tamamlanmayı bekleyen ${pendingHwCount} ödevin var.`;
-  }
+  const level = Number(status.level || 1);
+  const levelTitle = status.levelTitle || 'Acemi';
+  const levelIcon = status.levelIcon || '🛡️';
+  const levelProgress = Math.max(0, Math.min(100, Number(status.levelProgress || 0)));
+  const inTierXp = Number(status.inTierXp || 0);
+  const tierSpan = Number(status.tierSpan || 150);
+  const totalXp = Number(status.totalXp || 0);
+  const streakDays = Number(status.streakDays || 0);
+  const overallSuccessRate = Number(status.overallSuccessRate || 0);
+  const activeQuote = DASHBOARD_QUOTES[quoteIdx % DASHBOARD_QUOTES.length];
 
   return (
-    <header className="relative overflow-hidden rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-4 shadow-sm backdrop-blur-xl sm:p-5">
-      {/* Subtle decorative top mesh highlight */}
-      <div
-        className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-gradient-to-br from-indigo-500/14 via-violet-500/10 to-fuchsia-500/12 blur-3xl"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute -bottom-24 -left-16 h-48 w-48 rounded-full bg-gradient-to-tr from-sky-500/10 via-cyan-500/8 to-transparent blur-3xl"
-        aria-hidden="true"
-      />
+    <section
+      aria-label="Öğrenci karşılama ve durum özeti"
+      className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-violet-900 p-4 text-white shadow-md sm:p-5"
+    >
+      <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-violet-500/25 blur-3xl" aria-hidden="true" />
 
-      <div className="relative flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-        {/* Left: Identity & Daily Context */}
-        <div className="flex min-w-0 flex-1 items-start gap-3.5 sm:items-center">
+      <div className="relative flex flex-col gap-4">
+        {/* Üst bilgi çipleri */}
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 font-medium text-white/90">
+            <Calendar className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
+            <span>{todayLabel}</span>
+          </span>
+
+          {gradeLabel && (
+            <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 font-medium text-white/90">
+              <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{gradeLabel}</span>
+            </span>
+          )}
+
+          {(coachSummary?.hasNote || coachSummary?.meetingCount > 0) && (
+            <button
+              type="button"
+              onClick={() => navigate('/my-coaching')}
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1 font-medium text-amber-200 transition hover:bg-amber-400/30"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{coachSummary.meetingCount > 0 ? `${coachSummary.meetingCount} koç görüşmesi` : 'Koç notu var'}</span>
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={onOpenGamification}
-            title="Başarı ve Seviye Detayları"
-            className="group relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-base font-black text-white shadow-lg shadow-indigo-500/25 transition duration-200 hover:scale-105 sm:h-14 sm:w-14 sm:text-lg"
+            onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))}
+            aria-label="Hızlı arama ve kısayolları aç"
+            className="ml-auto inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 font-medium text-white/90 transition hover:bg-white/20"
           >
-            <span>{initials}</span>
-            <span className="absolute -right-1.5 -bottom-1.5 flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-[var(--color-surface)] bg-amber-400 px-1 text-[10px] font-black text-slate-950 shadow-xs">
-              {status.level || 1}
-            </span>
+            <Search className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Hızlı ara</span>
           </button>
+        </div>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[var(--color-text-muted)]">
-              <span className="capitalize">{todayLabel}</span>
+        {/* Oyuncu kimliği + XP bar + 3 gösterge kutusu */}
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 flex-1 items-center gap-3.5 sm:gap-4 lg:max-w-xl">
+            <button
+              type="button"
+              onClick={() => onOpenGamification?.('levels')}
+              aria-label={`Rütbe: ${levelTitle}, seviye ${level}. Rütbeleri aç`}
+              className="relative flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-white/10 text-3xl ring-2 ring-white/25 transition hover:bg-white/15 sm:h-20 sm:w-20 sm:text-4xl"
+            >
+              <span>{levelIcon}</span>
+              <span className="absolute -right-2 -bottom-2 rounded-lg bg-amber-400 px-1.5 py-0.5 text-xs font-bold text-slate-900 shadow">
+                SV {level}
+              </span>
+            </button>
 
-              {gradeLabel && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/12 px-2.5 py-0.5 text-xs font-extrabold text-indigo-600 ring-1 ring-indigo-500/20 dark:text-indigo-300">
-                  <GraduationCap size={12} />
-                  {gradeLabel}
-                </span>
-              )}
+            <div className="min-w-0 flex-1">
+              <h1 className="m-0 break-words text-xl font-bold leading-snug text-white sm:text-2xl">
+                {greeting}, {cleanName} 👋
+              </h1>
 
               <button
                 type="button"
-                onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--color-border)] bg-[var(--color-bg)]/80 px-2.5 py-0.5 text-xs font-bold text-[var(--color-text-muted)] transition hover:border-indigo-400 hover:text-indigo-500"
-                title="Hızlı Arama ve Kısayollar (Ctrl+K)"
+                onClick={() => onOpenGamification?.('levels')}
+                className="mt-0.5 flex max-w-full cursor-pointer flex-wrap items-center gap-x-2 text-left text-sm text-white/85 hover:text-white"
               >
-                <Search size={12} />
-                <span>Ara</span>
+                <span className="font-semibold">🌟 {levelTitle}</span>
+                {status.nextTierTitle && (
+                  <span className="hidden text-white/65 sm:inline">· sonraki rütbe: {status.nextTierTitle}</span>
+                )}
               </button>
-            </div>
 
-            <h1 className="mt-1 flex items-center gap-1.5 truncate text-xl font-black tracking-tight text-[var(--color-text)] sm:text-[1.65rem]">
-              <span>{greeting},</span>
-              <span className="bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 bg-clip-text text-transparent">
-                {firstName}
-              </span>
-              <span aria-hidden="true" className="text-lg sm:text-2xl">👋</span>
-            </h1>
-
-            <p className="mt-1 text-xs sm:text-sm font-semibold text-[var(--color-text-muted)]">
-              {statusSubtitle}
-            </p>
-          </div>
-        </div>
-
-        {/* Right: 4-Metric Bento Telemetry Dock */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:w-[600px] xl:shrink-0">
-          {/* 1. Seri */}
-          <button
-            type="button"
-            onClick={onOpenGamification}
-            className="group flex min-w-0 items-center gap-2 rounded-2xl border border-amber-500/25 bg-gradient-to-br from-amber-500/12 via-orange-500/6 to-[var(--color-bg)] px-2.5 py-2.5 text-left transition duration-200 hover:-translate-y-0.5 hover:border-amber-400/60"
-          >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-sm shadow-orange-500/25">
-              <Flame size={15} />
-            </span>
-            <div className="min-w-0 flex-1 leading-tight">
-              <div className="truncate text-sm font-black tabular-nums text-amber-700 dark:text-amber-300 sm:text-[13px]">
-                {status.streakDays || 0} Gün
-              </div>
-              <div className="mt-0.5 truncate text-xs font-bold text-amber-600/80 dark:text-amber-200/70">
-                {status.streakMultiplier > 1 ? `${status.streakMultiplier}x XP` : 'SERİ'}
-              </div>
-            </div>
-          </button>
-
-          {/* 2. Bugün */}
-          <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/12 via-teal-500/6 to-[var(--color-bg)] px-2.5 py-2.5 text-left">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 text-white shadow-sm shadow-emerald-500/25">
-              <CheckCircle2 size={15} />
-            </span>
-            <div className="min-w-0 flex-1 leading-tight">
-              <div className="truncate text-sm font-black tabular-nums text-emerald-700 dark:text-emerald-300 sm:text-[13px]">
-                {todayMainValue}
-              </div>
-              <div className="mt-0.5 truncate text-xs font-bold text-emerald-600/80 dark:text-emerald-200/70">
-                {todaySubLabel}
-              </div>
-            </div>
-          </div>
-
-          {/* 3. Haftalık Tempo */}
-          <button
-            type="button"
-            onClick={onOpenAnalytics}
-            title="Haftalık soru analizi ve grafikleri aç"
-            className="flex min-w-0 items-center gap-2 rounded-2xl border border-sky-500/25 bg-gradient-to-br from-sky-500/12 via-blue-500/6 to-[var(--color-bg)] px-2.5 py-2.5 text-left transition duration-200 hover:-translate-y-0.5 hover:border-sky-400/60"
-          >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-sm shadow-sky-500/25">
-              <Zap size={15} />
-            </span>
-            <div className="min-w-0 flex-1 leading-tight">
-              <div className="truncate text-sm font-black tabular-nums text-sky-700 dark:text-sky-300 sm:text-[13px]">
-                {weeklyQuestions.toLocaleString('tr-TR')} Soru
-              </div>
-              <div className="mt-0.5 truncate text-xs font-bold text-sky-600/80 dark:text-sky-200/70">
-                TOP. {totalQuestions.toLocaleString('tr-TR')}
-              </div>
-            </div>
-          </button>
-
-          {/* 4. Seviye & XP */}
-          <button
-            type="button"
-            onClick={onOpenGamification}
-            className="group flex min-w-0 flex-col justify-center rounded-2xl border border-indigo-500/30 bg-gradient-to-br from-indigo-500/14 via-violet-500/8 to-fuchsia-500/10 px-2.5 py-2 text-left transition duration-200 hover:-translate-y-0.5 hover:border-indigo-400/70"
-          >
-            <div className="flex min-w-0 items-center gap-1.5 leading-tight">
-              <span className="shrink-0 text-sm leading-none">{status.levelIcon || '🎖️'}</span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-baseline justify-between gap-1 truncate text-sm font-black tabular-nums text-[var(--color-text)] sm:text-[13px]">
-                  <span className="truncate">Sv.{status.level || 1}</span>
-                  <span className="shrink-0 text-xs font-extrabold text-indigo-600 dark:text-indigo-300">
-                    {(status.totalXp || 0).toLocaleString('tr-TR')} XP
-                  </span>
-                </div>
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-indigo-500/20">
+              <div className="mt-2.5 flex items-center gap-2.5">
+                <div
+                  className="h-2 flex-1 overflow-hidden rounded-full bg-white/15"
+                  role="progressbar"
+                  aria-valuenow={levelProgress}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Seviye ilerlemesi"
+                >
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 transition-all duration-500"
-                    style={{ width: `${Math.max(10, status.levelProgress || 0)}%` }}
+                    className="h-full rounded-full bg-gradient-to-r from-amber-300 to-orange-400 transition-all duration-500"
+                    style={{ width: `${Math.max(4, levelProgress)}%` }}
                   />
                 </div>
+                <span className="shrink-0 text-xs font-semibold tabular-nums text-white/85">
+                  {inTierXp}/{tierSpan} XP
+                </span>
               </div>
             </div>
+          </div>
+
+          {/* Seri, Puan, Başarı */}
+          <div className="grid grid-cols-3 gap-2 lg:w-[340px]">
+            <button
+              type="button"
+              onClick={() => onOpenGamification?.('streaks')}
+              title="Seri detaylarını gör"
+              className="flex min-h-[68px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl bg-white/10 px-2 py-2 transition hover:bg-white/15"
+            >
+              <Flame className="h-4 w-4 text-orange-400" aria-hidden="true" />
+              <span className="text-base font-bold tabular-nums leading-tight text-white">{streakDays} gün</span>
+              <span className="text-xs text-white/75">Seri</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenGamification?.('xp_breakdown')}
+              title="Puan dökümünü ve kuralları gör"
+              className="flex min-h-[68px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl bg-white/10 px-2 py-2 ring-1 ring-white/15 transition hover:bg-white/20"
+            >
+              <span className="text-base leading-none" aria-hidden="true">🪙</span>
+              <span className="text-base font-bold tabular-nums leading-tight text-white">
+                {totalXp.toLocaleString('tr-TR')}
+              </span>
+              <span className="text-xs text-white/75">Puan</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenAnalytics}
+              className="flex min-h-[68px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl bg-white/10 px-2 py-2 transition hover:bg-white/15"
+            >
+              <span className="text-base leading-none" aria-hidden="true">⭐</span>
+              <span className="text-base font-bold tabular-nums leading-tight text-white">%{overallSuccessRate}</span>
+              <span className="text-xs text-white/75">Başarı</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Hızlı eylemler */}
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          {onOpenAddTask && (
+            <button
+              type="button"
+              onClick={onOpenAddTask}
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-white/90 sm:min-h-[40px]"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+              <span>Görev ekle</span>
+            </button>
+          )}
+          {onOpenManualTest && (
+            <button
+              type="button"
+              onClick={onOpenManualTest}
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-white/15 px-4 text-sm font-semibold text-white transition hover:bg-white/25 sm:min-h-[40px]"
+            >
+              <ClipboardCheck className="h-4 w-4 text-sky-300" aria-hidden="true" />
+              <span>Soru gir</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => navigate('/study-room')}
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-white/15 px-4 text-sm font-semibold text-white transition hover:bg-white/25 sm:min-h-[40px]"
+          >
+            <Timer className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+            <span>Çalışma odası</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenGamification?.('badges')}
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-white/15 px-4 text-sm font-semibold text-white transition hover:bg-white/25 sm:min-h-[40px]"
+          >
+            <Trophy className="h-4 w-4 text-amber-300" aria-hidden="true" />
+            <span>Rozetler</span>
           </button>
         </div>
+
+        {/* Günün sözü */}
+        <button
+          type="button"
+          onClick={() => setQuoteIdx((prev) => (prev + 1) % DASHBOARD_QUOTES.length)}
+          title="Başka bir söz göster"
+          className="hidden min-w-0 cursor-pointer items-center gap-2 rounded-xl bg-white/5 px-3.5 py-2 text-left text-sm text-white/85 transition hover:bg-white/10 sm:flex"
+        >
+          <span>{activeQuote.emoji}</span>
+          <span className="min-w-0 flex-1 truncate">&ldquo;{activeQuote.quote}&rdquo;</span>
+          <span className="shrink-0 text-xs font-medium text-indigo-200">— {activeQuote.author}</span>
+        </button>
       </div>
-    </header>
+    </section>
   );
 }

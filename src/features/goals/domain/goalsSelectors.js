@@ -147,40 +147,55 @@ export const parseCheckableGoalList = (val, defaultItems = []) => {
 };
 
 export const parseDailyHabitList = (val, defaultItems = []) => {
+  const normalizeItem = (item, fallbackId) => ({
+    id: item.id || fallbackId || `d_${Math.random()}`,
+    text: typeof item === 'string' ? item : item.text || '',
+    category: typeof item === 'object' && item.category ? item.category : 'Genel',
+    startDate: typeof item === 'object' && item.startDate ? item.startDate : '',
+    endDate: typeof item === 'object' && item.endDate ? item.endDate : '',
+    reminderTime: typeof item === 'object' && item.reminderTime ? item.reminderTime : '',
+    targetDays:
+      typeof item === 'object' && Array.isArray(item.targetDays) && item.targetDays.length > 0
+        ? item.targetDays
+        : [...WEEK_DAYS],
+    days: (typeof item === 'object' && item.days) || {
+      Pzt: false,
+      Sal: false,
+      Çrş: false,
+      Prş: false,
+      Cum: false,
+      Cts: false,
+      Paz: false
+    }
+  });
+
   if (Array.isArray(val) && val.length > 0) {
-    return val.map((item) => ({
-      id: item.id || `d_${Math.random()}`,
-      text: typeof item === 'string' ? item : item.text || '',
-      days: item.days || {
-        Pzt: false,
-        Sal: false,
-        Çrş: false,
-        Prş: false,
-        Cum: false,
-        Cts: false,
-        Paz: false
-      }
-    }));
+    return val.map((item, idx) => normalizeItem(item, `d_${idx}_${Date.now()}`));
   }
   if (typeof val === 'string' && val.trim()) {
     return val
       .split('\n')
       .filter(Boolean)
-      .map((line, i) => ({
-        id: `dh_${i}_${Date.now()}`,
-        text: line.replace(/^[•\-*\d.\s]+/, '').trim(),
-        days: {
-          Pzt: i % 2 === 0,
-          Sal: true,
-          Çrş: false,
-          Prş: false,
-          Cum: true,
-          Cts: false,
-          Paz: false
-        }
-      }));
+      .map((line, i) =>
+        normalizeItem(
+          {
+            id: `dh_${i}_${Date.now()}`,
+            text: line.replace(/^[•\-*\d.\s]+/, '').trim(),
+            days: {
+              Pzt: i % 2 === 0,
+              Sal: true,
+              Çrş: false,
+              Prş: false,
+              Cum: true,
+              Cts: false,
+              Paz: false
+            }
+          },
+          `dh_${i}`
+        )
+      );
   }
-  return defaultItems;
+  return (defaultItems || []).map((item, idx) => normalizeItem(item, `d_def_${idx}`));
 };
 
 export const parseWeeklyHabitList = (val, defaultItems = []) => {
@@ -355,7 +370,7 @@ export function computeSolvedQuestionsStats({
   return { today: todayCount, thisWeek: weekCount, thisMonth: monthCount, total: totalCount };
 }
 
-export function computeStudentGoals({ goals = [], selectedStudent, users = [], solvedQuestionsStats }) {
+export function computeStudentGoals({ goals = [], selectedStudent, users = [], solvedQuestionsStats, xpStats = {} }) {
   if (!selectedStudent) return [];
   const studentIds = buildStudentIdSet(selectedStudent, users);
   const raw = goals.filter((g) => studentIds.has(String(g.studentId)));
@@ -370,7 +385,17 @@ export function computeStudentGoals({ goals = [], selectedStudent, users = [], s
           ? solvedQuestionsStats.thisMonth
           : solvedQuestionsStats.total;
       const effectiveCurrent = Math.max(g.current || 0, autoVal);
-      return { ...g, current: effectiveCurrent, autoSystemValue: autoVal };
+      return { ...g, current: effectiveCurrent, autoSystemValue: autoVal, isAutoTracked: true };
+    }
+    if (g.type === 'Puan') {
+      const autoVal =
+        g.period === 'Günlük'
+          ? xpStats.todayXp || 0
+          : g.period === 'Haftalık'
+          ? xpStats.weekXp || 0
+          : xpStats.totalXp || 0;
+      const effectiveCurrent = Math.max(g.current || 0, autoVal);
+      return { ...g, current: effectiveCurrent, autoSystemValue: autoVal, isAutoTracked: true };
     }
     return g;
   });
@@ -391,6 +416,7 @@ export function computeGoalTotals(studentGoals = []) {
     totalQuestionSolved: sumByType('Soru'),
     totalPagesRead: sumByType('Sayfa'),
     totalTopicsCompleted: sumByType('Konu'),
-    totalMinutesStudied: sumByType('Dakika')
+    totalMinutesStudied: sumByType('Dakika'),
+    totalPointsEarned: sumByType('Puan')
   };
 }

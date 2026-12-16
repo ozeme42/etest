@@ -1,6 +1,7 @@
 import React, { useState, lazy, Suspense } from 'react';
 import { BookOpen, Plus, BarChart2, Brain, CheckCircle2, Trophy, Target, Edit3, Eye } from 'lucide-react';
-import { PageShell, PageHeader, StatCard } from '../components/v2';
+import { PageShell, PageHeader, StatCard, EmbeddedHubProvider } from '../components/v2';
+import { BookMarked } from 'lucide-react';
 import ManualTestModal from '../components/ManualTestModal';
 import { useStudentBooks } from '../features/student-books/hooks/useStudentBooks';
 import BooksHeroBanner from '../features/student-books/components/BooksHeroBanner';
@@ -9,6 +10,7 @@ import AddBookModal from '../features/student-books/components/AddBookModal';
 
 const BooksChartsView = lazy(() => import('../features/student-books/components/BooksChartsView'));
 const BooksMistakeView = lazy(() => import('../features/student-books/components/BooksMistakeView'));
+const ReadingTrackerPage = lazy(() => import('./ReadingTrackerPage'));
 
 /**
  * StudentBooksPage (v2)
@@ -20,7 +22,8 @@ export default function StudentBooksPage() {
   const [isManualTestModalOpen, setIsManualTestModalOpen] = useState(false);
 
   const tabs = [
-    { id: 'kitaplar', label: 'Kitaplarım', icon: BookOpen, count: vm.overallStats.totalBooks, gradient: 'from-sky-500 to-indigo-600' },
+    { id: 'kitaplar', label: 'Soru Bankalarım', icon: BookOpen, count: vm.overallStats.totalBooks, gradient: 'from-sky-500 to-indigo-600' },
+    { id: 'okuma', label: 'Okuma Kitaplarım', icon: BookMarked, count: vm.readingCount, gradient: 'from-emerald-500 to-teal-600' },
     { id: 'grafikler', label: 'Performans Grafikleri', icon: BarChart2, gradient: 'from-indigo-500 to-violet-600' },
     { id: 'analiz', label: 'Hata Analizi', icon: Brain, gradient: 'from-fuchsia-500 to-rose-500' }
   ];
@@ -56,14 +59,16 @@ export default function StudentBooksPage() {
         backTo="/student-v2"
         actions={
           <>
-            <button
-              type="button"
-              onClick={() => setIsManualTestModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2 text-xs font-extrabold text-indigo-600 transition hover:bg-indigo-500 hover:text-white dark:text-indigo-300"
-            >
-              <Edit3 size={14} />
-              <span>Manuel Sonuç</span>
-            </button>
+            {vm.isCoachedStudent && (
+              <button
+                type="button"
+                onClick={() => setIsManualTestModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2 text-xs font-extrabold text-indigo-600 transition hover:bg-indigo-500 hover:text-white dark:text-indigo-300"
+              >
+                <Edit3 size={14} />
+                <span>Manuel Sonuç</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setIsAddModalOpen(true)}
@@ -110,7 +115,7 @@ export default function StudentBooksPage() {
       </div>
 
       {/* Segmented Main Tabs */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-1.5 shadow-sm backdrop-blur-xl sm:p-2">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-1.5 shadow-sm backdrop-blur-xl sm:p-2">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = vm.activeTab === tab.id;
@@ -161,6 +166,14 @@ export default function StudentBooksPage() {
         </>
       )}
 
+      {vm.activeTab === 'okuma' && (
+        <EmbeddedHubProvider>
+          <Suspense fallback={<div className="py-12 text-center text-xs font-bold text-[var(--color-text-muted)]">Okuma kitapları yükleniyor...</div>}>
+            <ReadingTrackerPage />
+          </Suspense>
+        </EmbeddedHubProvider>
+      )}
+
       {vm.activeTab === 'grafikler' && (
         <Suspense fallback={<div className="py-12 text-center text-xs font-bold text-[var(--color-text-muted)]">Grafikler yükleniyor...</div>}>
           <BooksChartsView
@@ -180,6 +193,7 @@ export default function StudentBooksPage() {
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         defaultOptionCount={vm.defaultOptionCount}
+        gradeSubjectNames={vm.gradeSubjectNames}
         onSave={vm.saveNewBook}
       />
 

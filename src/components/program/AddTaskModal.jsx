@@ -27,8 +27,14 @@ import {
 import { useTheme } from '../../context/ThemeContext';
 import { useTrackedBooks } from '../../context/TrackedBookContext';
 import { useReading } from '../../context/ReadingContext';
+import { useAuth } from '../../context/AuthContext';
+import { useUser } from '../../context/UserContext';
+import { useCurriculum } from '../../context/CurriculumContext';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { isStandardOrMixedBook } from '../../utils/testResolver';
+import { DERSLIG_5_SUBJECTS } from '../../data/derslig5Curriculum';
+import { buildGrade6SubjectsFromDb } from '../../data/derslig6Curriculum';
+import { canonicalSubjectKey } from '../../utils/dersligPoolHelpers';
 
 export const TASK_TYPES = [
   {
@@ -196,6 +202,111 @@ export const getTodayKey = () => {
 
 export const uid = () => `id_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
+function resolveStudentGradeInfo(student, curGrades = []) {
+  const gradesList = Array.isArray(curGrades) ? curGrades : [];
+  if (!student) {
+    const g5 = gradesList.find((g) => /(?:^|\D)5(?:\D|$)/.test(String(g?.name || g?.grade || '')));
+    return { gradeObj: g5 || null, gradeNum: 5, gradeLabel: g5?.name || '5. Sınıf' };
+  }
+  const byId = gradesList.find(
+    (g) => String(g.id) === String(student.gradeId || student.classId || '')
+  );
+  const rawText = `${student.grade || ''} ${student.className || ''} ${byId?.name || ''}`.trim();
+  const numMatch = rawText.match(/\b(1[0-2]|[1-9])\b/);
+  const byNumGrade = !byId && numMatch
+    ? gradesList.find((g) => new RegExp(`(?:^|\\D)${numMatch[1]}(?:\\D|$)`).test(String(g?.name || g?.grade || '')))
+    : null;
+  const gradeObj = byId || byNumGrade || null;
+  const gradeNum = numMatch ? Number(numMatch[1]) : 5;
+  const gradeLabel = gradeObj?.name || `${gradeNum}. Sınıf`;
+  return { gradeObj, gradeNum, gradeLabel };
+}
+
+function buildGradeCurriculumTree(gradeInfo, curData = {}, topicPool = []) {
+  const subjectMap = new Map();
+
+  const ensureSubject = (name) => {
+    const cleanName = String(name || '').trim();
+    if (!cleanName) return null;
+    const key = canonicalSubjectKey(cleanName) || cleanName.toLowerCase();
+    if (!subjectMap.has(key)) {
+      subjectMap.set(key, { name: cleanName, canonKey: key, units: [], unitMap: new Map() });
+    }
+    return subjectMap.get(key);
+  };
+
+  const addUnitTopic = (subjEntry, unitName, topicName) => {
+    if (!subjEntry) return;
+    const cleanTopic = String(topicName || '').trim();
+    if (!cleanTopic) return;
+    const cleanUnit = String(unitName || '').trim() || 'Genel Konular';
+    const uKey = cleanUnit.toLowerCase();
+    if (!subjEntry.unitMap.has(uKey)) {
+      const unitObj = { name: cleanUnit, topics: [], topicSet: new Set() };
+      subjEntry.unitMap.set(uKey, unitObj);
+      subjEntry.units.push(unitObj);
+    }
+    const unitObj = subjEntry.unitMap.get(uKey);
+    if (!unitObj.topicSet.has(cleanTopic)) {
+      unitObj.topicSet.add(cleanTopic);
+      unitObj.topics.push(cleanTopic);
+    }
+  };
+
+  // 1) CurriculumContext DB grades -> subjects -> units -> topics for student's registered grade
+  const targetGradeId = gradeInfo?.gradeObj?.id;
+  if (targetGradeId) {
+    const dbSubjects = (curData?.subjects || []).filter((s) => String(s.gradeId) === String(targetGradeId));
+    dbSubjects.forEach((subj) => {
+      const entry = ensureSubject(subj.name);
+      const dbUnits = (curData?.units || []).filter((u) => String(u.subjectId) === String(subj.id));
+      dbUnits.forEach((u) => {
+        const dbTopics = (curData?.topics || []).filter((t) => String(t.unitId) === String(u.id));
+        if (dbTopics.length > 0) {
+          dbTopics.forEach((t) => addUnitTopic(entry, u.name, t.name));
+        } else if (u.name) {
+          addUnitTopic(entry, u.name, u.name);
+        }
+      });
+    });
+  }
+
+  // 2) Built-in MEB TYMM curriculum for Grade 5 & Grade 6
+  const presetSubjects =
+    gradeInfo?.gradeNum === 5
+      ? DERSLIG_5_SUBJECTS
+      : gradeInfo?.gradeNum === 6
+        ? buildGrade6SubjectsFromDb(curData)
+        : [];
+
+  presetSubjects.forEach((subj) => {
+    const entry = ensureSubject(subj.name);
+    (subj.themes || []).forEach((theme) => {
+      (theme.units || []).forEach((unit) => {
+        const unitTitle = unit.name && theme.name && !unit.name.includes(theme.name)
+          ? `${theme.name} · ${unit.name}`
+          : (unit.name || theme.name || 'Genel');
+        (unit.topics || []).forEach((tName) => {
+          const cleanT = typeof tName === 'string' ? tName : (tName?.name || tName?.title || '');
+          addUnitTopic(entry, unitTitle, cleanT);
+        });
+      });
+    });
+  });
+
+  // 3) Teacher/Student custom topicPool items merged cleanly
+  (topicPool || []).forEach((poolSubj) => {
+    const entry = ensureSubject(poolSubj?.name);
+    (poolSubj?.topics || []).forEach((tp) => {
+      const tName = typeof tp === 'string' ? tp : (tp?.name || tp?.title || '');
+      const uName = typeof tp === 'object' ? (tp.unitName || tp.unit || 'Konu Havuzu') : 'Konu Havuzu';
+      addUnitTopic(entry, uName, tName);
+    });
+  });
+
+  return Array.from(subjectMap.values());
+}
+
 export default function AddTaskModal({
   dayKey,
   onAdd,
@@ -203,6 +314,7 @@ export default function AddTaskModal({
   initialItem = null,
   onClose,
   topicPool = [],
+  student: propStudent = null,
   isDark: propIsDark = null
 }) {
   const { isDark: themeIsDark } = useTheme();
@@ -239,7 +351,49 @@ export default function AddTaskModal({
   try {
     readingTrackerData = useReading();
   } catch {}
+  let authData = null;
+  try {
+    authData = useAuth();
+  } catch {}
+  let userData = null;
+  try {
+    userData = useUser();
+  } catch {}
+  let curContext = null;
+  try {
+    curContext = useCurriculum();
+  } catch {}
+
   const readingBooks = readingTrackerData?.books || [];
+  const currentUser = authData?.currentUser || null;
+  const allUsers = userData?.users || [];
+  const curData = curContext?.data || { grades: [], subjects: [], units: [], topics: [] };
+
+  const activeStudent = useMemo(() => {
+    if (propStudent) return propStudent;
+    if (currentUser?.role === 'student') return currentUser;
+    try {
+      const savedId = localStorage.getItem('etest_selected_student_id');
+      if (savedId) {
+        const found = allUsers.find((u) => String(u.id) === String(savedId));
+        if (found) return found;
+      }
+    } catch {}
+    return currentUser || null;
+  }, [propStudent, currentUser, allUsers]);
+
+  const studentGradeInfo = useMemo(
+    () => resolveStudentGradeInfo(activeStudent, curData?.grades || []),
+    [activeStudent, curData?.grades]
+  );
+
+  const gradeCurriculumTree = useMemo(
+    () => buildGradeCurriculumTree(studentGradeInfo, curData, topicPool),
+    [studentGradeInfo, curData, topicPool]
+  );
+
+  const [selectedUnitFilter, setSelectedUnitFilter] = useState(initialItem?.unit || '');
+  const [topicInputMode, setTopicInputMode] = useState('meb');
   const activeReadingBooks = useMemo(() => {
     return readingBooks.filter(b => b.status === 'reading' || b.status === 'to-read');
   }, [readingBooks]);
@@ -255,16 +409,40 @@ export default function AddTaskModal({
     return bookTests.filter(t => String(t.bookId) === String(selectedBookId) || String(t.book_id) === String(selectedBookId));
   }, [selectedBookId, bookTests]);
 
-  const poolTopicsForSubject = useMemo(() => {
+  const mebUnitsForSubject = useMemo(() => {
     if (!subject) return [];
-    const found = (topicPool || []).find(s => s.name === subject);
-    return found ? found.topics.map(t => t.name) : [];
-  }, [subject, topicPool]);
+    const subjCanon = canonicalSubjectKey(subject) || subject.toLowerCase();
+    const matched = gradeCurriculumTree.find(
+      (s) => s.canonKey === subjCanon || s.name.toLowerCase() === subject.toLowerCase()
+    );
+    return matched ? matched.units : [];
+  }, [subject, gradeCurriculumTree]);
+
+  const filteredUnitsForSubject = useMemo(() => {
+    if (!selectedUnitFilter) return mebUnitsForSubject;
+    return mebUnitsForSubject.filter((u) => u.name === selectedUnitFilter);
+  }, [mebUnitsForSubject, selectedUnitFilter]);
+
+  const totalMebTopicsCount = useMemo(
+    () => mebUnitsForSubject.reduce((sum, u) => sum + (u.topics?.length || 0), 0),
+    [mebUnitsForSubject]
+  );
+
+  useEffect(() => {
+    if (!subject) return;
+    if (totalMebTopicsCount === 0) {
+      setTopicInputMode('custom');
+    } else if (initialItem?.topic) {
+      const existsInMeb = mebUnitsForSubject.some((u) => u.topics.includes(initialItem.topic));
+      setTopicInputMode(existsInMeb ? 'meb' : 'custom');
+    }
+  }, [subject, totalMebTopicsCount, mebUnitsForSubject, initialItem?.topic]);
 
   const allSubjects = useMemo(() => {
-    const poolSubjects = (topicPool || []).map(s => s.name);
-    return [...new Set([...poolSubjects, ...DEFAULT_SUBJECTS])];
-  }, [topicPool]);
+    const curSubjects = gradeCurriculumTree.map((s) => s.name);
+    const poolSubjects = (topicPool || []).map((s) => s.name);
+    return [...new Set([...curSubjects, ...poolSubjects, ...DEFAULT_SUBJECTS])];
+  }, [gradeCurriculumTree, topicPool]);
 
   // Validation per step
   const isStep1Valid = Boolean(selectedDayKey && taskType);
@@ -316,9 +494,11 @@ export default function AddTaskModal({
     const resolvedSubject = isReading ? (subject.trim() || 'Kitap Okuma') : subject.trim();
     const resolvedTopic = isReading
       ? (bookName.trim() ? `${bookName.trim()}${pageRange.trim() ? ` (${pageRange.trim()})` : ''}` : (pageRange.trim() || 'Kitap Okuma'))
-      : (unit.trim() && testName.trim()
-        ? `${unit.trim()} — ${testName.trim()}`
-        : (unit.trim() || testName.trim() || topic.trim()));
+      : taskType === 'kitap'
+        ? (unit.trim() && testName.trim()
+          ? `${unit.trim()} — ${testName.trim()}`
+          : (unit.trim() || testName.trim() || topic.trim()))
+        : (topic.trim() || unit.trim() || testName.trim());
 
     const itemData = {
       id: initialItem?.id || uid(),
@@ -1020,7 +1200,7 @@ export default function AddTaskModal({
                           <button
                             key={ps.name}
                             type="button"
-                            onClick={() => { setSubject(ps.name); setTopic(''); }}
+                            onClick={() => { setSubject(ps.name); setTopic(''); setUnit(''); setSelectedUnitFilter(''); setTopicInputMode('meb'); }}
                             style={{
                               padding: '0.65rem 0.35rem',
                               borderRadius: 12,
@@ -1047,7 +1227,7 @@ export default function AddTaskModal({
                     {/* Diğer Tüm Dersler Dropdown */}
                     <select
                       value={subject}
-                      onChange={e => { setSubject(e.target.value); setTopic(''); }}
+                      onChange={e => { setSubject(e.target.value); setTopic(''); setUnit(''); setSelectedUnitFilter(''); setTopicInputMode('meb'); }}
                       style={{
                         width: '100%',
                         padding: '0.75rem 1rem',
@@ -1068,52 +1248,177 @@ export default function AddTaskModal({
                     </select>
                   </div>
 
-                  {/* Konu / Alt Başlık Seçimi */}
+                  {/* Konu / Alt Başlık Seçimi — Kayıtlı Sınıfın MEB Müfredatı veya Özel Konu */}
                   {subject && (
-                    <div>
-                      <label style={{ fontSize: '0.74rem', fontWeight: 900, color: isDark ? '#c7d2fe' : '#475569', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-                        <FileText size={14} color={primaryAura} /> KONU VEYA TEST ADI (İSTEĞE BAĞLI)
-                      </label>
-                      {poolTopicsForSubject.length > 0 ? (
-                        <select
-                          value={topic}
-                          onChange={e => setTopic(e.target.value)}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                        <label style={{ fontSize: '0.74rem', fontWeight: 900, color: isDark ? '#c7d2fe' : '#475569', display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <FileText size={14} color={primaryAura} /> KONU VEYA TEST ADI (İSTEĞE BAĞLI)
+                        </label>
+                        <span style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          background: isDark ? 'rgba(99,102,241,0.2)' : '#eef2ff',
+                          color: isDark ? '#a5b4fc' : '#4338ca'
+                        }}>
+                          📚 {studentGradeInfo.gradeLabel} MEB Müfredatı
+                        </span>
+                      </div>
+
+                      {/* Seçim Modu: MEB Müfredatından Seç <-> Kendi Konunu Yaz */}
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          aria-pressed={topicInputMode === 'meb'}
+                          disabled={totalMebTopicsCount === 0}
+                          onClick={() => setTopicInputMode('meb')}
                           style={{
-                            width: '100%',
-                            padding: '0.75rem 1rem',
-                            border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1',
-                            borderRadius: 14,
-                            fontSize: '0.88rem',
-                            outline: 'none',
-                            background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
-                            color: isDark ? '#ffffff' : '#0f172a',
-                            fontFamily: 'inherit',
+                            flex: 1,
+                            minWidth: 140,
+                            minHeight: 38,
+                            padding: '0.45rem 0.75rem',
+                            borderRadius: 12,
+                            border: topicInputMode === 'meb' ? `1.5px solid ${primaryAura}` : (isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid #cbd5e1'),
+                            background: topicInputMode === 'meb' ? `${primaryAura}22` : (isDark ? 'rgba(255,255,255,0.04)' : '#f8fafc'),
+                            color: topicInputMode === 'meb' ? (isDark ? '#ffffff' : primaryAura) : (isDark ? '#94a3b8' : '#475569'),
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            cursor: totalMebTopicsCount === 0 ? 'not-allowed' : 'pointer',
+                            opacity: totalMebTopicsCount === 0 ? 0.5 : 1
+                          }}
+                        >
+                          📚 MEB Müfredatından ({totalMebTopicsCount})
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={topicInputMode === 'custom'}
+                          onClick={() => setTopicInputMode('custom')}
+                          style={{
+                            flex: 1,
+                            minWidth: 140,
+                            minHeight: 38,
+                            padding: '0.45rem 0.75rem',
+                            borderRadius: 12,
+                            border: topicInputMode === 'custom' ? `1.5px solid ${primaryAura}` : (isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid #cbd5e1'),
+                            background: topicInputMode === 'custom' ? `${primaryAura}22` : (isDark ? 'rgba(255,255,255,0.04)' : '#f8fafc'),
+                            color: topicInputMode === 'custom' ? (isDark ? '#ffffff' : primaryAura) : (isDark ? '#94a3b8' : '#475569'),
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
                             cursor: 'pointer'
                           }}
                         >
-                          <option value="" style={{ background: '#0f172a', color: '#ffffff' }}>-- Müfredat Konusu Seçin --</option>
-                          {poolTopicsForSubject.map((t, idx) => (
-                            <option key={`${t}_${idx}`} value={t} style={{ background: '#0f172a', color: '#ffffff' }}>{t}</option>
-                          ))}
-                        </select>
+                          ✏️ Kendi Konumu Yaz
+                        </button>
+                      </div>
+
+                      {topicInputMode === 'meb' && totalMebTopicsCount > 0 ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          {mebUnitsForSubject.length > 1 && (
+                            <select
+                              value={selectedUnitFilter}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setSelectedUnitFilter(val);
+                                setUnit(val);
+                              }}
+                              aria-label="Ünite veya tema filtresi"
+                              style={{
+                                width: '100%',
+                                padding: '0.65rem 0.9rem',
+                                border: isDark ? '1px solid rgba(255,255,255,0.14)' : '1px solid #cbd5e1',
+                                borderRadius: 12,
+                                fontSize: '0.82rem',
+                                outline: 'none',
+                                background: isDark ? 'rgba(255,255,255,0.05)' : '#f8fafc',
+                                color: isDark ? '#e2e8f0' : '#334155',
+                                fontFamily: 'inherit',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              <option value="" style={{ background: '#0f172a', color: '#ffffff' }}>
+                                Tüm Ünite / Temalar ({mebUnitsForSubject.length})
+                              </option>
+                              {mebUnitsForSubject.map((u, idx) => (
+                                <option key={`${u.name}_${idx}`} value={u.name} style={{ background: '#0f172a', color: '#ffffff' }}>
+                                  {u.name} ({u.topics.length} konu)
+                                </option>
+                              ))}
+                            </select>
+                          )}
+
+                          <select
+                            value={topic}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (val === '__CUSTOM__') {
+                                setTopic('');
+                                setTopicInputMode('custom');
+                                return;
+                              }
+                              setTopic(val);
+                              if (val) {
+                                const parentUnit = mebUnitsForSubject.find((u) => u.topics.includes(val));
+                                if (parentUnit) setUnit(parentUnit.name);
+                              }
+                            }}
+                            aria-label="MEB müfredatı konusu seçin"
+                            style={{
+                              width: '100%',
+                              padding: '0.75rem 1rem',
+                              border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1',
+                              borderRadius: 14,
+                              fontSize: '0.88rem',
+                              outline: 'none',
+                              background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
+                              color: isDark ? '#ffffff' : '#0f172a',
+                              fontFamily: 'inherit',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <option value="" style={{ background: '#0f172a', color: '#ffffff' }}>
+                              -- {studentGradeInfo.gradeLabel} MEB Müfredatından Konu Seçin --
+                            </option>
+                            {filteredUnitsForSubject.map((u, uIdx) => (
+                              <optgroup key={`grp_${u.name}_${uIdx}`} label={u.name}>
+                                {u.topics.map((t, tIdx) => (
+                                  <option key={`${uIdx}_${t}_${tIdx}`} value={t} style={{ background: '#0f172a', color: '#ffffff' }}>
+                                    {t}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            ))}
+                            <option value="__CUSTOM__" style={{ background: '#0f172a', color: '#fbbf24' }}>
+                              ✏️ Listede yok, kendi konumu yazayım...
+                            </option>
+                          </select>
+                        </div>
                       ) : (
-                        <input
-                          value={topic}
-                          onChange={e => setTopic(e.target.value)}
-                          placeholder="Örn: Kesirler, Noktalama İşaretleri, Kuvvet ve Sürtünme..."
-                          style={{
-                            width: '100%',
-                            padding: '0.75rem 1rem',
-                            border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1',
-                            borderRadius: 14,
-                            fontSize: '0.88rem',
-                            outline: 'none',
-                            fontFamily: 'inherit',
-                            boxSizing: 'border-box',
-                            background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
-                            color: isDark ? '#ffffff' : '#0f172a'
-                          }}
-                        />
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          {totalMebTopicsCount === 0 && (
+                            <span style={{ fontSize: '0.74rem', color: isDark ? '#94a3b8' : '#64748b' }}>
+                              {studentGradeInfo.gradeLabel} müfredatında bu ders için kayıtlı alt konu bulunmadı; kendi konunu serbest yazabilirsin.
+                            </span>
+                          )}
+                          <input
+                            value={topic}
+                            onChange={(e) => setTopic(e.target.value)}
+                            placeholder="Örn: Kesirler, Noktalama İşaretleri, Kendi Çalışma Başlığım..."
+                            style={{
+                              width: '100%',
+                              padding: '0.75rem 1rem',
+                              border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1',
+                              borderRadius: 14,
+                              fontSize: '1rem',
+                              outline: 'none',
+                              fontFamily: 'inherit',
+                              boxSizing: 'border-box',
+                              background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
+                              color: isDark ? '#ffffff' : '#0f172a'
+                            }}
+                          />
+                        </div>
                       )}
                     </div>
                   )}

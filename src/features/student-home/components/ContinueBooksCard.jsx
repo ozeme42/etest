@@ -4,22 +4,22 @@ import { useNavigate } from 'react-router-dom';
 import { getSubjectTheme } from '../../../config/subjectThemes';
 
 /**
- * Sleek mini-book cards for resuming tracked books in one tap.
+ * İnce ayraçlı, renkli kitap sırtı ve ilerleme vurgulu soru bankaları listesi.
  */
 export default function ContinueBooksCard({ booksSummary = [], studentId }) {
   const navigate = useNavigate();
   const visibleBooks = booksSummary.slice(0, 3);
 
   return (
-    <section className="rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-4 shadow-sm backdrop-blur-xl sm:p-5">
+    <section aria-label="Kitaplarından devam et" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-sm shadow-sky-500/20">
-            <BookOpen size={15} />
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-300">
+            <BookOpen className="h-4 w-4" aria-hidden="true" />
           </span>
-          <div>
-            <h3 className="text-sm font-black text-[var(--color-text)]">Kitaplarından Devam Et</h3>
-            <p className="text-[11px] font-medium text-[var(--color-text-muted)]">
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-[var(--color-text)]">Kitaplarından devam et</h3>
+            <p className="text-xs text-[var(--color-text-muted)]">
               {booksSummary.length > 0 ? `${booksSummary.length} aktif kaynak` : 'Takip edilen kitaplar'}
             </p>
           </div>
@@ -28,26 +28,37 @@ export default function ContinueBooksCard({ booksSummary = [], studentId }) {
         <button
           type="button"
           onClick={() => navigate('/student/books')}
-          className="inline-flex items-center gap-0.5 rounded-xl bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-extrabold text-indigo-600 transition hover:bg-indigo-500/10 dark:text-indigo-400"
+          className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-0.5 rounded-xl bg-sky-500/[0.08] px-2.5 text-sm font-medium text-sky-700 transition hover:bg-sky-500/15 dark:text-sky-300 sm:min-h-[34px] sm:text-xs"
         >
           <span>Tümü ({booksSummary.length})</span>
-          <ChevronRight size={14} />
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
       {visibleBooks.length === 0 ? (
-        <div className="mt-3.5 rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-5 text-center">
-          <BookOpen size={20} className="mx-auto text-[var(--color-text-muted)]" />
-          <p className="mt-1.5 text-xs font-semibold text-[var(--color-text-muted)]">
+        <div className="rounded-xl border border-dashed border-sky-500/30 bg-sky-500/[0.04] px-4 py-5 text-center">
+          <p className="text-xs text-[var(--color-text-muted)]">
             Henüz atanmış veya eklenmiş kitabın yok.
           </p>
         </div>
       ) : (
-        <div className="mt-3.5 space-y-2.5">
+        <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] divide-y divide-[var(--color-border)]">
           {visibleBooks.map((book, idx) => {
             const theme = getSubjectTheme(book.subject || book.title, idx);
             const SubjectIcon = theme.icon || BookOpen;
             const nextTitle = book.nextTest?.name || book.nextTest?.title;
+            const statusText =
+              book.progressPct >= 100
+                ? 'Tamamlandı'
+                : book.solvedTests > 0
+                ? 'Devam ediyor'
+                : 'Başlanmadı';
+            const statusClass =
+              book.progressPct >= 100
+                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                : book.solvedTests > 0
+                ? 'bg-sky-500/12 text-sky-700 dark:text-sky-300'
+                : 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300';
 
             const handleResume = () => {
               if (book.nextTest?.id) {
@@ -60,42 +71,48 @@ export default function ContinueBooksCard({ booksSummary = [], studentId }) {
             return (
               <div
                 key={book.id}
-                className="group flex items-center gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/80 p-3 transition hover:-translate-y-0.5 hover:border-indigo-400/50 hover:bg-[var(--color-surface)]"
+                style={{ borderLeftWidth: '4px', borderLeftColor: theme.accent || theme.color || '#0ea5e9' }}
+                className="flex items-center gap-3 p-3 transition hover:bg-sky-500/[0.04]"
               >
                 <button
                   type="button"
                   onClick={() => navigate(`/student/books/${book.id}`)}
-                  className="flex h-11 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-sm transition group-hover:scale-105"
-                  style={{ background: theme.gradient || 'linear-gradient(135deg, #6366f1, #4f46e5)' }}
-                  title={book.title}
+                  aria-label={`${book.title} detayını aç`}
+                  className="flex h-10 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-white"
+                  style={{ background: theme.gradient || theme.accent || '#0ea5e9' }}
                 >
-                  <SubjectIcon size={17} />
+                  <SubjectIcon className="h-4 w-4" aria-hidden="true" />
                 </button>
 
                 <div className="min-w-0 flex-1">
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/student/books/${book.id}`)}
-                    className="block w-full truncate text-left text-[13px] font-black text-[var(--color-text)] hover:text-indigo-500"
-                  >
-                    {book.title}
-                  </button>
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/student/books/${book.id}`)}
+                      className="min-w-0 truncate text-left text-sm font-semibold text-[var(--color-text)] hover:text-sky-600 dark:hover:text-sky-300 cursor-pointer"
+                    >
+                      {book.title}
+                    </button>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${statusClass}`}>{statusText}</span>
+                  </div>
+
                   {nextTitle && (
-                    <p className="truncate text-[10px] font-semibold text-[var(--color-text-muted)]">
+                    <p className="mt-0.5 truncate text-xs text-[var(--color-text-muted)]">
                       Sıradaki: {nextTitle}
                     </p>
                   )}
-                  <div className="mt-1.5 flex items-center gap-2">
+
+                  <div className="mt-2 flex items-center gap-2">
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--color-border)]">
                       <div
-                        className="h-full rounded-full transition-all duration-500"
+                        className="h-full rounded-full transition-[width] duration-300"
                         style={{
                           width: `${Math.max(4, book.progressPct)}%`,
-                          background: theme.gradient || theme.accent || '#6366f1'
+                          background: theme.gradient || theme.accent || '#0ea5e9'
                         }}
                       />
                     </div>
-                    <span className="shrink-0 text-[11px] font-extrabold tabular-nums text-[var(--color-text-muted)]">
+                    <span className="shrink-0 text-xs tabular-nums text-[var(--color-text-muted)]">
                       {book.solvedTests}/{book.totalTests}
                     </span>
                   </div>
@@ -104,9 +121,10 @@ export default function ContinueBooksCard({ booksSummary = [], studentId }) {
                 <button
                   type="button"
                   onClick={handleResume}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-extrabold text-[var(--color-text)] shadow-xs transition hover:border-indigo-500 hover:bg-indigo-500 hover:text-white"
+                  aria-label={`${book.title} kitabını çöz`}
+                  className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 text-sm font-medium text-sky-700 transition hover:bg-sky-600 hover:text-white dark:text-sky-300 sm:min-h-[34px] sm:text-xs"
                 >
-                  <Play size={11} fill="currentColor" />
+                  <Play className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true" />
                   <span>Çöz</span>
                 </button>
               </div>

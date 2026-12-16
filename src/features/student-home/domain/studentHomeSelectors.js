@@ -250,7 +250,7 @@ export function computeOverallSuccessRate({ studentSubmissions = [], otherHomewo
 /**
  * Normalizes monthly, weekly, daily coaching goals and visual student goals.
  */
-export function buildGoalTrackingData({ studentId, coachingProfile = {}, goals = [], solvedQuestionsStats = {} }) {
+export function buildGoalTrackingData({ studentId, coachingProfile = {}, goals = [], solvedQuestionsStats = {}, xpStats = {} }) {
   if (!studentId) {
     return { hasAnyGoals: false, visualGoals: [], monthly: [], weekly: [], daily: [], totalItemsCount: 0 };
   }
@@ -291,6 +291,20 @@ export function buildGoalTrackingData({ studentId, coachingProfile = {}, goals =
               : goalItem.period === 'Aylık'
                 ? solvedQuestionsStats.thisMonth || 0
                 : solvedQuestionsStats.total || 0;
+        return {
+          ...goalItem,
+          autoSystemValue,
+          effectiveCurrent: Math.max(goalItem.current || 0, autoSystemValue),
+          isAutoTracked: true
+        };
+      }
+      if (goalItem.type === 'Puan') {
+        const autoSystemValue =
+          goalItem.period === 'Günlük'
+            ? xpStats.todayXp || 0
+            : goalItem.period === 'Haftalık'
+              ? xpStats.weekXp || 0
+              : xpStats.totalXp || 0;
         return {
           ...goalItem,
           autoSystemValue,

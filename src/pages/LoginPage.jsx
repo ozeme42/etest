@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   GraduationCap, Users, Mail, Lock, User,
@@ -17,11 +17,18 @@ export default function LoginPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [gradeId, setGradeId] = useState('g1');
+  const [gradeId, setGradeId] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    const gradesList = curData?.grades || [];
+    if (gradesList.length > 0 && (!gradeId || !gradesList.some((g) => String(g.id) === String(gradeId)))) {
+      setGradeId(gradesList[0].id);
+    }
+  }, [curData?.grades, gradeId]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -36,13 +43,14 @@ export default function LoginPage() {
           setIsLoading(false);
           return;
         }
-        const res = await register({ name, email, password, role: selectedRole, gradeId });
+        const matchedGrade = (curData?.grades || []).find((g) => String(g.id) === String(gradeId));
+        const res = await register({ name, email, password, role: selectedRole, gradeId, grade: matchedGrade?.name });
         if (res.pendingApproval) {
           setSuccessMessage(res.message || '⏳ Öğretmen kaydınız alındı! Yönetici onayı sonrası giriş yapabilirsiniz.');
           setIsRegister(false);
           setPassword('');
         } else if (res.success) {
-          if (selectedRole === 'student') navigate('/student-v2');
+          if (selectedRole === 'student') navigate('/student/setup');
           else if (selectedRole === 'teacher') navigate('/teacher');
           else navigate('/admin');
         } else {

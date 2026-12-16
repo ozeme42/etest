@@ -20,12 +20,33 @@ export const STUDY_SOURCE_TYPES = [
     label: 'Konu Kitabı',
     emoji: '📖',
     badgeClass: 'border-amber-500/30 bg-amber-500/12 text-amber-600 dark:text-amber-300',
-    placeholder: 'Opsiyonel PDF/dijital link veya sayfa notu yazın'
+    placeholder: 'Dijital kitap linki (opsiyonel)'
+  },
+  {
+    id: 'pdf',
+    label: 'PDF / Çalışma Kağıdı',
+    emoji: '📑',
+    badgeClass: 'border-violet-500/30 bg-violet-500/12 text-violet-600 dark:text-violet-300',
+    placeholder: 'Google Drive veya PDF linki'
+  },
+  {
+    id: 'note',
+    label: 'Kısa Not / Özet',
+    emoji: '📝',
+    badgeClass: 'border-teal-500/30 bg-teal-500/12 text-teal-600 dark:text-teal-300',
+    placeholder: 'Bağlantı gerekmez, aşağıya notunuzu yazın'
+  },
+  {
+    id: 'platform',
+    label: 'Web / Platform',
+    emoji: '🌐',
+    badgeClass: 'border-sky-500/30 bg-sky-500/12 text-sky-600 dark:text-sky-300',
+    placeholder: 'https://...'
   },
   {
     id: 'summary',
     label: 'Ders Özeti',
-    emoji: '📝',
+    emoji: '📚',
     badgeClass: 'border-indigo-500/30 bg-indigo-500/12 text-indigo-600 dark:text-indigo-300',
     placeholder: 'Sistem içi ders özeti veya bağlantı'
   },
@@ -35,15 +56,86 @@ export const STUDY_SOURCE_TYPES = [
     emoji: '🔗',
     badgeClass: 'border-slate-500/30 bg-slate-500/12 text-slate-600 dark:text-slate-300',
     placeholder: 'https://...'
-  },
-  {
-    id: 'platform',
-    label: 'Web / Eğitim Platformu',
-    emoji: '🌐',
-    badgeClass: 'border-sky-500/30 bg-sky-500/12 text-sky-600 dark:text-sky-300',
-    placeholder: 'https://...'
   }
 ];
+
+export function normalizeResourceUrl(raw = '') {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^(https?:\/\/|mailto:|\/)/i.test(s)) return s;
+  if (/^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(s)) return `https://${s}`;
+  return s;
+}
+
+export function detectSourceTypeFromUrl(rawUrl = '', fallback = 'platform') {
+  const u = String(rawUrl || '').toLowerCase();
+  if (!u) return fallback;
+  if (u.includes('youtube.com') || u.includes('youtu.be')) return 'youtube';
+  if (u.includes('eba.gov.tr')) return 'eba';
+  if (u.endsWith('.pdf') || u.includes('drive.google.com') || u.includes('docs.google.com')) return 'pdf';
+  if (u.includes('derslig.com') || u.includes('morpakampus') || u.includes('vitamin')) return 'platform';
+  return fallback;
+}
+
+export function getUrlHostnameLabel(rawUrl = '') {
+  const norm = normalizeResourceUrl(rawUrl);
+  if (!norm || norm.startsWith('/')) return '';
+  try {
+    return new URL(norm).hostname.replace(/^www\./i, '');
+  } catch {
+    return '';
+  }
+}
+
+export function parseBulkStudyLinks(rawText = '', { defaultScope = 'unit', subjectId = '', unitId = '', topicKey = '', topicName = '' } = {}) {
+  const lines = String(rawText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const out = [];
+  lines.forEach((line, idx) => {
+    const clean = line.replace(/^[-*•]\s*/, '').trim();
+    if (!clean) return;
+    const parts = clean.split('|').map((x) => x.trim()).filter(Boolean);
+    let title = '';
+    let url = '';
+    let pageNote = '';
+
+    const looksLikeUrl = (v) => /^(https?:\/\/|[a-z0-9.-]+\.[a-z]{2,}(\/|$))/i.test(v || '');
+
+    if (parts.length >= 2) {
+      if (looksLikeUrl(parts[0]) && !looksLikeUrl(parts[1])) {
+        url = normalizeResourceUrl(parts[0]);
+        title = parts[1];
+        pageNote = parts[2] || '';
+      } else {
+        title = parts[0];
+        url = normalizeResourceUrl(parts[1]);
+        pageNote = parts[2] || '';
+      }
+    } else if (looksLikeUrl(clean)) {
+      url = normalizeResourceUrl(clean);
+      const host = getUrlHostnameLabel(url);
+      title = host ? `${host} Kaynağı` : `Bağlantı #${idx + 1}`;
+    } else {
+      title = clean;
+    }
+
+    const type = url ? detectSourceTypeFromUrl(url, 'platform') : 'book';
+    const meta = getStudySourceTypeMeta(type);
+    out.push({
+      id: `cres_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+      type,
+      title: title || `${meta.label} Kaynağı`,
+      url,
+      pageNote,
+      scope: topicKey ? defaultScope : 'unit',
+      subjectId,
+      unitId,
+      topicKey: defaultScope === 'topic' ? topicKey : '',
+      topicName: defaultScope === 'topic' ? topicName : '',
+      createdAt: new Date().toISOString()
+    });
+  });
+  return out;
+}
 
 export function getStudySourceTypeMeta(typeId) {
   const normalizedId = typeId === 'derslig' ? 'platform' : typeId;
@@ -178,25 +270,32 @@ export function resolveStudyResourcesForNode({
   const seenKeys = new Set();
 
   const pushUnique = (item) => {
-    const key = `${item.type}_${normalizeTr(item.title)}_${item.url || item.route || item.pageNote || ''}`;
+    const key = `${item.id || ''}_${item.type}_${normalizeTr(item.title)}_${item.url || item.route || item.pageNote || ''}`;
     if (seenKeys.has(key)) return;
     seenKeys.add(key);
     list.push(item);
   };
 
-  // 1. Custom resources matching exact topicKey or unit-level scope
+  const targetSubjKey = canonicalSubjectKey(subject?.id || subject?.name || '');
   const topicNorm = normalizeTr(topicName || '');
+
   (customResources || []).forEach((res) => {
     if (!res) return;
+    const resSubjKey = canonicalSubjectKey(res.subjectId || '');
+    const sameSubject = !resSubjKey || !targetSubjKey || resSubjKey === targetSubjKey;
+    if (!sameSubject) return;
+
+    const matchSubjectWide = res.scope === 'subject' && sameSubject;
     const matchExactTopic = topicKey && res.topicKey && res.topicKey === topicKey;
-    const matchUnit = res.scope === 'unit' && unit?.id && String(res.unitId) === String(unit.id);
+    const matchUnitWide = res.scope === 'unit' && unit?.id && String(res.unitId) === String(unit.id);
+    const matchAnyTopicInsideUnit = !topicKey && unit?.id && String(res.unitId) === String(unit.id);
     const matchTopicName =
       !matchExactTopic &&
       topicNorm &&
       res.topicName &&
-      normalizeTr(res.topicName) === topicNorm &&
-      (!res.subjectId || canonicalSubjectKey(res.subjectId) === canonicalSubjectKey(subject?.id || subject?.name));
-    if (matchExactTopic || matchUnit || matchTopicName) {
+      normalizeTr(res.topicName) === topicNorm;
+
+    if (matchExactTopic || matchUnitWide || matchAnyTopicInsideUnit || matchTopicName || matchSubjectWide) {
       pushUnique({
         ...res,
         isCustom: true
@@ -204,7 +303,10 @@ export function resolveStudyResourcesForNode({
     }
   });
 
-  // 2. Internal SummaryContext matches
+  // Sort pinned custom links first, keeping insertion order for the rest
+  list.sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0));
+
+  // Internal SummaryContext matches
   const summaryMatches = findMatchingSummariesForNode({
     summaries,
     curSubjects: curData?.subjects || [],

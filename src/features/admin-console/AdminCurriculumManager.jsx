@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -28,6 +28,7 @@ export default function AdminCurriculumManager() {
     addTopic,
     updateItem,
     deleteItem,
+    bulkAddChildren,
     bulkAddCurriculum
   } = useCurriculum();
 
@@ -45,6 +46,13 @@ export default function AdminCurriculumManager() {
   const [jsonText, setJsonText] = useState('');
   const [editModal, setEditModal] = useState({ open: false, type: '', typeLabel: '', id: '', name: '' });
   const [deleteConfirm, setDeleteConfirm] = useState(null);
+
+  useEffect(() => {
+    if (!selectedGrade && (data.grades || []).length > 0) {
+      const first = [...data.grades].sort(naturalSort)[0];
+      if (first) setSelectedGrade(first.id);
+    }
+  }, [data.grades, selectedGrade]);
 
   const sortedGrades = useMemo(
     () =>
@@ -85,19 +93,25 @@ export default function AdminCurriculumManager() {
   const currentSubjectObj = (data.subjects || []).find((s) => s.id === selectedSubject);
   const currentUnitObj = (data.units || []).find((u) => u.id === selectedUnit);
 
-  const handleAdd = (type, parentId) => {
+  const handleAdd = async (type, parentId) => {
     const raw = inputs[type] || '';
     if (!raw.trim()) return;
     const names = raw
-      .split(',')
+      .split(/\r?\n|;/)
       .map((n) => n.trim())
       .filter(Boolean);
-    names.forEach((name) => {
-      if (type === 'grades') addGrade(name);
-      else if (type === 'subjects') addSubject(parentId, name);
-      else if (type === 'units') addUnit(parentId, name);
-      else if (type === 'topics') addTopic(parentId, name);
-    });
+    if (names.length === 0) return;
+
+    if (bulkAddChildren) {
+      await bulkAddChildren(type, parentId, names);
+    } else {
+      for (const name of names) {
+        if (type === 'grades') await addGrade(name);
+        else if (type === 'subjects') await addSubject(parentId, name);
+        else if (type === 'units') await addUnit(parentId, name);
+        else if (type === 'topics') await addTopic(parentId, name);
+      }
+    }
     setInputs((prev) => ({ ...prev, [type]: '' }));
     showToast(`${names.length} kayıt eklendi`, 'success');
   };
@@ -229,13 +243,18 @@ export default function AdminCurriculumManager() {
 
       {(type === 'grades' || parentId) && (
         <div className="mt-3 flex gap-1.5 border-t border-[var(--color-border)] pt-2.5">
-          <input
-            type="text"
+          <textarea
+            rows={2}
             value={inputs[type]}
             onChange={(e) => setInputs((prev) => ({ ...prev, [type]: e.target.value }))}
-            onKeyDown={(e) => e.key === 'Enter' && handleAdd(type, parentId)}
-            placeholder={placeholder}
-            className="min-w-0 flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-text)] outline-none focus:border-indigo-500"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !inputs[type].includes('\n')) {
+                e.preventDefault();
+                handleAdd(type, parentId);
+              }
+            }}
+            placeholder={`${placeholder} (toplu eklemek için alt alta yapıştır)`}
+            className="min-w-0 flex-1 resize-none rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-text)] outline-none focus:border-indigo-500"
           />
           <button
             type="button"

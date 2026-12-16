@@ -8,14 +8,17 @@ import {
   ChevronLeft,
   Flame,
   Star,
-  Crown
+  Crown,
+  Coins,
+  Info
 } from 'lucide-react';
 import {
   computeStudentGamificationData,
   computeLeaderboard,
   LEVEL_TIERS,
   STREAK_TIERS,
-  BADGE_DEFINITIONS
+  BADGE_DEFINITIONS,
+  XP_RULES_SUMMARY
 } from '../../services/gamificationService';
 
 const BADGE_CATEGORIES = [
@@ -25,7 +28,7 @@ const BADGE_CATEGORIES = [
   { key: 'test', label: '🎯 Test & Kitap' },
   { key: 'accuracy', label: '🎖️ İsabet' },
   { key: 'streak', label: '🔥 Seri' },
-  { key: 'study', label: '⏱️ Odak' },
+  { key: 'study', label: '⏱️ Odak & Harita' },
   { key: 'special', label: '✨ Özel' }
 ];
 
@@ -37,10 +40,16 @@ export default function GamificationModal({
   bookTests = [],
   mockExams = [],
   studySessions = [],
+  coachingProfile = null,
   users = [],
+  initialTab = 'xp_breakdown',
   onClose
 }) {
-  const [activeTab, setActiveTab] = useState('badges'); // 'badges' | 'streaks' | 'leaderboard' | 'levels'
+  const [activeTab, setActiveTab] = useState(initialTab || 'xp_breakdown');
+
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab]);
   const [selectedCategory, setSelectedCategory] = useState('all');
 
   const gamification = useMemo(() => {
@@ -51,9 +60,10 @@ export default function GamificationModal({
       books,
       bookTests,
       mockExams,
-      studySessions
+      studySessions,
+      coachingProfile
     });
-  }, [student, submissions, homeworks, books, bookTests, mockExams, studySessions]);
+  }, [student, submissions, homeworks, books, bookTests, mockExams, studySessions, coachingProfile]);
 
   const leaderboard = useMemo(() => {
     return computeLeaderboard({
@@ -67,7 +77,7 @@ export default function GamificationModal({
     });
   }, [users, submissions, homeworks, books, bookTests, mockExams, studySessions]);
 
-  const { levelInfo, streakTierInfo, stats, unlockedBadges, lockedBadges, xp } = gamification;
+  const { levelInfo, streakTierInfo, stats, unlockedBadges, lockedBadges, xp, todayXp = 0, weekXp = 0, xpBreakdown = [] } = gamification;
 
   const filteredUnlockedBadges = useMemo(() => {
     if (selectedCategory === 'all') return unlockedBadges;
@@ -88,6 +98,7 @@ export default function GamificationModal({
   }, [onClose]);
 
   const tabs = [
+    { key: 'xp_breakdown', label: 'Puan Detayı', icon: '🪙', count: `${xp}`, grad: 'from-emerald-500 to-teal-600' },
     { key: 'badges', label: 'Rozetler', icon: '🏆', count: `${unlockedBadges.length}/${BADGE_DEFINITIONS.length}`, grad: 'from-amber-500 to-orange-500' },
     { key: 'streaks', label: 'Seri', icon: '🔥', count: `${stats.dailyStreak}g`, grad: 'from-rose-500 to-orange-500' },
     { key: 'leaderboard', label: 'Liderlik', icon: '🥇', count: `${leaderboard.length}`, grad: 'from-indigo-500 to-violet-600' },
@@ -170,7 +181,7 @@ export default function GamificationModal({
         </div>
 
         {/* Segmented Modal Tabs */}
-        <div className="grid shrink-0 grid-cols-4 gap-1.5 border-b border-[var(--color-border)] bg-[var(--color-bg)]/70 p-2 sm:px-5">
+        <div className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-[var(--color-border)] bg-[var(--color-bg)]/70 p-2 sm:grid sm:grid-cols-5 sm:px-5">
           {tabs.map((t) => {
             const isActive = activeTab === t.key;
             return (
@@ -178,7 +189,7 @@ export default function GamificationModal({
                 key={t.key}
                 type="button"
                 onClick={() => setActiveTab(t.key)}
-                className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-extrabold transition ${
+                className={`flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition sm:px-2 ${
                   isActive
                     ? `bg-gradient-to-r ${t.grad} text-white shadow-sm`
                     : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface)] hover:text-[var(--color-text)]'
@@ -200,6 +211,109 @@ export default function GamificationModal({
 
         {/* Scrollable Body */}
         <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+          {/* ════ TAB 0: XP BREAKDOWN ════ */}
+          {activeTab === 'xp_breakdown' && (
+            <div className="flex flex-col gap-5">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <div className="rounded-2xl border border-indigo-500/25 bg-indigo-500/[0.08] p-3.5">
+                  <div className="text-xs font-medium text-[var(--color-text-muted)]">Toplam puan</div>
+                  <div className="mt-1 text-lg font-extrabold tabular-nums text-indigo-600 dark:text-indigo-300">
+                    {xp.toLocaleString('tr-TR')} XP
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.08] p-3.5">
+                  <div className="text-xs font-medium text-[var(--color-text-muted)]">Bugün kazanılan</div>
+                  <div className="mt-1 text-lg font-extrabold tabular-nums text-emerald-600 dark:text-emerald-300">
+                    +{todayXp.toLocaleString('tr-TR')} XP
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-sky-500/25 bg-sky-500/[0.08] p-3.5">
+                  <div className="text-xs font-medium text-[var(--color-text-muted)]">Bu hafta</div>
+                  <div className="mt-1 text-lg font-extrabold tabular-nums text-sky-600 dark:text-sky-300">
+                    +{weekXp.toLocaleString('tr-TR')} XP
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.08] p-3.5">
+                  <div className="text-xs font-medium text-[var(--color-text-muted)]">Seri çarpanı</div>
+                  <div className="mt-1 text-lg font-extrabold tabular-nums text-amber-600 dark:text-amber-300">
+                    {streakTierInfo?.multiplier || 1}x XP
+                  </div>
+                </div>
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] divide-y divide-[var(--color-border)]">
+                <div className="flex items-center justify-between gap-2 px-4 py-3">
+                  <span className="inline-flex items-center gap-2 text-sm font-bold text-[var(--color-text)]">
+                    <Coins size={16} className="text-amber-500" />
+                    Puanın Nereden Geldi?
+                  </span>
+                  <span className="text-xs font-semibold tabular-nums text-[var(--color-text-muted)]">
+                    Toplam {xp.toLocaleString('tr-TR')} XP
+                  </span>
+                </div>
+
+                {xpBreakdown.map((item) => {
+                  const sharePct = xp > 0 ? Math.round((item.xp / xp) * 100) : 0;
+                  const toneColors = {
+                    indigo: '#6366f1',
+                    sky: '#0284c7',
+                    emerald: '#10b981',
+                    violet: '#8b5cf6',
+                    amber: '#f59e0b',
+                    fuchsia: '#d946ef',
+                    rose: '#f43f5e'
+                  };
+                  const barColor = toneColors[item.tone] || '#6366f1';
+
+                  return (
+                    <div key={item.key} className="flex flex-col gap-1.5 px-4 py-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-semibold text-[var(--color-text)]">{item.label}</div>
+                          <div className="text-xs text-[var(--color-text-muted)]">{item.detail}</div>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <div className="text-sm font-extrabold tabular-nums" style={{ color: barColor }}>
+                            +{item.xp.toLocaleString('tr-TR')} XP
+                          </div>
+                          <div className="text-[11px] tabular-nums text-[var(--color-text-muted)]">
+                            %{sharePct} pay
+                          </div>
+                        </div>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-surface)]">
+                        <div
+                          className="h-full rounded-full transition-[width] duration-300"
+                          style={{ width: `${item.xp > 0 ? Math.max(4, sharePct) : 0}%`, backgroundColor: barColor }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] divide-y divide-[var(--color-border)]">
+                <div className="flex items-center gap-2 px-4 py-3">
+                  <Info size={15} className="text-indigo-500" />
+                  <span className="text-sm font-bold text-[var(--color-text)]">Adil Puanlama Kuralları</span>
+                </div>
+                <div className="grid grid-cols-1 divide-y divide-[var(--color-border)] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                  {XP_RULES_SUMMARY.map((rule) => (
+                    <div key={rule.key} className="flex items-start justify-between gap-3 border-b border-[var(--color-border)] px-4 py-2.5 last:border-b-0">
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[var(--color-text)]">{rule.label}</div>
+                        <div className="text-[11px] text-[var(--color-text-muted)]">{rule.detail}</div>
+                      </div>
+                      <span className="shrink-0 rounded-lg bg-indigo-500/12 px-2 py-0.5 text-xs font-bold text-indigo-600 dark:text-indigo-300">
+                        {rule.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* ════ TAB 1: BADGES ════ */}
           {activeTab === 'badges' && (
             <div className="flex flex-col gap-5">

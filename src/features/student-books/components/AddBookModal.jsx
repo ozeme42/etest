@@ -1,193 +1,356 @@
-import React, { useState } from 'react';
-import { X, Plus, BookOpen } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { BookOpen, Plus, Trash2, Sparkles, X, Layers, ListPlus } from 'lucide-react';
 
-/**
- * Clean v2 modal allowing a student to add their own physical question-bank book.
- */
-export default function AddBookModal({ isOpen, onClose, defaultOptionCount = 4, onSave }) {
-  const [newBook, setNewBook] = useState({
-    title: '',
-    publisher: '',
-    optionCount: defaultOptionCount,
-    subjects: [{ id: 'sub_1', name: '', testCount: 20, questionsPerTest: 20 }]
-  });
-  const [isSaving, setIsSaving] = useState(false);
+const makeSubjectRow = (name = '', testCount = 15, questionsPerTest = 12) => ({
+  id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+  name,
+  testCount,
+  questionsPerTest
+});
+
+export default function AddBookModal({
+  isOpen,
+  onClose,
+  defaultOptionCount = 4,
+  gradeSubjectNames = [],
+  onSave
+}) {
+  const [title, setTitle] = useState('');
+  const [publisher, setPublisher] = useState('');
+  const [optionCount, setOptionCount] = useState(defaultOptionCount);
+  const [subjects, setSubjects] = useState([makeSubjectRow('Matematik', 20, 12)]);
+  const [bulkMode, setBulkMode] = useState(false);
+  const [bulkText, setBulkText] = useState('');
+  const [bulkHint, setBulkHint] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setTitle('');
+      setPublisher('');
+      setOptionCount(defaultOptionCount);
+      setSubjects([makeSubjectRow(gradeSubjectNames[0] || 'Matematik', 20, 12)]);
+      setBulkMode(false);
+      setBulkText('');
+      setBulkHint('');
+    }
+  }, [isOpen, defaultOptionCount, gradeSubjectNames]);
 
   if (!isOpen) return null;
 
-  const canSave = !isSaving && newBook.title.trim() && newBook.publisher.trim() && newBook.subjects.some((s) => s.name.trim());
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!canSave) return;
-    setIsSaving(true);
-    try {
-      const ok = await onSave(newBook);
-      if (ok) {
-        setNewBook({
-          title: '',
-          publisher: '',
-          optionCount: defaultOptionCount,
-          subjects: [{ id: 'sub_1', name: '', testCount: 20, questionsPerTest: 20 }]
-        });
-        onClose();
-      }
-    } finally {
-      setIsSaving(false);
-    }
+  const handleAddSubject = () => {
+    setSubjects((prev) => [...prev, makeSubjectRow('', 15, 12)]);
   };
 
+  const handleRemoveSubject = (idx) => {
+    setSubjects((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleSubjectChange = (idx, field, value) => {
+    setSubjects((prev) => prev.map((sub, i) => (i === idx ? { ...sub, [field]: value } : sub)));
+  };
+
+  const handleFillGradeSubjects = () => {
+    const names = Array.isArray(gradeSubjectNames) && gradeSubjectNames.length > 0
+      ? gradeSubjectNames
+      : ['Türkçe', 'Matematik', 'Fen Bilimleri', 'Sosyal Bilgiler', 'İngilizce', 'Din Kültürü'];
+    setSubjects(names.map((name) => makeSubjectRow(name, 15, 12)));
+    setBulkHint(`${names.length} sınıf dersi satırlara dolduruldu.`);
+  };
+
+  const handleApplyBulkText = () => {
+    const lines = String(bulkText || '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
+
+    const parsed = lines.map((line) => {
+      const parts = line.split(/[|,;\-–]+/).map((p) => p.trim()).filter(Boolean);
+      const name = parts[0] || line;
+      const tCount = Number(parts[1]);
+      const qCount = Number(parts[2]);
+      return makeSubjectRow(
+        name,
+        Number.isFinite(tCount) && tCount > 0 ? Math.min(200, tCount) : 15,
+        Number.isFinite(qCount) && qCount > 0 ? Math.min(200, qCount) : 12
+      );
+    });
+    setSubjects(parsed);
+    setBulkMode(false);
+    setBulkText('');
+    setBulkHint(`${parsed.length} ders satırı eklendi.`);
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    const validSubjects = subjects.filter((s) => s.name.trim() !== '');
+    if (validSubjects.length === 0) return;
+
+    onSave({
+      title: title.trim(),
+      publisher: publisher.trim() || 'Kendi Kaynağım',
+      optionCount: Number(optionCount) || 4,
+      subjects: validSubjects.map((s) => ({
+        ...s,
+        name: s.name.trim(),
+        testCount: Math.max(1, Number(s.testCount) || 10),
+        questionsPerTest: Math.max(1, Number(s.questionsPerTest) || 10)
+      }))
+    });
+    onClose();
+  };
+
+  const totalTestsPreview = subjects.reduce((acc, s) => acc + (Number(s.testCount) || 0), 0);
+  const totalQuestionsPreview = subjects.reduce(
+    (acc, s) => acc + (Number(s.testCount) || 0) * (Number(s.questionsPerTest) || 0),
+    0
+  );
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm">
-      <form
-        onSubmit={handleSubmit}
-        className="flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-2xl sm:p-6"
+    <div className="fixed inset-0 z-[100000] flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-book-modal-title"
+        className="w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl"
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm">
-              <BookOpen size={18} />
-            </span>
-            <div>
-              <h2 className="text-lg font-black text-[var(--color-text)]">Kendi Kitabını Ekle</h2>
-              <p className="text-xs text-[var(--color-text-muted)]">Çalışmak istediğin soru bankasını haritana ekle</p>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-border)] bg-gradient-to-r from-sky-500/10 to-indigo-500/10">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white shrink-0">
+              <BookOpen className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 id="add-book-modal-title" className="text-base sm:text-lg font-bold text-[var(--color-text)] truncate">
+                Yeni soru bankası ekle
+              </h3>
+              <p className="text-xs text-[var(--color-text-muted)]">
+                Tek tek veya tüm dersleri tek dokunuşla ekle
+              </p>
             </div>
           </div>
-
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--color-bg)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+            aria-label="Pencereyi kapat"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-hover)] transition-colors"
           >
-            <X size={17} />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="space-y-3">
-          <div>
-            <label className="mb-1 block text-xs font-extrabold text-[var(--color-text)]">Kitap Adı</label>
-            <input
-              type="text"
-              value={newBook.title}
-              onChange={(e) => setNewBook((p) => ({ ...p, title: e.target.value }))}
-              placeholder="Örn: 5. Sınıf Matematik Soru Bankası"
-              className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3.5 py-2.5 text-sm font-semibold text-[var(--color-text)] outline-none focus:border-indigo-500"
-            />
+        <form onSubmit={handleSubmit} className="p-5 overflow-y-auto flex-1 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-[var(--color-text-secondary)] mb-1.5">
+                Kitap adı <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="Örn: 5. Sınıf Matematik Soru Bankası"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full min-h-[44px] rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3.5 py-2.5 text-base sm:text-sm text-[var(--color-text)] focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[var(--color-text-secondary)] mb-1.5">
+                Yayın evi
+              </label>
+              <input
+                type="text"
+                placeholder="Örn: Hiper Zeka, Arı, Özdebir"
+                value={publisher}
+                onChange={(e) => setPublisher(e.target.value)}
+                className="w-full min-h-[44px] rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3.5 py-2.5 text-base sm:text-sm text-[var(--color-text)] focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-extrabold text-[var(--color-text)]">Yayınevi</label>
-            <input
-              type="text"
-              value={newBook.publisher}
-              onChange={(e) => setNewBook((p) => ({ ...p, publisher: e.target.value }))}
-              placeholder="Örn: Bumerang / Hız Yayınları"
-              className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3.5 py-2.5 text-sm font-semibold text-[var(--color-text)] outline-none focus:border-indigo-500"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-extrabold text-[var(--color-text)]">Seçenek Sayısı</label>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { val: 4, label: '4 Seçenek (A-D)', sub: 'Ortaokul / LGS' },
-                { val: 5, label: '5 Seçenek (A-E)', sub: 'Lise / YKS' }
-              ].map((opt) => (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/60 p-3">
+            <div>
+              <span className="text-xs font-semibold text-[var(--color-text)] block">Seçenek sayısı</span>
+              <span className="text-[11px] text-[var(--color-text-muted)]">Ortaokul 4 şık, lise 5 şık</span>
+            </div>
+            <div className="flex items-center gap-2">
+              {[4, 5].map((opt) => (
                 <button
-                  key={opt.val}
+                  key={opt}
                   type="button"
-                  onClick={() => setNewBook((p) => ({ ...p, optionCount: opt.val }))}
-                  className={`rounded-xl border p-2.5 text-left transition ${
-                    newBook.optionCount === opt.val
-                      ? 'border-indigo-500 bg-indigo-500/12'
-                      : 'border-[var(--color-border)] bg-[var(--color-bg)]'
+                  onClick={() => setOptionCount(opt)}
+                  aria-pressed={Number(optionCount) === opt}
+                  className={`min-h-[44px] px-4 rounded-xl text-xs font-semibold border transition-colors ${
+                    Number(optionCount) === opt
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-[var(--color-surface)] text-[var(--color-text-secondary)] border-[var(--color-border)] hover:bg-[var(--color-surface-hover)]'
                   }`}
                 >
-                  <p className="text-xs font-extrabold text-[var(--color-text)]">{opt.label}</p>
-                  <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">{opt.sub}</p>
+                  {opt} Şıklı
                 </button>
               ))}
             </div>
           </div>
 
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <label className="text-xs font-extrabold text-[var(--color-text)]">Dersler / Bölümler</label>
-              <span className="text-[10px] font-bold text-[var(--color-text-muted)]">Ders · Test · Soru</span>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h4 className="text-sm font-bold text-[var(--color-text)]">Dersler ve test sayıları</h4>
+                <p className="text-xs text-[var(--color-text-muted)]">
+                  Toplam {totalTestsPreview} test · {totalQuestionsPreview} soru
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleFillGradeSubjects}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/15 transition-colors"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Sınıf derslerini doldur
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBulkMode((prev) => !prev)}
+                  aria-expanded={bulkMode}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs font-semibold text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] transition-colors"
+                >
+                  <ListPlus className="w-3.5 h-3.5" />
+                  Toplu yapıştır
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddSubject}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-sky-500/15 px-3 py-2 text-xs font-semibold text-sky-600 dark:text-sky-300 hover:bg-sky-500/20 transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Satır ekle
+                </button>
+              </div>
             </div>
-            <div className="space-y-2">
-              {newBook.subjects.map((subj, idx) => (
-                <div key={subj.id} className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={subj.name}
-                    placeholder={`Ders ${idx + 1}`}
-                    onChange={(e) => {
-                      const next = [...newBook.subjects];
-                      next[idx] = { ...next[idx], name: e.target.value };
-                      setNewBook((p) => ({ ...p, subjects: next }));
-                    }}
-                    className="min-w-0 flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
-                  />
-                  <input
-                    type="number"
-                    min="1"
-                    value={subj.testCount}
-                    title="Test Sayısı"
-                    onChange={(e) => {
-                      const next = [...newBook.subjects];
-                      next[idx] = { ...next[idx], testCount: Number(e.target.value) };
-                      setNewBook((p) => ({ ...p, subjects: next }));
-                    }}
-                    className="w-16 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] py-2 text-center text-xs font-bold text-[var(--color-text)] outline-none"
-                  />
-                  <input
-                    type="number"
-                    min="1"
-                    value={subj.questionsPerTest}
-                    title="Test Başına Soru"
-                    onChange={(e) => {
-                      const next = [...newBook.subjects];
-                      next[idx] = { ...next[idx], questionsPerTest: Number(e.target.value) };
-                      setNewBook((p) => ({ ...p, subjects: next }));
-                    }}
-                    className="w-16 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] py-2 text-center text-xs font-bold text-[var(--color-text)] outline-none"
-                  />
+
+            {bulkHint && (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                {bulkHint}
+              </div>
+            )}
+
+            {bulkMode && (
+              <div className="rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-3 space-y-2">
+                <p className="text-xs text-[var(--color-text-secondary)]">
+                  Her satıra <strong>Ders | Test Sayısı | Soru/Test</strong> yazın (sadece ders adı da yazabilirsiniz):
+                </p>
+                <textarea
+                  rows={4}
+                  value={bulkText}
+                  onChange={(e) => setBulkText(e.target.value)}
+                  placeholder={'Türkçe | 20 | 12\nMatematik | 24 | 10\nFen Bilimleri | 18 | 12'}
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-base sm:text-sm text-[var(--color-text)] focus:border-indigo-500 focus:outline-none"
+                />
+                <div className="flex justify-end gap-2">
                   <button
                     type="button"
-                    disabled={newBook.subjects.length <= 1}
-                    onClick={() => setNewBook((p) => ({ ...p, subjects: p.subjects.filter((_, i) => i !== idx) }))}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-500/10 text-rose-500 disabled:opacity-35"
+                    onClick={() => setBulkMode(false)}
+                    className="min-h-[44px] px-3.5 rounded-xl border border-[var(--color-border)] text-xs font-semibold text-[var(--color-text-muted)]"
                   >
-                    <X size={14} />
+                    İptal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleApplyBulkText}
+                    className="min-h-[44px] px-4 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
+                  >
+                    Listeye aktar
                   </button>
                 </div>
+              </div>
+            )}
+
+            <div className="divide-y divide-[var(--color-border)] rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/40">
+              {subjects.map((sub, idx) => (
+                <div key={sub.id} className="p-3 flex flex-col sm:flex-row sm:items-end gap-2.5">
+                  <div className="flex-1 min-w-0">
+                    <label className="block text-[11px] font-medium text-[var(--color-text-muted)] mb-1">
+                      Ders adı
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Örn: Türkçe"
+                      value={sub.name}
+                      onChange={(e) => handleSubjectChange(idx, 'name', e.target.value)}
+                      className="w-full min-h-[44px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-base sm:text-sm text-[var(--color-text)] focus:border-indigo-500 focus:outline-none"
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 sm:flex items-end gap-2">
+                    <div>
+                      <label className="block text-[11px] font-medium text-[var(--color-text-muted)] mb-1">
+                        Test
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="200"
+                        value={sub.testCount}
+                        onChange={(e) => handleSubjectChange(idx, 'testCount', Number(e.target.value))}
+                        className="w-full sm:w-20 min-h-[44px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 text-center text-base sm:text-sm font-semibold text-[var(--color-text)] focus:border-indigo-500 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-[var(--color-text-muted)] mb-1">
+                        Soru/Test
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="200"
+                        value={sub.questionsPerTest}
+                        onChange={(e) => handleSubjectChange(idx, 'questionsPerTest', Number(e.target.value))}
+                        className="w-full sm:w-20 min-h-[44px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 text-center text-base sm:text-sm font-semibold text-[var(--color-text)] focus:border-indigo-500 focus:outline-none"
+                      />
+                    </div>
+                    {subjects.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSubject(idx)}
+                        aria-label="Dersi sil"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    ) : (
+                      <div className="hidden sm:block w-[44px]" />
+                    )}
+                  </div>
+                </div>
               ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-3 border-t border-[var(--color-border)]">
+            <span className="inline-flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
+              <Layers className="w-4 h-4 text-indigo-500" />
+              Testler otomatik olarak kitabına eklenir
+            </span>
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() =>
-                  setNewBook((p) => ({
-                    ...p,
-                    subjects: [...p.subjects, { id: `sub_${Date.now()}`, name: '', testCount: 20, questionsPerTest: 20 }]
-                  }))
-                }
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-indigo-400/50 bg-indigo-500/8 py-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-300"
+                onClick={onClose}
+                className="flex-1 sm:flex-none min-h-[44px] px-4 rounded-xl border border-[var(--color-border)] text-sm font-semibold text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] transition-colors"
               >
-                <Plus size={14} />
-                <span>Yeni Ders Ekle</span>
+                Vazgeç
+              </button>
+              <button
+                type="submit"
+                className="flex-1 sm:flex-none min-h-[44px] px-5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 text-sm font-semibold text-white shadow-md hover:opacity-95 transition-opacity"
+              >
+                Kitabı oluştur
               </button>
             </div>
           </div>
-        </div>
-
-        <button
-          type="submit"
-          disabled={!canSave}
-          className="w-full rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 py-3 text-sm font-black text-white shadow-md transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isSaving ? 'Harita Oluşturuluyor...' : 'Kitabı Haritama Ekle'}
-        </button>
-      </form>
+        </form>
+      </div>
     </div>
   );
 }

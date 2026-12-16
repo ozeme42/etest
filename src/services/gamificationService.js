@@ -23,13 +23,24 @@ export const LEVEL_TIERS = [
   { level: 14, title: 'Evrenin Zirvesi', minXp: 20000, maxXp: 999999, icon: '🌌', color: '#ec4899', bgGradient: 'linear-gradient(135deg, #ec4899, #be185d)' }
 ];
 
+export const XP_RULES_SUMMARY = [
+  { key: 'correct', label: 'Doğru cevap', value: '+2 XP', detail: 'Çözdüğün her doğru soru başına' },
+  { key: 'effort', label: 'Çaba puanı', value: '+0.5 XP', detail: 'Zor sorularda denediğin her yanlış soru başına' },
+  { key: 'test', label: 'Test / ödev / deneme', value: '+10 XP', detail: 'Tamamladığın her değerlendirme için' },
+  { key: 'accuracy', label: '%80+ ve %100 isabet', value: '+8 / +15 XP', detail: 'Yüksek doğruluk (%80+) ve tam isabet (%100) bonusu' },
+  { key: 'roadmap', label: 'Konu Yol Haritası', value: '+20 XP', detail: 'Çalışıp tamamladığın her yol haritası konusu için' },
+  { key: 'study_room', label: 'Çalışma Odası', value: '+15 / +20 XP', detail: 'Her Pomodoro (+15), ağaç (+10), saat (+20), hedef (+25)' },
+  { key: 'streak', label: 'Günlük seri çarpanı', value: '1.05x – 1.25x', detail: 'Ardışık günler soru ve test puanını dengeli artırır' },
+  { key: 'badges', label: 'Rozet ödülleri', value: '+5 – +45 XP', detail: 'Kilidini açtığın her başarım rozeti için' }
+];
+
 export const STREAK_TIERS = [
-  { minDays: 30, title: 'Efsanevi Titanyum', icon: '👑', color: '#ec4899', multiplier: 1.6, dailyBonusXp: 100, desc: 'Her soru ve teste +%60 XP Çarpanı & +100 Günlük XP Bonusu' },
-  { minDays: 14, title: 'Volkanik Seri', icon: '🌋', color: '#f43f5e', multiplier: 1.4, dailyBonusXp: 50, desc: 'Her soru ve teste +%40 XP Çarpanı & +50 Günlük XP Bonusu' },
-  { minDays: 7,  title: 'Durdurulamaz Alev', icon: '⚡', color: '#8b5cf6', multiplier: 1.25, dailyBonusXp: 25, desc: 'Her soru ve teste +%25 XP Çarpanı & +25 Günlük XP Bonusu' },
-  { minDays: 3,  title: 'Alev Başlangıcı', icon: '🔥', color: '#f59e0b', multiplier: 1.15, dailyBonusXp: 12, desc: 'Her soru ve teste +%15 XP Çarpanı & +12 Günlük XP Bonusu' },
+  { minDays: 30, title: 'Efsanevi Titanyum', icon: '👑', color: '#ec4899', multiplier: 1.25, dailyBonusXp: 30, desc: 'Soru ve testlere +%25 XP Çarpanı & +30 Günlük XP Bonusu' },
+  { minDays: 14, title: 'Volkanik Seri', icon: '🌋', color: '#f43f5e', multiplier: 1.20, dailyBonusXp: 22, desc: 'Soru ve testlere +%20 XP Çarpanı & +22 Günlük XP Bonusu' },
+  { minDays: 7,  title: 'Durdurulamaz Alev', icon: '⚡', color: '#8b5cf6', multiplier: 1.15, dailyBonusXp: 15, desc: 'Soru ve testlere +%15 XP Çarpanı & +15 Günlük XP Bonusu' },
+  { minDays: 3,  title: 'Alev Başlangıcı', icon: '🔥', color: '#f59e0b', multiplier: 1.10, dailyBonusXp: 10, desc: 'Soru ve testlere +%10 XP Çarpanı & +10 Günlük XP Bonusu' },
   { minDays: 1,  title: 'Alev Kıvılcımı', icon: '✨', color: '#38bdf8', multiplier: 1.05, dailyBonusXp: 5, desc: 'Standart Günlük Seri (+5 XP & 1.05x Çarpan)' },
-  { minDays: 0,  title: 'Henüz Seri Yok', icon: '❄️', color: '#94a3b8', multiplier: 1.0, dailyBonusXp: 0, desc: 'Seri başlatmak için bugün test çöz!' }
+  { minDays: 0,  title: 'Henüz Seri Yok', icon: '❄️', color: '#94a3b8', multiplier: 1.0, dailyBonusXp: 0, desc: 'Seri başlatmak için bugün test çöz veya konu çalış!' }
 ];
 
 export function getStreakTierInfo(dailyStreak, isTodaySolved = false) {
@@ -68,10 +79,10 @@ export function getStreakTierInfo(dailyStreak, isTodaySolved = false) {
 export function calculateCumulativeStreakBonus(streakDays) {
   let bonus = 0;
   for (let d = 1; d <= streakDays; d++) {
-    if (d >= 30) bonus += 100;
-    else if (d >= 14) bonus += 50;
-    else if (d >= 7) bonus += 25;
-    else if (d >= 3) bonus += 12;
+    if (d >= 30) bonus += 30;
+    else if (d >= 14) bonus += 22;
+    else if (d >= 7) bonus += 15;
+    else if (d >= 3) bonus += 10;
     else bonus += 5;
   }
   return bonus;
@@ -684,6 +695,26 @@ export const BADGE_DEFINITIONS = [
     xpReward: 25,
     check: (stats) => stats.hasWeekendTest === true,
     progress: (stats) => ({ current: stats.hasWeekendTest ? 1 : 0, target: 1 })
+  },
+  {
+    id: 'roadmap_first',
+    title: 'Harita Kaşifi',
+    desc: 'Konu Yol Haritasında ilk konunu çalışıp tamamla.',
+    icon: '🗺️',
+    category: 'study',
+    xpReward: 15,
+    check: (stats) => (stats.roadmapStudiedCount || 0) >= 1,
+    progress: (stats) => ({ current: Math.min(1, stats.roadmapStudiedCount || 0), target: 1 })
+  },
+  {
+    id: 'roadmap_10',
+    title: 'Konu Ustası',
+    desc: 'Konu Yol Haritasında toplam 10 konu çalışmasını tamamla.',
+    icon: '🎓',
+    category: 'study',
+    xpReward: 35,
+    check: (stats) => (stats.roadmapStudiedCount || 0) >= 10,
+    progress: (stats) => ({ current: Math.min(10, stats.roadmapStudiedCount || 0), target: 10 })
   }];
 
 export function getLevelInfo(xp) {
@@ -716,6 +747,24 @@ export function getLevelInfo(xp) {
   };
 }
 
+function toTurkeyYMD(raw) {
+  const dt = raw ? new Date(raw) : new Date();
+  if (isNaN(dt.getTime())) return null;
+  try {
+    return dt.toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+  } catch {
+    return dt.toISOString().split('T')[0];
+  }
+}
+
+function getCurrentWeekStartYmd(todayYmd) {
+  const dt = new Date(`${todayYmd}T12:00:00`);
+  const day = dt.getDay(); // 0=Sun..6=Sat
+  const diffToMon = day === 0 ? 6 : day - 1;
+  dt.setDate(dt.getDate() - diffToMon);
+  return toTurkeyYMD(dt) || todayYmd;
+}
+
 export function computeStudentGamificationData({
   studentId,
   submissions = [],
@@ -724,20 +773,24 @@ export function computeStudentGamificationData({
   bookTests = [],
   mockExams = [],
   studySessions = [],
+  coachingProfile = null,
   resolvedAnalytics: precomputedAnalytics = null
 }) {
   const sId = String(studentId || '');
   if (!sId) {
     return {
       xp: 0,
+      todayXp: 0,
+      weekXp: 0,
+      xpBreakdown: [],
       levelInfo: getLevelInfo(0),
-      stats: { totalSolvedTests: 0, totalCorrect: 0, totalQuestionsSolved: 0, dailyStreak: 0, subjectCorrect: {} },
+      streakTierInfo: getStreakTierInfo(0, false),
+      stats: { totalSolvedTests: 0, totalCorrect: 0, totalQuestionsSolved: 0, dailyStreak: 0, roadmapStudiedCount: 0, subjectCorrect: {} },
       unlockedBadges: [],
       lockedBadges: BADGE_DEFINITIONS.map(b => ({ ...b, progress: { current: 0, target: 1 } }))
     };
   }
 
-  // 1. Resolve unified analytics using testResolver (or use precomputed analytics)
   let resolvedAnalytics = precomputedAnalytics || { generalTrialExams: [], otherHomeworkSubmissions: [] };
   if (!precomputedAnalytics) {
     try {
@@ -759,6 +812,9 @@ export function computeStudentGamificationData({
     ...(resolvedAnalytics.otherHomeworkSubmissions || [])
   ];
 
+  const todayYmd = toTurkeyYMD(new Date());
+  const weekStartYmd = getCurrentWeekStartYmd(todayYmd);
+
   let totalCorrect = 0;
   let totalWrong = 0;
   let totalEmpty = 0;
@@ -773,6 +829,18 @@ export function computeStudentGamificationData({
   const subjectCorrect = {};
   const activeDates = new Set();
 
+  let todayCorrect = 0;
+  let todayWrong = 0;
+  let todayTests = 0;
+  let todayPerfectTests = 0;
+  let todayHighAccTests = 0;
+
+  let weekCorrect = 0;
+  let weekWrong = 0;
+  let weekTests = 0;
+  let weekPerfectTests = 0;
+  let weekHighAccTests = 0;
+
   allItems.forEach(item => {
     totalSolvedTests++;
     const correct = Number(item.correctCount ?? item.totalCorrect ?? 0);
@@ -784,7 +852,6 @@ export function computeStudentGamificationData({
     totalWrong += wrong;
     totalEmpty += empty;
 
-    // Track Tracked Book tests & Homework counts
     const isBookItem = Boolean(
       item.isBookTest ||
       item.isExamBook ||
@@ -794,23 +861,14 @@ export function computeStudentGamificationData({
       item.sourceType === 'book' ||
       (item.title && (item.title.toLowerCase().includes('kitap') || item.title.includes('›')))
     );
-    if (isBookItem) {
-      bookTestsSolvedCount++;
-    } else {
-      homeworksSolvedCount++;
-    }
+    if (isBookItem) bookTestsSolvedCount++;
+    else homeworksSolvedCount++;
 
-    // Perfect test
-    if (totalQ > 0 && correct === totalQ && wrong === 0) {
-      perfectTestsCount++;
-    }
+    const isPerfect = totalQ > 0 && correct === totalQ && wrong === 0;
+    const isHighAcc = totalQ > 0 && (correct / totalQ) >= 0.8;
+    if (isPerfect) perfectTestsCount++;
+    if (isHighAcc) highAccuracyTests++;
 
-    // High accuracy (>= 90%)
-    if (totalQ > 0 && (correct / totalQ) >= 0.9) {
-      highAccuracyTests++;
-    }
-
-    // Subject breakdown (from scores or item.subject)
     if (item.scores && typeof item.scores === 'object' && Object.keys(item.scores).length > 0) {
       Object.entries(item.scores).forEach(([subjKey, sc]) => {
         const c = Number(sc.d ?? sc.correct ?? 0);
@@ -823,13 +881,28 @@ export function computeStudentGamificationData({
       subjectCorrect[canon] = (subjectCorrect[canon] || 0) + correct;
     }
 
-    // Date & Time checks
     const rawDate = item.date || item.submittedAt || item.completedAt || item.createdAt;
     if (rawDate) {
       const dt = new Date(rawDate);
       if (!isNaN(dt.getTime())) {
-        const ymd = dt.toISOString().split('T')[0];
-        activeDates.add(ymd);
+        const ymd = toTurkeyYMD(dt);
+        if (ymd) {
+          activeDates.add(ymd);
+          if (ymd === todayYmd) {
+            todayCorrect += correct;
+            todayWrong += wrong;
+            todayTests += 1;
+            if (isPerfect) todayPerfectTests += 1;
+            if (isHighAcc) todayHighAccTests += 1;
+          }
+          if (ymd >= weekStartYmd && ymd <= todayYmd) {
+            weekCorrect += correct;
+            weekWrong += wrong;
+            weekTests += 1;
+            if (isPerfect) weekPerfectTests += 1;
+            if (isHighAcc) weekHighAccTests += 1;
+          }
+        }
 
         const hours = dt.getHours();
         if (hours >= 22 || hours < 4) hasNightTest = true;
@@ -841,7 +914,56 @@ export function computeStudentGamificationData({
     }
   });
 
-  // Calculate Pomodoro & Study Room activity
+  // Konu Yol Haritası Tamamlanan Konular (localStorage + coachingProfile)
+  const studiedTopicKeys = new Set();
+  const topicMetaDates = {};
+  const collectMeta = (metaObj) => {
+    if (!metaObj || typeof metaObj !== 'object') return;
+    Object.entries(metaObj).forEach(([k, val]) => {
+      if (val && typeof val === 'object') {
+        if (val.status === 'studied') studiedTopicKeys.add(k);
+        if (val.studiedAt && !topicMetaDates[k]) topicMetaDates[k] = val.studiedAt;
+      }
+    });
+  };
+  const collectStatus = (statusObj) => {
+    if (!statusObj || typeof statusObj !== 'object') return;
+    Object.entries(statusObj).forEach(([k, v]) => {
+      if (v === 'studied') studiedTopicKeys.add(k);
+    });
+  };
+
+  if (coachingProfile) {
+    collectStatus(coachingProfile.dersligTopicStatusMap);
+    collectMeta(coachingProfile.dersligStudyMetaMap);
+  }
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const lsStatus = localStorage.getItem(`etest_derslig5_progress_${sId}`);
+      if (lsStatus) collectStatus(JSON.parse(lsStatus));
+    } catch {}
+    try {
+      const lsMeta = localStorage.getItem(`etest_curriculum_study_meta_${sId}`);
+      if (lsMeta) collectMeta(JSON.parse(lsMeta));
+    } catch {}
+  }
+
+  const roadmapStudiedCount = studiedTopicKeys.size;
+  let todayRoadmapStudied = 0;
+  let weekRoadmapStudied = 0;
+  studiedTopicKeys.forEach((tk) => {
+    const rawAt = topicMetaDates[tk];
+    if (rawAt) {
+      const ymd = toTurkeyYMD(rawAt);
+      if (ymd) {
+        activeDates.add(ymd);
+        if (ymd === todayYmd) todayRoadmapStudied += 1;
+        if (ymd >= weekStartYmd && ymd <= todayYmd) weekRoadmapStudied += 1;
+      }
+    }
+  });
+
+  // Çalışma Odası (Pomodoro & Odak)
   const studentSessions = (studySessions || []).filter(ss => String(ss.studentId || ss.userId || '') === sId);
   let totalStudyMinutes = 0;
   studentSessions.forEach(ss => {
@@ -850,17 +972,21 @@ export function computeStudentGamificationData({
     if (d) {
       const dt = new Date(d);
       if (!isNaN(dt.getTime())) {
-        activeDates.add(dt.toISOString().split('T')[0]);
+        const ymd = toTurkeyYMD(dt);
+        if (ymd) activeDates.add(ymd);
         if (dt.getDay() === 0 || dt.getDay() === 6) hasWeekendTest = true;
       }
     }
   });
 
-  // Extract Study Room Data from localStorage if available
   let localPomodoros = 0;
   let localStudyMinutes = 0;
   let localTreesPlanted = 0;
   let localGoalAchievedCount = 0;
+  let todayPomodoros = 0;
+  let todayStudyGoals = 0;
+  let weekPomodoros = 0;
+  let weekStudyGoals = 0;
 
   if (typeof window !== 'undefined' && window.localStorage) {
     try {
@@ -868,10 +994,21 @@ export function computeStudentGamificationData({
         const key = localStorage.key(i);
         if (key && key.startsWith('study_stats_')) {
           const val = JSON.parse(localStorage.getItem(key) || '{}');
-          localPomodoros += Number(val.pomodorosDone || 0);
-          localStudyMinutes += Number(val.totalMinutes || 0);
-          if (val.goalAchieved || (val.questionsDone && val.questionsDone >= 10) || (val.pomodorosDone && val.pomodorosDone >= 2)) {
-            localGoalAchievedCount++;
+          const pDone = Number(val.pomodorosDone || 0);
+          const mins = Number(val.totalMinutes || 0);
+          const goalDone = (val.goalAchieved || (val.questionsDone && val.questionsDone >= 10) || pDone >= 2) ? 1 : 0;
+          localPomodoros += pDone;
+          localStudyMinutes += mins;
+          localGoalAchievedCount += goalDone;
+
+          const statYmd = key.replace('study_stats_', '');
+          if (statYmd === todayYmd) {
+            todayPomodoros += pDone;
+            todayStudyGoals += goalDone;
+          }
+          if (statYmd >= weekStartYmd && statYmd <= todayYmd) {
+            weekPomodoros += pDone;
+            weekStudyGoals += goalDone;
           }
         } else if (key && key.startsWith('study_forest_')) {
           const trees = JSON.parse(localStorage.getItem(key) || '[]');
@@ -880,9 +1017,7 @@ export function computeStudentGamificationData({
           }
         }
       }
-    } catch (e) {
-      // ignore
-    }
+    } catch {}
   }
 
   const pomodoroSessions = Math.max(studentSessions.length, localPomodoros);
@@ -890,21 +1025,23 @@ export function computeStudentGamificationData({
   const totalTreesPlanted = Math.max(pomodoroSessions, localTreesPlanted);
   const dailyGoalAchieved = localGoalAchievedCount > 0;
 
-  // Calculate Daily Streak
+  // Günlük Seri Hesaplama (Türkiye tarihiyle)
   const sortedDates = Array.from(activeDates).sort().reverse();
   let dailyStreak = 0;
   if (sortedDates.length > 0) {
-    const today = new Date().toISOString().split('T')[0];
-    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+    const dtY = new Date(`${todayYmd}T12:00:00`);
+    dtY.setDate(dtY.getDate() - 1);
+    const yesterdayYmd = toTurkeyYMD(dtY);
 
-    if (sortedDates[0] === today || sortedDates[0] === yesterday) {
+    if (sortedDates[0] === todayYmd || sortedDates[0] === yesterdayYmd) {
       dailyStreak = 1;
-      let checkDate = new Date(sortedDates[0]);
+      let checkDt = new Date(`${sortedDates[0]}T12:00:00`);
       for (let i = 1; i < sortedDates.length; i++) {
-        const prevExpected = new Date(checkDate.getTime() - 86400000).toISOString().split('T')[0];
+        checkDt.setDate(checkDt.getDate() - 1);
+        const prevExpected = toTurkeyYMD(checkDt);
         if (sortedDates[i] === prevExpected) {
           dailyStreak++;
-          checkDate = new Date(sortedDates[i]);
+          checkDt = new Date(`${sortedDates[i]}T12:00:00`);
         } else {
           break;
         }
@@ -915,7 +1052,6 @@ export function computeStudentGamificationData({
   const totalQuestionsSolved = totalCorrect + totalWrong + totalEmpty;
   const distinctSubjectsCount = Object.keys(subjectCorrect).filter(k => (subjectCorrect[k] || 0) > 0).length;
 
-  // Build stats object for badge checker
   const stats = {
     totalSolvedTests,
     totalCorrect,
@@ -926,6 +1062,8 @@ export function computeStudentGamificationData({
     highAccuracyTests,
     bookTestsSolvedCount,
     homeworksSolvedCount,
+    roadmapStudiedCount,
+    todayRoadmapStudied,
     dailyStreak,
     pomodoroSessions,
     totalStudyMinutes: totalStudyMinutesCombined,
@@ -938,7 +1076,7 @@ export function computeStudentGamificationData({
     subjectCorrect
   };
 
-  // 2. Check and unlock badges
+  // Rozet kontrolü
   const unlockedBadges = [];
   const lockedBadges = [];
 
@@ -952,31 +1090,121 @@ export function computeStudentGamificationData({
     }
   });
 
-  // Scaled XP Calculation with Progressive Streak Multiplier & Bonus
-  const isTodaySolved = activeDates.has(new Date().toISOString().split('T')[0]);
+  // Adil ve şeffaf XP hesaplama
+  const isTodaySolved = activeDates.has(todayYmd);
   const streakTierInfo = getStreakTierInfo(dailyStreak, isTodaySolved);
 
-  const baseQuestionsXp = totalCorrect * 1;
-  const baseTestsXp = Math.round(totalSolvedTests * 2.5);
-  // Apply streak multiplier (1.05x to 1.60x) to questions & tests
-  const multipliedXp = Math.round((baseQuestionsXp + baseTestsXp) * streakTierInfo.multiplier);
+  const baseQuestionsXp = totalCorrect * 2 + Math.floor(totalWrong * 0.5);
+  const baseTestsXp = totalSolvedTests * 10;
+  const baseAcademicXp = baseQuestionsXp + baseTestsXp;
+  const multipliedXp = Math.round(baseAcademicXp * streakTierInfo.multiplier);
+  const streakMultiplierExtra = Math.max(0, multipliedXp - baseAcademicXp);
 
   const cumulativeStreakBonus = calculateCumulativeStreakBonus(dailyStreak);
-  const perfectBonus = perfectTestsCount * 5;
-  // High-value Study Room XP Bonuses:
-  const pomodoroBonus = pomodoroSessions * 15;                       // 15 XP per 25-min Pomodoro
-  const treeBonus = totalTreesPlanted * 10;                           // 10 XP per planted focus tree
-  const focusTimeBonus = Math.floor(totalStudyMinutesCombined / 60) * 20; // 20 XP per 60 min focus
-  const goalBonus = localGoalAchievedCount * 30;                      // 30 XP per daily goal achieved
+  const highAccuracyOnly = Math.max(0, highAccuracyTests - perfectTestsCount);
+  const accuracyBonus = perfectTestsCount * 15 + highAccuracyOnly * 8;
+  const roadmapXp = roadmapStudiedCount * 20;
+
+  const pomodoroBonus = pomodoroSessions * 15;
+  const treeBonus = totalTreesPlanted * 10;
+  const focusTimeBonus = Math.floor(totalStudyMinutesCombined / 60) * 20;
+  const goalBonus = localGoalAchievedCount * 25;
+  const studyRoomXp = pomodoroBonus + treeBonus + focusTimeBonus + goalBonus;
 
   let badgeXp = 0;
   unlockedBadges.forEach(b => { badgeXp += b.xpReward; });
 
-  const totalXp = multipliedXp + cumulativeStreakBonus + perfectBonus + pomodoroBonus + treeBonus + focusTimeBonus + goalBonus + badgeXp;
+  const totalXp =
+    baseQuestionsXp +
+    baseTestsXp +
+    streakMultiplierExtra +
+    cumulativeStreakBonus +
+    accuracyBonus +
+    roadmapXp +
+    studyRoomXp +
+    badgeXp;
+
+  // Bugünkü ve haftalık kazanılan XP
+  const todayAcademicBase = todayCorrect * 2 + Math.floor(todayWrong * 0.5) + todayTests * 10;
+  const todayHighOnly = Math.max(0, todayHighAccTests - todayPerfectTests);
+  const todayXp =
+    Math.round(todayAcademicBase * streakTierInfo.multiplier) +
+    todayPerfectTests * 15 +
+    todayHighOnly * 8 +
+    todayRoadmapStudied * 20 +
+    (isTodaySolved ? streakTierInfo.dailyBonusXp || 0 : 0) +
+    todayPomodoros * 15 +
+    todayStudyGoals * 25;
+
+  const weekAcademicBase = weekCorrect * 2 + Math.floor(weekWrong * 0.5) + weekTests * 10;
+  const weekHighOnly = Math.max(0, weekHighAccTests - weekPerfectTests);
+  const weekXp =
+    Math.round(weekAcademicBase * streakTierInfo.multiplier) +
+    weekPerfectTests * 15 +
+    weekHighOnly * 8 +
+    weekRoadmapStudied * 20 +
+    weekPomodoros * 15 +
+    weekStudyGoals * 25;
+
+  const xpBreakdown = [
+    {
+      key: 'questions',
+      label: 'Doğru ve çaba puanı',
+      detail: `${totalCorrect} doğru (×2 XP)${totalWrong > 0 ? ` · ${totalWrong} yanlış çaba (+0.5 XP)` : ''}`,
+      xp: baseQuestionsXp,
+      tone: 'indigo'
+    },
+    {
+      key: 'tests',
+      label: 'Tamamlanan test ve ödevler',
+      detail: `${totalSolvedTests} çalışma × 10 XP`,
+      xp: baseTestsXp,
+      tone: 'sky'
+    },
+    {
+      key: 'accuracy',
+      label: 'Yüksek isabet ve %100 bonusu',
+      detail: `${perfectTestsCount} tam (%100 × 15 XP) · ${highAccuracyOnly} yüksek (%80+ × 8 XP)`,
+      xp: accuracyBonus,
+      tone: 'emerald'
+    },
+    {
+      key: 'roadmap',
+      label: 'Konu Yol Haritası çalışması',
+      detail: `${roadmapStudiedCount} tamamlanan konu × 20 XP`,
+      xp: roadmapXp,
+      tone: 'violet'
+    },
+    {
+      key: 'streak',
+      label: 'Seri çarpanı ve günlük devam bonusu',
+      detail: `${dailyStreak} gün seri (${streakTierInfo.multiplier}x çarpan + günlük bonus)`,
+      xp: streakMultiplierExtra + cumulativeStreakBonus,
+      tone: 'amber'
+    },
+    {
+      key: 'study_room',
+      label: 'Çalışma Odası (Pomodoro ve odak)',
+      detail: `${pomodoroSessions} pomodoro · ${totalStudyMinutesCombined} dk odak · ${totalTreesPlanted} ağaç`,
+      xp: studyRoomXp,
+      tone: 'fuchsia'
+    },
+    {
+      key: 'badges',
+      label: 'Kazanılan rozet ödülleri',
+      detail: `${unlockedBadges.length} rozet açıldı`,
+      xp: badgeXp,
+      tone: 'rose'
+    }
+  ];
+
   const levelInfo = getLevelInfo(totalXp);
 
   return {
     xp: totalXp,
+    todayXp,
+    weekXp,
+    xpBreakdown,
     levelInfo,
     streakTierInfo,
     stats: {
@@ -989,7 +1217,6 @@ export function computeStudentGamificationData({
     lockedBadges
   };
 }
-
 export function computeLeaderboard({
   users = [],
   submissions = [],

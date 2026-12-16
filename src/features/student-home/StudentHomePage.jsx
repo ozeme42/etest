@@ -1,5 +1,12 @@
-import React, { useState, lazy, Suspense } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  BookOpen,
+  Eye,
+  Flame,
+  ListChecks,
+  Trophy
+} from 'lucide-react';
 import SmartPullToRefresh from '../../components/common/SmartPullToRefresh';
 import AddTaskModal from '../../components/program/AddTaskModal';
 import ManualTestModal from '../../components/ManualTestModal';
@@ -12,47 +19,111 @@ import TodayTaskList from './components/TodayTaskList';
 import WeeklyMiniProgress from './components/WeeklyMiniProgress';
 import ContinueBooksCard from './components/ContinueBooksCard';
 import QuickStudyPulseCard from './components/QuickStudyPulseCard';
+import HomeGoalsCard from './components/HomeGoalsCard';
 import StudentAreasGrid from './components/StudentAreasGrid';
+import { AddGoalModal } from '../goals/components/AddGoalModal';
 
 const GamificationModal = lazy(() => import('../../components/gamification/GamificationModal'));
 const BooksTabPanel = lazy(() => import('./components/tabs/BooksTabPanel'));
 const RemedialTabPanel = lazy(() => import('./components/tabs/RemedialTabPanel'));
 const AnalyticsTabPanel = lazy(() => import('./components/tabs/AnalyticsTabPanel'));
 
-function TabLoadingState({ label = 'Yükleniyor...' }) {
+function TabLoadingState({ icon: Icon = ListChecks, label = 'Yükleniyor...' }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 py-14 shadow-sm backdrop-blur-xl">
-      <div className="h-9 w-9 animate-spin rounded-full border-3 border-indigo-500/25 border-t-indigo-500" />
-      <span className="text-xs font-extrabold text-[var(--color-text-muted)]">{label}</span>
+    <div className="flex flex-col gap-3 p-4 sm:p-5" role="status" aria-live="polite">
+      <div className="inline-flex items-center gap-2 text-sm font-medium text-[var(--color-text-muted)]">
+        <Icon className="h-4 w-4 shrink-0 text-indigo-500" aria-hidden="true" />
+        <span>{label}</span>
+      </div>
+      <div className="divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]">
+        <div className="h-16 animate-pulse bg-[var(--color-surface-hover)]" />
+        <div className="h-24 animate-pulse bg-[var(--color-surface-hover)]/70" />
+        <div className="h-20 animate-pulse bg-[var(--color-surface-hover)]/50" />
+      </div>
     </div>
   );
 }
 
 /**
- * StudentHomePage (v2 Redesign)
- * Modern bento-grid student command center with 4 cohesive tabs:
- * Bugün & Plan, Kütüphanem, Telafi Havuzu, and Arena & Analiz.
+ * StudentHomePage
+ * Mobil öncelikli, tek çerçeve içinde ince ayraçlı ve renkli öğrenci çalışma merkezi.
  */
 export default function StudentHomePage() {
   const navigate = useNavigate();
   const data = useStudentHomeData();
   const [isAddTaskOpen, setIsAddTaskOpen] = useState(false);
   const [isGamificationOpen, setIsGamificationOpen] = useState(false);
+  const [gamificationInitialTab, setGamificationInitialTab] = useState('xp_breakdown');
+
+  const openGamificationTab = (tab = 'xp_breakdown') => {
+    setGamificationInitialTab(tab);
+    setIsGamificationOpen(true);
+  };
   const [isManualTestOpen, setIsManualTestOpen] = useState(false);
+  const [isGoalModalOpen, setIsGoalModalOpen] = useState(false);
+  const [editingGoalId, setEditingGoalId] = useState(null);
+  const [goalForm, setGoalForm] = useState({ title: '', type: 'Soru', period: 'Günlük', target: 50 });
+
+  const handleOpenAddGoalModal = () => {
+    setEditingGoalId(null);
+    setGoalForm({ title: '', type: 'Soru', period: 'Günlük', target: 50 });
+    setIsGoalModalOpen(true);
+  };
+
+  const handleOpenEditGoalModal = (goal) => {
+    if (!goal) return;
+    setEditingGoalId(goal.id);
+    setGoalForm({
+      title: goal.title || '',
+      type: goal.type || 'Soru',
+      period: goal.period || 'Günlük',
+      target: Number(goal.target) || 1
+    });
+    setIsGoalModalOpen(true);
+  };
+
+  const handleSubmitGoalForm = (e) => {
+    e.preventDefault();
+    if (data.handleSaveGoal?.(goalForm, editingGoalId)) {
+      setIsGoalModalOpen(false);
+      setEditingGoalId(null);
+    }
+  };
+
+  const hideStorageKey = `etest_hide_next_action_${data.selectedStudent?.id || 'default'}`;
+  const [isNextActionHidden, setIsNextActionHidden] = useState(() => {
+    try {
+      return localStorage.getItem(hideStorageKey) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      setIsNextActionHidden(localStorage.getItem(hideStorageKey) === '1');
+    } catch {
+      setIsNextActionHidden(false);
+    }
+  }, [hideStorageKey]);
+
+  const handleToggleNextActionHidden = (nextHidden) => {
+    setIsNextActionHidden(nextHidden);
+    try {
+      if (nextHidden) {
+        localStorage.setItem(hideStorageKey, '1');
+      } else {
+        localStorage.removeItem(hideStorageKey);
+      }
+    } catch {}
+  };
 
   const { weeklySchedule, activeTab, setActiveTab } = data;
 
   return (
     <SmartPullToRefresh onRefresh={data.handleRefresh}>
-      <div className="relative min-h-screen overflow-hidden bg-[var(--color-bg)] pb-24">
-        {/* Ambient soft mesh glows */}
-        <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-          <div className="absolute -top-36 left-1/5 h-96 w-96 rounded-full bg-indigo-500/10 blur-3xl dark:bg-indigo-500/18" />
-          <div className="absolute top-28 right-1/6 h-80 w-80 rounded-full bg-fuchsia-500/8 blur-3xl dark:bg-fuchsia-500/14" />
-          <div className="absolute bottom-12 left-1/3 h-80 w-80 rounded-full bg-cyan-500/8 blur-3xl dark:bg-cyan-500/12" />
-        </div>
-
-        <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 pt-3 sm:gap-5 sm:px-6 sm:pt-6">
+      <div className="min-h-screen overflow-x-hidden bg-[var(--color-bg)] text-[var(--color-text)] pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+        <header className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-3 pt-3 sm:px-6 sm:pt-5">
           <StudentPreviewBar
             isTeacherPreview={data.isTeacherPreview}
             studentMembers={data.studentMembers}
@@ -67,101 +138,152 @@ export default function StudentHomePage() {
             todayLabel={data.todayLabel}
             gradeLabel={data.gradeLabel}
             status={data.status}
-            onOpenGamification={() => setIsGamificationOpen(true)}
+            coachSummary={data.coachSummary}
+            onOpenGamification={(tab) => openGamificationTab(tab || "badges")}
             onOpenAnalytics={() => setActiveTab('analytics')}
-            onSwitchToClassic={() => navigate('/student')}
+            onOpenAddTask={() => setIsAddTaskOpen(true)}
+            onOpenManualTest={data.isCoachedStudent ? () => setIsManualTestOpen(true) : undefined}
           />
+        </header>
 
-          <DashboardTabBar
-            activeTab={activeTab}
-            onSelectTab={setActiveTab}
-            counts={data.tabCounts}
-          />
+        <nav
+          aria-label="Öğrenci bölümleri"
+          className="sticky top-0 z-20 mt-3 border-y border-[var(--color-border)] bg-[var(--color-bg)]/95 backdrop-blur-md"
+        >
+          <div className="mx-auto w-full max-w-6xl overflow-x-auto px-3 py-2 sm:px-6">
+            <DashboardTabBar activeTab={activeTab} onSelectTab={setActiveTab} counts={data.tabCounts} />
+          </div>
+        </nav>
 
-          {/* ── TAB 1: BUGÜN & PLAN ── */}
-          {activeTab === 'tasks' && (
-            <>
-              <NextActionCard
-                nextAction={data.nextAction}
-                onStart={data.handlePrimaryAction}
-                onOpenBooksTab={() => setActiveTab('books')}
-              />
+        <div className="mx-auto w-full max-w-6xl px-0 pt-3 sm:px-6 sm:pt-4">
+          <main className="overflow-hidden border-y border-[var(--color-border)] bg-[var(--color-surface)] divide-y divide-[var(--color-border)] sm:rounded-2xl sm:border">
+            {activeTab === 'tasks' && (
+              <>
+                {isNextActionHidden ? (
+                  <div className="flex items-center justify-between gap-2 bg-indigo-500/[0.03] px-3.5 py-2 sm:px-4">
+                    <span className="text-xs text-[var(--color-text-muted)]">
+                      Sıradaki adım önerisi gizlendi
+                    </span>
+                    <button
+                      type="button"
+                      aria-expanded={false}
+                      onClick={() => handleToggleNextActionHidden(false)}
+                      className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-500/25 bg-indigo-500/[0.08] px-3 text-xs font-medium text-indigo-700 transition hover:bg-indigo-500/15 dark:text-indigo-300 sm:min-h-[30px]"
+                    >
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Öneriyi göster</span>
+                    </button>
+                  </div>
+                ) : (
+                  <section aria-label="Sıradaki adım" className="min-w-0 break-words p-3.5 sm:p-4">
+                    <NextActionCard
+                      nextAction={data.nextAction}
+                      onStart={data.handlePrimaryAction}
+                      onOpenBooksTab={() => setActiveTab('books')}
+                      onHide={() => handleToggleNextActionHidden(true)}
+                    />
+                  </section>
+                )}
 
-              <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
-                <div className="lg:col-span-7">
-                  <TodayTaskList
-                    daysOfWeek={weeklySchedule.daysOfWeek}
-                    activeDayKey={weeklySchedule.activeDayKey}
-                    todayDayKey={weeklySchedule.todayDayKey}
-                    onSelectDay={weeklySchedule.setActiveDayKey}
-                    dayProgramInfo={weeklySchedule.dayProgramInfo}
-                    weekTasksCountMap={weeklySchedule.weekTasksCountMap}
-                    pendingHomeworks={data.pendingHomeworks}
-                    catchUpTasks={weeklySchedule.catchUpTasks}
-                    onToggleTask={weeklySchedule.handleToggleTask}
-                    onTaskAction={(task) => weeklySchedule.handleTaskAction(task, navigate)}
-                    onOpenAddTask={() => setIsAddTaskOpen(true)}
-                  />
+                <div className="grid grid-cols-1 divide-y divide-[var(--color-border)] lg:grid-cols-12 lg:divide-y-0 lg:divide-x">
+                  <section aria-label="Günlük görev listesi" className="min-w-0 break-words p-3.5 sm:p-4 lg:col-span-7">
+                    <TodayTaskList
+                      daysOfWeek={weeklySchedule.daysOfWeek}
+                      activeDayKey={weeklySchedule.activeDayKey}
+                      todayDayKey={weeklySchedule.todayDayKey}
+                      onSelectDay={weeklySchedule.setActiveDayKey}
+                      dayProgramInfo={weeklySchedule.dayProgramInfo}
+                      weekTasksCountMap={weeklySchedule.weekTasksCountMap}
+                      pendingHomeworks={data.pendingHomeworks}
+                      catchUpTasks={weeklySchedule.catchUpTasks}
+                      onToggleTask={weeklySchedule.handleToggleTask}
+                      onTaskAction={(task) => weeklySchedule.handleTaskAction(task, navigate)}
+                      onOpenAddTask={() => setIsAddTaskOpen(true)}
+                    />
+                  </section>
+
+                  <aside aria-label="Haftalık ilerleme ve okuma" className="flex min-w-0 flex-col divide-y divide-[var(--color-border)] break-words lg:col-span-5">
+                    <div className="min-w-0 p-3.5 sm:p-4">
+                      <WeeklyMiniProgress
+                        weeklyBars={data.weeklyBars}
+                        weeklySolvedQuestions={data.status.weeklySolvedQuestions}
+                      />
+                    </div>
+                    <div className="min-w-0 p-3.5 sm:p-4">
+                      <HomeGoalsCard
+                        goalTrackingData={data.goalTrackingData}
+                        onAddGoal={handleOpenAddGoalModal}
+                        onEditGoal={handleOpenEditGoalModal}
+                        onDeleteGoal={data.handleDeleteGoal}
+                        onUpdateGoalProgress={data.handleUpdateGoalProgress}
+                        onQuickPresetGoal={(preset) => data.handleSaveGoal?.(preset, null)}
+                      />
+                    </div>
+                    <div className="min-w-0 p-3.5 sm:p-4">
+                      <ContinueBooksCard booksSummary={data.booksSummary} studentId={data.selectedStudent?.id} />
+                    </div>
+                    <div className="min-w-0 p-3.5 sm:p-4">
+                      <QuickStudyPulseCard
+                        gradeLevel={data.gradeLevel}
+                        activeReadingBook={data.activeReadingBook}
+                        readingStats={data.readingStats}
+                        onQuickLogReading={data.onQuickLogReading}
+                      />
+                    </div>
+                  </aside>
                 </div>
 
-                <div className="flex flex-col gap-4 sm:gap-5 lg:col-span-5">
-                  <WeeklyMiniProgress
-                    weeklyBars={data.weeklyBars}
-                    weeklySolvedQuestions={data.status.weeklySolvedQuestions}
-                  />
-                  <ContinueBooksCard
-                    booksSummary={data.booksSummary}
-                    studentId={data.selectedStudent?.id}
-                  />
-                  <QuickStudyPulseCard
+                <section aria-label="Diğer çalışma alanları" className="min-w-0 break-words p-3.5 sm:p-4">
+                  <StudentAreasGrid
+                    pendingHomeworksCount={data.pendingHomeworks.length}
+                    goalsCount={data.studentGoalsCount}
+                    readingBooksCount={data.readingBooksCount}
                     gradeLevel={data.gradeLevel}
-                    activeReadingBook={data.activeReadingBook}
-                    readingStats={data.readingStats}
-                    onQuickLogReading={data.onQuickLogReading}
+                    isCoachedStudent={data.isCoachedStudent}
                   />
-                </div>
+                </section>
+              </>
+            )}
+
+            {activeTab === 'books' && (
+              <div className="min-w-0 break-words p-3.5 sm:p-5">
+                <Suspense fallback={<TabLoadingState icon={BookOpen} label="Kütüphane yükleniyor..." />}>
+                  <BooksTabPanel {...data.booksTabProps} />
+                </Suspense>
               </div>
+            )}
 
-              <StudentAreasGrid
-                pendingHomeworksCount={data.pendingHomeworks.length}
-                goalsCount={data.studentGoalsCount}
-                readingBooksCount={data.readingBooksCount}
-                gradeLevel={data.gradeLevel}
-              />
-            </>
-          )}
+            {activeTab === 'remedial' && (
+              <div className="min-w-0 break-words p-3.5 sm:p-5">
+                <Suspense fallback={<TabLoadingState icon={Flame} label="Telafi havuzu yükleniyor..." />}>
+                  <RemedialTabPanel {...data.remedialTabProps} />
+                </Suspense>
+              </div>
+            )}
 
-          {/* ── TAB 2: KÜTÜPHANEM ── */}
-          {activeTab === 'books' && (
-            <Suspense fallback={<TabLoadingState label="📚 Kütüphane yükleniyor..." />}>
-              <BooksTabPanel {...data.booksTabProps} />
-            </Suspense>
-          )}
-
-          {/* ── TAB 3: TELAFİ HAVUZU ── */}
-          {activeTab === 'remedial' && (
-            <Suspense fallback={<TabLoadingState label="🔥 Telafi Havuzu yükleniyor..." />}>
-              <RemedialTabPanel {...data.remedialTabProps} />
-            </Suspense>
-          )}
-
-          {/* ── TAB 4: ARENA & ANALİZ ── */}
-          {activeTab === 'analytics' && (
-            <Suspense fallback={<TabLoadingState label="🏆 Arena & Analiz yükleniyor..." />}>
-              <AnalyticsTabPanel
-                {...data.analyticsTabProps}
-                onOpenGamificationModal={() => setIsGamificationOpen(true)}
-                onOpenManualModal={() => setIsManualTestOpen(true)}
-              />
-            </Suspense>
-          )}
+            {activeTab === 'analytics' && (
+              <div className="min-w-0 break-words p-3.5 sm:p-5">
+                <Suspense fallback={<TabLoadingState icon={Trophy} label="Arena ve analiz yükleniyor..." />}>
+                  <AnalyticsTabPanel
+                    {...data.analyticsTabProps}
+                    onOpenGamificationModal={() => openGamificationTab("badges")}
+                    onOpenManualModal={data.isCoachedStudent ? () => setIsManualTestOpen(true) : undefined}
+                    onOpenAddGoal={handleOpenAddGoalModal}
+                    onEditGoal={handleOpenEditGoalModal}
+                  />
+                </Suspense>
+              </div>
+            )}
+          </main>
         </div>
 
-        <ManualTestModal
-          isOpen={isManualTestOpen}
-          studentId={data.selectedStudent?.id}
-          onClose={() => setIsManualTestOpen(false)}
-        />
+        {data.isCoachedStudent && (
+          <ManualTestModal
+            isOpen={isManualTestOpen}
+            studentId={data.selectedStudent?.id}
+            onClose={() => setIsManualTestOpen(false)}
+          />
+        )}
 
         {isAddTaskOpen && (
           <AddTaskModal
@@ -169,16 +291,35 @@ export default function StudentHomePage() {
             onAdd={weeklySchedule.handleAddScheduleTask}
             onClose={() => setIsAddTaskOpen(false)}
             topicPool={weeklySchedule.topicPool}
+            student={data.selectedStudent}
             isDark={data.isDark}
           />
         )}
 
+        <AddGoalModal
+          open={isGoalModalOpen}
+          onClose={() => {
+            setIsGoalModalOpen(false);
+            setEditingGoalId(null);
+          }}
+          newGoal={goalForm}
+          setNewGoal={setGoalForm}
+          onSubmit={handleSubmitGoalForm}
+          onDelete={
+            editingGoalId
+              ? () => {
+                  data.handleDeleteGoal?.(editingGoalId);
+                  setIsGoalModalOpen(false);
+                  setEditingGoalId(null);
+                }
+              : null
+          }
+          isEdit={Boolean(editingGoalId)}
+        />
+
         {isGamificationOpen && (
           <Suspense fallback={null}>
-            <GamificationModal
-              {...data.gamificationModalProps}
-              onClose={() => setIsGamificationOpen(false)}
-            />
+            <GamificationModal {...data.gamificationModalProps} initialTab={gamificationInitialTab} onClose={() => setIsGamificationOpen(false)} />
           </Suspense>
         )}
       </div>

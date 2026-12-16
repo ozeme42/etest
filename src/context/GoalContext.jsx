@@ -60,6 +60,25 @@ export function GoalProvider({ children }) {
     }
   };
 
+  const updateGoal = async (goalId, patch = {}) => {
+    let updatedGoal = null;
+    setGoals(prev => prev.map(g => {
+      if (g.id === goalId || toUUID(g.id) === toUUID(goalId)) {
+        updatedGoal = {
+          ...g,
+          ...patch,
+          target: patch.target !== undefined ? Number(patch.target) || 1 : g.target
+        };
+        return updatedGoal;
+      }
+      return g;
+    }));
+    if (updatedGoal) {
+      await dbAddGoal(updatedGoal);
+    }
+    return updatedGoal;
+  };
+
   const deleteGoal = async (goalId) => {
     setGoals(prev => prev.filter(g => g.id !== goalId && toUUID(g.id) !== toUUID(goalId)));
     await dbDeleteGoal(goalId);
@@ -68,6 +87,7 @@ export function GoalProvider({ children }) {
   const value = useMemo(() => ({
     goals,
     addGoal,
+    updateGoal,
     updateGoalProgress,
     deleteGoal
   }), [goals]);

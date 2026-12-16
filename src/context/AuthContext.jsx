@@ -223,7 +223,7 @@ export function AuthProvider({ children }) {
   };
 
   // Register handler - Direct insertion into Supabase public.users table & auth
-  const register = async ({ name, email, password, role = 'student', gradeId = 'g1' }) => {
+  const register = async ({ name, email, password, role = 'student', gradeId = '', grade = '' }) => {
     setLoading(true);
     setError(null);
     try {
@@ -235,7 +235,7 @@ export function AuthProvider({ children }) {
           email,
           password,
           options: {
-            data: { name, role, gradeId, isApproved }
+            data: { name, role, gradeId, grade, isApproved }
           }
         });
 

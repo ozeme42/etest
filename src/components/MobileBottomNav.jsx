@@ -10,7 +10,6 @@ import {
   BarChart2,
   ClipboardCheck,
   Database,
-  AlertTriangle,
   Headphones,
   Search,
   Sparkles,
@@ -27,6 +26,8 @@ import {
   X,
   Layers,
   WifiOff,
+  Wand2,
+  GraduationCap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -37,6 +38,9 @@ import { isDeviceOnline } from '../services/offlineSyncService';
 // Preload chunk as soon as finger touches the tab for near-instant transitions
 const PAGE_PRELOADS = {
   '/student-v2': () => import('../features/student-home/StudentHomePage'),
+  '/student/setup': () => import('../pages/StudentSetupWizardPage'),
+  '/student/dersler': () => import('../features/student-hubs/StudentSubjectsHub'),
+  '/student/gelisim': () => import('../features/student-hubs/StudentProgressHub'),
   '/student': () => import('../pages/StudentDashboard'),
   '/student/homeworks': () => import('../pages/StudentHomeworksPage'),
   '/student/books': () => import('../pages/StudentBooksPage'),
@@ -76,7 +80,7 @@ export default function MobileBottomNav() {
   const navigate = useNavigate();
   const { currentUser, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent, assignedRoadmapCount } = useNavBadges();
+  const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent } = useNavBadges();
 
   const [isHubOpen, setIsHubOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() => isDeviceOnline());
@@ -115,12 +119,14 @@ export default function MobileBottomNav() {
   const studentTabs = useMemo(
     () => [
       { label: 'Ana Sayfa', path: '/student-v2', icon: Home },
-      { label: 'Ödevler', path: '/student/homeworks', icon: BookMarked, badge: studentOverdueBadgeCount },
+      ...(isCoachedStudent
+        ? [{ label: 'Ödevler', path: '/student/homeworks', icon: BookMarked, badge: studentOverdueBadgeCount }]
+        : [{ label: 'Hedefler', path: '/goals', icon: Target }]),
       { label: 'Kitaplar', path: '/student/books', icon: BookOpen },
       { label: 'Planım', path: '/my-program', icon: Calendar },
       { label: 'Tümü', path: '__hub__', icon: LayoutGrid },
     ],
-    [studentOverdueBadgeCount]
+    [studentOverdueBadgeCount, isCoachedStudent]
   );
 
   const teacherTabs = useMemo(
@@ -143,34 +149,29 @@ export default function MobileBottomNav() {
           title: 'Bugün & Odak',
           items: [
             { label: 'Ana Sayfa', path: '/student-v2', icon: Sparkles, grad: 'from-violet-500 to-fuchsia-500' },
+            { label: 'Çalışma Planım', path: '/my-program', icon: Calendar, grad: 'from-indigo-500 to-violet-600' },
+            { label: 'Hedeflerim', path: '/goals', icon: Target, grad: 'from-emerald-400 to-teal-600' },
             { label: 'Çalışma Odası', path: '/study-room', icon: Headphones, grad: 'from-fuchsia-500 to-rose-500' },
+          ],
+        },
+        {
+          title: 'Dersler & Kitaplar',
+          items: [
+            { label: 'Dersler & Konular', path: '/student/dersler', icon: GraduationCap, grad: 'from-indigo-500 to-sky-600' },
+            { label: 'Kitaplarım', path: '/student/books', icon: BookOpen, grad: 'from-sky-400 to-blue-600' },
+            ...(isCoachedStudent
+              ? [{ label: 'Ödevlerim', path: '/student/homeworks', icon: BookMarked, grad: 'from-rose-500 to-pink-600', badge: studentOverdueBadgeCount }]
+              : []),
             { label: 'PDF Kırpıcı', path: '/pdf-slicer', icon: Scissors, grad: 'from-cyan-500 to-sky-600' },
           ],
         },
         {
-          title: 'Dersler & Plan',
+          title: 'Gelişim & Ayarlar',
           items: [
-            { label: 'Çalışma Planım', path: '/my-program', icon: Calendar, grad: 'from-indigo-500 to-violet-600' },
-            { label: 'Kitaplarım', path: '/student/books', icon: BookOpen, grad: 'from-sky-400 to-blue-600' },
-            { label: 'Ödevlerim', path: '/student/homeworks', icon: BookMarked, grad: 'from-rose-500 to-pink-600', badge: studentOverdueBadgeCount },
-            { label: 'Okul Takvimi (MEB)', path: '/student/meb-curriculum', icon: Calendar, grad: 'from-violet-500 to-indigo-600' },
-            ...(assignedRoadmapCount > 0
-              ? [{ label: 'Konu Yol Haritam', path: '/student/konu-takibi', icon: BookOpen, grad: 'from-emerald-500 to-teal-600', badge: assignedRoadmapCount }]
-              : []),
-            { label: 'Ders Özetleri', path: '/student/summaries', icon: FileText, grad: 'from-cyan-500 to-teal-600' },
-            { label: 'Kitap Okuma', path: '/student/reading', icon: BookMarked, grad: 'from-amber-400 to-orange-500' },
-            { label: 'Hedeflerim', path: '/goals', icon: Target, grad: 'from-emerald-400 to-teal-600' },
-          ],
-        },
-        {
-          title: 'Gelişim & Analiz',
-          items: [
-            { label: 'Sonuçlarım', path: '/student-results', icon: BarChart2, grad: 'from-emerald-500 to-green-600' },
-            { label: 'Denemelerim', path: '/student/exams', icon: Award, grad: 'from-amber-500 to-orange-600' },
-            { label: 'Hatalarım', path: '/wrong-answers', icon: AlertTriangle, grad: 'from-rose-500 to-red-600' },
-            { label: 'Adım Planım', path: '/student/roadmap', icon: Compass, grad: 'from-violet-500 to-purple-600' },
+            { label: 'Gelişimim', path: '/student/gelisim', icon: BarChart2, grad: 'from-emerald-500 to-green-600' },
+            { label: 'Kurulum & Ayarlar', path: '/student/setup', icon: Wand2, grad: 'from-violet-500 to-purple-600' },
             ...(isCoachedStudent
-              ? [{ label: 'Koçluk Dosyam', path: '/my-coaching', icon: Target, grad: 'from-teal-500 to-emerald-600' }]
+              ? [{ label: 'Koçluk Dosyam', path: '/my-coaching', icon: ShieldCheck, grad: 'from-teal-500 to-emerald-600' }]
               : []),
           ],
         },
@@ -219,7 +220,7 @@ export default function MobileBottomNav() {
         ],
       },
     ];
-  }, [role, studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent, assignedRoadmapCount]);
+  }, [role, studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent]);
 
   if (!currentUser) return null;
 

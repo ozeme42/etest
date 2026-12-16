@@ -139,18 +139,20 @@ const DashboardRecentSolvedCard = React.memo(function DashboardRecentSolvedCard(
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <button
-            onClick={onOpenManualModal}
-            className="game-btn-3d game-btn-emerald"
-            style={{
-              borderRadius: 999,
-              padding: isMobile ? '0.35rem 0.75rem' : '0.45rem 0.95rem',
-              fontSize: '0.74rem'
-            }}
-          >
-            <Plus size={13} />
-            <span>Fiziki Test Gir</span>
-          </button>
+          {onOpenManualModal && (
+            <button
+              onClick={onOpenManualModal}
+              className="game-btn-3d game-btn-emerald"
+              style={{
+                borderRadius: 999,
+                padding: isMobile ? '0.35rem 0.75rem' : '0.45rem 0.95rem',
+                fontSize: '0.74rem'
+              }}
+            >
+              <Plus size={13} />
+              <span>Fiziki Test Gir</span>
+            </button>
+          )}
 
           <button
             onClick={onNavigateResults}

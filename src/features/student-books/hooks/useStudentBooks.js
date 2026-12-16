@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useUser } from '../../../context/UserContext';
@@ -6,6 +6,9 @@ import { useHomework } from '../../../context/HomeworkContext';
 import { useTrackedBooks } from '../../../context/TrackedBookContext';
 import { useEvaluation } from '../../../context/EvaluationContext';
 import { useCurriculum } from '../../../context/CurriculumContext';
+import { useCoaching } from '../../../context/CoachingContext';
+import { useReading } from '../../../context/ReadingContext';
+import { resolveStudentGradeInfo, buildGradeCurriculumTree } from '../../../utils/studentCurriculumHelpers';
 import { toUUID } from '../../../services/supabaseService';
 import { buildStudentIdSet } from '../../student-home/domain/studentHomeSelectors';
 import {
@@ -21,13 +24,15 @@ import {
  * Orchestration hook for StudentBooksPage.
  */
 export function useStudentBooks() {
-  const [searchParams] = useSearchParams();
   const { currentUser } = useAuth();
   const { users = [] } = useUser();
   const { homeworks = [], addHomework } = useHomework();
   const { books = [], bookTests = [], isLoading: booksLoading, addTrackedBook, addTrackedBookTest } = useTrackedBooks() || {};
   const { submissions = [] } = useEvaluation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { data: curData } = useCurriculum();
+  const { isStudentCoached, getCoachingProfileForStudent } = useCoaching();
+  const { books: readingBooks } = useReading();
 
   const studentMembers = useMemo(() => (users || []).filter((u) => u.role === 'student'), [users]);
   const [selectedStudentId, setSelectedStudentId] = useState(null);
@@ -61,7 +66,30 @@ export function useStudentBooks() {
   const grade = activeStudent?.grade;
   const defaultOptionCount = grade && String(grade).match(/^[5-8]/) ? 4 : 5;
 
-  const [activeTab, setActiveTab] = useState('kitaplar');
+  const tabFromUrl = searchParams.get('tab');
+  const [activeTab, setActiveTabState] = useState(tabFromUrl || 'kitaplar');
+  const setActiveTab = (tabId) => {
+    setActiveTabState(tabId);
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', tabId);
+    setSearchParams(next, { replace: true });
+  };
+  useEffect(() => {
+    if (tabFromUrl && ['kitaplar', 'okuma', 'grafikler', 'analiz'].includes(tabFromUrl) && tabFromUrl !== activeTab) {
+      setActiveTabState(tabFromUrl);
+    }
+  }, [tabFromUrl, activeTab]);
+
+  const isCoachedStudent = Boolean(
+    activeStudent?.id && typeof isStudentCoached === 'function' && isStudentCoached(activeStudent.id)
+  );
+  const readingCount = (readingBooks || []).length;
+  const gradeSubjectNames = useMemo(() => {
+    const gradeInfo = resolveStudentGradeInfo(activeStudent, curData?.grades);
+    const profile = activeStudent?.id && getCoachingProfileForStudent ? getCoachingProfileForStudent(activeStudent.id) : null;
+    const tree = buildGradeCurriculumTree(gradeInfo, curData, profile?.topicPool || []);
+    return tree.map((s) => s.name).filter(Boolean);
+  }, [activeStudent, curData, getCoachingProfileForStudent]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [subjectFilter, setSubjectFilter] = useState('all');
@@ -220,6 +248,9 @@ export function useStudentBooks() {
     sortBy,
     setSortBy,
     overallStats,
+    isCoachedStudent,
+    readingCount,
+    gradeSubjectNames,
     heroBook,
     subjectChips,
     displayedBooks,

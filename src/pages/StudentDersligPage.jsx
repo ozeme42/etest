@@ -568,6 +568,33 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
     [activeGrade]
   );
 
+  const handleAddBulkCustomStudyResources = useCallback(
+    (newList = []) => {
+      if (!Array.isArray(newList) || newList.length === 0) return;
+      setCustomStudyResources((prev) => {
+        const next = [...newList, ...prev];
+        saveGlobalStudyResources(activeGrade, next);
+        dbSaveGlobalCurriculumResources(activeGrade, next);
+        return next;
+      });
+      showToast(`${newList.length} kaynak toplu olarak eklendi ve senkronize edildi!`, 'success');
+    },
+    [activeGrade]
+  );
+
+  const handleUpdateCustomStudyResource = useCallback(
+    (resId, updates) => {
+      setCustomStudyResources((prev) => {
+        const next = prev.map((r) => (r.id === resId ? { ...r, ...updates, updatedAt: new Date().toISOString() } : r));
+        saveGlobalStudyResources(activeGrade, next);
+        dbSaveGlobalCurriculumResources(activeGrade, next);
+        return next;
+      });
+      showToast('Kaynak güncellendi!', 'success');
+    },
+    [activeGrade]
+  );
+
   const handleDeleteCustomStudyResource = useCallback(
     (resId) => {
       setCustomStudyResources((prev) => {
@@ -1461,6 +1488,15 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
       curData
     });
   }, [studyModalTarget, customStudyResources, summaries, curData]);
+
+  const studyModalUnitTopics = useMemo(() => {
+    const unit = studyModalTarget?.unit;
+    if (!unit || !Array.isArray(unit.topics)) return [];
+    return unit.topics.map((tName, idx) => ({
+      topicName: tName,
+      topicKey: makeRoadmapTopicKey(activeRoadmap?.id, unit.id, idx)
+    }));
+  }, [studyModalTarget?.unit, activeRoadmap?.id]);
 
   const planModalStudyResources = useMemo(() => {
     if (!planModalTarget) return [];
@@ -2451,6 +2487,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
         isOpen={Boolean(studyModalTarget)}
         onClose={() => setStudyModalTarget(null)}
         target={studyModalTarget}
+        unitTopics={studyModalUnitTopics}
         resources={studyModalResources}
         onOpenExternalSource={(res, t) => {
           handleOpenExternalResource(res.url, t.topicKey, t.topicName || res.title);
@@ -2488,6 +2525,8 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
           setStudyModalTarget((prev) => (prev ? { ...prev, status: 'pending', studyMeta: null } : prev));
         }}
         onAddCustomResource={handleAddCustomStudyResource}
+        onAddBulkCustomResources={handleAddBulkCustomStudyResources}
+        onUpdateCustomResource={handleUpdateCustomStudyResource}
         onDeleteCustomResource={handleDeleteCustomStudyResource}
         onProceedToPractice={() => {
           if (!studyModalTarget) return;

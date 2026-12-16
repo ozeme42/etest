@@ -7,7 +7,7 @@ import {
   GraduationCap, Users, Settings, Menu, X, BookOpen, 
   Target, BarChart2, ClipboardCheck, Database, BookMarked, Map, AlertCircle, LogIn, LogOut, ListTree, Award, AlertTriangle, Calendar,
   PanelLeftClose, PanelLeftOpen, Headphones, Search, Sparkles, Sun, Moon, Clock3, ShieldCheck, Scissors,
-  Compass, Rocket, Flame, ChevronRight, LayoutGrid, ChevronDown, FileText, WifiOff
+  Compass, Rocket, Flame, ChevronRight, LayoutGrid, ChevronDown, FileText, WifiOff, Wand2
 } from 'lucide-react';
 import ToastContainer from './components/ui/Toast';
 import CommandPalette from './components/CommandPalette';
@@ -23,6 +23,9 @@ import Landing from './pages/Landing';
 // Code-split lazy loaded pages
 const StudentDashboard = lazy(() => import('./pages/StudentDashboard'));
 const StudentHomePage = lazy(() => import('./features/student-home/StudentHomePage'));
+const StudentSetupWizardPage = lazy(() => import('./pages/StudentSetupWizardPage'));
+const StudentSubjectsHub = lazy(() => import('./features/student-hubs/StudentSubjectsHub'));
+const StudentProgressHub = lazy(() => import('./features/student-hubs/StudentProgressHub'));
 const StudentBooksPage = lazy(() => import('./pages/StudentBooksPage'));
 const ReadingTrackerPage = lazy(() => import('./pages/ReadingTrackerPage'));
 const GoalsAndSchedulePage = lazy(() => import('./pages/GoalsAndSchedulePage'));
@@ -115,6 +118,9 @@ import './App.css';
 
 const MOBILE_ROUTE_LABELS = [
   ['/student-v2', 'Ana Sayfa'],
+  ['/student/setup', 'Kurulum ve Ayarlarım'],
+  ['/student/dersler', 'Dersler & Konular'],
+  ['/student/gelisim', 'Gelişimim & Sonuçlar'],
   ['/student/homeworks', 'Ödevlerim'],
   ['/student/books/', 'Kitap Detayı'],
   ['/student/books', 'Kitaplarım'],
@@ -278,458 +284,396 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
     <>
       <div className="mobile-header">
         <Link to="/" className="tready-brand-link" onClick={closeSidebar}>
-          <div className="tready-brand-logo" style={{ width: 36, height: 36, borderRadius: 11 }}>
-            <Rocket size={18} color="#ffffff" />
+          <div className="tready-brand-logo" style={{ width: 38, height: 38, borderRadius: 11 }}>
+            <Rocket size={18} color="#ffffff" aria-hidden="true" />
           </div>
           <div className="tready-brand-info">
-            <span className="tready-brand-title" style={{ fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span className="tready-brand-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               E-Test
               {!isOnline && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: '0.62rem', fontWeight: 800, padding: '1px 6px', borderRadius: 99, background: 'rgba(245, 158, 11, 0.16)', color: '#f59e0b' }}>
-                  <WifiOff size={10} /> Çevrimdışı
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: '0.68rem', fontWeight: 600, padding: '1px 6px', borderRadius: 99, background: 'rgba(245, 158, 11, 0.16)', color: '#d97706' }}>
+                  <WifiOff size={10} aria-hidden="true" /> Çevrimdışı
                 </span>
               )}
             </span>
-            <span className="tready-brand-sub" style={{ fontSize: '0.72rem' }}>{mobileSubtitle}</span>
+            <span className="tready-brand-sub">{mobileSubtitle}</span>
           </div>
         </Link>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
           <button
             type="button"
             onClick={openSearch}
-            style={{
-              background: 'var(--sidebar-card-bg)',
-              border: '1px solid var(--sidebar-card-border)',
-              color: 'var(--sidebar-nav-color)',
-              borderRadius: '0.65rem',
-              width: 36,
-              height: 36,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer'
-            }}
-            title="Hızlı Ara"
-            aria-label="Hızlı Ara"
+            className="tready-header-toggle-btn"
+            style={{ width: 44, height: 44 }}
+            title="Hızlı arama"
+            aria-label="Hızlı arama"
           >
-            <Search size={17} />
+            <Search size={18} aria-hidden="true" />
           </button>
-          <button 
+          <button
             type="button"
             onClick={toggleTheme}
-            style={{
-              background: 'var(--sidebar-card-bg)',
-              border: '1px solid var(--sidebar-card-border)',
-              color: isDark ? '#fbbf24' : '#6366f1',
-              borderRadius: '0.65rem',
-              width: 36,
-              height: 36,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer'
-            }}
-            title={isDark ? 'Açık Temaya Geç' : 'Koyu Temaya Geç'}
-            aria-label={isDark ? 'Açık Temaya Geç' : 'Koyu Temaya Geç'}
+            className="tready-header-toggle-btn"
+            style={{ width: 44, height: 44, color: isDark ? '#fbbf24' : '#4f46e5' }}
+            title={isDark ? 'Açık temaya geç' : 'Koyu temaya geç'}
+            aria-label={isDark ? 'Açık temaya geç' : 'Koyu temaya geç'}
           >
-            {isDark ? <Sun size={18} /> : <Moon size={18} />}
+            {isDark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
           </button>
-          <button type="button" className="mobile-menu-btn" onClick={toggleSidebar} aria-label="Menü">
-            {isOpen ? <X size={24} /> : <Menu size={24} />}
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            style={{ minWidth: 44, minHeight: 44 }}
+            onClick={toggleSidebar}
+            aria-expanded={isOpen}
+            aria-label={isOpen ? 'Menüyü kapat' : 'Menüyü aç'}
+          >
+            {isOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
           </button>
         </div>
       </div>
 
       <div className={`sidebar-overlay ${isOpen ? 'open' : ''}`} onClick={closeSidebar}></div>
 
-      <nav className={`sidebar ${isOpen ? 'open' : ''} ${!isMobile && isCollapsed ? 'collapsed' : ''}`}>
-        {/* TOP BRAND & SEARCH */}
+      <nav
+        aria-label="Ana menü"
+        className={`sidebar ${isOpen ? 'open' : ''} ${!isMobile && isCollapsed ? 'collapsed' : ''}`}
+      >
         {!isMobile && isCollapsed ? (
-          // RAIL HEADER (Left in image)
           <div className="tready-rail-header">
-            <button 
-              type="button" 
-              onClick={toggleCollapse} 
-              className="tready-brand-logo" 
-              title="Menüyü Genişlet"
+            <button
+              type="button"
+              onClick={toggleCollapse}
+              className="tready-brand-logo"
+              title="Menüyü genişlet"
+              aria-label="Menüyü genişlet"
+              aria-expanded={false}
             >
-              <Rocket size={22} color="#ffffff" />
+              <PanelLeftOpen size={20} color="#ffffff" aria-hidden="true" />
             </button>
-            <button 
+            <button
               type="button"
               onClick={openSearch}
               className="tready-rail-search-btn"
               data-tooltip="Arama (Ctrl K)"
               title="Arama (Ctrl K)"
+              aria-label="Hızlı arama (Ctrl K)"
             >
-              <Search size={18} />
+              <Search size={18} aria-hidden="true" />
             </button>
-            <div className="tready-rail-dot" />
           </div>
         ) : (
-          // EXPANDED HEADER (Right in image)
           <>
             <div className="tready-sidebar-header">
               <Link to="/" className="tready-brand-link" onClick={closeSidebar}>
                 <div className="tready-brand-logo">
-                  <GraduationCap size={22} color="#ffffff" />
+                  <GraduationCap size={20} color="#ffffff" aria-hidden="true" />
                 </div>
                 <div className="tready-brand-info">
                   <div className="tready-brand-title">E-Test</div>
                   <div className="tready-brand-sub">
-                    {currentUser?.role === 'student' ? 'Daha fazlasını öğren!' : currentUser?.role === 'teacher' ? 'Öğretmen Portalı' : 'Yönetim Paneli'}
+                    {currentUser?.role === 'student'
+                      ? 'Öğrenci çalışma alanı'
+                      : currentUser?.role === 'teacher'
+                      ? 'Öğretmen portalı'
+                      : 'Yönetim paneli'}
                   </div>
                 </div>
               </Link>
-              <button 
+              <button
                 type="button"
                 onClick={isMobile ? closeSidebar : toggleCollapse}
                 className="tready-header-toggle-btn"
-                title={isMobile ? "Menüyü Kapat" : "Menüyü Daralt"}
+                title={isMobile ? 'Menüyü kapat' : 'Menüyü daralt'}
+                aria-label={isMobile ? 'Menüyü kapat' : 'Menüyü daralt'}
+                aria-expanded={isMobile ? isOpen : !isCollapsed}
               >
-                {isMobile ? <X size={18} /> : <ChevronDown size={18} />}
+                {isMobile ? <X size={18} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}
               </button>
             </div>
 
-            {/* SEARCH BAR (Matching image: Search input + ⌘ F badge) */}
-            <div 
-              className="tready-search-bar"
-              onClick={openSearch}
-              title="Arama (Ctrl K)"
-            >
-              <div className="tready-search-inner">
-                <Search size={15} className="tready-search-icon" />
-                <span className="tready-search-placeholder">Ara...</span>
-              </div>
-              <kbd className="tready-search-kbd">Ctrl K</kbd>
+            <div className="tready-search-wrap">
+              <button
+                type="button"
+                className="tready-search-bar"
+                onClick={openSearch}
+                title="Arama (Ctrl K)"
+                aria-label="Hızlı arama aç (Ctrl K)"
+              >
+                <div className="tready-search-inner">
+                  <Search size={15} className="tready-search-icon" aria-hidden="true" />
+                  <span className="tready-search-placeholder">Ara...</span>
+                </div>
+                <kbd className="tready-search-kbd">Ctrl K</kbd>
+              </button>
             </div>
           </>
         )}
 
-        {/* NAVIGATION ITEMS */}
         <div className="tready-nav-container custom-scrollbar">
           {currentUser?.role === 'student' && (
             <>
-              <div className="tready-section-title">BUGÜN &amp; ODAK</div>
-              <NavLink 
-                to="/student-v2" 
+              <div className="tready-section-title">Bugün ve odak</div>
+              <NavLink
+                to="/student-v2"
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Ana Sayfa"
+                data-tooltip="Ana sayfa"
                 data-tone="violet"
               >
-                <div className="tready-nav-icon"><Sparkles size={17} /></div>
-                <span className="tready-nav-label">Ana Sayfa</span>
+                <div className="tready-nav-icon"><Sparkles size={16} aria-hidden="true" /></div>
+                <span className="tready-nav-label">Ana sayfa</span>
               </NavLink>
 
-              <NavLink 
-                to="/study-room" 
+              <NavLink
+                to="/my-program"
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Çalışma Odası"
-                data-tone="fuchsia"
-              >
-                <div className="tready-nav-icon"><Headphones size={17} /></div>
-                <span className="tready-nav-label">Çalışma Odası</span>
-              </NavLink>
-
-              <div className="tready-section-title">DERSLER &amp; PLAN</div>
-
-              <NavLink 
-                to="/my-program" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Çalışma Planım"
+                data-tooltip="Çalışma planım"
                 data-tone="indigo"
               >
-                <div className="tready-nav-icon"><Calendar size={17} /></div>
-                <span className="tready-nav-label">Çalışma Planım</span>
+                <div className="tready-nav-icon"><Calendar size={16} aria-hidden="true" /></div>
+                <span className="tready-nav-label">Çalışma planım</span>
               </NavLink>
 
-              <NavLink 
-                to="/student/books" 
+              <NavLink
+                to="/goals"
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="Hedefler ve rutinler"
+                data-tone="emerald"
+              >
+                <div className="tready-nav-icon"><Target size={16} aria-hidden="true" /></div>
+                <span className="tready-nav-label">Hedefler ve rutinler</span>
+              </NavLink>
+
+              <NavLink
+                to="/study-room"
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="Çalışma odası"
+                data-tone="fuchsia"
+              >
+                <div className="tready-nav-icon"><Headphones size={16} aria-hidden="true" /></div>
+                <span className="tready-nav-label">Çalışma odası</span>
+              </NavLink>
+
+              <div className="tready-section-title">Dersler ve kitaplar</div>
+
+              <NavLink
+                to="/student/dersler"
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="Dersler ve konular"
+                data-tone="indigo"
+              >
+                <div className="tready-nav-icon"><GraduationCap size={16} aria-hidden="true" /></div>
+                <span className="tready-nav-label">Dersler ve konular</span>
+              </NavLink>
+
+              <NavLink
+                to="/student/books"
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
                 data-tooltip="Kitaplarım"
                 data-tone="sky"
               >
-                <div className="tready-nav-icon"><BookOpen size={17} /></div>
+                <div className="tready-nav-icon"><BookOpen size={16} aria-hidden="true" /></div>
                 <span className="tready-nav-label">Kitaplarım</span>
               </NavLink>
 
-              <NavLink 
-                to="/student/homeworks" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Ödevlerim"
-                data-tone="rose"
-              >
-                <div className="tready-nav-icon"><BookMarked size={17} /></div>
-                <span className="tready-nav-label">Ödevlerim</span>
-                {studentOverdueBadgeCount > 0 && (
-                  <span className="tready-nav-badge">🔥 {studentOverdueBadgeCount}</span>
-                )}
-              </NavLink>
-
-              <NavLink 
-                to="/student/summaries" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Ders Özetleri"
-                data-tone="cyan"
-              >
-                <div className="tready-nav-icon"><FileText size={17} /></div>
-                <span className="tready-nav-label">Ders Özetleri</span>
-              </NavLink>
-
-              <NavLink 
-                to="/student/meb-curriculum" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip={`Okul Takvimi · MEB (${studentGradeLevel}. Sınıf)`}
-                data-tone="violet"
-              >
-                <div className="tready-nav-icon"><Calendar size={17} /></div>
-                <span className="tready-nav-label">Okul Takvimi · MEB ({studentGradeLevel}. Sınıf)</span>
-              </NavLink>
-
-              {assignedRoadmapCount > 0 && (
-                <NavLink 
-                  to="/student/konu-takibi" 
+              {isCoachedStudent && (
+                <NavLink
+                  to="/student/homeworks"
                   className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                   onClick={closeSidebar}
-                  data-tooltip="Konu Yol Haritam"
-                  data-tone="emerald"
+                  data-tooltip="Ödevlerim"
+                  data-tone="rose"
                 >
-                  <div className="tready-nav-icon"><GraduationCap size={17} /></div>
-                  <span className="tready-nav-label">Konu Yol Haritam</span>
-                  <span className="tready-nav-badge">{assignedRoadmapCount}</span>
+                  <div className="tready-nav-icon"><BookMarked size={16} aria-hidden="true" /></div>
+                  <span className="tready-nav-label">Ödevlerim</span>
+                  {studentOverdueBadgeCount > 0 && (
+                    <span className="ml-auto rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      {studentOverdueBadgeCount}
+                    </span>
+                  )}
                 </NavLink>
               )}
 
-              <NavLink 
-                to="/student/reading" 
+              <div className="tready-section-title">Gelişim ve ayarlar</div>
+
+              <NavLink
+                to="/student/gelisim"
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Kitap Okuma"
-                data-tone="amber"
-              >
-                <div className="tready-nav-icon"><BookMarked size={17} /></div>
-                <span className="tready-nav-label">Kitap Okuma</span>
-              </NavLink>
-
-              <div className="tready-section-title">GELİŞİMİM</div>
-
-              <NavLink 
-                to="/student-results" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Sonuçlarım"
+                data-tooltip="Gelişimim ve sonuçlar"
                 data-tone="emerald"
               >
-                <div className="tready-nav-icon"><BarChart2 size={17} /></div>
-                <span className="tready-nav-label">Sonuçlarım</span>
+                <div className="tready-nav-icon"><BarChart2 size={16} aria-hidden="true" /></div>
+                <span className="tready-nav-label">Gelişimim ve sonuçlar</span>
               </NavLink>
 
-              <NavLink 
-                to="/student/exams" 
+              <NavLink
+                to="/student/setup"
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Denemelerim"
-                data-tone="amber"
-              >
-                <div className="tready-nav-icon"><Award size={17} /></div>
-                <span className="tready-nav-label">Denemelerim</span>
-              </NavLink>
-
-              <NavLink 
-                to="/wrong-answers" 
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Hatalarım &amp; Boşlarım"
-                data-tone="rose"
-              >
-                <div className="tready-nav-icon"><AlertTriangle size={17} /></div>
-                <span className="tready-nav-label">Hatalarım &amp; Boşlarım</span>
-              </NavLink>
-
-              <NavLink 
-                to="/student/roadmap" 
-                className={({ isActive }) => `tready-nav-link ${(isActive || location.pathname.startsWith('/student/study-plan')) ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Adım Planım"
+                data-tooltip="Kurulum ve ayarlarım"
                 data-tone="violet"
               >
-                <div className="tready-nav-icon"><Compass size={17} /></div>
-                <span className="tready-nav-label">Adım Planım</span>
+                <div className="tready-nav-icon"><Wand2 size={16} aria-hidden="true" /></div>
+                <span className="tready-nav-label">Kurulum ve ayarlarım</span>
               </NavLink>
 
               {isCoachedStudent && (
-                <NavLink 
-                  to="/my-coaching" 
+                <NavLink
+                  to="/my-coaching"
                   className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                   onClick={closeSidebar}
-                  data-tooltip="Koçluk Dosyam"
+                  data-tooltip="Koçluk dosyam"
                   data-tone="emerald"
                 >
-                  <div className="tready-nav-icon"><Target size={17} /></div>
-                  <span className="tready-nav-label">Koçluk Dosyam</span>
+                  <div className="tready-nav-icon"><ShieldCheck size={16} aria-hidden="true" /></div>
+                  <span className="tready-nav-label">Koçluk dosyam</span>
                 </NavLink>
               )}
             </>
           )}
 
-          {/* TEACHER / ADMIN UNIFIED WORKSPACES */}
           {(currentUser?.role === 'teacher' || currentUser?.role === 'admin') && (
             <>
-              <div className="tready-section-title">YÖNETİM MERKEZLERİ</div>
-              <NavLink 
-                to="/teacher" 
-                end 
+              <div className="tready-section-title">Yönetim merkezleri</div>
+              <NavLink
+                to="/teacher"
+                end
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Öğretmen Masası"
+                data-tooltip="Öğretmen masası"
                 data-tone="indigo"
               >
-                <div className="tready-nav-icon"><LayoutGrid size={17} /></div>
-                <span className="tready-nav-label">Öğretmen Masası</span>
+                <div className="tready-nav-icon"><LayoutGrid size={16} aria-hidden="true" /></div>
+                <span className="tready-nav-label">Öğretmen masası</span>
               </NavLink>
 
-              <NavLink 
-                to="/teacher/workspace" 
+              <NavLink
+                to="/teacher/workspace"
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Öğrenci Çalışma Alanı"
+                data-tooltip="Öğrenci çalışma alanı"
                 data-tone="sky"
               >
-                <div className="tready-nav-icon"><Compass size={17} /></div>
-                <span className="tready-nav-label">Çalışma Alanı</span>
+                <div className="tready-nav-icon"><Compass size={16} aria-hidden="true" /></div>
+                <span className="tready-nav-label">Çalışma alanı</span>
               </NavLink>
 
-              <NavLink 
-                to="/operations" 
+              <NavLink
+                to="/operations"
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Operasyon &amp; Onay Merkezi"
+                data-tooltip="Operasyon ve onay"
                 data-tone="rose"
               >
-                <div className="tready-nav-icon"><ShieldCheck size={17} /></div>
-                <span className="tready-nav-label">Operasyon &amp; Onay</span>
+                <div className="tready-nav-icon"><ShieldCheck size={16} aria-hidden="true" /></div>
+                <span className="tready-nav-label">Operasyon ve onay</span>
                 {pendingApprovalsCount > 0 && (
                   <span className="tready-nav-badge">{pendingApprovalsCount}</span>
                 )}
               </NavLink>
 
               {currentUser?.role === 'admin' && (
-                <NavLink 
-                  to="/admin" 
+                <NavLink
+                  to="/admin"
                   className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                   onClick={closeSidebar}
-                  data-tooltip="Admin Sistem Konsolu"
+                  data-tooltip="Admin konsolu"
                   data-tone="rose"
                 >
-                  <div className="tready-nav-icon"><Settings size={17} /></div>
-                  <span className="tready-nav-label">Admin Konsolu</span>
+                  <div className="tready-nav-icon"><Settings size={16} aria-hidden="true" /></div>
+                  <span className="tready-nav-label">Admin konsolu</span>
                 </NavLink>
               )}
 
-              <div className="tready-section-title">STÜDYO &amp; ANALİZ</div>
+              <div className="tready-section-title">Stüdyo ve analiz</div>
 
-              <NavLink 
-                to="/studio" 
+              <NavLink
+                to="/studio"
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="İçerik &amp; Müfredat Stüdyosu"
+                data-tooltip="İçerik stüdyosu"
                 data-tone="cyan"
               >
-                <div className="tready-nav-icon"><Database size={17} /></div>
-                <span className="tready-nav-label">İçerik Stüdyosu</span>
+                <div className="tready-nav-icon"><Database size={16} aria-hidden="true" /></div>
+                <span className="tready-nav-label">İçerik stüdyosu</span>
               </NavLink>
 
-              <NavLink 
-                to="/analytics-hub" 
+              <NavLink
+                to="/analytics-hub"
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Analiz &amp; Rapor Merkezi"
+                data-tooltip="Analiz ve raporlar"
                 data-tone="emerald"
               >
-                <div className="tready-nav-icon"><BarChart2 size={17} /></div>
-                <span className="tready-nav-label">Analiz &amp; Raporlar</span>
+                <div className="tready-nav-icon"><BarChart2 size={16} aria-hidden="true" /></div>
+                <span className="tready-nav-label">Analiz ve raporlar</span>
               </NavLink>
 
-              <div className="tready-section-title">ÖNİZLEME &amp; ARAÇLAR</div>
+              <div className="tready-section-title">Önizleme ve araçlar</div>
 
-              <NavLink 
-                to="/pdf-slicer" 
+              <NavLink
+                to="/pdf-slicer"
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="PDF Soru Kırpıcı"
+                data-tooltip="PDF soru kırpıcı"
                 data-tone="amber"
               >
-                <div className="tready-nav-icon"><Scissors size={17} /></div>
-                <span className="tready-nav-label">PDF Soru Kırpıcı</span>
+                <div className="tready-nav-icon"><Scissors size={16} aria-hidden="true" /></div>
+                <span className="tready-nav-label">PDF soru kırpıcı</span>
               </NavLink>
 
-              <NavLink 
-                to="/student-v2" 
+              <NavLink
+                to="/student-v2"
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Öğrenci Kokpiti (Önizle)"
+                data-tooltip="Öğrenci kokpiti (Önizle)"
                 data-tone="fuchsia"
               >
-                <div className="tready-nav-icon"><Sparkles size={17} /></div>
-                <span className="tready-nav-label">Öğrenci Kokpiti</span>
+                <div className="tready-nav-icon"><Sparkles size={16} aria-hidden="true" /></div>
+                <span className="tready-nav-label">Öğrenci kokpiti</span>
                 <span className="tready-nav-badge">v2</span>
               </NavLink>
             </>
           )}
         </div>
 
-        {/* BOTTOM USER / PROFILE & CONTROLS */}
         {!isMobile && isCollapsed ? (
-          // RAIL FOOTER
           <div className="tready-sidebar-footer">
-            <button 
+            <button
               type="button"
               onClick={toggleTheme}
               className="tready-rail-btn"
-              data-tooltip={isDark ? 'Açık Tema' : 'Koyu Tema'}
-              title={isDark ? 'Açık Tema' : 'Koyu Tema'}
+              data-tooltip={isDark ? 'Açık tema' : 'Koyu tema'}
+              title={isDark ? 'Açık tema' : 'Koyu tema'}
+              aria-label={isDark ? 'Açık temaya geç' : 'Koyu temaya geç'}
             >
-              {isDark ? <Sun size={17} color="#fbbf24" /> : <Moon size={17} color="#6366f1" />}
+              {isDark ? <Sun size={17} color="#fbbf24" aria-hidden="true" /> : <Moon size={17} color="#4f46e5" aria-hidden="true" />}
             </button>
-            <button 
+            <button
               type="button"
               onClick={toggleCollapse}
               className="tready-rail-btn"
-              data-tooltip="Menüyü Genişlet"
-              title="Menüyü Genişlet"
+              data-tooltip="Menüyü genişlet"
+              title="Menüyü genişlet"
+              aria-label="Menüyü genişlet"
+              aria-expanded={false}
             >
-              <ChevronRight size={18} />
+              <ChevronRight size={18} aria-hidden="true" />
             </button>
           </div>
         ) : (
-          // EXPANDED FOOTER
           <div className="tready-sidebar-footer">
             {currentUser?.role === 'student' && (
-              <div 
-                style={{
-                  margin: '0 2px 4px',
-                  padding: '9px 12px',
-                  background: isDark 
-                    ? 'linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(236, 72, 153, 0.14))' 
-                    : 'linear-gradient(135deg, rgba(99, 102, 241, 0.10), rgba(236, 72, 153, 0.08))',
-                  borderRadius: 14,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 9,
-                  border: isDark ? '1px solid rgba(129, 140, 248, 0.28)' : '1px solid rgba(99, 102, 241, 0.18)'
-                }}
-              >
-                <span style={{ fontSize: '1.25rem', lineHeight: 1 }}>🏆</span>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: isDark ? '#e0e7ff' : '#312e81', lineHeight: 1.25 }}>
-                  Hedefine odaklan, başaracaksın!
-                </span>
+              <div className="tready-focus-banner">
+                <Award size={16} color="#6366f1" style={{ flexShrink: 0 }} aria-hidden="true" />
+                <span>Hedefine odaklan, başaracaksın!</span>
               </div>
             )}
 
@@ -745,15 +689,16 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                   </div>
                 </div>
                 <div className="tready-footer-actions">
-                  <button 
+                  <button
                     type="button"
                     onClick={toggleTheme}
                     className="tready-footer-btn"
-                    title={isDark ? 'Açık Tema' : 'Koyu Tema'}
+                    title={isDark ? 'Açık tema' : 'Koyu tema'}
+                    aria-label={isDark ? 'Açık temaya geç' : 'Koyu temaya geç'}
                   >
-                    {isDark ? <Sun size={15} color="#fbbf24" /> : <Moon size={15} color="#6366f1" />}
+                    {isDark ? <Sun size={15} color="#fbbf24" aria-hidden="true" /> : <Moon size={15} color="#4f46e5" aria-hidden="true" />}
                   </button>
-                  <button 
+                  <button
                     type="button"
                     onClick={async () => {
                       closeSidebar();
@@ -761,16 +706,35 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                       navigate('/', { replace: true });
                     }}
                     className="tready-footer-btn logout"
-                    title="Oturumu Kapat"
+                    title="Oturumu kapat"
+                    aria-label="Oturumu kapat"
                   >
-                    <LogOut size={14} />
+                    <LogOut size={14} aria-hidden="true" />
                   </button>
                 </div>
               </div>
             ) : (
               <Link to="/login" onClick={closeSidebar} style={{ textDecoration: 'none' }}>
-                <button style={{ width: '100%', padding: '0.65rem', borderRadius: '14px', background: 'linear-gradient(135deg, #ff1493, #db0074)', color: 'white', fontWeight: 700, fontSize: '0.84rem', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem', boxShadow: '0 4px 16px rgba(240,24,138,0.4)' }}>
-                  <LogIn size={15} /> Giriş Yap
+                <button
+                  type="button"
+                  style={{
+                    width: '100%',
+                    minHeight: 44,
+                    padding: '0.65rem',
+                    borderRadius: 12,
+                    background: '#4f46e5',
+                    color: '#ffffff',
+                    fontWeight: 600,
+                    fontSize: '0.875rem',
+                    border: 'none',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.45rem'
+                  }}
+                >
+                  <LogIn size={16} aria-hidden="true" /> Giriş yap
                 </button>
               </Link>
             )}
@@ -780,7 +744,6 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
     </>
   );
 });
-
 function AppContent() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -879,6 +842,9 @@ function AppContent() {
               <Route path="/analytics-hub" element={<RequireRole roles={['teacher', 'admin']}><AnalyticsHub /></RequireRole>} />
               <Route path="/student" element={<RequireRole roles={['student', 'admin', 'teacher']}><StudentDashboard /></RequireRole>} />
               <Route path="/student-v2" element={<RequireRole roles={['student', 'admin', 'teacher']}><StudentHomePage /></RequireRole>} />
+              <Route path="/student/setup" element={<RequireRole roles={['student', 'admin', 'teacher']}><StudentSetupWizardPage /></RequireRole>} />
+              <Route path="/student/dersler" element={<RequireRole roles={['student', 'admin', 'teacher']}><StudentSubjectsHub /></RequireRole>} />
+              <Route path="/student/gelisim" element={<RequireRole roles={['student', 'admin', 'teacher']}><StudentProgressHub /></RequireRole>} />
               <Route path="/student/homeworks" element={<RequireAuth><StudentHomeworksPage /></RequireAuth>} />
               <Route path="/study-room" element={<RequireAuth><StudyRoomPage /></RequireAuth>} />
               <Route path="/student/study-room" element={<RequireAuth><StudyRoomPage /></RequireAuth>} />

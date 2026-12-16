@@ -1,10 +1,22 @@
 import React, { useState, useMemo } from 'react';
-import { Flame, Check, Play, Trash2, Search, Sparkles, BookOpen, Calendar, Headphones, AlertTriangle, GraduationCap } from 'lucide-react';
+import {
+  Flame,
+  Check,
+  Play,
+  Trash2,
+  Search,
+  BookOpen,
+  Calendar,
+  Headphones,
+  AlertTriangle,
+  GraduationCap,
+  CheckCircle2
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getSubjectTheme } from '../../../../config/subjectThemes';
 
 /**
- * Command-center Remedial & Catch-up Pool tab.
+ * Tek çerçeveli, ince ayraçlı ve renk vurgulu Telafi Havuzu sekmesi.
  */
 export default function RemedialTabPanel({
   catchUpTasks = [],
@@ -43,114 +55,108 @@ export default function RemedialTabPanel({
 
   if (catchUpTasks.length === 0) {
     return (
-      <div className="relative overflow-hidden rounded-[26px] border border-emerald-500/25 bg-gradient-to-br from-emerald-500/12 via-teal-500/6 to-[var(--color-surface)] p-8 text-center shadow-sm backdrop-blur-xl sm:p-10">
-        <div className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-emerald-400/15 blur-3xl" />
-        <div className="relative">
-          <div className="mx-auto flex h-15 w-15 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 text-2xl text-white shadow-lg shadow-emerald-500/25">
-            🎉
-          </div>
-          <h3 className="mt-4 text-xl font-black text-[var(--color-text)]">
-            Telafi Havuzun Tertemiz!
-          </h3>
-          <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[var(--color-text-muted)] sm:text-[13px]">
-            Bu haftanın geçmiş günlerinden kalan eksik ya da ertelenmiş hiçbir görevin yok. Hatalı sorularını pekiştirmek için Yanlış Defterine de göz atabilirsin.
-          </p>
+      <div className="rounded-xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.08] via-teal-500/[0.04] to-transparent p-5 text-center sm:p-8">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/18 text-emerald-600 dark:text-emerald-300">
+          <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+        </div>
+        <span className="mt-3 inline-block rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+          Durum: Eksik görev yok
+        </span>
+        <h3 className="mt-2 text-lg font-semibold text-[var(--color-text)]">
+          Telafi havuzun temiz
+        </h3>
+        <p className="mx-auto mt-1 max-w-md text-xs text-[var(--color-text-muted)] sm:text-sm">
+          Bu haftanın geçmiş günlerinden kalan ertelenmiş görevin bulunmuyor. İstersen yanlış defterine göz atabilirsin.
+        </p>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={onGoToTasks}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:brightness-110"
-            >
-              <Calendar size={14} />
-              <span>Bugünkü Görevlere Dön</span>
-            </button>
-            <button
-              type="button"
-              onClick={onGoToBooks}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-xs font-extrabold text-[var(--color-text)] transition hover:border-indigo-400"
-            >
-              <BookOpen size={14} />
-              <span>Kütüphaneyi İncele</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/wrong-answers')}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-2.5 text-xs font-extrabold text-rose-600 transition hover:bg-rose-500 hover:text-white dark:text-rose-300"
-            >
-              <AlertTriangle size={14} />
-              <span>Yanlış Defterim</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/student/konu-takibi')}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-2.5 text-xs font-extrabold text-emerald-600 transition hover:bg-emerald-500 hover:text-white dark:text-emerald-300"
-            >
-              <GraduationCap size={14} />
-              <span>Konu &amp; Soru Takibi</span>
-            </button>
-          </div>
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-center">
+          <button
+            type="button"
+            onClick={onGoToTasks}
+            className="col-span-2 inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white transition hover:bg-indigo-700 sm:min-h-[38px]"
+          >
+            <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Bugünkü görevlere dön</span>
+          </button>
+          <button
+            type="button"
+            onClick={onGoToBooks}
+            className="inline-flex min-h-[44px] min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-sky-500/30 bg-sky-500/[0.08] px-3.5 text-sm font-medium text-sky-700 transition hover:bg-sky-500/15 dark:text-sky-300 sm:min-h-[38px]"
+          >
+            <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">Kütüphane</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/wrong-answers')}
+            className="inline-flex min-h-[44px] min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/[0.08] px-3.5 text-sm font-medium text-amber-700 transition hover:bg-amber-500/15 dark:text-amber-300 sm:min-h-[38px]"
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">Yanlış defteri</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/student/konu-takibi')}
+            className="col-span-2 inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.08] px-3.5 text-sm font-medium text-emerald-700 transition hover:bg-emerald-500/15 dark:text-emerald-300 sm:min-h-[38px]"
+          >
+            <GraduationCap className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Konu ve soru takibi</span>
+          </button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* Remedial Hero Strip */}
-      <section className="relative overflow-hidden rounded-[26px] bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 p-5 text-white shadow-lg shadow-orange-500/25 sm:p-6">
-        <div className="pointer-events-none absolute -top-14 -right-10 h-48 w-48 rounded-full bg-white/18 blur-2xl" />
-        <div className="pointer-events-none absolute -bottom-12 left-1/3 h-36 w-36 rounded-full bg-black/15 blur-2xl" />
+    <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] divide-y divide-[var(--color-border)]">
+      <section className="flex flex-col gap-3 border-l-4 border-l-amber-500 bg-gradient-to-r from-amber-500/[0.09] via-orange-500/[0.05] to-transparent p-3.5 md:flex-row md:items-center md:justify-between sm:p-4">
+        <div className="min-w-0">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/12 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+            <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Durum: Telafi bekliyor</span>
+          </span>
+          <h2 className="mt-1.5 text-lg font-semibold text-[var(--color-text)] break-words">
+            {catchUpTasks.length} telafi görevi bekliyor
+          </h2>
+          <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
+            Yaklaşık {totalQuestions} soruluk eksik çalışmayı sırayla tamamlayabilirsin.
+          </p>
+        </div>
 
-        <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/22 px-3 py-1 text-[11px] font-extrabold backdrop-blur-sm">
-              <Flame size={13} />
-              Akıllı Telafi Havuzu
-            </span>
-            <h2 className="mt-2.5 text-xl font-black sm:text-2xl">
-              {catchUpTasks.length} telafi görevi seni bekliyor
-            </h2>
-            <p className="mt-0.5 text-xs font-medium text-white/90">
-              Yaklaşık {totalQuestions} soruluk eksik çalışmanı adım adım kapatarak serini güçlendir.
-            </p>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigate('/study-room')}
-              className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-white/18 px-4 py-3 text-xs font-extrabold text-white backdrop-blur-sm transition hover:bg-white/28"
-            >
-              <Headphones size={15} />
-              <span>Odak Odası</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onTaskClick(catchUpTasks[0])}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-sm font-black text-slate-900 shadow-lg shadow-black/15 transition hover:-translate-y-0.5"
-            >
-              <Play size={15} fill="currentColor" className="text-orange-500" />
-              <span>İlkini Başlat</span>
-            </button>
-          </div>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
+          <button
+            type="button"
+            onClick={() => navigate('/study-room')}
+            className="inline-flex min-h-[44px] min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-violet-500/25 bg-violet-500/[0.08] px-3.5 text-sm font-medium text-violet-700 transition hover:bg-violet-500/15 dark:text-violet-300 sm:min-h-[38px]"
+          >
+            <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">Odak odası</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onTaskClick(catchUpTasks[0])}
+            className="inline-flex min-h-[44px] min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white transition hover:bg-amber-700 sm:min-h-[38px]"
+          >
+            <Play className="h-4 w-4 shrink-0" fill="currentColor" aria-hidden="true" />
+            <span className="truncate">İlkini başlat</span>
+          </button>
         </div>
       </section>
 
-      {/* Filter + Search */}
-      <div className="flex flex-col gap-3 rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-4 shadow-sm backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Ders filtresi">
           {subjects.map((subj) => {
             const isActive = selectedSubject === subj;
             return (
               <button
                 key={subj}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => setSelectedSubject(subj)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
+                className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-full border px-3.5 text-sm font-medium transition sm:min-h-[34px] sm:text-xs ${
                   isActive
-                    ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-white shadow-sm'
-                    : 'bg-[var(--color-bg)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                    ? 'border-amber-600 bg-amber-600 text-white'
+                    : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-amber-400 hover:text-[var(--color-text)]'
                 }`}
               >
                 {subj}
@@ -160,94 +166,92 @@ export default function RemedialTabPanel({
         </div>
 
         <div className="relative w-full sm:w-64">
-          <Search size={14} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[var(--color-text-muted)]" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-amber-500" aria-hidden="true" />
           <input
             type="text"
+            aria-label="Telafi görevi ara"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Telafi görevi ara..."
-            className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] py-2 pr-3 pl-9 text-xs font-semibold text-[var(--color-text)] outline-none focus:border-amber-500"
+            className="min-h-[44px] w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] py-2 pr-3 pl-9 text-base text-[var(--color-text)] outline-none focus:border-amber-500 sm:min-h-[36px] sm:text-sm"
           />
         </div>
       </div>
 
-      {/* Remedial Task Cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {filteredTasks.map((task, idx) => {
-          const subject = task.subject || 'Genel';
-          const theme = getSubjectTheme(subject, idx);
-          const SubjectIcon = theme.icon || BookOpen;
-          const title = task.title || task.topic || subject;
-          const accentColor = theme.accent || theme.color || '#f59e0b';
+      <div className="divide-y divide-[var(--color-border)]">
+        {filteredTasks.length === 0 ? (
+          <p className="p-6 text-center text-sm text-[var(--color-text-muted)]">
+            Aramana uygun telafi görevi bulunamadı.
+          </p>
+        ) : (
+          filteredTasks.map((task, idx) => {
+            const subject = task.subject || 'Genel';
+            const theme = getSubjectTheme(subject, idx);
+            const SubjectIcon = theme.icon || BookOpen;
+            const title = task.title || task.topic || subject;
 
-          return (
-            <div
-              key={task.id || task.uniqueKey || idx}
-              className="group relative flex flex-col justify-between gap-3 overflow-hidden rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-4 shadow-xs backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 hover:border-amber-400/50 hover:shadow-md sm:flex-row sm:items-center"
-            >
-              <span
-                className="absolute top-2.5 bottom-2.5 left-0 w-1 rounded-r-full"
-                style={{ backgroundColor: accentColor }}
-              />
-
-              <div className="min-w-0 flex-1 pl-1.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold"
-                    style={{
-                      backgroundColor: theme.badgeBg || 'rgba(245,158,11,0.15)',
-                      color: theme.color || theme.text || '#f59e0b'
-                    }}
-                  >
-                    <SubjectIcon size={10} />
-                    <span>{subject}</span>
-                  </span>
-                  {task.pastDayName && (
-                    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-extrabold text-amber-600 dark:text-amber-300">
-                      {task.pastDayName}
+            return (
+              <div
+                key={task.id || task.uniqueKey || idx}
+                style={{ borderLeftWidth: '4px', borderLeftColor: theme.accent || theme.color || '#f59e0b' }}
+                className="flex flex-col gap-3 p-3.5 transition hover:bg-amber-500/[0.04] sm:flex-row sm:items-center sm:justify-between sm:px-4"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
+                      style={{
+                        backgroundColor: theme.badgeBg || 'rgba(245,158,11,0.14)',
+                        color: theme.color || theme.text || '#d97706'
+                      }}
+                    >
+                      <SubjectIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{subject}</span>
                     </span>
-                  )}
-                  {task.questionCount > 0 && (
-                    <span className="text-[11px] font-semibold text-[var(--color-text-muted)]">
-                      · {task.questionCount} soru
-                    </span>
-                  )}
+                    {task.pastDayName && (
+                      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-300">
+                        {task.pastDayName}
+                      </span>
+                    )}
+                    {task.questionCount > 0 && (
+                      <span className="text-xs text-[var(--color-text-muted)]">· {task.questionCount} soru</span>
+                    )}
+                  </div>
+                  <h4 className="mt-1 text-sm font-semibold text-[var(--color-text)] break-words">{title}</h4>
                 </div>
 
-                <h4 className="mt-1.5 truncate text-sm font-black text-[var(--color-text)]">{title}</h4>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onToggleTask(task)}
+                    aria-label={`${title} görevini tamamlandı işaretle`}
+                    className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 transition hover:bg-emerald-500 hover:text-white dark:text-emerald-300 sm:min-h-[36px] sm:min-w-[36px]"
+                  >
+                    <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onTaskClick(task)}
+                    className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 text-sm font-medium text-white transition hover:bg-amber-700 sm:min-h-[36px] sm:flex-initial"
+                  >
+                    <Play className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true" />
+                    <span>Çöz</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onDeleteTask(task)}
+                    aria-label={`${title} görevini telafiden kaldır`}
+                    className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-rose-500/25 bg-rose-500/[0.08] text-rose-600 transition hover:bg-rose-500 hover:text-white dark:text-rose-300 sm:min-h-[36px] sm:min-w-[36px]"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
-
-              <div className="flex shrink-0 items-center justify-end gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => onToggleTask(task)}
-                  title="Tamamlandı işaretle"
-                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 transition hover:bg-emerald-500 hover:text-white dark:text-emerald-300"
-                >
-                  <Check size={14} strokeWidth={2.5} />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onTaskClick(task)}
-                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:brightness-110 sm:flex-none"
-                >
-                  <Sparkles size={12} />
-                  <span>Çöz</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onDeleteTask(task)}
-                  title="Telafiden kaldır"
-                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-muted)] transition hover:border-rose-400 hover:text-rose-500"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
     </div>
   );

@@ -2,7 +2,7 @@ import React from 'react';
 import { ClipboardList, BookOpen, Flame, Trophy } from 'lucide-react';
 
 /**
- * Tactile 4-tab segmented pill dock for StudentHomePage.
+ * Yatay kaydırılabilen, renk kodlu 4 sekmeli gezinme çubuğu.
  */
 export default function DashboardTabBar({
   activeTab,
@@ -12,13 +12,13 @@ export default function DashboardTabBar({
   const tabs = [
     {
       id: 'tasks',
-      label: 'Bugün & Plan',
+      label: 'Bugün ve plan',
       mobileLabel: 'Bugün',
       icon: ClipboardList,
       count: counts.pendingCount || 0,
-      gradient: 'from-indigo-500 via-violet-500 to-purple-600',
-      glow: 'shadow-indigo-500/25',
-      badgeTone: 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+      activeClass: 'border-indigo-600 bg-indigo-600 text-white',
+      idleClass: 'border-indigo-500/20 bg-indigo-500/[0.06] text-indigo-700 hover:bg-indigo-500/12 dark:text-indigo-300',
+      badgeClass: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-200'
     },
     {
       id: 'books',
@@ -26,36 +26,37 @@ export default function DashboardTabBar({
       mobileLabel: 'Kitaplar',
       icon: BookOpen,
       count: counts.booksCount || 0,
-      gradient: 'from-sky-500 via-blue-500 to-indigo-600',
-      glow: 'shadow-sky-500/25',
-      badgeTone: 'bg-sky-500/15 text-sky-600 dark:text-sky-300'
+      activeClass: 'border-sky-600 bg-sky-600 text-white',
+      idleClass: 'border-sky-500/20 bg-sky-500/[0.06] text-sky-700 hover:bg-sky-500/12 dark:text-sky-300',
+      badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-200'
     },
     {
       id: 'remedial',
-      label: 'Telafi Havuzu',
+      label: 'Telafi havuzu',
       mobileLabel: 'Telafi',
       icon: Flame,
       count: counts.catchUpCount || 0,
-      gradient: 'from-amber-500 via-orange-500 to-rose-500',
-      glow: 'shadow-orange-500/25',
-      badgeTone: 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+      activeClass: 'border-amber-600 bg-amber-600 text-white',
+      idleClass: 'border-amber-500/20 bg-amber-500/[0.06] text-amber-700 hover:bg-amber-500/12 dark:text-amber-300',
+      badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-200'
     },
     {
       id: 'analytics',
-      label: 'Arena & Analiz',
+      label: 'Arena ve analiz',
       mobileLabel: 'Analiz',
       icon: Trophy,
       count: 0,
-      gradient: 'from-fuchsia-500 via-purple-500 to-indigo-600',
-      glow: 'shadow-fuchsia-500/25',
-      badgeTone: ''
+      activeClass: 'border-violet-600 bg-violet-600 text-white',
+      idleClass: 'border-violet-500/20 bg-violet-500/[0.06] text-violet-700 hover:bg-violet-500/12 dark:text-violet-300',
+      badgeClass: 'bg-violet-500/15 text-violet-700 dark:text-violet-200'
     }
   ];
 
   return (
-    <nav
-      aria-label="Öğrenci Paneli Sekmeleri"
-      className="grid grid-cols-4 gap-1.5 rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-1.5 shadow-sm backdrop-blur-xl sm:gap-2 sm:p-2"
+    <div
+      role="tablist"
+      aria-label="Öğrenci paneli sekmeleri"
+      className="flex items-center gap-2 overflow-x-auto"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
@@ -65,21 +66,22 @@ export default function DashboardTabBar({
           <button
             key={tab.id}
             type="button"
-            onClick={() => onSelectTab(tab.id)}
+            role="tab"
+            aria-selected={isActive}
+            aria-pressed={isActive}
             aria-current={isActive ? 'page' : undefined}
-            className={`group flex items-center justify-center gap-1.5 rounded-2xl px-2 py-2.5 text-xs font-extrabold transition duration-200 sm:gap-2 sm:px-4 sm:py-3 sm:text-[13px] ${
-              isActive
-                ? `bg-gradient-to-r ${tab.gradient} text-white shadow-md ${tab.glow}`
-                : 'text-[var(--color-text-muted)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
+            onClick={() => onSelectTab(tab.id)}
+            className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border px-3.5 text-sm font-medium transition sm:min-h-[38px] sm:flex-1 ${
+              isActive ? tab.activeClass : tab.idleClass
             }`}
           >
-            <Icon size={16} className="shrink-0 transition-transform duration-200 group-hover:scale-110" />
+            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="hidden truncate sm:inline">{tab.label}</span>
             <span className="truncate sm:hidden">{tab.mobileLabel}</span>
             {tab.count > 0 && (
               <span
-                className={`shrink-0 rounded-full px-1.5 py-0.5 text-xs font-black leading-none tabular-nums ${
-                  isActive ? 'bg-white/25 text-white' : tab.badgeTone
+                className={`shrink-0 rounded-full px-1.5 py-0.5 text-xs font-medium leading-none tabular-nums ${
+                  isActive ? 'bg-white/25 text-white' : tab.badgeClass
                 }`}
               >
                 {tab.count}
@@ -88,6 +90,6 @@ export default function DashboardTabBar({
           </button>
         );
       })}
-    </nav>
+    </div>
   );
 }

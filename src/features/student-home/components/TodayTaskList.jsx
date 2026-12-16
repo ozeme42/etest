@@ -1,11 +1,19 @@
 import React, { useState } from 'react';
-import { Check, Plus, PlayCircle, AlertTriangle, ChevronRight, Sparkles, CalendarDays, Clock, BookOpen } from 'lucide-react';
+import {
+  Check,
+  Plus,
+  PlayCircle,
+  AlertTriangle,
+  ChevronRight,
+  CalendarDays,
+  Clock,
+  BookOpen
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getSubjectTheme } from '../../../config/subjectThemes';
 
 /**
- * Interactive daily study checklist with 7-day selector, subject-accented task cards,
- * pending homework alert banner, and collapsible catch-up drawer.
+ * Tek çerçeveli, ders renk vurgulu günlük görev listesi ve yatay gün seçici.
  */
 export default function TodayTaskList({
   daysOfWeek = [],
@@ -30,26 +38,27 @@ export default function TodayTaskList({
   const isShowingToday = activeDayKey === todayDayKey;
 
   return (
-    <section className="flex h-full flex-col rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-4 shadow-sm backdrop-blur-xl sm:p-5">
-      {/* Header + Add Task */}
+    <section aria-label="Günlük program" className="flex h-full flex-col gap-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm shadow-indigo-500/25">
-            <CalendarDays size={17} />
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+            <CalendarDays className="h-4 w-4" aria-hidden="true" />
           </span>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-base font-black text-[var(--color-text)]">
-                {isShowingToday ? 'Bugünün Programı' : `${dayProgramInfo?.dayName || activeDayKey} Programı`}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-base font-semibold text-[var(--color-text)] break-words">
+                {isShowingToday ? 'Bugünün programı' : `${dayProgramInfo?.dayName || activeDayKey} programı`}
               </h3>
               {totalCount > 0 && (
-                <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[11px] font-black tabular-nums text-indigo-600 dark:text-indigo-300">
+                <span className="rounded-full bg-indigo-500/12 px-2 py-0.5 text-xs font-medium tabular-nums text-indigo-700 dark:text-indigo-300">
                   %{completionPct}
                 </span>
               )}
             </div>
-            <p className="text-xs font-medium text-[var(--color-text-muted)]">
-              {totalCount > 0 ? `${completedCount} / ${totalCount} görev tamamlandı` : 'Bu gün için henüz planlı görev yok'}
+            <p className="text-xs text-[var(--color-text-muted)]">
+              {totalCount > 0
+                ? `${completedCount} / ${totalCount} görev tamamlandı`
+                : 'Bu gün için planlanmış görev yok'}
             </p>
           </div>
         </div>
@@ -57,25 +66,30 @@ export default function TodayTaskList({
         <button
           type="button"
           onClick={onOpenAddTask}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-sm shadow-indigo-500/25 transition hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98]"
+          className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 text-sm font-medium text-indigo-700 transition hover:bg-indigo-600 hover:text-white dark:text-indigo-300 sm:min-h-[36px]"
         >
-          <Plus size={14} strokeWidth={2.5} />
-          <span>Görev Ekle</span>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>Görev ekle</span>
         </button>
       </div>
 
-      {/* Slim Colorful Completion Bar */}
       {totalCount > 0 && (
-        <div className="mt-3.5 h-2 w-full overflow-hidden rounded-full bg-[var(--color-bg)]">
+        <div
+          className="h-1.5 w-full overflow-hidden rounded-full bg-indigo-500/15"
+          role="progressbar"
+          aria-valuenow={completionPct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Günlük görev tamamlanma oranı"
+        >
           <div
-            className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-500 transition-all duration-500"
+            className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-[width] duration-300"
             style={{ width: `${completionPct}%` }}
           />
         </div>
       )}
 
-      {/* Vibrant 7-Day Selector */}
-      <div className="mt-3.5 grid grid-cols-7 gap-1.5 rounded-2xl bg-[var(--color-bg)]/80 p-1.5">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Haftanın günleri">
         {daysOfWeek.map((day) => {
           const isActive = day.key === activeDayKey;
           const isToday = day.key === todayDayKey;
@@ -85,120 +99,121 @@ export default function TodayTaskList({
             <button
               key={day.key}
               type="button"
+              aria-pressed={isActive}
               onClick={() => onSelectDay(day.key)}
-              className={`relative flex flex-col items-center justify-center rounded-xl py-2.5 text-center text-xs sm:text-sm font-extrabold transition ${
+              className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition sm:min-h-[34px] sm:text-xs ${
                 isActive
-                  ? 'bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/25'
+                  ? 'border-indigo-600 bg-indigo-600 text-white'
                   : isToday
-                    ? 'bg-[var(--color-surface)] text-indigo-600 ring-1 ring-indigo-500/35 dark:text-indigo-300'
-                    : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface)] hover:text-[var(--color-text)]'
+                  ? 'border-indigo-500/35 bg-indigo-500/[0.08] text-indigo-700 dark:text-indigo-300'
+                  : 'border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-muted)] hover:border-indigo-400/50 hover:text-[var(--color-text)]'
               }`}
             >
               <span>{day.short}</span>
-              <span
-                className={`mt-1 h-1.5 w-1.5 rounded-full ${
-                  isActive
-                    ? 'bg-white/90'
-                    : isToday
-                      ? 'bg-indigo-500'
-                      : dayCount > 0
-                        ? 'bg-emerald-400'
-                        : 'bg-transparent'
-                }`}
-              />
+              {isToday && (
+                <span className={`text-[11px] ${isActive ? 'text-white/90' : 'text-indigo-600 dark:text-indigo-300'}`}>
+                  Bugün
+                </span>
+              )}
+              {dayCount > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-xs leading-none tabular-nums ${
+                    isActive ? 'bg-white/25 text-white' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  }`}
+                >
+                  {dayCount}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
 
-      {/* Task Rows */}
-      <div className="mt-4 flex flex-1 flex-col gap-2.5">
-        {items.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-indigo-500/25 bg-gradient-to-br from-indigo-500/6 via-violet-500/4 to-fuchsia-500/6 px-4 py-8 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500/15 to-fuchsia-500/15 text-xl">
-              ✨
-            </div>
-            <p className="mt-2.5 text-sm font-black text-[var(--color-text)]">
-              {isShowingToday ? 'Bugün programın tertemiz!' : 'Bu gün için görev eklenmemiş'}
-            </p>
-            <p className="mx-auto mt-1 max-w-xs text-xs text-[var(--color-text-muted)]">
-              Kendi hedefini belirleyip ders veya konu bazlı küçük bir çalışma görevi planlayabilirsin.
-            </p>
-            <button
-              type="button"
-              onClick={onOpenAddTask}
-              className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-[var(--color-surface)] px-4 py-2 text-xs font-extrabold text-indigo-600 shadow-xs transition hover:bg-indigo-500 hover:text-white dark:text-indigo-300"
-            >
-              <Sparkles size={13} />
-              <span>Hızlı Görev Planla</span>
-            </button>
-          </div>
-        ) : (
-          items.map((item, idx) => {
+      {items.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-indigo-500/25 bg-indigo-500/[0.03] px-4 py-7 text-center">
+          <p className="text-sm font-semibold text-[var(--color-text)]">
+            {isShowingToday ? 'Bugün için planlı görev görünmüyor.' : 'Bu gün için görev eklenmemiş.'}
+          </p>
+          <p className="mt-1 max-w-xs text-xs text-[var(--color-text-muted)]">
+            Ders veya konu seçerek kendine kısa bir çalışma hedefi ekleyebilirsin.
+          </p>
+          <button
+            type="button"
+            onClick={onOpenAddTask}
+            className="mt-3 inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 text-sm font-medium text-indigo-700 transition hover:bg-indigo-600 hover:text-white dark:text-indigo-300 sm:min-h-[36px]"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Hızlı görev planla</span>
+          </button>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] divide-y divide-[var(--color-border)]">
+          {items.map((item, idx) => {
             const subject = item.subject || item.ders || 'Genel';
             const theme = getSubjectTheme(subject, idx);
             const SubjectIcon = theme.icon || BookOpen;
             const title = item.title || item.topic || item.name || subject;
             const isDone = Boolean(item.done);
-            const accentColor = theme.accent || theme.color || '#6366f1';
+            const accentColor = isDone ? '#10b981' : theme.accent || theme.color || '#6366f1';
 
             return (
               <div
                 key={item.id || item.uniqueKey || idx}
-                className={`group relative flex items-center gap-3 overflow-hidden rounded-2xl border px-3.5 py-3 transition duration-200 ${
-                  isDone
-                    ? 'border-[var(--color-border)] bg-[var(--color-bg)]/70 opacity-65'
-                    : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:-translate-y-0.5 hover:border-indigo-400/50 hover:shadow-sm'
+                style={{ borderLeftWidth: '4px', borderLeftColor: accentColor }}
+                className={`flex items-center gap-3 px-3 py-2.5 transition ${
+                  isDone ? 'bg-emerald-500/[0.05] opacity-80' : 'hover:bg-indigo-500/[0.03]'
                 }`}
               >
-                {/* Left Subject Accent Bar */}
-                <span
-                  className="absolute top-2 bottom-2 left-0 w-1 rounded-r-full"
-                  style={{ backgroundColor: isDone ? '#10b981' : accentColor }}
-                />
-
                 <button
                   type="button"
                   onClick={() => onToggleTask(item)}
-                  aria-label={isDone ? 'Tamamlandı işaretini kaldır' : 'Tamamlandı olarak işaretle'}
-                  className={`ml-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition ${
+                  aria-pressed={isDone}
+                  aria-label={isDone ? `${title} tamamlandı işaretini kaldır` : `${title} görevini tamamlandı işaretle`}
+                  className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border transition sm:h-8 sm:w-8 sm:rounded-lg ${
                     isDone
-                      ? 'border-emerald-500 bg-gradient-to-br from-emerald-400 to-teal-500 text-white shadow-xs'
-                      : 'border-[var(--color-border-input)] bg-[var(--color-bg)] hover:border-indigo-500'
+                      ? 'border-emerald-500 bg-emerald-500 text-white'
+                      : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:border-indigo-500'
                   }`}
                 >
-                  {isDone && <Check size={14} strokeWidth={3} />}
+                  {isDone && <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />}
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onTaskAction(item)}
-                  className="min-w-0 flex-1 text-left"
+                  className="min-w-0 flex-1 cursor-pointer text-left"
                 >
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span
-                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold"
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
                       style={{
-                        backgroundColor: theme.badgeBg || 'rgba(99,102,241,0.14)',
+                        backgroundColor: theme.badgeBg || 'rgba(99,102,241,0.12)',
                         color: theme.color || theme.text || '#6366f1'
                       }}
                     >
-                      <SubjectIcon size={10} />
+                      <SubjectIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span>{subject}</span>
                     </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs ${
+                        isDone
+                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      {isDone ? 'Tamamlandı' : 'Bekliyor'}
+                    </span>
                     {item.questionCount > 0 && (
-                      <span className="text-[11px] font-bold text-[var(--color-text-muted)]">
-                        · {item.questionCount} soru
-                      </span>
+                      <span className="text-xs text-[var(--color-text-muted)]">· {item.questionCount} soru</span>
                     )}
                     {item.duration > 0 && (
-                      <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[var(--color-text-muted)]">
-                        · <Clock size={10} /> {item.duration} dk
+                      <span className="inline-flex items-center gap-0.5 text-xs text-[var(--color-text-muted)]">
+                        · <Clock className="h-3 w-3" aria-hidden="true" /> {item.duration} dk
                       </span>
                     )}
                   </div>
                   <p
-                    className={`mt-1 truncate text-sm font-extrabold ${
+                    className={`mt-1 text-sm font-medium break-words ${
                       isDone ? 'text-[var(--color-text-muted)] line-through' : 'text-[var(--color-text)]'
                     }`}
                   >
@@ -209,67 +224,66 @@ export default function TodayTaskList({
                 <button
                   type="button"
                   onClick={() => onTaskAction(item)}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--color-bg)] text-[var(--color-text-muted)] transition group-hover:bg-indigo-500/12 group-hover:text-indigo-600 dark:group-hover:text-indigo-300"
-                  title={isDone ? 'İncele' : 'Başla'}
+                  aria-label={isDone ? `${title} görevini incele` : `${title} görevini başlat`}
+                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 transition hover:bg-indigo-600 hover:text-white dark:text-indigo-300 sm:min-h-[36px] sm:min-w-[36px]"
                 >
-                  <PlayCircle size={18} />
+                  <PlayCircle className="h-5 w-5" aria-hidden="true" />
                 </button>
               </div>
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
 
-      {/* Pending Homeworks Summary Strip */}
       {pendingHomeworks.length > 0 && (
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-rose-500/25 bg-gradient-to-r from-rose-500/10 via-orange-500/8 to-amber-500/10 px-4 py-3">
+        <div className="flex flex-col gap-2 rounded-xl border border-rose-500/30 border-l-4 border-l-rose-500 bg-rose-500/[0.07] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <p className="text-xs font-black text-[var(--color-text)]">
-              📜 {pendingHomeworks.length} bekleyen ödevin var
+            <p className="text-sm font-medium text-rose-800 dark:text-rose-200">
+              Durum: {pendingHomeworks.length} bekleyen ödevin var
             </p>
-            <p className="truncate text-[11px] font-medium text-[var(--color-text-muted)]">
+            <p className="truncate text-xs text-[var(--color-text-muted)]">
               İlk sıradaki: {pendingHomeworks[0].title}
             </p>
           </div>
           <button
             type="button"
             onClick={() => navigate('/student/homeworks')}
-            className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition hover:brightness-110"
+            className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1 rounded-xl border border-rose-500/35 bg-[var(--color-surface)] px-3.5 text-sm font-medium text-rose-700 transition hover:bg-rose-500 hover:text-white dark:text-rose-300 sm:min-h-[36px]"
           >
-            <span>Ödevlere Git</span>
-            <ChevronRight size={14} />
+            <span>Ödevlere git</span>
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       )}
 
-      {/* Collapsible Catch-up Drawer */}
       {catchUpTasks.length > 0 && (
-        <div className="mt-3.5 border-t border-[var(--color-border)] pt-3">
+        <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.05] px-3 py-2">
           <button
             type="button"
+            aria-expanded={showCatchUp}
             onClick={() => setShowCatchUp((prev) => !prev)}
-            className="flex w-full items-center justify-between text-xs font-extrabold text-amber-600 dark:text-amber-400"
+            className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 text-left text-sm font-medium text-amber-800 dark:text-amber-300 sm:min-h-[36px]"
           >
             <span className="inline-flex items-center gap-1.5">
-              <AlertTriangle size={14} />
-              Bu haftadan kalan {catchUpTasks.length} telafi görevi
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
+              <span>Bu haftadan kalan {catchUpTasks.length} telafi görevi</span>
             </span>
-            <span>{showCatchUp ? 'Gizle' : 'Göster'}</span>
+            <span className="text-xs font-medium">{showCatchUp ? 'Gizle' : 'Göster'}</span>
           </button>
 
           {showCatchUp && (
-            <div className="mt-2.5 space-y-1.5">
+            <div className="mt-2 overflow-hidden rounded-xl border border-amber-500/25 bg-[var(--color-surface)] divide-y divide-[var(--color-border)]">
               {catchUpTasks.slice(0, 4).map((task, idx) => (
                 <button
                   key={task.id || idx}
                   type="button"
                   onClick={() => onTaskAction(task)}
-                  className="flex w-full items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-left text-xs transition hover:bg-amber-500/15"
+                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-sm transition hover:bg-amber-500/[0.08]"
                 >
-                  <span className="truncate font-bold text-[var(--color-text)]">
+                  <span className="min-w-0 truncate font-medium text-[var(--color-text)]">
                     {task.title || task.topic || task.subject}
                   </span>
-                  <span className="ml-2 shrink-0 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-extrabold text-amber-700 dark:text-amber-300">
+                  <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-300">
                     {task.pastDayName}
                   </span>
                 </button>

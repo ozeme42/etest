@@ -40,7 +40,8 @@ export const naturalSort = (a, b) => {
   return nameA.localeCompare(nameB, 'tr', { numeric: true, sensitivity: 'base' });
 };
 
-const generateUniqueId = (prefix) => `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+let _curIdSeq = 0;
+const generateUniqueId = (prefix) => `${prefix}_${Date.now()}_${++_curIdSeq}_${Math.random().toString(36).substring(2, 6)}`;
 
 export function CurriculumProvider({ children }) {
   const [data, setData] = useState(() => {
@@ -260,6 +261,39 @@ export function CurriculumProvider({ children }) {
     if (type === 'topics') await dbDeleteTopic(id);
   };
 
+  const bulkAddChildren = async (type, parentId, rawNames = []) => {
+    const cleanNames = (Array.isArray(rawNames) ? rawNames : []).map((n) => String(n || '').trim()).filter(Boolean);
+    if (cleanNames.length === 0) return;
+
+    if (type === 'grades') {
+      for (const n of cleanNames) {
+        await addGrade(n);
+      }
+      return;
+    }
+
+    if (!parentId) return;
+    const prefix = type === 'subjects' ? 's' : type === 'units' ? 'u' : 't';
+    const parentField = type === 'subjects' ? 'gradeId' : type === 'units' ? 'subjectId' : 'unitId';
+
+    const itemsToAdd = cleanNames.map((n) => ({
+      id: generateUniqueId(prefix),
+      [parentField]: parentId,
+      name: n
+    }));
+
+    setData((prev) => ({
+      ...prev,
+      [type]: [...(prev[type] || []), ...itemsToAdd].sort(naturalSort)
+    }));
+
+    for (const item of itemsToAdd) {
+      if (type === 'subjects') await dbAddSubject(item);
+      else if (type === 'units') await dbAddUnit(item);
+      else if (type === 'topics') await dbAddTopic(item);
+    }
+  };
+
   const bulkAddCurriculum = async (jsonData) => {
     if (!Array.isArray(jsonData)) return;
 
@@ -328,6 +362,7 @@ export function CurriculumProvider({ children }) {
     addTest,
     updateTest,
     deleteItem,
+    bulkAddChildren,
     bulkAddCurriculum
   }), [data]);
 

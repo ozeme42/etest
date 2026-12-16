@@ -529,6 +529,7 @@ export default function StudentDashboard() {
   }, [myStudyAssignments, studyPlans, activeDashboardTab]);
 
   const studentId = selectedStudent?.id;
+  const isCoachedStudent = useMemo(() => Boolean(studentId && (coachingLinks || []).some(l => String(l.studentId) === String(studentId))), [studentId, coachingLinks]);
 
   const coachingProfile = useMemo(
     () => getCoachingProfileForStudent(studentId),
@@ -3452,9 +3453,10 @@ export default function StudentDashboard() {
       bookTests,
       mockExams: studentMockExams,
       studySessions: [],
+      coachingProfile,
       resolvedAnalytics: { generalTrialExams, otherHomeworkSubmissions }
     });
-  }, [selectedStudent, studentSubmissions, homeworks, books, bookTests, studentMockExams, generalTrialExams, otherHomeworkSubmissions]);
+  }, [selectedStudent, studentSubmissions, homeworks, books, bookTests, studentMockExams, coachingProfile, generalTrialExams, otherHomeworkSubmissions]);
 
   const studentRank = studentGamification?.levelInfo || {
     level: 1,
@@ -3677,21 +3679,12 @@ export default function StudentDashboard() {
   return (
     <SmartPullToRefresh onRefresh={handleDashboardRefresh}>
       <div className="student-dashboard-page" style={{ paddingBottom: 'calc(58px + env(safe-area-inset-bottom, 0px) + 0.85rem)' }}>
-      {/* ── Teacher Preview Selector Bar (if teacher/admin previewing a student) ── */}
+      {/* ── Öğretmen / yönetici önizleme çubuğu ── */}
       {currentUser?.role !== 'student' && studentMembers.length > 1 && (
-        <div style={{ maxWidth: 1440, margin: '0.55rem auto 0.25rem', padding: isMobile ? '0 0.75rem 0.35rem' : '0 clamp(1rem, 2vw, 2.5rem) 0.35rem', position: 'relative', zIndex: 10, width: '100%', boxSizing: 'border-box' }}>
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: '0.45rem 0.85rem',
-            borderRadius: 14,
-            background: isDark ? 'rgba(22, 26, 46, 0.88)' : 'rgba(255, 255, 255, 0.92)',
-            border: isDark ? '1px solid rgba(99, 102, 241, 0.25)' : '1px solid #e2e8f0',
-            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.05)'
-          }}>
-            <span style={{ fontSize: '0.74rem', fontWeight: 900, color: isDark ? '#fde68a' : '#4f46e5', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <Eye size={14} /> Önizlenen Öğrenci:
+        <div className="mx-auto w-full max-w-[1440px] px-3 pt-3 sm:px-6 lg:px-10">
+          <label className="flex items-center gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2">
+            <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-indigo-600 dark:text-indigo-300">
+              <Eye size={16} /> Önizlenen öğrenci
             </span>
             <select
               value={selectedStudent?.id || ''}
@@ -3705,890 +3698,274 @@ export default function StudentDashboard() {
                   } catch {}
                 }
               }}
-              style={{
-                background: isDark ? 'rgba(15, 23, 42, 0.95)' : '#f8fafc',
-                color: isDark ? '#ffffff' : '#0f172a',
-                border: isDark ? '1px solid rgba(255,255,255,0.18)' : '1px solid #cbd5e1',
-                borderRadius: 10,
-                padding: '0.35rem 0.7rem',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                flex: 1,
-                minWidth: 0,
-                outline: 'none'
-              }}
+              className="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-base font-medium text-[var(--color-text)] outline-none focus:border-indigo-500 sm:min-h-10 sm:text-sm"
             >
               {studentMembers.map(s => <option key={s.id} value={s.id}>{s.name} ({s.className || 'Sınıf'})</option>)}
             </select>
-          </div>
+          </label>
         </div>
       )}
 
-      {/* ══════════════════════════════════════════════════════
-          NEXT-GEN EDUQUEST HERO COMMAND DECK & TELEMETRY HUD
-      ══════════════════════════════════════════════════════ */}
-      <div
-        className="sd-hero-hud"
-        style={{
-          background: isDark
-            ? "linear-gradient(180deg, rgba(11, 15, 25, 0.76) 0%, rgba(15, 23, 42, 0.92) 100%), url('/assets/dashboard/hero_banner_student.webp') no-repeat center 28% / cover"
-            : "linear-gradient(180deg, rgba(15, 23, 42, 0.14) 0%, rgba(15, 23, 42, 0.44) 100%), url('/assets/dashboard/hero_banner_student.webp') no-repeat center 28% / cover",
-          position: 'relative',
-          overflow: 'hidden',
-          width: '100%',
-          boxSizing: 'border-box',
-          minHeight: isMobile ? 335 : 'clamp(365px, 28vw, 430px)',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          paddingTop: isMobile ? '0.9rem' : '1.45rem',
-          paddingBottom: isMobile ? '0.95rem' : '1.35rem',
-          borderBottom: isDark ? '1px solid rgba(99, 102, 241, 0.28)' : '1px solid rgba(0, 0, 0, 0.08)',
-          boxShadow: '0 10px 35px rgba(15, 23, 42, 0.18)',
-          imageRendering: '-webkit-optimize-contrast'
-        }}
-      >
-        {/* Subtle decorative glow effects */}
-        <div style={{ position: 'absolute', top: -70, right: isMobile ? -50 : 60, width: isMobile ? 200 : 340, height: isMobile ? 200 : 340, borderRadius: '50%', background: 'radial-gradient(circle, rgba(168,85,247,0.16) 0%, transparent 68%)', pointerEvents: 'none' }} />
-        <div style={{ position: 'absolute', bottom: -50, left: '8%', width: 240, height: 240, borderRadius: '50%', background: 'radial-gradient(circle, rgba(6,182,212,0.12) 0%, transparent 65%)', pointerEvents: 'none' }} />
-        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3.5, background: 'linear-gradient(90deg, #6366f1 0%, #a855f7 35%, #06b6d4 70%, #f59e0b 100%)', pointerEvents: 'none' }} />
-
-        {/* ── Top Status & Motivation Ribbon ── */}
-        <div style={{
-          maxWidth: 1440,
-          margin: '0 auto',
-          padding: isMobile ? '0 0.75rem 0.55rem' : '0 clamp(1rem, 2vw, 2.5rem) 0.75rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 8,
-          position: 'relative',
-          zIndex: 2,
-          width: '100%',
-          boxSizing: 'border-box'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <span style={{
-              background: 'rgba(15, 23, 42, 0.55)',
-              border: '1px solid rgba(255, 255, 255, 0.2)',
-              borderRadius: 99,
-              padding: '3px 10px',
-              fontSize: isMobile ? '0.64rem' : '0.72rem',
-              fontWeight: 800,
-              color: '#e2e8f0',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              textTransform: 'capitalize'
-            }}>
-              <Calendar size={12} color="#67e8f9" />
-              <span>{todayStr}</span>
-            </span>
-
-            {gradeLabel && (
-              <span style={{
-                background: 'rgba(99, 102, 241, 0.35)',
-                border: '1px solid rgba(129, 140, 248, 0.45)',
-                borderRadius: 99,
-                padding: '3px 10px',
-                fontSize: isMobile ? '0.64rem' : '0.72rem',
-                fontWeight: 900,
-                color: '#ffffff',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4
-              }}>
-                <GraduationCap size={12} />
-                <span>{gradeLabel}</span>
+      {/* ── Karşılama kartı ── */}
+      <div className="mx-auto w-full max-w-[1440px] px-3 pt-3 sm:px-6 lg:px-10">
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-violet-900 p-4 text-white shadow-lg sm:p-6">
+          <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-violet-500/25 blur-3xl" aria-hidden="true" />
+          <div className="relative flex flex-col gap-5">
+            {/* Bilgi satırı */}
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 font-medium text-white/90">
+                <Calendar size={13} className="text-cyan-300" /> {todayStr}
               </span>
-            )}
-
-            <button
-              type="button"
-              onClick={() => navigate('/student-v2')}
-              className="sd-quick-pill"
-              style={{
-                background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.85), rgba(168, 85, 247, 0.85))',
-                border: '1px solid rgba(255, 255, 255, 0.35)',
-                borderRadius: 99,
-                padding: '3px 11px',
-                fontSize: isMobile ? '0.64rem' : '0.72rem',
-                fontWeight: 900,
-                color: '#ffffff',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                boxShadow: '0 4px 12px rgba(99, 102, 241, 0.35)'
-              }}
-              title="Yeni Öğrenci Komuta Merkezine geç"
-            >
-              <Sparkles size={12} />
-              <span>Yeni Tasarım (v2)</span>
-            </button>
-
-            {(coachingNote || nextMeetingCount > 0) && (
+              {gradeLabel && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 font-medium text-white/90">
+                  <GraduationCap size={13} /> {gradeLabel}
+                </span>
+              )}
+              {(coachingNote || nextMeetingCount > 0) && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/my-coaching')}
+                  title="Koçluk notunu ve görüşmeleri aç"
+                  className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1.5 font-semibold text-amber-200 transition hover:bg-amber-400/30"
+                >
+                  <Sparkles size={13} /> {nextMeetingCount > 0 ? `${nextMeetingCount} koç görüşmesi` : 'Koç notu var'}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => navigate('/my-coaching')}
-                className="sd-quick-pill"
-                style={{
-                  background: 'rgba(245, 158, 11, 0.28)',
-                  border: '1px solid rgba(251, 191, 36, 0.5)',
-                  borderRadius: 99,
-                  padding: '3px 10px',
-                  fontSize: isMobile ? '0.64rem' : '0.72rem',
-                  fontWeight: 900,
-                  color: '#fde68a',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4
-                }}
-                title="Koçluk Notunu ve Görüşmeleri Aç"
+                onClick={() => navigate('/student-v2')}
+                title="Yeni öğrenci komuta merkezine geç"
+                className="ml-auto inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-white/20 px-3 py-1.5 font-semibold text-white/85 transition hover:bg-white/10"
               >
-                <Sparkles size={12} />
-                <span>{nextMeetingCount > 0 ? `${nextMeetingCount} Koç Görüşmesi` : 'Koç Notu Var'}</span>
+                <Sparkles size={13} /> Yeni tasarım
               </button>
-            )}
-          </div>
-
-          {/* Interactive Quote Pill (Desktop & Tablet) */}
-          {!isMobile && (
-            <button
-              type="button"
-              onClick={() => setDashQuoteIdx(prev => (prev + 1) % DASHBOARD_QUOTES.length)}
-              className="sd-quick-pill"
-              style={{
-                background: 'rgba(15, 23, 42, 0.5)',
-                border: '1px solid rgba(255, 255, 255, 0.18)',
-                borderRadius: 99,
-                padding: '4px 12px',
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                color: '#f8fafc',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                maxWidth: 520,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis'
-              }}
-              title="Yeni motivasyon sözü görmek için tıkla"
-            >
-              <span>{activeQuote.emoji}</span>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>"{activeQuote.quote}"</span>
-              <span style={{ color: '#a5b4fc', fontWeight: 900, fontSize: '0.66rem' }}>— {activeQuote.author}</span>
-            </button>
-          )}
-        </div>
-
-        {/* ── Player HUD Main Row ── */}
-        <div style={{
-          maxWidth: 1440,
-          margin: '0 auto',
-          padding: isMobile ? '0.45rem 0.75rem 0.65rem' : '0.65rem clamp(1rem, 2vw, 2.5rem) 0.95rem',
-          display: 'flex',
-          flexDirection: isMobile ? 'column' : 'row',
-          alignItems: isMobile ? 'stretch' : 'center',
-          justifyContent: 'space-between',
-          gap: isMobile ? '0.75rem' : '1.5rem',
-          position: 'relative',
-          zIndex: 1,
-          width: '100%',
-          boxSizing: 'border-box'
-        }}>
-          {/* SOL: Character Plate (Avatar + Lv Badge + Name + Game XP Bar) */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '0.75rem' : '1.25rem', minWidth: 0, flex: 1 }}>
-            
-            {/* Interactive Player Avatar Frame */}
-            <div
-              onClick={() => setIsGamificationModalOpen(true)}
-              className="sd-quick-pill"
-              style={{
-                position: 'relative',
-                flexShrink: 0,
-                width: isMobile ? 54 : 68,
-                height: isMobile ? 54 : 68,
-                borderRadius: '50%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                background: studentRank.bgGradient || `linear-gradient(145deg, ${avatarColor}cc 0%, ${avatarColor} 100%)`,
-                border: '2.5px solid rgba(255, 255, 255, 0.75)',
-                boxShadow: '0 6px 20px rgba(0,0,0,0.35)',
-                userSelect: 'none'
-              }}
-              title={`Rütbe: ${studentRank.title} (SV ${studentRank.level}) • Sonraki: ${studentRank.nextTierTitle || 'Zirve'} • Rozetleri Aç`}
-            >
-              <span style={{ fontSize: isMobile ? '1.5rem' : '1.95rem' }}>{studentRank.icon || '🛡️'}</span>
-
-              {/* Level Badge at Bottom-Right */}
-              <div
-                style={{
-                  position: 'absolute',
-                  bottom: -4,
-                  right: -4,
-                  zIndex: 5,
-                  background: 'linear-gradient(135deg, #4f46e5, #7c3aed)',
-                  color: '#ffffff',
-                  border: '2px solid #ffffff',
-                  borderRadius: 99,
-                  padding: isMobile ? '1px 6px' : '2px 8px',
-                  fontSize: isMobile ? '0.58rem' : '0.68rem',
-                  fontWeight: 900,
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.35)',
-                  whiteSpace: 'nowrap',
-                  lineHeight: 1.15,
-                  letterSpacing: '0.04em'
-                }}
-              >
-                SV {studentRank.level}
-              </div>
             </div>
 
-            {/* Character Info & Sleek XP Bar */}
-            <div style={{ minWidth: 0, flex: 1, maxWidth: 480 }}>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8,
-                marginBottom: 4,
-                flexWrap: 'nowrap'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-                  <h1 style={{
-                    fontSize: isMobile ? '1.15rem' : '1.55rem',
-                    fontWeight: 900,
-                    color: '#ffffff',
-                    margin: 0,
-                    lineHeight: 1.2,
-                    letterSpacing: '-0.02em',
-                    textShadow: '0 2px 12px rgba(0,0,0,0.45)',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap'
-                  }}>
+            {/* Oyuncu kartı */}
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex min-w-0 flex-1 items-center gap-4 lg:max-w-xl">
+                <button
+                  type="button"
+                  onClick={() => setIsGamificationModalOpen(true)}
+                  aria-label={`Rütbe: ${studentRank.title}, seviye ${studentRank.level}. Rozetleri aç`}
+                  title={`Rütbe: ${studentRank.title} (SV ${studentRank.level}) • Sonraki: ${studentRank.nextTierTitle || 'Zirve'}`}
+                  className="relative flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-white/10 text-3xl ring-2 ring-white/25 transition hover:bg-white/15 sm:h-20 sm:w-20 sm:text-4xl"
+                >
+                  <span>{studentRank.icon || '🛡️'}</span>
+                  <span className="absolute -bottom-2 -right-2 rounded-lg bg-amber-400 px-1.5 py-0.5 text-xs font-bold text-slate-900 shadow">
+                    SV {studentRank.level}
+                  </span>
+                </button>
+                <div className="min-w-0 flex-1">
+                  <h1 className="m-0 break-words text-xl font-bold leading-snug sm:text-2xl">
                     {greetingText}, {selectedStudent?.name || 'Öğrenci'} 👋
                   </h1>
-
-                  <span
+                  <button
+                    type="button"
                     onClick={() => setIsGamificationModalOpen(true)}
-                    style={{
-                      background: 'rgba(15, 23, 42, 0.55)',
-                      border: '1px solid rgba(255, 255, 255, 0.25)',
-                      color: '#ffffff',
-                      padding: '2px 8px',
-                      borderRadius: 99,
-                      fontSize: isMobile ? '0.6rem' : '0.7rem',
-                      fontWeight: 900,
-                      whiteSpace: 'nowrap',
-                      display: 'inline-block',
-                      cursor: 'pointer'
-                    }}
+                    className="mt-1 flex max-w-full cursor-pointer flex-wrap items-center gap-x-2 text-left text-sm text-white/85 hover:text-white"
                   >
-                    🌟 {studentRank.title}
-                  </span>
+                    <span className="font-semibold">🌟 {studentRank.title}</span>
+                    {studentRank.nextTierTitle && (
+                      <span className="hidden text-white/65 sm:inline">· sonraki rütbe: {studentRank.nextTierTitle}</span>
+                    )}
+                  </button>
+                  <div className="mt-2.5 flex items-center gap-2.5">
+                    <div
+                      className="h-2 flex-1 overflow-hidden rounded-full bg-white/15"
+                      role="progressbar"
+                      aria-valuenow={studentRank.progressPercent || 0}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      title={`Seviye ilerlemesi: %${studentRank.progressPercent || 0}`}
+                    >
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-amber-300 to-orange-400 transition-all duration-500"
+                        style={{ width: `${studentRank.progressPercent || 0}%` }}
+                      />
+                    </div>
+                    <span className="shrink-0 text-xs font-semibold tabular-nums text-white/85">
+                      {studentRank.inTierXp || 0}/{studentRank.tierSpan || 150} XP
+                    </span>
+                  </div>
                 </div>
-
-                <span
-                  onClick={() => setIsGamificationModalOpen(true)}
-                  style={{
-                    fontSize: isMobile ? '0.66rem' : '0.76rem',
-                    fontWeight: 900,
-                    color: '#67e8f9',
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap',
-                    textShadow: '0 1px 4px rgba(0,0,0,0.35)'
-                  }}
-                  title="Rozet ve Seviye Ayrıntılarını Gör"
-                >
-                  {studentRank.inTierXp || 0}/{studentRank.tierSpan || 150} XP
-                </span>
               </div>
 
-              {/* Subtitle */}
-              <div style={{
-                fontSize: isMobile ? '0.7rem' : '0.8rem',
-                fontWeight: 650,
-                color: 'rgba(255, 255, 255, 0.92)',
-                textShadow: '0 1px 4px rgba(0,0,0,0.35)',
-                marginBottom: 6,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                flexWrap: 'wrap'
-              }}>
-                <span>Bugün hedeflerine bir adım daha yaklaş!</span>
-                {studentRank.nextTierTitle && !isMobile && (
-                  <span style={{ fontSize: '0.68rem', color: '#c7d2fe', fontWeight: 800 }}>
-                    • Sonraki Rütbe: {studentRank.nextTierTitle}
-                  </span>
-                )}
-              </div>
-
-              {/* Sleek XP Progress Bar */}
-              <div
-                onClick={() => setIsGamificationModalOpen(true)}
-                style={{
-                  cursor: 'pointer',
-                  width: '100%',
-                  background: 'rgba(15, 23, 42, 0.52)',
-                  borderRadius: 999,
-                  height: isMobile ? 8 : 10,
-                  overflow: 'hidden',
-                  border: '1px solid rgba(255, 255, 255, 0.25)',
-                  padding: 1.5,
-                  boxSizing: 'border-box'
-                }}
-                title={`Seviye İlerlemesi: %${studentRank.progressPercent || 0} (${studentRank.inTierXp || 0}/${studentRank.tierSpan || 150} XP)`}
-              >
-                <div className="xp-bar-fill" style={{
-                  height: '100%',
-                  width: `${studentRank.progressPercent || 0}%`,
-                  background: 'linear-gradient(90deg, #6366f1 0%, #a855f7 50%, #06b6d4 100%)',
-                  borderRadius: 999,
-                  boxShadow: '0 0 12px rgba(99, 102, 241, 0.65)'
-                }} />
+              {/* Seri, puan, başarı */}
+              <div className="grid grid-cols-3 gap-2 lg:w-[360px]">
+                {[
+                  { key: 'streak', icon: <Flame size={18} className="text-orange-400" />, value: `${studentStreak} gün`, label: 'Seri', onClick: () => setIsGamificationModalOpen(true) },
+                  { key: 'xp', icon: <span className="text-lg leading-none">🪙</span>, value: (studentRank.totalXp || 0).toLocaleString('tr-TR'), label: 'Puan', onClick: () => setIsGamificationModalOpen(true) },
+                  { key: 'success', icon: <span className="text-lg leading-none">⭐</span>, value: `%${overallSuccessRate}`, label: 'Başarı', onClick: () => navigate('/student/results') }
+                ].map((p) => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={p.onClick}
+                    className="flex min-h-[68px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl bg-white/10 px-2 py-2 transition hover:bg-white/15"
+                  >
+                    {p.icon}
+                    <span className="text-base font-bold tabular-nums leading-tight">{p.value}</span>
+                    <span className="text-xs text-white/70">{p.label}</span>
+                  </button>
+                ))}
               </div>
             </div>
-          </div>
 
-          {/* SAĞ: Status Pills & Quick Actions */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: isMobile ? 'stretch' : 'flex-end', gap: 7, flexShrink: 0 }}>
-            <div style={{
-              display: isMobile ? 'grid' : 'flex',
-              gridTemplateColumns: isMobile ? 'repeat(4, minmax(0, 1fr))' : undefined,
-              alignItems: 'center',
-              gap: isMobile ? 5 : 8,
-              width: isMobile ? '100%' : 'auto',
-              justifyContent: isMobile ? 'stretch' : 'flex-end'
-            }}>
-              {/* Günlük Seri (Streak) Pill */}
-              <div
-                onClick={() => setIsGamificationModalOpen(true)}
-                className="sd-quick-pill"
-                style={{
-                  background: 'rgba(15, 23, 42, 0.55)',
-                  border: '1px solid rgba(251, 146, 60, 0.45)',
-                  borderRadius: isMobile ? 12 : 14,
-                  padding: isMobile ? '0.42rem 0.25rem' : '0.48rem 0.85rem',
-                  fontSize: isMobile ? '0.72rem' : '0.82rem',
-                  fontWeight: 900,
-                  color: '#fb923c',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 4,
-                  boxShadow: '0 2px 10px rgba(0,0,0,0.22)',
-                  whiteSpace: 'nowrap',
-                  cursor: 'pointer'
-                }}
-                title="Kesintisiz Çalışma Serisi!"
-              >
-                <Flame size={isMobile ? 13 : 16} style={{ color: '#f97316' }} />
-                <span>{studentStreak}g</span>
-              </div>
-
-              {/* Altın / XP Puanı Pill */}
-              <div
-                onClick={() => setIsGamificationModalOpen(true)}
-                className="sd-quick-pill"
-                style={{
-                  background: 'rgba(15, 23, 42, 0.55)',
-                  border: '1px solid rgba(251, 191, 36, 0.45)',
-                  borderRadius: isMobile ? 12 : 14,
-                  padding: isMobile ? '0.42rem 0.25rem' : '0.48rem 0.85rem',
-                  fontSize: isMobile ? '0.72rem' : '0.82rem',
-                  fontWeight: 900,
-                  color: '#fbbf24',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 4,
-                  boxShadow: '0 2px 10px rgba(0,0,0,0.22)',
-                  whiteSpace: 'nowrap',
-                  cursor: 'pointer'
-                }}
-                title="Kazanılan Toplam Puan & XP"
-              >
-                <span>🪙</span>
-                <span>{(studentRank.totalXp || 0).toLocaleString('tr-TR')}</span>
-              </div>
-
-              {/* Başarı Oranı Pill */}
-              <button
-                type="button"
-                onClick={() => navigate('/student/results')}
-                className="sd-quick-pill"
-                style={{
-                  background: 'rgba(15, 23, 42, 0.55)',
-                  border: '1px solid rgba(165, 180, 252, 0.45)',
-                  borderRadius: isMobile ? 12 : 14,
-                  padding: isMobile ? '0.42rem 0.25rem' : '0.48rem 0.85rem',
-                  fontSize: isMobile ? '0.72rem' : '0.82rem',
-                  fontWeight: 900,
-                  color: '#a5b4fc',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 4,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                  boxShadow: '0 2px 10px rgba(0,0,0,0.22)'
-                }}
-                title="Sınav ve Ödev Başarı Raporunu Aç"
-              >
-                <span>⭐</span>
-                <span>%{overallSuccessRate}</span>
-              </button>
-
-              {/* Pomodoro Odaklanma / Çalışma Odası Button */}
-              <button
-                type="button"
-                onClick={() => navigate('/study-room')}
-                className="sd-quick-pill"
-                style={{
-                  background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-                  border: 'none',
-                  borderRadius: isMobile ? 12 : 14,
-                  padding: isMobile ? '0.44rem 0.25rem' : '0.5rem 1.05rem',
-                  fontSize: isMobile ? '0.72rem' : '0.82rem',
-                  fontWeight: 900,
-                  color: '#ffffff',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 5,
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 16px rgba(99, 102, 241, 0.45)',
-                  whiteSpace: 'nowrap'
-                }}
-                title="Çalışma Odasını Başlat"
-              >
-                <Headphones size={isMobile ? 13 : 15} />
-                <span>Odaklan</span>
-              </button>
-            </div>
-
-            {/* Secondary Quick Command Strip: Sade Odak Modu + Hızlı Görev + Manuel Test */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: isMobile ? 'center' : 'flex-end',
-              gap: 6,
-              flexWrap: 'wrap'
-            }}>
+            {/* Hızlı eylemler */}
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               <button
                 type="button"
                 onClick={handleOpenAddTask}
-                className="sd-quick-pill"
-                style={{
-                  background: 'rgba(16, 185, 129, 0.25)',
-                  border: '1px solid rgba(52, 211, 153, 0.5)',
-                  borderRadius: 99,
-                  padding: '3px 10px',
-                  fontSize: isMobile ? '0.64rem' : '0.7rem',
-                  fontWeight: 800,
-                  color: '#a7f3d0',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4
-                }}
+                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-white/90"
               >
-                <Plus size={12} strokeWidth={3} />
-                <span>Görev Ekle</span>
+                <Plus size={16} strokeWidth={3} /> Görev ekle
               </button>
-
               <button
                 type="button"
                 onClick={handleOpenManualModal}
-                className="sd-quick-pill"
-                style={{
-                  background: 'rgba(15, 23, 42, 0.52)',
-                  border: '1px solid rgba(255, 255, 255, 0.22)',
-                  borderRadius: 99,
-                  padding: '3px 10px',
-                  fontSize: isMobile ? '0.64rem' : '0.7rem',
-                  fontWeight: 800,
-                  color: '#e2e8f0',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4
-                }}
+                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-white/15 px-4 text-sm font-semibold text-white transition hover:bg-white/25"
               >
-                <ClipboardCheck size={12} color="#38bdf8" />
-                <span>Manuel Test Ekle</span>
+                <ClipboardCheck size={16} className="text-sky-300" /> Manuel test ekle
               </button>
-
+              <button
+                type="button"
+                onClick={() => navigate('/study-room')}
+                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-white/15 px-4 text-sm font-semibold text-white transition hover:bg-white/25"
+              >
+                <Timer size={16} className="text-emerald-300" /> Çalışma odası
+              </button>
               <button
                 type="button"
                 onClick={handleToggleFocusMode}
-                className="sd-quick-pill"
-                style={{
-                  background: focusModeOnly ? 'rgba(99, 102, 241, 0.45)' : 'rgba(15, 23, 42, 0.52)',
-                  border: focusModeOnly ? '1px solid #818cf8' : '1px solid rgba(255, 255, 255, 0.22)',
-                  borderRadius: 99,
-                  padding: '3px 10px',
-                  fontSize: isMobile ? '0.64rem' : '0.7rem',
-                  fontWeight: 800,
-                  color: focusModeOnly ? '#ffffff' : '#cbd5e1',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4
-                }}
-                title="Sadece günlük görevlere odaklanmak için diğer bölümleri gizle/göster"
+                aria-pressed={focusModeOnly}
+                title="Sadece günlük görevlere odaklanmak için diğer bölümleri gizle veya göster"
+                className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition ${
+                  focusModeOnly ? 'bg-amber-400 text-slate-900' : 'bg-white/15 text-white hover:bg-white/25'
+                }`}
               >
-                <Target size={12} color={focusModeOnly ? '#ffffff' : '#fbbf24'} />
-                <span>{focusModeOnly ? 'Sade Odak: Açık' : 'Sade Odak Modu'}</span>
+                <Target size={16} className={focusModeOnly ? '' : 'text-amber-300'} /> {focusModeOnly ? 'Sade odak: açık' : 'Sade odak'}
               </button>
             </div>
-          </div>
-        </div>
 
-        {/* ── Glass KPI Telemetry Dock (Görsel Üzerine Şeffaf & Kompakt Yerleşim) ── */}
-        <div style={{
-          maxWidth: 1440,
-          margin: '0 auto',
-          padding: isMobile ? '0 0.75rem' : '0 clamp(1rem, 2vw, 2.5rem)',
-          width: '100%',
-          boxSizing: 'border-box',
-          position: 'relative',
-          zIndex: 2,
-          marginTop: isMobile ? '0.5rem' : '0.9rem'
-        }}>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
-            gap: isMobile ? '0.35rem' : '0.7rem',
-            width: '100%',
-            boxSizing: 'border-box'
-          }}>
-            {[
-              {
-                id: 'total',
-                label: 'TOPLAM',
-                shortLabel: 'TOPLAM',
-                value: taskStats.totalCount,
-                badge: 'Plan',
-                Icon: ClipboardList,
-                accent: '#818cf8',
-                accentBg: 'rgba(99, 102, 241, 0.28)',
-                action: () => handleTabChange('tasks')
-              },
-              {
-                id: 'pending',
-                label: 'BEKLEYEN',
-                shortLabel: 'BEKLEYEN',
-                value: taskStats.pendingCount,
-                badge: taskStats.pendingCount === 0 ? 'Sıfır ✨' : 'Aktif',
-                Icon: Clock,
-                accent: '#fbbf24',
-                accentBg: 'rgba(245, 158, 11, 0.28)',
-                action: () => handleTabChange('tasks')
-              },
-              {
-                id: 'overdue',
-                label: 'GECİKEN',
-                shortLabel: 'GECİKEN',
-                value: Math.max(taskStats.overdueCount, catchUpTasks.length),
-                badge: Math.max(taskStats.overdueCount, catchUpTasks.length) === 0 ? 'Yok 🎉' : 'Telafi',
-                Icon: Flame,
-                accent: '#f87171',
-                accentBg: 'rgba(239, 68, 68, 0.28)',
-                action: () => handleTabChange('remedial')
-              },
-              {
-                id: 'completed',
-                label: 'TAMAMLANDI',
-                shortLabel: 'BİTEN',
-                value: taskStats.completedCount,
-                badge: `%${taskStats.totalCount > 0 ? Math.round((taskStats.completedCount / taskStats.totalCount) * 100) : 0}`,
-                Icon: CheckCircle2,
-                accent: '#34d399',
-                accentBg: 'rgba(16, 185, 129, 0.28)',
-                action: () => navigate('/student/results')
-              },
-              {
-                id: 'success',
-                label: 'BAŞARI',
-                shortLabel: 'BAŞARI',
-                value: `%${overallSuccessRate}`,
-                badge: overallSuccessRate >= 80 ? 'Harika' : (overallSuccessRate >= 60 ? 'İyi' : 'Gelişim'),
-                Icon: Award,
-                accent: '#c084fc',
-                accentBg: 'rgba(168, 85, 247, 0.28)',
-                action: () => navigate('/student/results')
-              }
-            ].map((kpi) => {
-              const KpiIcon = kpi.Icon;
-              return (
-                <div
-                  key={kpi.label}
-                  onClick={kpi.action}
-                  className="sd-glass-kpi"
-                  style={{
-                    background: 'rgba(15, 23, 42, 0.56)',
-                    backdropFilter: isMobile ? 'blur(10px)' : 'blur(14px)',
-                    WebkitBackdropFilter: isMobile ? 'blur(10px)' : 'blur(14px)',
-                    border: '1px solid rgba(255, 255, 255, 0.22)',
-                    borderTop: `2.5px solid ${kpi.accent}`,
-                    borderRadius: isMobile ? 12 : 16,
-                    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.22)',
-                    padding: isMobile ? '0.45rem 0.2rem' : '0.68rem 0.9rem',
-                    minHeight: isMobile ? 54 : 66,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: isMobile ? 'column' : 'row',
-                    alignItems: 'center',
-                    justifyContent: isMobile ? 'center' : 'space-between',
-                    gap: isMobile ? 2 : 10,
-                    userSelect: 'none'
-                  }}
+            {/* Günün sözü: dokununca değişir */}
+            <button
+              type="button"
+              onClick={() => setDashQuoteIdx(prev => (prev + 1) % DASHBOARD_QUOTES.length)}
+              title="Başka bir söz göster"
+              className="hidden min-w-0 cursor-pointer items-center gap-2 rounded-xl bg-white/5 px-3.5 py-2 text-left text-sm text-white/80 transition hover:bg-white/10 sm:flex"
+            >
+              <span>{activeQuote.emoji}</span>
+              <span className="min-w-0 flex-1 truncate">&ldquo;{activeQuote.quote}&rdquo;</span>
+              <span className="shrink-0 text-xs font-semibold text-indigo-200">— {activeQuote.author}</span>
+            </button>
+          </div>
+        </section>
+
+        {/* ── Görev özeti ── */}
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          {[
+            { id: 'total', label: 'Toplam görev', value: taskStats.totalCount, badge: 'Plan', Icon: ClipboardList, accent: '#6366f1', action: () => handleTabChange('tasks') },
+            { id: 'pending', label: 'Bekleyen', value: taskStats.pendingCount, badge: taskStats.pendingCount === 0 ? 'Sıfır ✨' : 'Aktif', Icon: Clock, accent: '#f59e0b', action: () => handleTabChange('tasks') },
+            { id: 'overdue', label: 'Geciken', value: Math.max(taskStats.overdueCount, catchUpTasks.length), badge: Math.max(taskStats.overdueCount, catchUpTasks.length) === 0 ? 'Yok 🎉' : 'Telafi', Icon: Flame, accent: '#ef4444', action: () => handleTabChange('remedial') },
+            { id: 'completed', label: 'Tamamlanan', value: taskStats.completedCount, badge: `%${taskStats.totalCount > 0 ? Math.round((taskStats.completedCount / taskStats.totalCount) * 100) : 0}`, Icon: CheckCircle2, accent: '#10b981', action: () => navigate('/student/results') },
+            { id: 'success', label: 'Başarı', value: `%${overallSuccessRate}`, badge: overallSuccessRate >= 80 ? 'Harika' : (overallSuccessRate >= 60 ? 'İyi' : 'Gelişim'), Icon: Award, accent: '#a855f7', action: () => navigate('/student/results') }
+          ].map((kpi, i, arr) => {
+            const KpiIcon = kpi.Icon;
+            return (
+              <button
+                key={kpi.id}
+                type="button"
+                onClick={kpi.action}
+                className={`flex min-h-[72px] cursor-pointer items-center gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-left transition hover:border-indigo-400/60 ${
+                  i === arr.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+                }`}
+              >
+                <span
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                  style={{ background: `${kpi.accent}22`, color: kpi.accent }}
                 >
-                  <div style={{
-                    display: 'flex',
-                    flexDirection: isMobile ? 'column' : 'row',
-                    alignItems: 'center',
-                    gap: isMobile ? 2 : 10,
-                    minWidth: 0
-                  }}>
-                    {/* Icon Frame */}
-                    <div style={{
-                      width: isMobile ? 22 : 32,
-                      height: isMobile ? 22 : 32,
-                      borderRadius: isMobile ? 7 : 10,
-                      background: kpi.accentBg,
-                      border: `1px solid ${kpi.accent}45`,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: kpi.accent,
-                      flexShrink: 0
-                    }}>
-                      <KpiIcon size={isMobile ? 12 : 16} strokeWidth={2.4} />
-                    </div>
-
-                    {/* Text Container: Value & Label */}
-                    <div style={{
-                      minWidth: 0,
-                      textAlign: isMobile ? 'center' : 'left'
-                    }}>
-                      <div style={{
-                        fontSize: isMobile ? '0.98rem' : '1.28rem',
-                        fontWeight: 900,
-                        color: '#ffffff',
-                        lineHeight: 1.1,
-                        letterSpacing: '-0.02em',
-                        textShadow: '0 1px 4px rgba(0,0,0,0.4)',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        fontFamily: "'Outfit', sans-serif"
-                      }}>
-                        {kpi.value}
-                      </div>
-                      <div style={{
-                        fontSize: isMobile ? '0.52rem' : '0.64rem',
-                        fontWeight: 800,
-                        color: 'rgba(255, 255, 255, 0.85)',
-                        letterSpacing: '0.04em',
-                        textTransform: 'uppercase',
-                        marginTop: 1,
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        textShadow: '0 1px 2px rgba(0,0,0,0.4)'
-                      }}>
-                        {isMobile ? kpi.shortLabel : kpi.label}
-                      </div>
-                    </div>
-                  </div>
-
-                  {!isMobile && (
-                    <span style={{
-                      fontSize: '0.62rem',
-                      fontWeight: 900,
-                      color: kpi.accent,
-                      background: kpi.accentBg,
-                      padding: '2px 7px',
-                      borderRadius: 99,
-                      whiteSpace: 'nowrap'
-                    }}>
-                      {kpi.badge}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                  <KpiIcon size={20} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xl font-bold leading-tight tabular-nums text-[var(--color-text)]">{kpi.value}</span>
+                  <span className="block truncate text-xs text-[var(--color-text-muted)]">{kpi.label}</span>
+                </span>
+                <span className="shrink-0 self-start rounded-md px-1.5 py-0.5 text-xs font-semibold" style={{ background: `${kpi.accent}1f`, color: kpi.accent }}>
+                  {kpi.badge}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* ════════════════════════════════════════════
-          ANA İÇERİK — KOKPİT KISAYOLLARI & SEKMELER
-      ════════════════════════════════════════════ */}
-      <div style={{ maxWidth: 1440, margin: '0 auto', padding: isMobile ? '0.75rem 0.65rem 2rem' : '1.25rem clamp(1rem, 2.5vw, 2.5rem) 4rem', width: '100%', boxSizing: 'border-box' }}>
-
-        {/* 🚀 HIZLI ERİŞİM KISAYOL ŞERİDİ */}
-        <div
-          className="sd-hide-scrollbar"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: isMobile ? 6 : 8,
-            overflowX: 'auto',
-            paddingBottom: isMobile ? '0.65rem' : '0.9rem',
-            width: '100%'
-          }}
-        >
+      {/* ── Ana içerik ── */}
+      <div className="mx-auto w-full max-w-[1440px] px-3 pb-10 pt-4 sm:px-6 lg:px-10">
+        {/* Kısayollar */}
+        <div className="sd-hide-scrollbar flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
           {[
             { label: 'Ödevlerim', icon: '📜', to: '/student/homeworks', color: '#ef4444' },
             { label: 'Kitaplarım', icon: '📚', to: '/student/books', color: '#0284c7' },
-            { label: 'Kitap Okuma', icon: '📖', to: '/student/reading', color: '#ec4899' },
-            { label: 'Haftalık Program', icon: '📅', to: '/my-program', color: '#6366f1' },
+            { label: 'Kitap okuma', icon: '📖', to: '/student/reading', color: '#ec4899' },
+            { label: 'Haftalık program', icon: '📅', to: '/my-program', color: '#6366f1' },
             { label: 'Hedeflerim', icon: '🎯', to: '/goals', color: '#f59e0b' },
             { label: 'Sonuçlarım', icon: '📊', to: '/student/results', color: '#10b981' },
-            { label: 'Yanlış Defterim', icon: '⚠️', to: '/student/wrong-answers', color: '#f97316' }
+            { label: 'Yanlış defterim', icon: '⚠️', to: '/student/wrong-answers', color: '#f97316' }
           ].map((sc) => (
             <button
               key={sc.to}
               type="button"
               onClick={() => navigate(sc.to)}
-              className="sd-shortcut-chip"
-              style={{
-                background: isDark ? 'rgba(22, 26, 46, 0.85)' : '#ffffff',
-                border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid #e2e8f0',
-                borderRadius: 12,
-                padding: isMobile ? '0.42rem 0.72rem' : '0.48rem 0.9rem',
-                fontSize: isMobile ? '0.72rem' : '0.78rem',
-                fontWeight: 800,
-                color: isDark ? '#e2e8f0' : '#334155',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                whiteSpace: 'nowrap',
-                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)'
-              }}
+              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-4 text-sm font-medium text-[var(--color-text)] transition hover:border-indigo-400"
             >
               <span>{sc.icon}</span>
               <span>{sc.label}</span>
-              <ArrowUpRight size={12} color={sc.color} style={{ opacity: 0.75 }} />
+              <ArrowUpRight size={14} style={{ color: sc.color }} />
             </button>
           ))}
         </div>
 
-        {/* 🎛️ ULTRA-PREMIUM SEGMENTED TABS DOCK */}
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 0,
-          marginBottom: '1rem',
-          width: '100%'
-        }}>
-          <div
-            style={{
-              width: '100%',
-              display: 'grid',
-              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-              gap: isMobile ? 4 : 10,
-              boxSizing: 'border-box',
-              padding: isMobile ? '5px' : '8px',
-              borderRadius: isMobile ? 16 : 20,
-              background: isDark ? 'rgba(22, 26, 46, 0.9)' : '#ffffff',
-              border: isDark ? '1.5px solid rgba(255, 255, 255, 0.09)' : '1.5px solid #e2e8f0',
-              boxShadow: isDark
-                ? '0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06)'
-                : '0 6px 22px rgba(0, 0, 0, 0.04)'
-            }}
-          >
-            {[
-              {
-                id: 'tasks',
-                label: isMobile ? 'Görevler' : '📋 Görevler',
-                count: pendingCount,
-                countColor: '#ef4444',
-                activeGrad: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-                activeGlow: 'rgba(99, 102, 241, 0.38)'
-              },
-              {
-                id: 'books',
-                label: isMobile ? 'Kütüphane' : '📚 Kütüphane',
-                count: assignedBooksCount || assignedBooksList.length,
-                countColor: '#0284c7',
-                activeGrad: 'linear-gradient(135deg, #0ea5e9 0%, #4f46e5 100%)',
-                activeGlow: 'rgba(14, 165, 233, 0.38)'
-              },
-              {
-                id: 'remedial',
-                label: isMobile ? 'Telafi' : '🔥 Telafi Havuzu',
-                count: catchUpTasks.length,
-                countColor: '#ef4444',
-                activeGrad: 'linear-gradient(135deg, #f97316 0%, #ef4444 100%)',
-                activeGlow: 'rgba(249, 115, 22, 0.38)'
-              },
-              {
-                id: 'analytics',
-                label: isMobile ? 'Arena' : '🏆 Arena & Analiz',
-                count: 0,
-                countColor: '',
-                activeGrad: 'linear-gradient(135deg, #a855f7 0%, #6366f1 100%)',
-                activeGlow: 'rgba(168, 85, 247, 0.38)'
-              }
-            ].map((tab) => {
-              const isActive = activeDashboardTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => handleTabChange(tab.id)}
-                  style={{
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: isMobile ? 3 : 8,
-                    padding: isMobile ? '0.65rem 0.25rem' : '0.88rem 1.15rem',
-                    fontSize: isMobile ? '0.78rem' : '0.96rem',
-                    fontWeight: 900,
-                    fontFamily: "'Outfit', sans-serif",
-                    borderRadius: isMobile ? 12 : 14,
-                    background: isActive ? tab.activeGrad : 'transparent',
-                    color: isActive ? '#ffffff' : (isDark ? '#94a3b8' : '#64748b'),
-                    boxShadow: isActive ? `0 6px 18px ${tab.activeGlow}` : 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    transition: 'all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1)',
-                    whiteSpace: 'nowrap'
-                  }}
-                >
-                  <span>{tab.label}</span>
-                  {tab.count > 0 && (
-                    <span style={{
-                      background: isActive ? 'rgba(255,255,255,0.25)' : (tab.id === 'books' ? 'rgba(2, 132, 199, 0.14)' : 'rgba(239, 68, 68, 0.14)'),
-                      color: isActive ? '#ffffff' : tab.countColor,
-                      fontSize: isMobile ? '0.62rem' : '0.72rem',
-                      fontWeight: 900,
-                      padding: isMobile ? '0.08rem 0.38rem' : '0.12rem 0.55rem',
-                      borderRadius: 99
-                    }}>
-                      {tab.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+        {/* Sekmeler */}
+        <div role="tablist" aria-label="Pano bölümleri" className="mt-4 grid grid-cols-4 gap-1 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] p-1">
+          {[
+            { id: 'tasks', emoji: '📋', short: 'Görevler', long: 'Görevler', count: pendingCount, countColor: '#ef4444', activeGrad: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)' },
+            { id: 'books', emoji: '📚', short: 'Kütüphane', long: 'Kütüphane', count: assignedBooksCount || assignedBooksList.length, countColor: '#0284c7', activeGrad: 'linear-gradient(135deg, #0ea5e9 0%, #4f46e5 100%)' },
+            { id: 'remedial', emoji: '🔥', short: 'Telafi', long: 'Telafi havuzu', count: catchUpTasks.length, countColor: '#ef4444', activeGrad: 'linear-gradient(135deg, #f97316 0%, #ef4444 100%)' },
+            { id: 'analytics', emoji: '🏆', short: 'Arena', long: 'Arena ve analiz', count: 0, countColor: '', activeGrad: 'linear-gradient(135deg, #a855f7 0%, #6366f1 100%)' }
+          ].map((tab) => {
+            const isActive = activeDashboardTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => handleTabChange(tab.id)}
+                style={isActive ? { background: tab.activeGrad } : undefined}
+                className={`relative flex min-h-14 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-xs font-semibold transition sm:min-h-12 sm:flex-row sm:gap-2 sm:text-sm ${
+                  isActive ? 'text-white shadow-md' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
+                }`}
+              >
+                <span className="text-lg leading-none sm:text-base">{tab.emoji}</span>
+                <span className="max-w-full truncate">
+                  <span className="sm:hidden">{tab.short}</span>
+                  <span className="hidden sm:inline">{tab.long}</span>
+                </span>
+                {tab.count > 0 && (
+                  <span
+                    className="absolute right-1 top-1 min-w-[20px] rounded-full px-1.5 text-center text-[11px] font-bold leading-5 text-white sm:static"
+                    style={{ background: isActive ? 'rgba(255,255,255,0.28)' : tab.countColor }}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
+
+        <div className="h-4" />
 
         {/* ════════════════════════════════════════════
             MACERA PANELLERİ
@@ -4829,7 +4206,7 @@ export default function StudentDashboard() {
                 isMobile={isMobile}
                 onOpenGamificationModal={() => setIsGamificationModalOpen(true)}
                 onNavigate={navigate}
-                onOpenManualModal={handleOpenManualModal}
+                onOpenManualModal={isCoachedStudent ? handleOpenManualModal : undefined}
                 onReviewRecentTest={handleReviewRecentTest}
                 onNavigateResults={handleNavigateResults}
                 onNavigateGoals={handleNavigateGoals}
@@ -4903,6 +4280,7 @@ export default function StudentDashboard() {
             bookTests={bookTests}
             mockExams={studentMockExams}
             studySessions={[]}
+            coachingProfile={coachingProfile}
             users={users}
             onClose={() => setIsGamificationModalOpen(false)}
           />

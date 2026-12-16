@@ -50,6 +50,7 @@ export function useStudentHomeData() {
   const { homeworks = [], refreshHomeworks, updateHomework, deleteHomework } = useHomework();
   const { submissions = [], syncFromSupabase } = useEvaluation();
   const {
+    isStudentCoached,
     getCoachingNoteForStudent,
     getMeetingsForStudent,
     getMockExamsForStudent,
@@ -63,7 +64,7 @@ export function useStudentHomeData() {
     stats: readingStats = {},
     logReading
   } = useReading() || {};
-  const { goals = [], updateGoalProgress } = useGoal() || {};
+  const { goals = [], addGoal, updateGoal, deleteGoal, updateGoalProgress } = useGoal() || {};
   const { deleteSchedule, refreshSchedules } = useSchedule() || {};
   const { studyAssignments = [], studyPlans = [] } = useStudyPlan() || {};
 
@@ -155,6 +156,7 @@ export function useStudentHomeData() {
   }, [refreshHomeworks, refreshTrackedBooks, syncFromSupabase, refreshCoaching, refreshSchedules]);
 
   const studentId = selectedStudent?.id;
+  const isCoachedStudent = Boolean(studentId && isStudentCoached?.(studentId));
   const weeklySchedule = useStudentWeeklySchedule(studentId, selectedStudent);
 
   const studentSubmissions = useMemo(
@@ -190,9 +192,10 @@ export function useStudentHomeData() {
       bookTests,
       mockExams: studentMockExams,
       studySessions: [],
+      coachingProfile: weeklySchedule.coachingProfile,
       resolvedAnalytics
     });
-  }, [selectedStudent, studentSubmissions, homeworks, books, bookTests, studentMockExams, resolvedAnalytics]);
+  }, [selectedStudent, studentSubmissions, homeworks, books, bookTests, studentMockExams, weeklySchedule.coachingProfile, resolvedAnalytics]);
 
   const todaySchedule = useMemo(
     () => weeklySchedule.fullProcessedWeekMap?.[weeklySchedule.todayDayKey] || { totalCount: 0, completedCount: 0, items: [] },
@@ -211,13 +214,15 @@ export function useStudentHomeData() {
 
   const pendingHomeworks = useMemo(
     () =>
-      buildPendingHomeworksQueue({
-        homeworks,
-        student: selectedStudent,
-        grades: curData?.grades || [],
-        studentSubmissions
-      }),
-    [homeworks, selectedStudent, curData?.grades, studentSubmissions]
+      isCoachedStudent
+        ? buildPendingHomeworksQueue({
+            homeworks,
+            student: selectedStudent,
+            grades: curData?.grades || [],
+            studentSubmissions
+          })
+        : [],
+    [isCoachedStudent, homeworks, selectedStudent, curData?.grades, studentSubmissions]
   );
 
   const booksSummary = useMemo(
@@ -277,25 +282,26 @@ export function useStudentHomeData() {
   }, [activeTab, studyAssignments, studyPlans, weeklySchedule.coachingProfile, studentId]);
 
   const overallSuccessRate = useMemo(() => {
-    if (activeTab !== 'analytics') return 0;
     return computeOverallSuccessRate({
       studentSubmissions,
       otherHomeworkSubmissions: resolvedAnalytics.otherHomeworkSubmissions,
       generalTrialExams: resolvedAnalytics.generalTrialExams
     });
-  }, [activeTab, studentSubmissions, resolvedAnalytics]);
+  }, [studentSubmissions, resolvedAnalytics]);
 
   const goalTrackingData = useMemo(() => {
-    if (activeTab !== 'analytics') {
-      return { hasAnyGoals: false, visualGoals: [], monthly: [], weekly: [], daily: [], totalItemsCount: 0 };
-    }
     return buildGoalTrackingData({
       studentId,
       coachingProfile: weeklySchedule.coachingProfile,
       goals,
-      solvedQuestionsStats
+      solvedQuestionsStats,
+      xpStats: {
+        todayXp: studentGamification?.todayXp || 0,
+        weekXp: studentGamification?.weekXp || 0,
+        totalXp: studentGamification?.xp || 0
+      }
     });
-  }, [activeTab, studentId, weeklySchedule.coachingProfile, goals, solvedQuestionsStats]);
+  }, [studentId, weeklySchedule.coachingProfile, goals, solvedQuestionsStats, studentGamification]);
 
   const last7DaysChart = useMemo(() => {
     if (activeTab !== 'analytics') return [];
@@ -477,12 +483,47 @@ export function useStudentHomeData() {
     [goals, studentId]
   );
 
+  const handleSaveGoal = (goalPayload, editingGoalId = null) => {
+    const cleanTitle = (goalPayload?.title || '').trim();
+    const cleanTarget = Number(goalPayload?.target) || 0;
+    if (!cleanTitle || cleanTarget <= 0) return false;
+
+    const cleanGoal = {
+      title: cleanTitle,
+      type: goalPayload.type || 'Soru',
+      period: goalPayload.period || 'Günlük',
+      target: cleanTarget
+    };
+
+    if (editingGoalId && updateGoal) {
+      updateGoal(editingGoalId, cleanGoal);
+      return true;
+    }
+
+    if (addGoal) {
+      addGoal({
+        ...cleanGoal,
+        studentId
+      });
+      return true;
+    }
+
+    return false;
+  };
+
+  const handleDeleteGoal = (goalId) => {
+    if (goalId && deleteGoal) {
+      deleteGoal(goalId);
+    }
+  };
+
   return {
     isDark,
     isMobile,
     activeTab,
     setActiveTab,
     isTeacherPreview: currentUser?.role !== 'student' && studentMembers.length > 0,
+    isCoachedStudent,
     studentMembers,
     selectedStudent,
     handleSelectPreviewStudent,
@@ -503,7 +544,11 @@ export function useStudentHomeData() {
       levelTitle: levelInfo.title,
       levelIcon: levelInfo.icon,
       totalXp: levelInfo.totalXp || 0,
-      levelProgress: levelInfo.progressPercent || 0
+      levelProgress: levelInfo.progressPercent || 0,
+      nextTierTitle: levelInfo.nextTierTitle || '',
+      inTierXp: levelInfo.inTierXp || 0,
+      tierSpan: levelInfo.tierSpan || 150,
+      overallSuccessRate
     },
     tabCounts: {
       pendingCount: pendingHomeworks.length + Math.max(0, (todaySchedule.totalCount || 0) - (todaySchedule.completedCount || 0)),
@@ -522,6 +567,10 @@ export function useStudentHomeData() {
     readingStats,
     onQuickLogReading: handleQuickLogReading,
     studentGoalsCount,
+    goalTrackingData,
+    handleSaveGoal,
+    handleDeleteGoal,
+    handleUpdateGoalProgress: updateGoalProgress,
     coachSummary: {
       hasNote: Boolean(coachingNote),
       noteText: typeof coachingNote === 'string' ? coachingNote : coachingNote?.note || '',
@@ -559,7 +608,8 @@ export function useStudentHomeData() {
       goalTrackingData,
       recentSolvedTests,
       onReviewRecentTest: handleReviewRecentTest,
-      onUpdateGoalProgress: updateGoalProgress
+      onUpdateGoalProgress: updateGoalProgress,
+      onDeleteGoal: handleDeleteGoal
     },
     gamificationModalProps: {
       student: selectedStudent,
@@ -569,6 +619,7 @@ export function useStudentHomeData() {
       bookTests,
       mockExams: studentMockExams,
       studySessions: [],
+      coachingProfile: weeklySchedule.coachingProfile,
       users
     },
     handleRefresh

@@ -3,7 +3,7 @@ import { BookMarked, Compass, GraduationCap, Calendar, Plus, ChevronRight } from
 import { useNavigate } from 'react-router-dom';
 
 /**
- * Compact bento card combining Curriculum Mastery shortcuts and 1-tap Reading Tracker.
+ * Renk vurgulu müfredat kısayolları ve tek dokunuşlu kitap okuma takibi.
  */
 export default function QuickStudyPulseCard({
   gradeLevel = 5,
@@ -19,91 +19,83 @@ export default function QuickStudyPulseCard({
       : 0;
 
   return (
-    <section className="rounded-[26px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-4 shadow-sm backdrop-blur-xl sm:p-5">
-      {/* Curriculum & Mastery Shortcuts */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white shadow-sm shadow-violet-500/20">
-            <Compass size={15} />
-          </span>
-          <div>
-            <h3 className="text-sm font-black text-[var(--color-text)]">Konu &amp; Okuma Nabzı</h3>
-            <p className="text-[11px] font-medium text-[var(--color-text-muted)]">
-              {gradeLevel}. Sınıf müfredat &amp; okuma takibin
-            </p>
-          </div>
+    <section aria-label="Konu ve okuma özeti" className="flex flex-col gap-3">
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-600 dark:text-violet-300">
+          <Compass className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <div>
+          <h3 className="text-sm font-semibold text-[var(--color-text)]">Konu ve okuma</h3>
+          <p className="text-xs text-[var(--color-text-muted)]">
+            {gradeLevel}. sınıf müfredat ve okuma takibin
+          </p>
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={() => navigate('/student/konu-takibi')}
-          className="group flex items-center gap-2 rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/10 to-teal-500/5 px-3 py-2.5 text-left transition hover:-translate-y-0.5 hover:border-emerald-400/60"
+          className="flex min-h-[44px] min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.07] px-3 py-2 text-left transition hover:bg-emerald-500/[0.13]"
         >
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/18 text-emerald-600 dark:text-emerald-300">
-            <GraduationCap size={14} />
+            <GraduationCap className="h-4 w-4" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-xs font-black text-[var(--color-text)]">Konu &amp; Soru</div>
-            <div className="truncate text-[10px] font-bold text-emerald-600 dark:text-emerald-300">
-              {gradeLevel}. Sınıf Haritası
-            </div>
+            <div className="truncate text-xs font-semibold text-[var(--color-text)]">Konu ve soru</div>
+            <div className="truncate text-xs text-emerald-700 dark:text-emerald-300">{gradeLevel}. sınıf haritası</div>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => navigate('/student/meb-curriculum')}
-          className="group flex items-center gap-2 rounded-2xl border border-violet-500/25 bg-gradient-to-br from-violet-500/10 to-indigo-500/5 px-3 py-2.5 text-left transition hover:-translate-y-0.5 hover:border-violet-400/60"
+          className="flex min-h-[44px] min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-indigo-500/25 bg-indigo-500/[0.07] px-3 py-2 text-left transition hover:bg-indigo-500/[0.13]"
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-violet-500/18 text-violet-600 dark:text-violet-300">
-            <Calendar size={14} />
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-500/18 text-indigo-600 dark:text-indigo-300">
+            <Calendar className="h-4 w-4" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-xs font-black text-[var(--color-text)]">MEB Takip</div>
-            <div className="truncate text-[10px] font-bold text-violet-600 dark:text-violet-300">
-              Haftalık Kazanımlar
-            </div>
+            <div className="truncate text-xs font-semibold text-[var(--color-text)]">MEB takip</div>
+            <div className="truncate text-xs text-indigo-700 dark:text-indigo-300">Haftalık kazanımlar</div>
           </div>
         </button>
       </div>
 
-      {/* Reading Quick Logger */}
-      <div className="mt-3 rounded-2xl border border-fuchsia-500/20 bg-gradient-to-br from-fuchsia-500/8 via-pink-500/4 to-[var(--color-bg)] p-3">
+      <div className="rounded-xl border border-fuchsia-500/25 bg-fuchsia-500/[0.06] p-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <BookMarked size={14} className="shrink-0 text-fuchsia-500" />
-            <span className="truncate text-xs font-black text-[var(--color-text)]">
-              {activeReadingBook ? activeReadingBook.title : 'Kitap Okuma Rutini'}
+            <BookMarked className="h-4 w-4 shrink-0 text-fuchsia-600 dark:text-fuchsia-300" aria-hidden="true" />
+            <span className="truncate text-sm font-medium text-[var(--color-text)]">
+              {activeReadingBook ? activeReadingBook.title : 'Kitap okuma rutini'}
             </span>
           </div>
           <button
             type="button"
             onClick={() => navigate('/student/reading')}
-            className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-extrabold text-fuchsia-600 hover:underline dark:text-fuchsia-300"
+            className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-0.5 text-xs font-medium text-fuchsia-700 hover:underline dark:text-fuchsia-300 sm:min-h-[30px]"
           >
             <span>Okumam</span>
-            <ChevronRight size={12} />
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
 
         {activeReadingBook ? (
           <>
             <div className="mt-2 flex items-center gap-2">
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--color-surface)]">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-fuchsia-500/20">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-fuchsia-500 to-violet-500 transition-all duration-500"
-                  style={{ width: `${Math.max(5, readingPct)}%` }}
+                  className="h-full rounded-full bg-gradient-to-r from-fuchsia-500 to-violet-500 transition-[width] duration-300"
+                  style={{ width: `${Math.max(4, readingPct)}%` }}
                 />
               </div>
-              <span className="shrink-0 text-[10px] font-extrabold tabular-nums text-[var(--color-text-muted)]">
+              <span className="shrink-0 text-xs tabular-nums text-[var(--color-text-muted)]">
                 {activeReadingBook.currentPage || 0}/{activeReadingBook.totalPages || '?'} sf
               </span>
             </div>
 
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[10px] font-bold text-[var(--color-text-muted)]">
+              <span className="text-xs text-[var(--color-text-muted)]">
                 Bugün: {readingStats.todayPages || 0} sf · Seri: {readingStats.streak || 0} gün
               </span>
               <div className="flex items-center gap-1.5">
@@ -112,9 +104,10 @@ export default function QuickStudyPulseCard({
                     key={pages}
                     type="button"
                     onClick={() => onQuickLogReading?.(activeReadingBook, pages)}
-                    className="inline-flex items-center gap-0.5 rounded-lg border border-fuchsia-500/30 bg-[var(--color-surface)] px-2 py-1 text-[10px] font-black text-fuchsia-600 transition hover:bg-fuchsia-500 hover:text-white dark:text-fuchsia-300"
+                    aria-label={`${pages} sayfa okuma ekle`}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-fuchsia-500/30 bg-[var(--color-surface)] px-3 text-xs font-medium text-fuchsia-700 transition hover:bg-fuchsia-600 hover:text-white dark:text-fuchsia-300 sm:min-h-[32px]"
                   >
-                    <Plus size={10} />
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{pages} sf</span>
                   </button>
                 ))}
@@ -122,14 +115,14 @@ export default function QuickStudyPulseCard({
             </div>
           </>
         ) : (
-          <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[var(--color-text-muted)]">
+          <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-[var(--color-text-muted)]">
             <span>Bu ay {readingStats.monthPages || 0} sayfa okudun.</span>
             <button
               type="button"
               onClick={() => navigate('/student/reading')}
-              className="font-extrabold text-fuchsia-600 hover:underline dark:text-fuchsia-300"
+              className="min-h-[44px] cursor-pointer font-medium text-fuchsia-700 hover:underline dark:text-fuchsia-300 sm:min-h-[30px]"
             >
-              Kitap Seç →
+              Kitap seç
             </button>
           </div>
         )}
