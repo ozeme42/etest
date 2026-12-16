@@ -18,6 +18,7 @@ import { compareOpenEndedAnswers } from '../utils/answerEvaluation';
 import { createCompositeTestKey } from '../utils/testResolver';
 import { QuizLoadingState, QuizNotFoundState } from '../features/quiz-session/components/QuizStateScreens';
 import QuizFinishModal from '../features/quiz-session/components/QuizFinishModal';
+import NoAnswerKeyTestPanel from '../features/student-books/components/NoAnswerKeyTestPanel';
 import { 
   ArrowLeft, CheckCircle2, Clock, FileSpreadsheet, X as XIcon, 
   PanelLeft, PanelTop, Maximize2, Eye, EyeOff, Pencil, ChevronRight, ChevronLeft, ChevronUp, ChevronDown,
@@ -193,7 +194,7 @@ export default function TrackedBookQuizRunner() {
 
   const returnUrl = location.state?.from || location.state?.returnUrl || (searchParams.get('from'));
 
-  const { books, bookTests, loading: booksLoading } = useTrackedBooks();
+  const { books, bookTests, updateTrackedBookTest, loading: booksLoading } = useTrackedBooks();
   const { homeworks, submitHomework, loading: hwLoading } = useHomework();
   const { submissions, addSubmission, updateSubmission } = useEvaluation();
   const { users } = useUser();
@@ -667,6 +668,30 @@ export default function TrackedBookQuizRunner() {
   const rawAnsKey = resolvedTest?.answerKey || resolvedTest?.answer_key || resolvedBook?.answerKey || {};
   const hasOptionLetters = Object.entries(rawAnsKey).some(([k, v]) => k !== '__meta' && k !== 'meta' && typeof v === 'string' && /^[A-Ea-e]$/.test(v.trim()));
 
+  const hasAnyAnswerKey = useMemo(() => {
+    const src =
+      resolvedTest?.answerKey ||
+      resolvedTest?.answer_key ||
+      resolvedTest?.raw_data?.answerKey ||
+      resolvedTest?.raw_data?.answer_key ||
+      resolvedTest?.correctAnswers ||
+      resolvedTest?.opticAnswers ||
+      resolvedBook?.answerKey ||
+      resolvedBook?.answer_key ||
+      resolvedBook?.raw_data?.answerKey ||
+      resolvedBook?.raw_data?.answer_key ||
+      null;
+    if (!src) return false;
+    if (Array.isArray(src)) return src.some((v) => v !== null && v !== undefined && String(v).trim() !== '');
+    if (typeof src === 'string') return src.trim().length > 0;
+    if (typeof src === 'object') {
+      return Object.entries(src).some(
+        ([k, v]) => k !== '__meta' && k !== 'meta' && v !== null && v !== undefined && String(v).trim() !== ''
+      );
+    }
+    return false;
+  }, [resolvedTest, resolvedBook]);
+
   const ansMeta = resolvedTest?.answerKey?.__meta || resolvedTest?.answer_key?.__meta || {};
 
   // Auto-detect startQuestionNumber
@@ -727,6 +752,7 @@ export default function TrackedBookQuizRunner() {
     (resolvedTest?.name && /açık\s*uçlu|acik\s*uclu|yazılı\s*klasik/i.test(resolvedTest.name) && !hasOptionLetters)
   ));
 
+  const needsAnswerKeySetup = Boolean(!isOpenEnded && !hasAnyAnswerKey && !isSubmitted && !isTeacherReviewing);
   const isSidePdf = Boolean(hasPdf && effectivePdfMode === 'side' && !isMobile);
 
   const questionColumns = useMemo(() => {
@@ -862,9 +888,8 @@ export default function TrackedBookQuizRunner() {
           wrong++;
           isWrong = true;
         } else {
-          // Cevap anahtarı tanımsız → doğru say
-          correct++;
-          isCorrect = true;
+          pending++;
+          isPending = true;
         }
       }
 
@@ -1654,6 +1679,135 @@ export default function TrackedBookQuizRunner() {
     }
   };
 
+  const handleSaveQuickSummaryResult = async ({ correct: qCorrect, wrong: qWrong, blank: qBlank, totalQuestions: qTotal, net: qNet, scorePct: qPct }) => {
+    if (!resolvedTest) return;
+    const isExam = Boolean(
+      resolvedBook?.bookType === 'exam' ||
+      resolvedBook?.isExam ||
+      resolvedBook?.isExamBook ||
+      resolvedBook?.isPhysicalExam ||
+      (resolvedBook?.title && /deneme|sınav/i.test(resolvedBook.title)) ||
+      (resolvedHw?.title && /deneme|sınav/i.test(resolvedHw.title))
+    );
+    const examTitle = resolvedBook?.title || resolvedHw?.title || resolvedTest.name;
+    const finalUnitTopic = isExam ? null : (resolvedUnit || resolvedTopic || null);
+    const fullTestTitle = isExam
+      ? examTitle
+      : (finalUnitTopic
+          ? `${resolvedBook?.title || 'Kitap'} — ${resolvedSubject || 'Türkçe'} › ${finalUnitTopic} (${resolvedTest.name})`
+          : `${resolvedBook?.title || 'Kitap'} — ${resolvedSubject || 'Türkçe'} (${resolvedTest.name})`);
+    const finalSubj = isExam ? 'Genel' : (resolvedSubject || resolvedBook?.subject || 'Türkçe');
+    const testCompKey = createCompositeTestKey(resolvedBook?.title, finalSubj, finalUnitTopic, isExam ? examTitle : resolvedTest.name);
+    const newSubId = `sub_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    await addSubmission({
+      id: newSubId,
+      testId: resolvedTest.id,
+      realTestId: resolvedTest.id,
+      bookTestId: resolvedTest.id,
+      bookId: resolvedBook?.id,
+      bookTitle: resolvedBook?.title || 'Kitap',
+      subject: finalSubj,
+      subjectName: finalSubj,
+      topicName: finalUnitTopic,
+      unitTopic: finalUnitTopic,
+      unit: finalUnitTopic,
+      unitName: finalUnitTopic,
+      topic: finalUnitTopic,
+      topicId: resolvedTest.topicId || null,
+      compositeKey: testCompKey,
+      testName: isExam ? examTitle : resolvedTest.name,
+      testTitle: fullTestTitle,
+      title: isExam ? examTitle : resolvedTest.name,
+      fullTitle: fullTestTitle,
+      hwId: resolvedHw?.id || null,
+      studentId,
+      score: qNet,
+      scorePercentage: qPct,
+      status: 'completed',
+      approvalStatus: 'approved',
+      isApproved: true,
+      isAutoEvaluated: true,
+      isSelfReported: true,
+      correctCount: qCorrect,
+      wrongCount: qWrong,
+      blankCount: qBlank,
+      totalQuestions: qTotal,
+      isExam,
+      isPhysicalExam: isExam,
+      type: isExam ? 'physicalExam' : 'book',
+      typeKey: isExam ? 'physicalExam' : 'book',
+      answers: [
+        {
+          type: 'metadata',
+          realId: newSubId,
+          submissionId: newSubId,
+          realTestId: resolvedTest.id,
+          bookTestId: resolvedTest.id,
+          bookTitle: resolvedBook?.title || 'Kitap',
+          subjectName: finalSubj,
+          topicName: finalUnitTopic,
+          unitTopic: finalUnitTopic,
+          testName: isExam ? examTitle : resolvedTest.name,
+          testTitle: fullTestTitle,
+          compositeKey: testCompKey,
+          totalQuestions: qTotal,
+          totalNet: qNet,
+          sourceType: isExam ? 'physicalExam' : 'trackedBook',
+          approvalStatus: 'approved',
+          isApproved: true,
+          isSelfReported: true
+        }
+      ],
+      studentAnswers: {},
+      mistakeReasons: {},
+      sourceType: isExam ? 'physicalExam' : 'trackedBook'
+    });
+
+    if (resolvedHw) {
+      await submitHomework(resolvedHw.id, studentId, qNet, qTotal, {
+        testId: resolvedTest.id,
+        bookTestId: resolvedTest.id,
+        hwId: resolvedHw.id,
+        testName: isExam ? examTitle : resolvedTest.name,
+        testTitle: fullTestTitle,
+        title: isExam ? examTitle : (resolvedTest.name || fullTestTitle),
+        subjectName: finalSubj,
+        topicName: finalUnitTopic,
+        unitTopic: finalUnitTopic,
+        type: isExam ? 'physicalExam' : 'book',
+        isExam,
+        isPhysicalExam: isExam,
+        correctCount: qCorrect,
+        wrongCount: qWrong,
+        blankCount: qBlank,
+        totalQuestions: qTotal
+      });
+    }
+
+    setResults({
+      correct: qCorrect,
+      wrong: qWrong,
+      blank: qBlank,
+      pending: 0,
+      net: qNet,
+      scorePct: qPct,
+      detailed: [],
+      totalQuestions: qTotal,
+      isOpenEnded: false,
+      isSelfReported: true
+    });
+    setIsSubmitted(true);
+    setShowOptikForm(true);
+  };
+
+  const handleSaveAnswerKeyForTest = async (parsedKeyObj) => {
+    if (!resolvedTest?.id || !updateTrackedBookTest) return;
+    await updateTrackedBookTest(resolvedTest.id, { answerKey: parsedKeyObj });
+    setSaveToast('Cevap anahtarı kaydedildi!');
+    setTimeout(() => setSaveToast(null), 2200);
+  };
+
   const handleRetakeWrong = () => {
     if (!window.confirm("Yanlış ve boş soruları tekrar çözmek için test modu açılacak. Doğru yaptıklarınız korunacak. Devam edilsin mi?")) return;
     isSubmittingRef.current = false;
@@ -2134,7 +2288,7 @@ export default function TrackedBookQuizRunner() {
                 )}
                 <span>• {questionCount} Soru</span>
               </span>
-              {!isSubmitted && (
+              {!isSubmitted && !needsAnswerKeySetup && (
                 <span style={{ color: '#16a34a', fontSize: '0.75rem', fontWeight: 800 }}>
                   • Kodlanan: {answeredCount}/{questionCount} (%{progressPct})
                 </span>
@@ -2328,7 +2482,7 @@ export default function TrackedBookQuizRunner() {
             )}
 
             {/* Submit Button */}
-            {!isSubmitted && !isTeacherReviewing && (
+            {!isSubmitted && !isTeacherReviewing && !needsAnswerKeySetup && (
               <button
                 onClick={() => handleSubmit(false)}
                 style={{
@@ -2598,6 +2752,22 @@ export default function TrackedBookQuizRunner() {
                 </div>
               )}
 
+              {needsAnswerKeySetup ? (
+                <NoAnswerKeyTestPanel
+                  testName={resolvedTest?.name || 'Test'}
+                  bookTitle={resolvedBook?.title || 'Soru Bankası'}
+                  subjectName={resolvedSubject || ''}
+                  unitName={resolvedUnit || ''}
+                  questionCount={questionCount}
+                  startQuestionNumber={startQuestionNumber}
+                  optionCount={Number(resolvedBook?.optionCount) || 4}
+                  penaltyRatio={resolvedBook?.penaltyRatio !== undefined ? resolvedBook.penaltyRatio : 3}
+                  onSaveQuickResult={handleSaveQuickSummaryResult}
+                  onSaveAnswerKey={handleSaveAnswerKeyForTest}
+                  onGoBack={handleGoBack}
+                />
+              ) : !(isSubmitted && results?.isSelfReported) ? (
+                <>
               {/* 2. OPTICAL FORM CARD */}
               <div style={{
                 background: 'var(--color-surface)',
@@ -4606,6 +4776,8 @@ export default function TrackedBookQuizRunner() {
                   </button>
                 </div>
               )}
+                </>
+              ) : null}
 
             </div>
           </div>

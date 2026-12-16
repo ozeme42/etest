@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ListPlus, Plus, Check, Layers } from 'lucide-react';
+import { ListPlus, Plus, Check, Layers, Camera } from 'lucide-react';
 
 export default function SetupStep2Books({
   topicPoolDraft,
@@ -9,7 +9,8 @@ export default function SetupStep2Books({
   bookFeedback,
   onQuickCreateSelectedBooks,
   onBulkPasteBooks,
-  onOpenAddBookModal
+  onOpenAddBookModal,
+  onOpenPhotoBookModal
 }) {
   const [quickBookPublisher, setQuickBookPublisher] = useState('Kendi Kaynağım');
   const [quickTestsPerBook, setQuickTestsPerBook] = useState(20);
@@ -42,6 +43,14 @@ export default function SetupStep2Books({
             >
               <ListPlus className="w-4 h-4" />
               Metinden toplu yapıştır
+            </button>
+            <button
+              type="button"
+              onClick={onOpenPhotoBookModal || onOpenAddBookModal}
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95"
+            >
+              <Camera className="w-4 h-4" />
+              İçindekiler / Çözüm Fotosuyla Ekle
             </button>
             <button
               type="button"

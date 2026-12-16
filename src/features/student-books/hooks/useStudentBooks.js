@@ -185,7 +185,27 @@ export function useStudentBooks() {
 
   const saveNewBook = async (newBook) => {
     if (!newBook.title || !newBook.publisher) return false;
-    const bookSubjects = newBook.subjects.filter((s) => s.name.trim() !== '' && s.testCount > 0).map((s) => ({ id: s.id, name: s.name }));
+    const rawSubjects = Array.isArray(newBook.subjects) ? newBook.subjects : [];
+    const bookSubjects = rawSubjects
+      .filter((s) => {
+        if (!s?.name?.trim()) return false;
+        const hasTopicTests = Array.isArray(s.topics) && s.topics.some((tp) => (tp.tests || []).length > 0);
+        const hasDirect = Array.isArray(s.directTests) && s.directTests.length > 0;
+        return hasTopicTests || hasDirect || Number(s.testCount) > 0;
+      })
+      .map((s) => ({
+        id: s.id,
+        name: s.name.trim(),
+        ...(Array.isArray(s.topics) && s.topics.length > 0
+          ? {
+              topics: s.topics.map((tp) => ({
+                id: tp.id,
+                name: tp.name,
+                tests: []
+              }))
+            }
+          : {})
+      }));
     if (bookSubjects.length === 0) bookSubjects.push({ id: 'genel', name: 'Genel' });
 
     const createdBook = await addTrackedBook({
@@ -197,17 +217,61 @@ export function useStudentBooks() {
 
     const testIds = [];
     const testPromises = [];
-    newBook.subjects.forEach((subject) => {
-      if (subject.name.trim() === '' || subject.testCount <= 0) return;
-      for (let i = 1; i <= subject.testCount; i++) {
-        testPromises.push(
-          addTrackedBookTest(createdBook.id, {
-            subjectId: subject.id,
-            name: `Test ${i}`,
-            questionCount: subject.questionsPerTest,
-            isOpenEnded: false
-          }).then((t) => testIds.push(t.id))
-        );
+    let orderCursor = 1;
+
+    rawSubjects.forEach((subject) => {
+      if (!subject?.name?.trim()) return;
+      const hasTopicTree = Array.isArray(subject.topics) && subject.topics.some((tp) => (tp.tests || []).length > 0);
+      const hasDirect = Array.isArray(subject.directTests) && subject.directTests.length > 0;
+
+      if (hasTopicTree || hasDirect) {
+        (subject.directTests || []).forEach((dt) => {
+          const ord = orderCursor++;
+          testPromises.push(
+            addTrackedBookTest(createdBook.id, {
+              subjectId: subject.id,
+              subjectName: subject.name,
+              name: dt.name || `Test ${ord}`,
+              questionCount: Number(dt.questionCount) || 12,
+              isOpenEnded: false,
+              orderIndex: ord,
+              ...(dt.answerKey ? { answerKey: dt.answerKey } : {})
+            }).then((t) => { if (t?.id) testIds.push(t.id); })
+          );
+        });
+        (subject.topics || []).forEach((tp) => {
+          (tp.tests || []).forEach((tt) => {
+            const ord = orderCursor++;
+            testPromises.push(
+              addTrackedBookTest(createdBook.id, {
+                subjectId: subject.id,
+                subjectName: subject.name,
+                topicId: tp.id,
+                topicName: tp.name,
+                unitName: tp.name,
+                name: tt.name || `Test ${ord}`,
+                questionCount: Number(tt.questionCount) || 12,
+                isOpenEnded: false,
+                orderIndex: ord,
+                ...(tt.answerKey ? { answerKey: tt.answerKey } : {})
+              }).then((t) => { if (t?.id) testIds.push(t.id); })
+            );
+          });
+        });
+      } else if (Number(subject.testCount) > 0) {
+        for (let i = 1; i <= Number(subject.testCount); i++) {
+          const ord = orderCursor++;
+          testPromises.push(
+            addTrackedBookTest(createdBook.id, {
+              subjectId: subject.id,
+              subjectName: subject.name,
+              name: `Test ${i}`,
+              questionCount: Number(subject.questionsPerTest) || 12,
+              isOpenEnded: false,
+              orderIndex: ord
+            }).then((t) => { if (t?.id) testIds.push(t.id); })
+          );
+        }
       }
     });
 

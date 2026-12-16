@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   GraduationCap,
@@ -83,6 +83,7 @@ export default function StudentSetupWizardPage() {
   const [topicPoolDraft, setTopicPoolDraft] = useState([]);
   const [poolFeedback, setPoolFeedback] = useState('');
   const [isAddBookModalOpen, setIsAddBookModalOpen] = useState(false);
+  const [addBookModalMode, setAddBookModalMode] = useState('quick');
   const [selectedBookSubjects, setSelectedBookSubjects] = useState([]);
   const [bookFeedback, setBookFeedback] = useState('');
   const [readingFeedback, setReadingFeedback] = useState('');
@@ -112,14 +113,15 @@ export default function StudentSetupWizardPage() {
     [activeGradeInfo, curData]
   );
 
+  const hydratedStudentIdRef = useRef(null);
   useEffect(() => {
-    const existing = Array.isArray(coachingProfile?.topicPool) ? coachingProfile.topicPool : [];
-    if (existing.length > 0) {
+    if (!activeStudent?.id) return;
+    if (hydratedStudentIdRef.current !== activeStudent.id && coachingProfile) {
+      hydratedStudentIdRef.current = activeStudent.id;
+      const existing = Array.isArray(coachingProfile.topicPool) ? coachingProfile.topicPool : [];
       setTopicPoolDraft(existing);
-    } else if (gradeTree.length > 0) {
-      setTopicPoolDraft(treeToTopicPool(gradeTree, []));
     }
-  }, [coachingProfile?.topicPool, gradeTree]);
+  }, [activeStudent?.id, coachingProfile]);
 
   useEffect(() => {
     if (topicPoolDraft.length > 0 && selectedBookSubjects.length === 0) {
@@ -139,13 +141,7 @@ export default function StudentSetupWizardPage() {
     if (activeStudent?.id && updateUser) {
       await updateUser(activeStudent.id, { gradeId: gradeObj.id, grade: gradeObj.name, className: gradeObj.name });
     }
-    const gInfo = resolveStudentGradeInfo({ gradeId: gradeObj.id, grade: gradeObj.name }, gradeOptions);
-    const freshTree = buildGradeCurriculumTree(gInfo, curData, []);
-    if (freshTree.length > 0) {
-      await persistTopicPool(treeToTopicPool(freshTree, topicPoolDraft), `${gradeObj.name} ders ve konuları yüklendi.`);
-    } else {
-      setPoolFeedback(`${gradeObj.name} seçildi. Aşağıdan ders ve konu ekleyebilirsin.`);
-    }
+    setPoolFeedback(`${gradeObj.name} seçildi. İstersen aşağıdan MEB derslerini ekleyebilir veya kendi derslerini oluşturabilirsin.`);
     setGradeSavedNotice(`${gradeObj.name} kaydedildi`);
   };
 
@@ -163,6 +159,24 @@ export default function StudentSetupWizardPage() {
     }
     const nextPool = treeToTopicPool(gradeTree, topicPoolDraft);
     await persistTopicPool(nextPool, `${nextPool.length} ders ve sınıf konuları yüklendi.`);
+  };
+
+  const handleLoadSingleGradeSubject = async (subjEntry) => {
+    if (!subjEntry) return;
+    const exists = topicPoolDraft.some((s) => s.name.toLowerCase() === subjEntry.name.toLowerCase());
+    if (exists) {
+      setPoolFeedback(`"${subjEntry.name}" zaten listende ekli.`);
+      return;
+    }
+    const [converted] = treeToTopicPool([subjEntry], topicPoolDraft);
+    if (!converted) return;
+    const colored = { ...converted, color: SUBJECT_PALETTE[topicPoolDraft.length % SUBJECT_PALETTE.length] };
+    await persistTopicPool([...topicPoolDraft, colored], `"${subjEntry.name}" dersi (${colored.topics?.length || 0} konu) eklendi.`);
+  };
+
+  const handleClearAllSubjects = async () => {
+    setSelectedBookSubjects([]);
+    await persistTopicPool([], 'Tüm dersler ve konular temizlendi.');
   };
 
   const handleAddCustomSubject = async (name) => {
@@ -323,7 +337,10 @@ export default function StudentSetupWizardPage() {
           onSelectGrade={handleSelectGrade}
           topicPoolDraft={topicPoolDraft}
           poolFeedback={poolFeedback}
+          gradeTree={gradeTree}
           onLoadGradeCurriculum={handleLoadGradeCurriculum}
+          onLoadSingleGradeSubject={handleLoadSingleGradeSubject}
+          onClearAllSubjects={handleClearAllSubjects}
           onAddCustomSubject={handleAddCustomSubject}
           onRemoveSubject={(idx) => persistTopicPool(topicPoolDraft.filter((_, i) => i !== idx), 'Ders kaldırıldı.')}
           onBulkAddTopics={handleBulkAddTopics}
@@ -355,7 +372,8 @@ export default function StudentSetupWizardPage() {
             }
             setBookFeedback(`${lines.length} kitap toplu listeden eklendi.`);
           }}
-          onOpenAddBookModal={() => setIsAddBookModalOpen(true)}
+          onOpenAddBookModal={() => { setAddBookModalMode('quick'); setIsAddBookModalOpen(true); }}
+          onOpenPhotoBookModal={() => { setAddBookModalMode('photo'); setIsAddBookModalOpen(true); }}
         />
       )}
 
@@ -419,6 +437,7 @@ export default function StudentSetupWizardPage() {
 
       <AddBookModal
         isOpen={isAddBookModalOpen}
+        initialMode={addBookModalMode}
         onClose={() => setIsAddBookModalOpen(false)}
         defaultOptionCount={activeGradeInfo?.gradeNum >= 9 ? 5 : 4}
         gradeSubjectNames={topicPoolDraft.map((s) => s.name)}

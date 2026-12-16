@@ -9,7 +9,10 @@ export default function SetupStep1Subjects({
   onSelectGrade,
   topicPoolDraft,
   poolFeedback,
+  gradeTree = [],
   onLoadGradeCurriculum,
+  onLoadSingleGradeSubject,
+  onClearAllSubjects,
   onAddCustomSubject,
   onRemoveSubject,
   onBulkAddTopics,
@@ -72,18 +75,65 @@ export default function SetupStep1Subjects({
               {topicPoolDraft.reduce((a, s) => a + (s.topics?.length || 0), 0)} konu tanımlı
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedIdx(0);
-              onLoadGradeCurriculum();
-            }}
-            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/12 border border-indigo-500/30 px-3.5 py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20"
-          >
-            <Sparkles className="w-4 h-4" />
-            {activeGradeInfo?.gradeLabel || 'Sınıf'} MEB ders & konularını yükle
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedIdx(0);
+                onLoadGradeCurriculum();
+              }}
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/12 border border-indigo-500/30 px-3.5 py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20"
+            >
+              <Sparkles className="w-4 h-4" />
+              {activeGradeInfo?.gradeLabel || 'Sınıf'} tüm MEB derslerini yükle
+            </button>
+            {topicPoolDraft.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedIdx(0);
+                  onClearAllSubjects();
+                }}
+                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-600 dark:text-rose-300 hover:bg-rose-500/20"
+              >
+                <Trash2 className="w-4 h-4" />
+                Tümünü temizle
+              </button>
+            )}
+          </div>
         </div>
+
+        {gradeTree.length > 0 && (
+          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-3 space-y-2">
+            <div className="text-[11px] font-semibold text-[var(--color-text-muted)]">
+              İstersen {activeGradeInfo?.gradeLabel || 'sınıf'} müfredatından tek tek seçerek ekle:
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {gradeTree.map((gSubj) => {
+                const alreadyAdded = topicPoolDraft.some(
+                  (p) => p.name.toLowerCase() === gSubj.name.toLowerCase()
+                );
+                const tCount = (gSubj.units || []).reduce((a, u) => a + (u.topics?.length || 0), 0);
+                return (
+                  <button
+                    key={gSubj.name}
+                    type="button"
+                    disabled={alreadyAdded}
+                    onClick={() => onLoadSingleGradeSubject(gSubj)}
+                    className={`min-h-[36px] inline-flex items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+                      alreadyAdded
+                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 opacity-75 cursor-default'
+                        : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:border-indigo-500/50 hover:bg-indigo-500/5'
+                    }`}
+                  >
+                    <span>{alreadyAdded ? '✓' : '+'} {gSubj.name}</span>
+                    <span className="text-[10px] opacity-70">({tCount})</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {poolFeedback && (
           <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
