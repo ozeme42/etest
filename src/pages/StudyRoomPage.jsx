@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import {
@@ -48,39 +48,108 @@ export default function StudyRoomPage() {
   const navigate = useNavigate();
   const isMobile = useMediaQuery('(max-width: 768px)');
   const sr = useStudyRoom();
+  const {
+    activePdfUrl,
+    selectedTask,
+    activeDrawerView,
+    setActiveDrawerView,
+    showSoundPicker,
+    setShowSoundPicker,
+    showHomeworkPickerModal,
+    setShowHomeworkPickerModal,
+    showSettingsDrawer,
+    setShowSettingsDrawer,
+  } = sr;
   const [opticalWorkspaceView, setOpticalWorkspaceView] = useState('split'); // 'split' | 'pdf' | 'optical'
+  const soundTitleRef = useRef(null);
+  const drawerTriggersRef = useRef({ dashboard: null, optical: null, notes: null });
+  const prevDrawerViewRef = useRef(null);
 
   useEffect(() => {
-    if (sr.activePdfUrl) {
+    if (activePdfUrl) {
       setOpticalWorkspaceView('split');
     } else {
       setOpticalWorkspaceView('optical');
     }
-  }, [sr.activePdfUrl, sr.selectedTask?.id]);
+  }, [activePdfUrl, selectedTask?.id]);
+
+  // Escape: açık ses menüsünü veya çekmeceyi kapat, odağı tetikleyici kontrole geri ver
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape') return;
+      if (showHomeworkPickerModal || showSettingsDrawer) return;
+      if (showSoundPicker) {
+        setShowSoundPicker(false);
+        requestAnimationFrame(() => soundTitleRef.current?.focus());
+      } else if (activeDrawerView) {
+        setActiveDrawerView(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    showSoundPicker,
+    activeDrawerView,
+    showHomeworkPickerModal,
+    showSettingsDrawer,
+    setShowSoundPicker,
+    setActiveDrawerView,
+  ]);
+
+  // Ses menüsünün dışına tıklanınca kapat (odak çalınmaz)
+  useEffect(() => {
+    if (!showSoundPicker) return undefined;
+    const onPointerDown = (e) => {
+      const target = e.target;
+      if (
+        target instanceof Element &&
+        (target.closest('.focus-sound-picker') || target.closest('.focus-dock-title-btn'))
+      ) {
+        return;
+      }
+      setShowSoundPicker(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [showSoundPicker, setShowSoundPicker]);
+
+  // Çekmece kapanınca odak DOM'dan kalkan kapat butonunda kalmasın; tetikleyiciye dön
+  useEffect(() => {
+    const prev = prevDrawerViewRef.current;
+    prevDrawerViewRef.current = activeDrawerView;
+    if (prev && prev !== activeDrawerView) {
+      requestAnimationFrame(() => {
+        const active = document.activeElement;
+        if (!active || active === document.body || !active.isConnected) {
+          drawerTriggersRef.current[prev]?.focus();
+        }
+      });
+    }
+  }, [activeDrawerView]);
 
   // Handle Android hardware back button cleanly inside Study Room
   useEffect(() => {
     const onNativeBack = (e) => {
-      if (sr.showHomeworkPickerModal) {
+      if (showHomeworkPickerModal) {
         e.preventDefault();
-        sr.setShowHomeworkPickerModal(false);
-      } else if (sr.showSettingsDrawer) {
+        setShowHomeworkPickerModal(false);
+      } else if (showSettingsDrawer) {
         e.preventDefault();
-        sr.setShowSettingsDrawer(false);
-      } else if (sr.activeDrawerView) {
+        setShowSettingsDrawer(false);
+      } else if (activeDrawerView) {
         e.preventDefault();
-        sr.setActiveDrawerView(null);
+        setActiveDrawerView(null);
       }
     };
     window.addEventListener('native_back_press', onNativeBack);
     return () => window.removeEventListener('native_back_press', onNativeBack);
   }, [
-    sr.showHomeworkPickerModal,
-    sr.showSettingsDrawer,
-    sr.activeDrawerView,
-    sr.setShowHomeworkPickerModal,
-    sr.setShowSettingsDrawer,
-    sr.setActiveDrawerView,
+    showHomeworkPickerModal,
+    showSettingsDrawer,
+    activeDrawerView,
+    setShowHomeworkPickerModal,
+    setShowSettingsDrawer,
+    setActiveDrawerView,
   ]);
 
   const statusText =
@@ -93,7 +162,7 @@ export default function StudyRoomPage() {
       : 'HAZIR';
 
   return (
-    <div className={`focus-room-container ${sr.activeDrawerView === 'optical' ? 'has-optical-open' : ''}`}>
+    <div className={`focus-room-container ${sr.activeDrawerView === 'optical' && !sr.activePdfUrl ? 'has-optical-open' : ''}`}>
       {/* Arka Plan Ortam Görseli ve Işık Katmanı */}
       <div
         className="focus-room-backdrop"
@@ -118,59 +187,64 @@ export default function StudyRoomPage() {
 
       {/* Üst Yüzen Kontrol Çubuğu */}
       <header className="focus-top-pill-bar">
-        <div
+        <button
+          type="button"
           className="focus-brand"
           onClick={() => navigate('/student-v2')}
           title="Ana Sayfaya Dön"
         >
-          <div className="focus-brand-logo">
+          <span className="focus-brand-logo">
             <Brain size={19} />
-          </div>
+          </span>
           <span className="focus-brand-title">Çalışma Odası</span>
-        </div>
+        </button>
 
-        <div className="focus-tabs-segment">
+        <div className="focus-tabs-segment" role="tablist" aria-label="Çalışma odası görünümleri">
           <button
             type="button"
+            ref={(el) => {
+              drawerTriggersRef.current.dashboard = el;
+            }}
+            role="tab"
+            aria-selected={sr.activeDrawerView === 'dashboard'}
+            aria-label="Karne"
             className={`focus-tab-btn ${sr.activeDrawerView === 'dashboard' ? 'active' : ''}`}
             onClick={() => sr.setActiveDrawerView((v) => (v === 'dashboard' ? null : 'dashboard'))}
             title="Çalışma Karnesi & Fidanlık"
           >
             <LayoutGrid size={15} />
-            <span>Karne</span>
+            <span className="focus-tab-label">Karne</span>
           </button>
 
           <button
             type="button"
+            role="tab"
+            aria-selected={!sr.activeDrawerView}
+            aria-label="Odak Sayacı"
             className={`focus-tab-btn ${!sr.activeDrawerView ? 'active' : ''}`}
             onClick={() => sr.setActiveDrawerView(null)}
             title="Bireysel Odak Sayacı"
           >
             <Zap size={15} />
-            <span>Odak Sayacı</span>
+            <span className="focus-tab-label">Odak Sayacı</span>
           </button>
 
           <button
             type="button"
+            ref={(el) => {
+              drawerTriggersRef.current.optical = el;
+            }}
+            role="tab"
+            aria-selected={sr.activeDrawerView === 'optical'}
+            aria-label="Optik Form"
             className={`focus-tab-btn ${sr.activeDrawerView === 'optical' ? 'active' : ''}`}
             onClick={() => sr.setActiveDrawerView((v) => (v === 'optical' ? null : 'optical'))}
             title="Optik Cevap Formu & Görevler"
           >
             <BookOpen size={15} />
-            <span>Optik Form</span>
+            <span className="focus-tab-label">Optik Form</span>
             {sr.answeredOpticalCount > 0 && (
-              <span
-                style={{
-                  background: '#a855f7',
-                  color: '#ffffff',
-                  fontSize: '0.62rem',
-                  fontWeight: 900,
-                  padding: '1px 6px',
-                  borderRadius: 99,
-                }}
-              >
-                {sr.answeredOpticalCount}
-              </span>
+              <span className="focus-tab-badge">{sr.answeredOpticalCount}</span>
             )}
           </button>
         </div>
@@ -191,10 +265,47 @@ export default function StudyRoomPage() {
             className="focus-avatar-btn"
             onClick={() => navigate('/student-v2')}
             title={sr.currentUser?.name || 'Profil'}
+            aria-label={sr.currentUser?.name || 'Profil'}
           >
             <span style={{ fontSize: '0.76rem', fontWeight: 800 }}>
               {(sr.currentUser?.name || 'Ö')[0]?.toUpperCase()}
             </span>
+          </button>
+
+          <span className="focus-top-divider" aria-hidden="true" />
+
+          <button
+            type="button"
+            className="focus-corner-btn"
+            onClick={() => sr.setIsSoundMuted((m) => !m)}
+            title={sr.isSoundMuted ? 'Sesi Aç' : 'Sesi Kapat'}
+            aria-label={sr.isSoundMuted ? 'Sesi Aç' : 'Sesi Kapat'}
+          >
+            {sr.isSoundMuted ? <VolumeX size={17} color="#ef4444" /> : <Volume2 size={17} />}
+          </button>
+
+          <button
+            type="button"
+            className="focus-corner-btn"
+            onClick={sr.toggleFullscreen}
+            title={sr.isFullscreen ? 'Tam Ekrandan Çık' : 'Tam Ekran Yap'}
+            aria-label={sr.isFullscreen ? 'Tam Ekrandan Çık' : 'Tam Ekran Yap'}
+          >
+            {sr.isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+          </button>
+
+          <button
+            type="button"
+            ref={(el) => {
+              drawerTriggersRef.current.notes = el;
+            }}
+            className={`focus-corner-btn ${sr.activeDrawerView === 'notes' ? 'is-active' : ''}`}
+            onClick={() => sr.setActiveDrawerView((v) => (v === 'notes' ? null : 'notes'))}
+            title="Not Defteri"
+            aria-label="Not Defteri"
+            aria-pressed={sr.activeDrawerView === 'notes'}
+          >
+            <FileText size={17} />
           </button>
 
           <button
@@ -202,6 +313,7 @@ export default function StudyRoomPage() {
             className="focus-exit-btn"
             onClick={() => navigate('/student-v2')}
             title="Ana Sayfaya Dön"
+            aria-label="Ana Sayfaya Dön"
           >
             <ArrowLeft size={16} />
           </button>
@@ -210,7 +322,8 @@ export default function StudyRoomPage() {
 
       {/* Merkez Zen Sayaç Sahnesi */}
       <main className="focus-center-stage">
-        <div className="focus-mode-switcher">
+        <div className="focus-center-inner">
+        <div className="focus-mode-switcher" role="tablist" aria-label="Seans modu">
           <button
             type="button"
             className={`focus-mode-btn ${sr.focusSegment === 'focus' ? 'active' : ''}`}
@@ -236,7 +349,7 @@ export default function StudyRoomPage() {
               cy="150"
               r="135"
               fill="none"
-              stroke="rgba(255, 255, 255, 0.08)"
+              stroke="rgba(255, 255, 255, 0.18)"
               strokeWidth="4"
             />
             <circle
@@ -270,33 +383,25 @@ export default function StudyRoomPage() {
         </div>
 
         {/* Görev Seçim Rozeti */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            flexWrap: 'wrap',
-            justifyContent: 'center',
-          }}
-        >
+        <div className="focus-task-row">
           <button
             type="button"
             className="focus-task-pill"
             onClick={() => sr.setShowHomeworkPickerModal(true)}
             title="Görevi Değiştir"
           >
-            <span>{sr.selectedTaskIsReading ? '📖' : '🎯'}</span>
-            <span>
+            <span className="focus-task-emoji">{sr.selectedTaskIsReading ? '📖' : '🎯'}</span>
+            <span className="focus-task-title">
               {sr.selectedTask
                 ? sr.selectedTask.title || sr.selectedTask.name
                 : `${sr.selectedSubject} Odak Seansı`}
             </span>
             {!sr.selectedTaskIsReading && (
-              <span style={{ color: '#c084fc', fontWeight: 800 }}>
+              <span className="focus-task-count">
                 • {sr.currentProgressCount} / {sr.targetGoalCount} Soru
               </span>
             )}
-            <ChevronRight size={14} style={{ opacity: 0.6 }} />
+            <ChevronRight size={14} style={{ opacity: 0.6, flexShrink: 0 }} />
           </button>
 
           {!sr.selectedTaskIsReading && (
@@ -314,7 +419,7 @@ export default function StudyRoomPage() {
               title="Bir soru tamamla (+1)"
             >
               <Plus size={14} />
-              <span>+1 Soru</span>
+              <span>Soru Ekle</span>
             </button>
           )}
         </div>
@@ -326,6 +431,7 @@ export default function StudyRoomPage() {
             className="focus-reset-btn"
             onClick={sr.handleResetTimer}
             title="Sıfırla"
+            aria-label="Sayacı Sıfırla"
           >
             <RotateCcw size={18} />
           </button>
@@ -335,16 +441,17 @@ export default function StudyRoomPage() {
             className="focus-play-btn"
             onClick={sr.handleToggleTimer}
             title={sr.isRunning ? 'Duraklat' : 'Başlat'}
+            aria-label={sr.isRunning ? 'Duraklat' : 'Başlat'}
           >
             {sr.isRunning ? <Pause size={28} /> : <Play size={28} style={{ marginLeft: 3 }} />}
           </button>
 
           <button
             type="button"
-            className="focus-reset-btn"
+            className="focus-reset-btn focus-finish-btn"
             onClick={sr.handleCompleteSession}
             title="Seansı Bitir"
-            style={{ color: '#34d399' }}
+            aria-label="Seansı Bitir"
           >
             <CheckCircle2 size={19} />
           </button>
@@ -375,26 +482,38 @@ export default function StudyRoomPage() {
                 transform: sr.activeDrawerView === 'optical' ? 'rotate(180deg)' : 'none',
                 transition: 'transform 0.25s ease',
                 opacity: 0.8,
+                flexShrink: 0,
               }}
             />
           </button>
         )}
+        </div>
       </main>
 
       {/* Alt Yüzen Medya & Ortam Çubuğu */}
       <footer className="focus-bottom-dock">
-        <div className="focus-dock-col">
+        <div className="focus-dock-col focus-dock-col-sound">
           <div className="focus-dock-title">
-            <span
+            <button
+              type="button"
+              ref={soundTitleRef}
+              className="focus-dock-title-btn"
               onClick={() => sr.setShowSoundPicker((s) => !s)}
-              style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}
               title="Sesi Değiştir"
+              aria-expanded={sr.showSoundPicker}
+              aria-haspopup="listbox"
             >
               <span>
                 {AMBIENT_SOUNDS.find((s) => s.id === sr.activeSoundId)?.name || 'Ortam Sesi'}
               </span>
-              <ChevronDown size={12} />
-            </span>
+              <ChevronDown
+                size={12}
+                style={{
+                  transform: sr.showSoundPicker ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 0.2s ease',
+                }}
+              />
+            </button>
             <span
               style={{
                 fontSize: '0.68rem',
@@ -411,6 +530,7 @@ export default function StudyRoomPage() {
               className="focus-sound-icon-btn"
               onClick={sr.toggleSoundPower}
               title={sr.isSoundPlaying ? 'Sesi Kapat' : 'Sesi Aç'}
+              aria-label={sr.isSoundPlaying ? 'Sesi Kapat' : 'Sesi Aç'}
               style={{ color: sr.isSoundPlaying && !sr.isSoundMuted ? '#a855f7' : '#64748b' }}
             >
               <Music size={16} />
@@ -423,7 +543,8 @@ export default function StudyRoomPage() {
               value={sr.isSoundPlaying && !sr.isSoundMuted ? sr.soundVolume : 0}
               onChange={sr.handleVolumeChange}
               className="focus-slider-track"
-              style={{ accentColor: '#a855f7', width: '100%', cursor: 'pointer' }}
+              style={{ accentColor: '#a855f7' }}
+              aria-label="Ortam sesi seviyesi"
             />
 
             <span className="focus-sound-label">
@@ -432,57 +553,29 @@ export default function StudyRoomPage() {
           </div>
 
           {sr.showSoundPicker && (
-            <div
-              style={{
-                position: 'absolute',
-                bottom: 'calc(100% + 12px)',
-                left: 10,
-                width: 220,
-                background: 'rgba(20, 18, 30, 0.95)',
-                backdropFilter: 'blur(20px)',
-                border: '1px solid rgba(255, 255, 255, 0.12)',
-                borderRadius: 16,
-                padding: 8,
-                boxShadow: '0 16px 35px rgba(0,0,0,0.6)',
-                zIndex: 100,
-              }}
-            >
-              <div
-                style={{ fontSize: '0.72rem', fontWeight: 800, color: '#94a3b8', padding: '4px 8px' }}
-              >
-                ORTAM SESLERİ
-              </div>
+            <div className="focus-sound-picker" role="listbox" aria-label="Ortam sesleri">
+              <div className="focus-sound-picker-title">ORTAM SESLERİ</div>
               {AMBIENT_SOUNDS.map((s) => (
-                <div
+                <button
                   key={s.id}
+                  type="button"
+                  role="option"
+                  aria-selected={sr.activeSoundId === s.id}
+                  className={`focus-sound-option ${sr.activeSoundId === s.id ? 'is-active' : ''}`}
                   onClick={() => {
                     sr.setActiveSoundId(s.id);
                     localStorage.setItem('study_sound_id', s.id);
                     sr.setShowSoundPicker(false);
                     if (!sr.isSoundPlaying) sr.setIsSoundPlaying(true);
+                    requestAnimationFrame(() => soundTitleRef.current?.focus());
                   }}
-                  style={{
-                    padding: '8px 10px',
-                    borderRadius: 10,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    background:
-                      sr.activeSoundId === s.id ? 'rgba(168, 85, 247, 0.2)' : 'transparent',
-                    color: sr.activeSoundId === s.id ? '#ffffff' : '#cbd5e1',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    transition: 'all 0.15s',
-                  }}
-                  className="hover:bg-white/10"
                 >
                   <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                     <span>{s.icon}</span>
                     <span>{s.name}</span>
                   </span>
                   {sr.activeSoundId === s.id && <Check size={14} color="#a855f7" />}
-                </div>
+                </button>
               ))}
             </div>
           )}
@@ -509,6 +602,8 @@ export default function StudyRoomPage() {
                   backgroundColor: env.accent ? `${env.accent}20` : '#1e1b4b',
                 }}
                 title={env.name}
+                aria-label={env.name}
+                aria-pressed={sr.activeEnvId === env.id}
               >
                 <span className="focus-env-name">{env.name.split(' ')[0]}</span>
               </button>
@@ -540,37 +635,6 @@ export default function StudyRoomPage() {
           </button>
         </div>
       </footer>
-
-      {/* Sağ Köşe Kontrolleri */}
-      <aside className="focus-corner-right">
-        <button
-          type="button"
-          className="focus-corner-btn"
-          onClick={() => sr.setIsSoundMuted((m) => !m)}
-          title={sr.isSoundMuted ? 'Sesi Aç' : 'Sesi Kapat'}
-        >
-          {sr.isSoundMuted ? <VolumeX size={18} color="#ef4444" /> : <Volume2 size={18} />}
-        </button>
-
-        <button
-          type="button"
-          className="focus-corner-btn"
-          onClick={sr.toggleFullscreen}
-          title={sr.isFullscreen ? 'Tam Ekrandan Çık' : 'Tam Ekran Yap'}
-        >
-          {sr.isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-        </button>
-
-        <button
-          type="button"
-          className="focus-corner-btn"
-          onClick={() => sr.setActiveDrawerView((v) => (v === 'notes' ? null : 'notes'))}
-          title="Not Defteri"
-          style={{ color: sr.activeDrawerView === 'notes' ? '#a855f7' : '#cbd5e1' }}
-        >
-          <FileText size={18} />
-        </button>
-      </aside>
 
       {/* Çekmeceler */}
       {sr.activeDrawerView === 'optical' && sr.activePdfUrl && (
@@ -658,6 +722,7 @@ export default function StudyRoomPage() {
                 onClick={() => sr.setActiveDrawerView(null)}
                 className="focus-ws-close-btn"
                 title="Odak Sayacına Dön"
+                aria-label="Optik Formu Kapat"
               >
                 <X size={17} />
               </button>
@@ -822,6 +887,7 @@ export default function StudyRoomPage() {
                   }}
                   className="hover:bg-white/15"
                   title="Optik Formu Kapat / Sayaca Dön"
+                  aria-label="Optik Formu Kapat"
                 >
                   <X size={18} />
                 </button>
@@ -947,6 +1013,8 @@ export default function StudyRoomPage() {
                   justifyContent: 'center',
                 }}
                 className="hover:bg-white/15"
+                title="Çalışma Karnesini Kapat"
+                aria-label="Çalışma Karnesini Kapat"
               >
                 <X size={18} />
               </button>
@@ -1049,6 +1117,8 @@ export default function StudyRoomPage() {
                   justifyContent: 'center',
                 }}
                 className="hover:bg-white/15"
+                title="Not Defterini Kapat"
+                aria-label="Not Defterini Kapat"
               >
                 <X size={18} />
               </button>
