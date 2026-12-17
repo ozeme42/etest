@@ -1519,6 +1519,8 @@
 }
 
 .sh-notice.is-amber {
+  flex-direction: column;
+  align-items: stretch;
   border-color: rgba(245, 158, 11, 0.24);
   background: rgba(245, 158, 11, 0.06);
 }
@@ -1593,6 +1595,7 @@
   justify-content: space-between;
   gap: 0.5rem;
   width: 100%;
+  min-width: 0;
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -1602,10 +1605,17 @@
   cursor: pointer;
 }
 
+.sh-catchup-toggle .sh-notice-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .sh-catchup-list {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
+  width: 100%;
+  min-width: 0;
   margin-top: 0.35rem;
 }
 
@@ -1614,6 +1624,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
   min-height: 40px;
   padding: 0.3rem 0.55rem;
   border: 1px solid rgba(245, 158, 11, 0.22);
