@@ -6,7 +6,7 @@ import { canonicalSubjectKey, normalizeTr } from '../utils/dersligPoolHelpers';
 export const STUDY_ROADMAPS_LOCAL_KEY = 'etest_study_roadmaps_v1';
 export const DERSLIG_5_ROADMAP_ID = 'rm_derslig_5';
 export const DERSLIG_6_ROADMAP_ID = 'rm_derslig_6';
-export const DERSLIG_5_SCHEMA_VERSION = 2;
+export const DERSLIG_5_SCHEMA_VERSION = 3;
 
 const SUBJECT_VISUALS = {
   turkce: { emoji: '📘', gradient: 'from-rose-500 to-pink-600', tone: 'rose' },

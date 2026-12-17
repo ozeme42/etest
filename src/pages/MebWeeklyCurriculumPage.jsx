@@ -734,6 +734,11 @@ export default function MebWeeklyCurriculumPage() {
                         Bu hafta
                       </span>
                     )}
+                    {selectedWeek.weekNote && (
+                      <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                        {selectedWeek.weekNote}
+                      </span>
+                    )}
                   </div>
                   <h2 className="m-0 text-2xl font-bold tracking-tight text-[var(--color-text)]">{selectedWeek.weekNo}. hafta</h2>
                   <p className="m-0 mt-0.5 text-sm text-[var(--color-text-muted)]">
@@ -974,7 +979,13 @@ export default function MebWeeklyCurriculumPage() {
                       );
                     }
 
-                    const rowBg = isCurrent ? 'bg-indigo-500/[0.07]' : '';
+                    const rowBg = isCurrent
+                      ? 'bg-indigo-500/[0.07]'
+                      : row.rowType === 'exam'
+                      ? 'bg-amber-500/[0.06]'
+                      : row.rowType === 'social'
+                      ? 'bg-emerald-500/[0.06]'
+                      : '';
                     return (
                       <tr
                         key={row.id}
@@ -992,6 +1003,11 @@ export default function MebWeeklyCurriculumPage() {
                           <div className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
                             {row.dateRangeLabel} · {row.term}. dönem
                           </div>
+                          {row.weekNote && (
+                            <span className="mt-1 inline-block rounded bg-indigo-500/12 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
+                              {row.weekNote}
+                            </span>
+                          )}
                           <Bar
                             pct={(() => {
                               const p = weekProgressMap[row.id];
@@ -1017,7 +1033,10 @@ export default function MebWeeklyCurriculumPage() {
 
                           return (
                             <td key={s.id} className={`px-3 py-2.5 align-top ${cellBorder}`}>
-                              <div className="line-clamp-2 text-xs font-semibold leading-snug text-[var(--color-text)]">{assign.unitName}</div>
+                              <div className="line-clamp-1 text-xs font-bold leading-snug text-[var(--color-text)]">{assign.themeName || assign.unitName}</div>
+                              {entries[0]?.name && (
+                                <div className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-[var(--color-text-muted)]">{entries[0].name}</div>
+                              )}
                               <div className="mt-1.5 flex items-center justify-between gap-1">
                                 <span className="text-[10px] text-[var(--color-text-muted)]">
                                   {assign.weekInUnit}/{assign.unitSpanWeeks}. hafta
