@@ -31,6 +31,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import {
   STUDY_ENVIRONMENTS,
   AMBIENT_SOUNDS,
+  STUDY_PANEL_THEME,
 } from '../features/study-room/constants/studyRoomConstants';
 import { useStudyRoom, ambientAudio } from '../features/study-room/hooks/useStudyRoom';
 import StudyOpticalPanel from '../features/study-room/components/StudyOpticalPanel';
@@ -62,8 +63,12 @@ export default function StudyRoomPage() {
   } = sr;
   const [opticalWorkspaceView, setOpticalWorkspaceView] = useState('split'); // 'split' | 'pdf' | 'optical'
   const soundTitleRef = useRef(null);
+  const settingsTriggerRef = useRef(null);
   const drawerTriggersRef = useRef({ dashboard: null, optical: null, notes: null });
   const prevDrawerViewRef = useRef(null);
+  const prevSettingsOpenRef = useRef(false);
+  // Oda kabuğu her zaman koyu: açık "sistem" temasında iç paneller koyu cam temaya düşer
+  const panelTheme = sr.themeObj?.isDark ? sr.themeObj : STUDY_PANEL_THEME;
 
   useEffect(() => {
     if (activePdfUrl) {
@@ -126,6 +131,20 @@ export default function StudyRoomPage() {
       });
     }
   }, [activeDrawerView]);
+
+  // Ayarlar çekmecesi kapanınca odağı "Özelleştir" butonuna döndür
+  useEffect(() => {
+    const wasOpen = prevSettingsOpenRef.current;
+    prevSettingsOpenRef.current = Boolean(showSettingsDrawer);
+    if (wasOpen && !showSettingsDrawer) {
+      requestAnimationFrame(() => {
+        const active = document.activeElement;
+        if (!active || active === document.body || !active.isConnected) {
+          settingsTriggerRef.current?.focus();
+        }
+      });
+    }
+  }, [showSettingsDrawer]);
 
   // Handle Android hardware back button cleanly inside Study Room
   useEffect(() => {
@@ -626,6 +645,7 @@ export default function StudyRoomPage() {
 
           <button
             type="button"
+            ref={settingsTriggerRef}
             className="focus-customize-btn"
             onClick={() => sr.setShowSettingsDrawer(true)}
             title="Süre ve Ders Ayarları"
@@ -763,7 +783,7 @@ export default function StudyRoomPage() {
             {(opticalWorkspaceView === 'split' || opticalWorkspaceView === 'optical') && (
               <div className="focus-workspace-optical-pane">
                 <StudyOpticalPanel
-                  themeObj={sr.themeObj}
+                  themeObj={panelTheme}
                   isMobile={isMobile}
                   targetGoalCount={sr.targetGoalCount}
                   opticalAnswers={sr.opticalAnswers}
@@ -788,45 +808,20 @@ export default function StudyRoomPage() {
             className="focus-drawer-overlay optical-overlay"
             onClick={() => sr.setActiveDrawerView(null)}
           />
-          <div className="focus-drawer-panel focus-optical-panel-glass">
+          <div
+            className="focus-drawer-panel focus-optical-panel-glass"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Optik Cevap Formu"
+          >
             <div className="focus-drawer-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                <div
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 10,
-                    background: 'linear-gradient(135deg, #a855f7, #6366f1)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#fff',
-                    flexShrink: 0,
-                  }}
-                >
+              <div className="focus-drawer-heading">
+                <span className="focus-drawer-icon focus-drawer-icon--violet">
                   <BookOpen size={18} />
-                </div>
-                <div style={{ minWidth: 0 }}>
-                  <div
-                    style={{
-                      fontSize: '0.96rem',
-                      fontWeight: 800,
-                      fontFamily: "'Outfit', sans-serif",
-                      color: '#ffffff',
-                    }}
-                  >
-                    Optik Cevap Formu
-                  </div>
-                  <div
-                    style={{
-                      fontSize: '0.72rem',
-                      color: '#94a3b8',
-                      maxWidth: 210,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
+                </span>
+                <div className="focus-drawer-heading-text">
+                  <div className="focus-drawer-title">Optik Cevap Formu</div>
+                  <div className="focus-drawer-subtitle">
                     {sr.selectedTask
                       ? sr.selectedTask.title || sr.selectedTask.name
                       : `${sr.selectedSubject} Testi`}
@@ -834,12 +829,13 @@ export default function StudyRoomPage() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
+              <div className="focus-drawer-actions">
                 <button
                   type="button"
                   onClick={sr.handleToggleTimer}
                   className={`focus-mini-timer-btn ${sr.isRunning ? 'running' : ''}`}
                   title={sr.isRunning ? 'Sayacı Duraklat' : 'Sayacı Başlat'}
+                  aria-label={sr.isRunning ? 'Sayacı Duraklat' : 'Sayacı Başlat'}
                 >
                   {sr.isRunning ? <Pause size={12} /> : <Play size={12} />}
                   <span>{sr.displayTimerText}</span>
@@ -851,19 +847,7 @@ export default function StudyRoomPage() {
                     sr.setHwSourceTab('books');
                     sr.setShowHomeworkPickerModal(true);
                   }}
-                  style={{
-                    background: 'rgba(168, 85, 247, 0.2)',
-                    border: '1px solid rgba(168, 85, 247, 0.4)',
-                    color: '#e9d5ff',
-                    borderRadius: 8,
-                    padding: '5px 10px',
-                    fontSize: '0.74rem',
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 5,
-                  }}
+                  className="focus-drawer-soft-btn"
                   title="Kütüphane kitaplarından test seç veya değiştir"
                 >
                   <BookOpen size={13} />
@@ -873,19 +857,7 @@ export default function StudyRoomPage() {
                 <button
                   type="button"
                   onClick={() => sr.setActiveDrawerView(null)}
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 8,
-                    background: 'rgba(255,255,255,0.08)',
-                    border: 'none',
-                    color: '#cbd5e1',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                  className="hover:bg-white/15"
+                  className="focus-drawer-close"
                   title="Optik Formu Kapat / Sayaca Dön"
                   aria-label="Optik Formu Kapat"
                 >
@@ -942,7 +914,7 @@ export default function StudyRoomPage() {
 
             <div className="focus-drawer-body">
               <StudyOpticalPanel
-                themeObj={sr.themeObj}
+                themeObj={panelTheme}
                 isMobile={isMobile}
                 targetGoalCount={sr.targetGoalCount}
                 opticalAnswers={sr.opticalAnswers}
@@ -963,35 +935,20 @@ export default function StudyRoomPage() {
       {sr.activeDrawerView === 'dashboard' && (
         <>
           <div className="focus-drawer-overlay" onClick={() => sr.setActiveDrawerView(null)} />
-          <div className="focus-drawer-panel" style={{ width: 560 }}>
+          <div
+            className="focus-drawer-panel focus-dashboard-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Çalışma Karnesi ve Fidanlık"
+          >
             <div className="focus-drawer-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 10,
-                    background: 'linear-gradient(135deg, #06b6d4, #3b82f6)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#fff',
-                  }}
-                >
+              <div className="focus-drawer-heading">
+                <span className="focus-drawer-icon focus-drawer-icon--cyan">
                   <LayoutGrid size={18} />
-                </div>
-                <div>
-                  <div
-                    style={{
-                      fontSize: '1rem',
-                      fontWeight: 800,
-                      fontFamily: "'Outfit', sans-serif",
-                      color: '#ffffff',
-                    }}
-                  >
-                    Çalışma Karnesi &amp; Fidanlık
-                  </div>
-                  <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+                </span>
+                <div className="focus-drawer-heading-text">
+                  <div className="focus-drawer-title">Çalışma Karnesi &amp; Fidanlık</div>
+                  <div className="focus-drawer-subtitle">
                     Hız analizi, dikilen ağaçlar ve çalışma geçmişi
                   </div>
                 </div>
@@ -1000,19 +957,7 @@ export default function StudyRoomPage() {
               <button
                 type="button"
                 onClick={() => sr.setActiveDrawerView(null)}
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
-                  background: 'rgba(255,255,255,0.08)',
-                  border: 'none',
-                  color: '#cbd5e1',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-                className="hover:bg-white/15"
+                className="focus-drawer-close"
                 title="Çalışma Karnesini Kapat"
                 aria-label="Çalışma Karnesini Kapat"
               >
@@ -1022,7 +967,7 @@ export default function StudyRoomPage() {
 
             <div className="focus-drawer-body">
               <StudySpeedAnalytics
-                themeObj={sr.themeObj}
+                themeObj={panelTheme}
                 isMobile={isMobile}
                 overallAvgSecPerQ={sr.overallAvgSecPerQ}
                 totalTrackedQuestions={sr.trackedSubjectsList.reduce(
@@ -1053,7 +998,7 @@ export default function StudyRoomPage() {
 
               <div style={{ marginTop: 12 }}>
                 <StudyForestBadges
-                  themeObj={sr.themeObj}
+                  themeObj={panelTheme}
                   isMobile={isMobile}
                   plantedForest={sr.plantedForest}
                   dailyStats={sr.dailyStats}
@@ -1067,35 +1012,20 @@ export default function StudyRoomPage() {
       {sr.activeDrawerView === 'notes' && (
         <>
           <div className="focus-drawer-overlay" onClick={() => sr.setActiveDrawerView(null)} />
-          <div className="focus-drawer-panel">
+          <div
+            className="focus-drawer-panel focus-notes-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Çalışma Notları ve Hedefler"
+          >
             <div className="focus-drawer-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 10,
-                    background: 'linear-gradient(135deg, #10b981, #059669)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#fff',
-                  }}
-                >
+              <div className="focus-drawer-heading">
+                <span className="focus-drawer-icon focus-drawer-icon--green">
                   <FileText size={18} />
-                </div>
-                <div>
-                  <div
-                    style={{
-                      fontSize: '1rem',
-                      fontWeight: 800,
-                      fontFamily: "'Outfit', sans-serif",
-                      color: '#ffffff',
-                    }}
-                  >
-                    Çalışma Notları &amp; Hedefler
-                  </div>
-                  <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+                </span>
+                <div className="focus-drawer-heading-text">
+                  <div className="focus-drawer-title">Çalışma Notları &amp; Hedefler</div>
+                  <div className="focus-drawer-subtitle">
                     Anlık karalama ve yapılacaklar listesi
                   </div>
                 </div>
@@ -1104,19 +1034,7 @@ export default function StudyRoomPage() {
               <button
                 type="button"
                 onClick={() => sr.setActiveDrawerView(null)}
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
-                  background: 'rgba(255,255,255,0.08)',
-                  border: 'none',
-                  color: '#cbd5e1',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-                className="hover:bg-white/15"
+                className="focus-drawer-close"
                 title="Not Defterini Kapat"
                 aria-label="Not Defterini Kapat"
               >
@@ -1126,7 +1044,7 @@ export default function StudyRoomPage() {
 
             <div className="focus-drawer-body">
               <StudyAmbientNotes
-                themeObj={sr.themeObj}
+                themeObj={panelTheme}
                 isMobile={isMobile}
                 soundVolumes={sr.soundVolumes}
                 handleVolumeChange={(id, vol) => {
@@ -1182,7 +1100,7 @@ export default function StudyRoomPage() {
         <StudyHomeworkPickerModal
           show={sr.showHomeworkPickerModal}
           onClose={() => sr.setShowHomeworkPickerModal(false)}
-          themeObj={sr.themeObj}
+          themeObj={panelTheme}
           isMobile={isMobile}
           hwSourceTab={sr.hwSourceTab}
           setHwSourceTab={sr.setHwSourceTab}
@@ -1218,7 +1136,7 @@ export default function StudyRoomPage() {
             sr.handleClearTask();
             navigate('/student/results');
           }}
-          themeObj={sr.themeObj}
+          themeObj={panelTheme}
           isMobile={isMobile}
         />
       )}
@@ -1227,7 +1145,7 @@ export default function StudyRoomPage() {
         <StudySettingsDrawer
           show={sr.showSettingsDrawer}
           onClose={() => sr.setShowSettingsDrawer(false)}
-          themeObj={sr.themeObj}
+          themeObj={panelTheme}
           isMobile={isMobile}
           themes={sr.themes}
           activeTheme={sr.activeTheme}

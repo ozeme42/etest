@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Trophy, Clock, Target, ArrowRight, X } from 'lucide-react';
+import { Trophy, Clock, ArrowRight, X } from 'lucide-react';
 import { formatSecToMinSec } from '../constants/studyRoomConstants';
 
 export default React.memo(function StudyResultModal({
@@ -40,7 +40,9 @@ export default React.memo(function StudyResultModal({
       }}>
         {/* Kapat Butonu */}
         <button
+          type="button"
           onClick={onClose}
+          aria-label="Sonuç penceresini kapat"
           style={{
             position: 'absolute',
             top: 16,
@@ -116,8 +118,8 @@ export default React.memo(function StudyResultModal({
             padding: '0.75rem 0.5rem',
             border: `1px solid ${themeObj.border}`
           }}>
-            <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#6366f1' }}>Net</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#6366f1', marginTop: 2 }}>
+            <div style={{ fontSize: '0.68rem', fontWeight: 800, color: themeObj.accent }}>Net</div>
+            <div style={{ fontSize: '1.35rem', fontWeight: 900, color: themeObj.accent, marginTop: 2 }}>
               {result.netScore ?? result.correctCount ?? 0}
             </div>
           </div>
@@ -149,6 +151,7 @@ export default React.memo(function StudyResultModal({
         {/* Butonlar */}
         <div style={{ display: 'flex', gap: 10, width: '100%' }}>
           <button
+            type="button"
             onClick={onClose}
             style={{
               flex: 1,
@@ -166,6 +169,7 @@ export default React.memo(function StudyResultModal({
           </button>
 
           <button
+            type="button"
             onClick={onViewResults}
             style={{
               flex: 1.2,

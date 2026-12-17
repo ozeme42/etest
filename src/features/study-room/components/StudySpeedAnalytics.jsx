@@ -43,7 +43,7 @@ export default React.memo(function StudySpeedAnalytics({
             width: 36,
             height: 36,
             borderRadius: 10,
-            background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+            background: themeObj.accentGradient || themeObj.accent,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -65,6 +65,7 @@ export default React.memo(function StudySpeedAnalytics({
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {activeTrackedCount > 0 ? (
             <button
+              type="button"
               onClick={() => {
                 if (window.confirm('Tüm ders hız istatistiklerini sıfırlamak istediğinize emin misiniz?')) {
                   clearSubjectStats();
@@ -89,11 +90,12 @@ export default React.memo(function StudySpeedAnalytics({
             </button>
           ) : (
             <button
+              type="button"
               onClick={loadDemoSubjectStats}
               style={{
-                background: 'rgba(99, 102, 241, 0.12)',
-                border: '1px solid rgba(99, 102, 241, 0.3)',
-                color: '#6366f1',
+                background: `${themeObj.accent}1f`,
+                border: `1px solid ${themeObj.accent}55`,
+                color: themeObj.accent,
                 padding: '0.3rem 0.7rem',
                 borderRadius: 8,
                 fontSize: '0.72rem',
@@ -125,7 +127,7 @@ export default React.memo(function StudySpeedAnalytics({
           border: `1px solid ${themeObj.border}`
         }}>
           <div style={{ fontSize: '0.65rem', fontWeight: 800, color: themeObj.subText }}>⚡ Genel Ortalama</div>
-          <div style={{ fontSize: isMobile ? '0.88rem' : '1.05rem', fontWeight: 900, color: '#6366f1', marginTop: 2 }}>
+          <div style={{ fontSize: isMobile ? '0.88rem' : '1.05rem', fontWeight: 900, color: themeObj.accent, marginTop: 2 }}>
             {totalTrackedQuestions > 0 ? `${formatSecToMinSec(overallAvgSecPerQ)}/s` : 'Veri Yok'}
           </div>
           <div style={{ fontSize: '0.62rem', color: themeObj.subText, marginTop: 1 }}>
@@ -179,7 +181,7 @@ export default React.memo(function StudySpeedAnalytics({
                   key={subj.id}
                   onClick={() => handleSelectSubject(subj.id)}
                   style={{
-                    background: isSelected ? (themeObj.isDark ? 'rgba(99, 102, 241, 0.16)' : '#eef2ff') : themeObj.innerBg,
+                    background: isSelected ? (themeObj.isDark ? `${themeObj.accent}26` : '#eef2ff') : themeObj.innerBg,
                     border: `1.5px solid ${isSelected ? themeObj.accent : themeObj.border}`,
                     borderRadius: 12,
                     padding: '0.6rem 0.85rem',
@@ -222,6 +224,7 @@ export default React.memo(function StudySpeedAnalytics({
                     </div>
 
                     <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleSelectSubject(subj.id);
@@ -264,11 +267,12 @@ export default React.memo(function StudySpeedAnalytics({
             Soru Çözümü modundan dersinizi seçip soru çözdükçe ortalama süreniz burada otomatik analiz edilecektir.
           </div>
           <button
+            type="button"
             onClick={loadDemoSubjectStats}
             style={{
-              background: 'rgba(99, 102, 241, 0.12)',
-              border: '1px solid rgba(99, 102, 241, 0.3)',
-              color: '#6366f1',
+              background: `${themeObj.accent}1f`,
+              border: `1px solid ${themeObj.accent}55`,
+              color: themeObj.accent,
               padding: '0.4rem 0.9rem',
               borderRadius: 10,
               fontSize: '0.76rem',

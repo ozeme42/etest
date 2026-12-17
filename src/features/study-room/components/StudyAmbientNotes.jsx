@@ -1,5 +1,5 @@
 import React from 'react';
-import { Volume2, VolumeX, Plus, Trash2, CheckSquare, Square, Edit3, Sparkles } from 'lucide-react';
+import { Volume2, Plus, Trash2, CheckSquare, Square, Edit3 } from 'lucide-react';
 
 export default React.memo(function StudyAmbientNotes({
   themeObj,
@@ -31,7 +31,7 @@ export default React.memo(function StudyAmbientNotes({
   return (
     <div style={{
       display: 'grid',
-      gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr',
+      gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
       gap: '1.25rem'
     }}>
       {/* 1. AMBİYANS SESLERİ KARTI */}
@@ -63,10 +63,13 @@ export default React.memo(function StudyAmbientNotes({
             return (
               <button
                 key={s.id}
+                type="button"
+                aria-pressed={isActive}
+                aria-label={`${s.label} ambiyans sesi`}
                 onClick={() => {
                   if (isActive) {
                     handleVolumeChange(s.id, 0);
-                    try { ambientAudio.stopSound(s.id); } catch (e) {}
+                    try { ambientAudio.stopSound(s.id); } catch { /* Ignore */ }
                   } else {
                     handleVolumeChange(s.id, 45);
                   }
@@ -135,12 +138,13 @@ export default React.memo(function StudyAmbientNotes({
               borderRadius: 10,
               padding: '0.45rem 0.75rem',
               fontSize: '0.8rem',
-              fontWeight: 600,
-              outline: 'none'
+              fontWeight: 600
             }}
           />
           <button
+            type="button"
             onClick={handleAddTodo}
+            aria-label="Yeni hedef ekle"
             style={{
               background: themeObj.accentGradient || themeObj.accent,
               color: '#ffffff',
@@ -174,7 +178,9 @@ export default React.memo(function StudyAmbientNotes({
                   border: `1px solid ${themeObj.border}`
                 }}
               >
-                <div
+                <button
+                  type="button"
+                  aria-pressed={Boolean(t.completed)}
                   onClick={() => handleToggleTodo(t.id)}
                   style={{
                     display: 'flex',
@@ -182,15 +188,23 @@ export default React.memo(function StudyAmbientNotes({
                     gap: 6,
                     cursor: 'pointer',
                     flex: 1,
+                    minWidth: 0,
+                    background: 'transparent',
+                    border: 'none',
+                    padding: 0,
+                    textAlign: 'left',
+                    fontFamily: 'inherit',
                     textDecoration: t.completed ? 'line-through' : 'none',
                     opacity: t.completed ? 0.6 : 1
                   }}
                 >
                   {t.completed ? <CheckSquare size={14} color="#10b981" /> : <Square size={14} color={themeObj.subText} />}
                   <span style={{ fontSize: '0.76rem', fontWeight: 600, color: themeObj.text }}>{t.text}</span>
-                </div>
+                </button>
 
                 <button
+                  type="button"
+                  aria-label={`${t.text} hedefini sil`}
                   onClick={() => handleDeleteTodo(t.id)}
                   style={{
                     background: 'transparent',
@@ -226,7 +240,6 @@ export default React.memo(function StudyAmbientNotes({
               padding: '0.55rem 0.75rem',
               fontSize: '0.8rem',
               fontWeight: 500,
-              outline: 'none',
               resize: 'vertical',
               boxSizing: 'border-box'
             }}

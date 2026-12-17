@@ -201,6 +201,26 @@ export const getThemeList = (isDark) => [
   }
 ];
 
+// ─── ÇALIŞMA ODASI İÇ PANELLERİ İÇİN KOYU CAM TEMA ──────────────────────────
+// Çalışma odası kabuğu her zaman koyu olduğu için, açılan çekmece/modal içerikleri
+// site açık temadayken bile bu koyu cam temayı kullanır (tasarım bütünlüğü).
+export const STUDY_PANEL_THEME = {
+  id: 'glass',
+  name: '🌌 Gece Cam',
+  bg: 'rgba(11, 12, 22, 0.94)',
+  cardBg: 'rgba(28, 25, 48, 0.72)',
+  innerBg: 'rgba(255, 255, 255, 0.055)',
+  buttonBg: 'rgba(255, 255, 255, 0.08)',
+  border: 'rgba(255, 255, 255, 0.11)',
+  accent: '#a855f7',
+  accentGradient: 'linear-gradient(135deg, #c084fc 0%, #7c3aed 100%)',
+  opticalSelectedBg: 'rgba(168, 85, 247, 0.2)',
+  opticalSelectedBorder: 'rgba(168, 85, 247, 0.55)',
+  text: '#f8fafc',
+  subText: '#94a3b8',
+  isDark: true
+};
+
 // ─── 📚 DERS LİSTESİ & VARSAYILAN HIZ STANDARTLARI ──────────────────────────
 export const STUDY_SUBJECTS = [
   { id: 'Matematik', name: 'Matematik', icon: '📐', defaultMinPerQ: 2.0, color: '#6366f1' },

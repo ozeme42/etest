@@ -1,17 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import {
-  Check,
-  CheckCircle2,
   RotateCcw,
   Send,
-  AlertCircle,
-  Sparkles,
-  Search,
-  FileText,
-  ChevronLeft,
-  ChevronRight,
-  X,
-  Edit3
+  Search
 } from 'lucide-react';
 
 export default React.memo(function StudyOpticalPanel({
@@ -146,7 +137,7 @@ export default React.memo(function StudyOpticalPanel({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          background: currentAns ? (themeObj.isDark ? 'rgba(99, 102, 241, 0.14)' : '#eef2ff') : themeObj.innerBg,
+          background: currentAns ? (themeObj.isDark ? `${themeObj.accent}24` : '#eef2ff') : themeObj.innerBg,
           borderRadius: 12,
           padding: '0.35rem 0.6rem',
           border: `1.5px solid ${currentAns ? themeObj.accent : themeObj.border}`,
@@ -212,7 +203,7 @@ export default React.memo(function StudyOpticalPanel({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 8,
-          background: currentVal ? (themeObj.isDark ? 'rgba(99, 102, 241, 0.14)' : '#eef2ff') : themeObj.innerBg,
+          background: currentVal ? (themeObj.isDark ? `${themeObj.accent}24` : '#eef2ff') : themeObj.innerBg,
           borderRadius: 12,
           padding: '0.42rem 0.65rem',
           border: `1.5px solid ${currentVal ? themeObj.accent : themeObj.border}`,
@@ -355,13 +346,13 @@ export default React.memo(function StudyOpticalPanel({
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{
-            background: answeredCount === totalQuestions ? 'rgba(16, 185, 129, 0.15)' : 'rgba(99, 102, 241, 0.12)',
+            background: answeredCount === totalQuestions ? 'rgba(16, 185, 129, 0.15)' : `${themeObj.accent}1f`,
             color: answeredCount === totalQuestions ? '#10b981' : themeObj.accent,
             fontSize: '0.72rem',
             fontWeight: 800,
             padding: '0.2rem 0.55rem',
             borderRadius: 99,
-            border: `1px solid ${answeredCount === totalQuestions ? 'rgba(16, 185, 129, 0.3)' : 'rgba(99, 102, 241, 0.3)'}`
+            border: `1px solid ${answeredCount === totalQuestions ? 'rgba(16, 185, 129, 0.3)' : `${themeObj.accent}4d`}`
           }}>
             {answeredCount} / {totalQuestions}
           </span>
