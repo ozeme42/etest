@@ -3,7 +3,7 @@ import { ChevronRight, BarChart3 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 /**
- * 7 günlük renkli haftalık ilerleme göstergesi.
+ * 7 günlük kompakt haftalık ilerleme kartı.
  */
 export default function WeeklyMiniProgress({ weeklyBars = [], weeklySolvedQuestions = 0 }) {
   const navigate = useNavigate();
@@ -13,22 +13,18 @@ export default function WeeklyMiniProgress({ weeklyBars = [], weeklySolvedQuesti
   const weeklyPct = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
   return (
-    <section aria-label="Haftalık ilerleme" className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
-            <BarChart3 className="h-4 w-4" aria-hidden="true" />
+    <section aria-label="Haftalık ilerleme" className="sh-card">
+      <div className="sh-card-head">
+        <div className="sh-sec-title">
+          <span className="sh-sec-ico is-emerald" aria-hidden="true">
+            <BarChart3 className="h-4 w-4" />
           </span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-semibold text-[var(--color-text)]">Haftalık ilerleme</h3>
-              {totalTasks > 0 && (
-                <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium tabular-nums text-emerald-700 dark:text-emerald-300">
-                  %{weeklyPct}
-                </span>
-              )}
+          <div className="sh-sec-text">
+            <div className="sh-title-row">
+              <h3 className="sh-title">Haftalık ilerleme</h3>
+              {totalTasks > 0 && <span className="sh-chip is-emerald">%{weeklyPct}</span>}
             </div>
-            <p className="text-xs text-[var(--color-text-muted)]">
+            <p className="sh-sub">
               {completedTasks}/{totalTasks} görev · {weeklySolvedQuestions.toLocaleString('tr-TR')} soru
             </p>
           </div>
@@ -37,7 +33,7 @@ export default function WeeklyMiniProgress({ weeklyBars = [], weeklySolvedQuesti
         <button
           type="button"
           onClick={() => navigate('/my-program')}
-          className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-0.5 rounded-xl bg-emerald-500/[0.08] px-2.5 text-sm font-medium text-emerald-700 transition hover:bg-emerald-500/15 dark:text-emerald-300 sm:min-h-[34px] sm:text-xs"
+          className="sh-linkbtn is-emerald"
         >
           <span>Program</span>
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -45,7 +41,8 @@ export default function WeeklyMiniProgress({ weeklyBars = [], weeklySolvedQuesti
       </div>
 
       <div
-        className="h-1.5 w-full overflow-hidden rounded-full bg-emerald-500/15"
+        className="sh-progress"
+        style={{ marginTop: '0.6rem' }}
         role="progressbar"
         aria-valuenow={weeklyPct}
         aria-valuemin={0}
@@ -53,49 +50,33 @@ export default function WeeklyMiniProgress({ weeklyBars = [], weeklySolvedQuesti
         aria-label="Haftalık görev ilerlemesi"
       >
         <div
-          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-[width] duration-300"
-          style={{ width: `${weeklyPct}%` }}
+          style={{
+            width: `${weeklyPct}%`,
+            background: 'linear-gradient(90deg, #10b981, #14b8a6)'
+          }}
         />
       </div>
 
-      <div className="grid grid-cols-7 items-end gap-1.5 pt-1">
+      <div className="sh-week-bars">
         {weeklyBars.map((day) => {
           const barHeight = day.totalCount > 0 ? Math.max(18, day.pct) : 10;
           const isComplete = day.totalCount > 0 && day.pct >= 100;
 
-          let barColor = 'bg-[var(--color-border)]';
-          if (isComplete) {
-            barColor = 'bg-emerald-500';
-          } else if (day.isToday) {
-            barColor = 'bg-indigo-500';
-          } else if (day.totalCount > 0) {
-            barColor = 'bg-sky-500';
-          }
+          let fillClass = '';
+          if (isComplete) fillClass = 'is-complete';
+          else if (day.isToday) fillClass = 'is-today';
+          else if (day.totalCount > 0) fillClass = 'is-active';
 
           return (
-            <div key={day.key} className="flex flex-col items-center gap-1">
-              <span className="text-[11px] font-medium tabular-nums text-[var(--color-text-muted)]">
-                {day.totalCount > 0 ? `%${day.pct}` : '·'}
-              </span>
-              <div
-                className={`flex h-16 w-full items-end justify-center rounded-lg p-1 ${
-                  day.isToday ? 'bg-indigo-500/10 ring-1 ring-indigo-500/35' : 'bg-[var(--color-bg)]'
-                }`}
-              >
+            <div key={day.key} className={`sh-week-day ${day.isToday ? 'is-today' : ''}`}>
+              <span className="sh-week-pct">{day.totalCount > 0 ? `%${day.pct}` : '·'}</span>
+              <div className="sh-week-track">
                 <div
-                  className={`w-full rounded-md transition-[height] duration-300 ${barColor}`}
+                  className={`sh-week-fill ${fillClass}`}
                   style={{ height: `${barHeight}%` }}
                 />
               </div>
-              <span
-                className={`rounded-md px-1 text-xs ${
-                  day.isToday
-                    ? 'bg-indigo-500/12 font-semibold text-indigo-700 dark:text-indigo-300'
-                    : 'text-[var(--color-text-muted)]'
-                }`}
-              >
-                {day.short}
-              </span>
+              <span className="sh-week-label">{day.short}</span>
             </div>
           );
         })}

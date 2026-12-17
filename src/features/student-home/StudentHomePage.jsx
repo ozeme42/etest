@@ -22,6 +22,7 @@ import QuickStudyPulseCard from './components/QuickStudyPulseCard';
 import HomeGoalsCard from './components/HomeGoalsCard';
 import StudentAreasGrid from './components/StudentAreasGrid';
 import { AddGoalModal } from '../goals/components/AddGoalModal';
+import './StudentHomePage.css';
 
 const GamificationModal = lazy(() => import('../../components/gamification/GamificationModal'));
 const BooksTabPanel = lazy(() => import('./components/tabs/BooksTabPanel'));
@@ -30,15 +31,15 @@ const AnalyticsTabPanel = lazy(() => import('./components/tabs/AnalyticsTabPanel
 
 function TabLoadingState({ icon: Icon = ListChecks, label = 'Yükleniyor...' }) {
   return (
-    <div className="flex flex-col gap-3 p-4 sm:p-5" role="status" aria-live="polite">
-      <div className="inline-flex items-center gap-2 text-sm font-medium text-[var(--color-text-muted)]">
+    <div className="sh-card sh-loading" role="status" aria-live="polite">
+      <div className="sh-loading-label">
         <Icon className="h-4 w-4 shrink-0 text-indigo-500" aria-hidden="true" />
         <span>{label}</span>
       </div>
-      <div className="divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]">
-        <div className="h-16 animate-pulse bg-[var(--color-surface-hover)]" />
-        <div className="h-24 animate-pulse bg-[var(--color-surface-hover)]/70" />
-        <div className="h-20 animate-pulse bg-[var(--color-surface-hover)]/50" />
+      <div className="sh-loading-skeleton" aria-hidden="true">
+        <div />
+        <div />
+        <div />
       </div>
     </div>
   );
@@ -46,7 +47,7 @@ function TabLoadingState({ icon: Icon = ListChecks, label = 'Yükleniyor...' }) 
 
 /**
  * StudentHomePage
- * Mobil öncelikli, tek çerçeve içinde ince ayraçlı ve renkli öğrenci çalışma merkezi.
+ * Mobil öncelikli, kompakt ve premium öğrenci çalışma merkezi.
  */
 export default function StudentHomePage() {
   const navigate = useNavigate();
@@ -122,8 +123,8 @@ export default function StudentHomePage() {
 
   return (
     <SmartPullToRefresh onRefresh={data.handleRefresh}>
-      <div className="min-h-screen overflow-x-hidden bg-[var(--color-bg)] text-[var(--color-text)] pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
-        <header className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-3 pt-3 sm:px-6 sm:pt-5">
+      <div className="student-home">
+        <div className="sh-shell">
           <StudentPreviewBar
             isTeacherPreview={data.isTeacherPreview}
             studentMembers={data.studentMembers}
@@ -138,143 +139,122 @@ export default function StudentHomePage() {
             todayLabel={data.todayLabel}
             gradeLabel={data.gradeLabel}
             status={data.status}
-            coachSummary={data.coachSummary}
-            onOpenGamification={(tab) => openGamificationTab(tab || "badges")}
+            onOpenGamification={(tab) => openGamificationTab(tab || 'badges')}
             onOpenAnalytics={() => setActiveTab('analytics')}
             onOpenAddTask={() => setIsAddTaskOpen(true)}
             onOpenManualTest={data.isCoachedStudent ? () => setIsManualTestOpen(true) : undefined}
           />
-        </header>
+        </div>
 
-        <nav
-          aria-label="Öğrenci bölümleri"
-          className="sticky top-0 z-20 mt-3 border-y border-[var(--color-border)] bg-[var(--color-bg)]/95 backdrop-blur-md"
-        >
-          <div className="mx-auto w-full max-w-6xl overflow-x-auto px-3 py-2 sm:px-6">
+        <nav aria-label="Öğrenci bölümleri" className="sh-tabnav">
+          <div className="sh-shell" style={{ paddingTop: 0, paddingBottom: 0 }}>
             <DashboardTabBar activeTab={activeTab} onSelectTab={setActiveTab} counts={data.tabCounts} />
           </div>
         </nav>
 
-        <div className="mx-auto w-full max-w-6xl px-0 pt-3 sm:px-6 sm:pt-4">
-          <main className="overflow-hidden border-y border-[var(--color-border)] bg-[var(--color-surface)] divide-y divide-[var(--color-border)] sm:rounded-2xl sm:border">
-            {activeTab === 'tasks' && (
-              <>
-                {isNextActionHidden ? (
-                  <div className="flex items-center justify-between gap-2 bg-indigo-500/[0.03] px-3.5 py-2 sm:px-4">
-                    <span className="text-xs text-[var(--color-text-muted)]">
-                      Sıradaki adım önerisi gizlendi
-                    </span>
-                    <button
-                      type="button"
-                      aria-expanded={false}
-                      onClick={() => handleToggleNextActionHidden(false)}
-                      className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-500/25 bg-indigo-500/[0.08] px-3 text-xs font-medium text-indigo-700 transition hover:bg-indigo-500/15 dark:text-indigo-300 sm:min-h-[30px]"
-                    >
-                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Öneriyi göster</span>
-                    </button>
-                  </div>
-                ) : (
-                  <section aria-label="Sıradaki adım" className="min-w-0 break-words p-3.5 sm:p-4">
-                    <NextActionCard
-                      nextAction={data.nextAction}
-                      onStart={data.handlePrimaryAction}
-                      onOpenBooksTab={() => setActiveTab('books')}
-                      onHide={() => handleToggleNextActionHidden(true)}
-                    />
-                  </section>
-                )}
+        <div className="sh-shell sh-content">
+          {activeTab === 'tasks' && (
+            <>
+              {isNextActionHidden ? (
+                <div className="sh-card sh-hidden-note">
+                  <span>Sıradaki adım önerisi gizlendi</span>
+                  <button
+                    type="button"
+                    aria-expanded={false}
+                    onClick={() => handleToggleNextActionHidden(false)}
+                    className="sh-linkbtn is-indigo"
+                  >
+                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Öneriyi göster</span>
+                  </button>
+                </div>
+              ) : (
+                <NextActionCard
+                  nextAction={data.nextAction}
+                  onStart={data.handlePrimaryAction}
+                  onOpenBooksTab={() => setActiveTab('books')}
+                  onHide={() => handleToggleNextActionHidden(true)}
+                />
+              )}
 
-                <div className="grid grid-cols-1 divide-y divide-[var(--color-border)] lg:grid-cols-12 lg:divide-y-0 lg:divide-x">
-                  <section aria-label="Günlük görev listesi" className="min-w-0 break-words p-3.5 sm:p-4 lg:col-span-7">
-                    <TodayTaskList
-                      daysOfWeek={weeklySchedule.daysOfWeek}
-                      activeDayKey={weeklySchedule.activeDayKey}
-                      todayDayKey={weeklySchedule.todayDayKey}
-                      onSelectDay={weeklySchedule.setActiveDayKey}
-                      dayProgramInfo={weeklySchedule.dayProgramInfo}
-                      weekTasksCountMap={weeklySchedule.weekTasksCountMap}
-                      pendingHomeworks={data.pendingHomeworks}
-                      catchUpTasks={weeklySchedule.catchUpTasks}
-                      onToggleTask={weeklySchedule.handleToggleTask}
-                      onTaskAction={(task) => weeklySchedule.handleTaskAction(task, navigate)}
-                      onOpenAddTask={() => setIsAddTaskOpen(true)}
-                    />
-                  </section>
-
-                  <aside aria-label="Haftalık ilerleme ve okuma" className="flex min-w-0 flex-col divide-y divide-[var(--color-border)] break-words lg:col-span-5">
-                    <div className="min-w-0 p-3.5 sm:p-4">
-                      <WeeklyMiniProgress
-                        weeklyBars={data.weeklyBars}
-                        weeklySolvedQuestions={data.status.weeklySolvedQuestions}
-                      />
-                    </div>
-                    <div className="min-w-0 p-3.5 sm:p-4">
-                      <HomeGoalsCard
-                        goalTrackingData={data.goalTrackingData}
-                        onAddGoal={handleOpenAddGoalModal}
-                        onEditGoal={handleOpenEditGoalModal}
-                        onDeleteGoal={data.handleDeleteGoal}
-                        onUpdateGoalProgress={data.handleUpdateGoalProgress}
-                        onQuickPresetGoal={(preset) => data.handleSaveGoal?.(preset, null)}
-                      />
-                    </div>
-                    <div className="min-w-0 p-3.5 sm:p-4">
-                      <ContinueBooksCard booksSummary={data.booksSummary} studentId={data.selectedStudent?.id} />
-                    </div>
-                    <div className="min-w-0 p-3.5 sm:p-4">
-                      <QuickStudyPulseCard
-                        gradeLevel={data.gradeLevel}
-                        activeReadingBook={data.activeReadingBook}
-                        readingStats={data.readingStats}
-                        onQuickLogReading={data.onQuickLogReading}
-                      />
-                    </div>
-                  </aside>
+              <div className="sh-layout">
+                <div className="sh-main-col">
+                  <TodayTaskList
+                    daysOfWeek={weeklySchedule.daysOfWeek}
+                    activeDayKey={weeklySchedule.activeDayKey}
+                    todayDayKey={weeklySchedule.todayDayKey}
+                    onSelectDay={weeklySchedule.setActiveDayKey}
+                    dayProgramInfo={weeklySchedule.dayProgramInfo}
+                    weekTasksCountMap={weeklySchedule.weekTasksCountMap}
+                    pendingHomeworks={data.pendingHomeworks}
+                    catchUpTasks={weeklySchedule.catchUpTasks}
+                    onToggleTask={weeklySchedule.handleToggleTask}
+                    onTaskAction={(task) => weeklySchedule.handleTaskAction(task, navigate)}
+                    onOpenAddTask={() => setIsAddTaskOpen(true)}
+                  />
                 </div>
 
-                <section aria-label="Diğer çalışma alanları" className="min-w-0 break-words p-3.5 sm:p-4">
-                  <StudentAreasGrid
-                    pendingHomeworksCount={data.pendingHomeworks.length}
-                    goalsCount={data.studentGoalsCount}
-                    readingBooksCount={data.readingBooksCount}
-                    gradeLevel={data.gradeLevel}
-                    isCoachedStudent={data.isCoachedStudent}
+                <aside aria-label="Haftalık ilerleme, hedefler, kitaplar ve okuma" className="sh-side-col">
+                  <WeeklyMiniProgress
+                    weeklyBars={data.weeklyBars}
+                    weeklySolvedQuestions={data.status.weeklySolvedQuestions}
                   />
-                </section>
-              </>
-            )}
-
-            {activeTab === 'books' && (
-              <div className="min-w-0 break-words p-3.5 sm:p-5">
-                <Suspense fallback={<TabLoadingState icon={BookOpen} label="Kütüphane yükleniyor..." />}>
-                  <BooksTabPanel {...data.booksTabProps} />
-                </Suspense>
-              </div>
-            )}
-
-            {activeTab === 'remedial' && (
-              <div className="min-w-0 break-words p-3.5 sm:p-5">
-                <Suspense fallback={<TabLoadingState icon={Flame} label="Telafi havuzu yükleniyor..." />}>
-                  <RemedialTabPanel {...data.remedialTabProps} />
-                </Suspense>
-              </div>
-            )}
-
-            {activeTab === 'analytics' && (
-              <div className="min-w-0 break-words p-3.5 sm:p-5">
-                <Suspense fallback={<TabLoadingState icon={Trophy} label="Arena ve analiz yükleniyor..." />}>
-                  <AnalyticsTabPanel
-                    {...data.analyticsTabProps}
-                    onOpenGamificationModal={() => openGamificationTab("badges")}
-                    onOpenManualModal={data.isCoachedStudent ? () => setIsManualTestOpen(true) : undefined}
-                    onOpenAddGoal={handleOpenAddGoalModal}
+                  <HomeGoalsCard
+                    goalTrackingData={data.goalTrackingData}
+                    onAddGoal={handleOpenAddGoalModal}
                     onEditGoal={handleOpenEditGoalModal}
+                    onDeleteGoal={data.handleDeleteGoal}
+                    onUpdateGoalProgress={data.handleUpdateGoalProgress}
+                    onQuickPresetGoal={(preset) => data.handleSaveGoal?.(preset, null)}
                   />
-                </Suspense>
+                  <ContinueBooksCard booksSummary={data.booksSummary} studentId={data.selectedStudent?.id} />
+                  <QuickStudyPulseCard
+                    activeReadingBook={data.activeReadingBook}
+                    readingStats={data.readingStats}
+                    onQuickLogReading={data.onQuickLogReading}
+                  />
+                </aside>
               </div>
-            )}
-          </main>
+
+              <StudentAreasGrid
+                pendingHomeworksCount={data.pendingHomeworks.length}
+                goalsCount={data.studentGoalsCount}
+                readingBooksCount={data.readingBooksCount}
+                gradeLevel={data.gradeLevel}
+                isCoachedStudent={data.isCoachedStudent}
+              />
+            </>
+          )}
+
+          {activeTab === 'books' && (
+            <div className="sh-tabpanel">
+              <Suspense fallback={<TabLoadingState icon={BookOpen} label="Kütüphane yükleniyor..." />}>
+                <BooksTabPanel {...data.booksTabProps} />
+              </Suspense>
+            </div>
+          )}
+
+          {activeTab === 'remedial' && (
+            <div className="sh-tabpanel">
+              <Suspense fallback={<TabLoadingState icon={Flame} label="Telafi havuzu yükleniyor..." />}>
+                <RemedialTabPanel {...data.remedialTabProps} />
+              </Suspense>
+            </div>
+          )}
+
+          {activeTab === 'analytics' && (
+            <div className="sh-tabpanel">
+              <Suspense fallback={<TabLoadingState icon={Trophy} label="Arena ve analiz yükleniyor..." />}>
+                <AnalyticsTabPanel
+                  {...data.analyticsTabProps}
+                  onOpenGamificationModal={() => openGamificationTab('badges')}
+                  onOpenManualModal={data.isCoachedStudent ? () => setIsManualTestOpen(true) : undefined}
+                  onOpenAddGoal={handleOpenAddGoalModal}
+                  onEditGoal={handleOpenEditGoalModal}
+                />
+              </Suspense>
+            </div>
+          )}
         </div>
 
         {data.isCoachedStudent && (
