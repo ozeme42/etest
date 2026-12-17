@@ -11,6 +11,7 @@ import { useReading } from '../../../context/ReadingContext';
 import { useGoal } from '../../../context/GoalContext';
 import { useSchedule } from '../../../context/ScheduleContext';
 import { useStudyPlan } from '../../../context/StudyPlanContext';
+import { useRoadmaps } from '../../../context/RoadmapContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { useWorkspace } from '../../../context/WorkspaceContext';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
@@ -42,6 +43,7 @@ import {
 export function useStudentHomeData() {
   const navigate = useNavigate();
   const { isDark } = useTheme();
+  const { getRoadmapsForStudent } = useRoadmaps();
   const isMobile = useMediaQuery('(max-width: 768px)');
   const { currentUser } = useAuth();
   const workspace = useWorkspace();
@@ -459,6 +461,11 @@ export function useStudentHomeData() {
     [studentMembers]
   );
 
+  const assignedRoadmapsForHome = useMemo(
+    () => (selectedStudent && getRoadmapsForStudent ? getRoadmapsForStudent(selectedStudent) : []),
+    [selectedStudent, getRoadmapsForStudent]
+  );
+
   const gradeLevel = useMemo(
     () => detectStudentGradeLevel(selectedStudent, curData?.grades || []),
     [selectedStudent, curData?.grades]
@@ -530,6 +537,8 @@ export function useStudentHomeData() {
     greeting: getTurkishGreeting(),
     todayLabel: new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }),
     gradeLevel,
+    assignedRoadmapsCount: assignedRoadmapsForHome.length,
+    assignedRoadmapTitle: assignedRoadmapsForHome[0]?.title || '',
     gradeLabel,
     status: {
       streakDays,

@@ -80,7 +80,7 @@ export default function MobileBottomNav() {
   const navigate = useNavigate();
   const { currentUser, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent } = useNavBadges();
+  const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent, assignedRoadmapCount } = useNavBadges();
 
   const [isHubOpen, setIsHubOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() => isDeviceOnline());
@@ -157,7 +157,11 @@ export default function MobileBottomNav() {
         {
           title: 'Dersler & Kitaplar',
           items: [
-            { label: 'Dersler & Konular', path: '/student/dersler', icon: GraduationCap, grad: 'from-indigo-500 to-sky-600' },
+            ...(assignedRoadmapCount > 0
+              ? [{ label: 'Konu Yol Haritam', path: '/student/konu-takibi', icon: GraduationCap, grad: 'from-emerald-500 to-teal-600', badge: assignedRoadmapCount }]
+              : []),
+            { label: 'MEB Konu Takibi', path: '/student/meb-curriculum', icon: Calendar, grad: 'from-violet-500 to-indigo-600' },
+            { label: 'Dersler & Özetler', path: '/student/dersler', icon: BookOpen, grad: 'from-indigo-500 to-sky-600' },
             { label: 'Kitaplarım', path: '/student/books', icon: BookOpen, grad: 'from-sky-400 to-blue-600' },
             ...(isCoachedStudent
               ? [{ label: 'Ödevlerim', path: '/student/homeworks', icon: BookMarked, grad: 'from-rose-500 to-pink-600', badge: studentOverdueBadgeCount }]
@@ -220,7 +224,7 @@ export default function MobileBottomNav() {
         ],
       },
     ];
-  }, [role, studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent]);
+  }, [role, studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent, assignedRoadmapCount]);
 
   if (!currentUser) return null;
 

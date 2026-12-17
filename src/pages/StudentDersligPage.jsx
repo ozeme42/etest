@@ -1956,8 +1956,8 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                           className="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm font-medium text-[var(--color-text)] outline-none focus:border-indigo-500 sm:min-h-10 sm:max-w-[220px]"
                         >
                           <option value="all">Tüm kaynaklar ({filterBarSources.length})</option>
-                          {filterBarSources.map((src) => (
-                            <option key={src.id} value={src.id}>
+                          {filterBarSources.map((src, sIdx) => (
+                            <option key={`${src.id || src.name || "src"}_${sIdx}`} value={src.id}>
                               {src.name} ({src.solvedCount}/{src.totalTests} test)
                             </option>
                           ))}

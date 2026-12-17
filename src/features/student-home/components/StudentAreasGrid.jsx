@@ -7,7 +7,8 @@ import {
   ChevronRight,
   GraduationCap,
   CalendarDays,
-  Compass
+  Compass,
+  Map
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
@@ -17,23 +18,41 @@ import { useNavigate } from 'react-router-dom';
 export default function StudentAreasGrid({
   pendingHomeworksCount = 0,
   gradeLevel = 5,
+  assignedRoadmapsCount = 0,
+  assignedRoadmapTitle = '',
   isCoachedStudent = true,
   readingBooksCount = 0
 }) {
   const navigate = useNavigate();
 
   const areas = [
+    ...(assignedRoadmapsCount > 0
+      ? [
+          {
+            title: 'Konu Yol Haritam',
+            subtitle:
+              assignedRoadmapsCount > 1
+                ? `${assignedRoadmapsCount} yol haritası atandı`
+                : assignedRoadmapTitle || `${gradeLevel}. sınıf yol haritası`,
+            icon: Map,
+            to: '/student/konu-takibi',
+            tone: 'is-emerald',
+            gradient: 'linear-gradient(135deg, #10b981, #059669)'
+          }
+        ]
+      : [
+          {
+            title: 'Dersler ve Özetler',
+            subtitle: `${gradeLevel}. sınıf konuları`,
+            icon: GraduationCap,
+            to: '/student/dersler',
+            tone: 'is-emerald',
+            gradient: 'linear-gradient(135deg, #10b981, #059669)'
+          }
+        ]),
     {
-      title: 'Konu ve soru',
-      subtitle: `${gradeLevel}. sınıf haritası`,
-      icon: GraduationCap,
-      to: '/student/konu-takibi',
-      tone: 'is-emerald',
-      gradient: 'linear-gradient(135deg, #10b981, #059669)'
-    },
-    {
-      title: 'MEB takip',
-      subtitle: 'Haftalık kazanım',
+      title: 'MEB Konu Takibi',
+      subtitle: `${gradeLevel}. sınıf haftalık müfredat`,
       icon: CalendarDays,
       to: '/student/meb-curriculum',
       tone: 'is-indigo',
@@ -63,7 +82,7 @@ export default function StudentAreasGrid({
       title: 'Gelişim',
       subtitle: 'Analiz ve hatalar',
       icon: BarChart3,
-      to: '/student-results',
+      to: '/student/gelisim',
       tone: 'is-violet',
       gradient: 'linear-gradient(135deg, #8b5cf6, #6d28d9)'
     },
@@ -79,7 +98,7 @@ export default function StudentAreasGrid({
       title: 'Okuma',
       subtitle: readingBooksCount > 0 ? `${readingBooksCount} kitap` : 'Okuma takibi',
       icon: BookMarked,
-      to: '/student/reading',
+      to: '/student/books?tab=okuma',
       tone: 'is-rose',
       gradient: 'linear-gradient(135deg, #fb7185, #e11d48)'
     }

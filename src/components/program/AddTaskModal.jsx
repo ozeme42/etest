@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   X,
   Calendar,
@@ -11,30 +11,24 @@ import {
   Minus,
   Check,
   Zap,
-  RotateCcw,
-  Flame,
+  Repeat,
   ArrowRight,
   ArrowLeft,
   Bookmark,
   Target,
   FileText,
-  CheckCircle2,
-  ChevronRight,
-  Award,
-  BookCheck,
   Compass
 } from 'lucide-react';
-import { useTheme } from '../../context/ThemeContext';
 import { useTrackedBooks } from '../../context/TrackedBookContext';
 import { useReading } from '../../context/ReadingContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUser } from '../../context/UserContext';
 import { useCurriculum } from '../../context/CurriculumContext';
-import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { isStandardOrMixedBook } from '../../utils/testResolver';
 import { DERSLIG_5_SUBJECTS } from '../../data/derslig5Curriculum';
 import { buildGrade6SubjectsFromDb } from '../../data/derslig6Curriculum';
 import { canonicalSubjectKey } from '../../utils/dersligPoolHelpers';
+import './AddTaskModal.css';
 
 export const TASK_TYPES = [
   {
@@ -188,11 +182,17 @@ const SMART_PRESETS = [
 const QUICK_DURATION_CHIPS = ['20 dk', '30 dk', '45 dk', '1 saat', '1.5 saat', '2 saat'];
 const QUICK_QUESTION_CHIPS = ['10', '15', '20', '30', '40', '50'];
 const QUICK_PAGE_CHIPS = ['10 Sayfa', '15 Sayfa', '20 Sayfa', '30 Sayfa', '50 Sayfa'];
-const QUICK_TIME_SLOTS = [
-  { label: '🌅 Sabah (09:00)', start: '09:00', end: '10:00' },
-  { label: '☀️ Öğle (14:00)', start: '14:00', end: '15:00' },
-  { label: '🌆 Akşam (19:00)', start: '19:00', end: '20:00' },
-  { label: '🌙 Gece (21:00)', start: '21:00', end: '22:00' }
+
+const STEPS = [
+  { num: 1, label: 'Tür & Gün', short: 'Tür' },
+  { num: 2, label: 'Ders & Kaynak', short: 'Kaynak' },
+  { num: 3, label: 'Hedef & Süre', short: 'Hedef' }
+];
+
+const REPEAT_MODES = [
+  { id: 'weekly', label: 'Her hafta', desc: 'Bu gün, her hafta' },
+  { id: 'daily', label: 'Her gün', desc: 'Haftanın 7 günü' },
+  { id: 'none', label: 'Tek sefer', desc: 'Sadece bu hafta' }
 ];
 
 export const getTodayKey = () => {
@@ -314,13 +314,8 @@ export default function AddTaskModal({
   initialItem = null,
   onClose,
   topicPool = [],
-  student: propStudent = null,
-  isDark: propIsDark = null
+  student: propStudent = null
 }) {
-  const { isDark: themeIsDark } = useTheme();
-  const isDark = propIsDark !== null ? propIsDark : themeIsDark;
-  const isMobile = useMediaQuery('(max-width: 768px)');
-
   // Step Management: 1: Tür & Gün, 2: Ders & Kaynak, 3: Hedef & Detaylar (ve Canlı Önizleme)
   const [currentStep, setCurrentStep] = useState(initialItem?.id ? 2 : 1);
 
@@ -339,9 +334,10 @@ export default function AddTaskModal({
   const [selectedBookId, setSelectedBookId] = useState(initialItem?.bookId || '');
   const [selectedReadingBookId, setSelectedReadingBookId] = useState(initialItem?.readingBookId || '');
   const [selectedTestId, setSelectedTestId] = useState(initialItem?.testId || initialItem?.bookTestId || '');
-  const [note, setNote] = useState(initialItem?.note || '');
-  const [startTime, setStartTime] = useState(initialItem?.startTime || '');
-  const [endTime, setEndTime] = useState(initialItem?.endTime || '');
+  const [note] = useState(initialItem?.note || '');
+  const [startTime] = useState(initialItem?.startTime || '');
+  const [endTime] = useState(initialItem?.endTime || '');
+  const bodyRef = useRef(null);
 
   const trackedBooksData = useTrackedBooks();
   const books = trackedBooksData?.books || [];
@@ -400,7 +396,7 @@ export default function AddTaskModal({
 
   const initialRepeatMode = initialItem?.repeatType || (initialItem?.isDaily ? 'daily' : (initialItem?.isRecurring === false ? 'none' : 'weekly'));
   const [repeatType, setRepeatType] = useState(initialRepeatMode);
-  const [repeatEndDate, setRepeatEndDate] = useState(initialItem?.repeatEndDate || '');
+  const [repeatEndDate] = useState(initialItem?.repeatEndDate || '');
 
   const selectedType = useMemo(() => TASK_TYPES.find(t => t.id === taskType) || TASK_TYPES[0], [taskType]);
 
@@ -540,13 +536,6 @@ export default function AddTaskModal({
   const primaryAura = selectedType.color;
   const auraGlow = selectedType.glow;
 
-  // Step Definitions for the Wizard Progress Bar
-  const STEPS = [
-    { num: 1, label: 'Tür & Gün', icon: '🎯' },
-    { num: 2, label: 'Ders & Kaynak', icon: '📚' },
-    { num: 3, label: 'Hedef & Önizleme', icon: '⚡' }
-  ];
-
   useEffect(() => {
     const handleEsc = (e) => {
       if (e.key === 'Escape') onClose();
@@ -555,327 +544,180 @@ export default function AddTaskModal({
     return () => window.removeEventListener('keydown', handleEsc);
   }, [onClose]);
 
+  // Prevent the page behind the sheet from scrolling while open (mobile especially)
+  useEffect(() => {
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, []);
+
+  // Always start each wizard step from the top of the scroll area
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 });
+  }, [currentStep]);
+
+  const stepHint =
+    currentStep === 1
+      ? 'Günü ve görev türünü seç'
+      : currentStep === 2
+        ? taskType === 'okuma'
+          ? 'Okuma kaynağını belirle'
+          : taskType === 'kitap'
+            ? 'Kitap ve test seç'
+            : 'Ders ve konuyu belirle'
+        : 'Süre, hedef ve tekrar düzenini ayarla';
+
+  const step2Hint =
+    taskType === 'kitap'
+      ? 'Devam etmek için bir kitap veya test seç.'
+      : taskType === 'okuma'
+        ? 'Devam etmek için bir kitap seç veya adını yaz.'
+        : 'Devam etmek için bir ders seç.';
+
+  const previewTitle =
+    taskType === 'kitap'
+      ? (testName || bookName || 'Kitap Testi')
+      : taskType === 'okuma'
+        ? (bookName || 'Kitap Okuma')
+        : (topic || note || `${subject} Çalışması`);
+
+  const previewTag = taskType === 'okuma' ? 'Kitap Okuma' : (subject || 'Ders');
+  const previewDay = DAYS.find(d => d.key === selectedDayKey)?.long || selectedDayKey;
+  const selectedDayLong = DAYS.find(d => d.key === selectedDayKey)?.long || selectedDayKey;
+  const readingBookOptions = activeReadingBooks;
+  const standardBooks = books.filter(b => isStandardOrMixedBook(b));
+
+  const goToStep = (num) => {
+    if (num === 1) setCurrentStep(1);
+    else if (num === 2 && isStep1Valid) setCurrentStep(2);
+    else if (num === 3 && isStep1Valid && isStep2Valid) setCurrentStep(3);
+  };
+
   return (
     <div
-      className="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/75 backdrop-blur-md"
+      className="atm-overlay"
+      role="presentation"
       onClick={onClose}
     >
       <div
-        className="relative flex max-h-[94vh] w-full flex-col overflow-hidden rounded-t-[28px] border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] shadow-2xl sm:max-h-[92vh] sm:max-w-[660px] sm:rounded-[28px]"
+        className="atm-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="atm-title"
+        style={{ '--atm-accent': primaryAura, '--atm-glow': auraGlow }}
         onClick={(e) => e.stopPropagation()}
       >
-        
-        {/* Dynamic Neon Beam along top border */}
-        <div
-          className="w-full h-1 transition-colors duration-300"
-          style={{ background: `linear-gradient(90deg, ${primaryAura}, #a855f7, #3b82f6)` }}
-        />
-
-        <style>{`
-          @keyframes stepFade {
-            from { opacity: 0; transform: translateX(8px); }
-            to { opacity: 1; transform: translateX(0); }
-          }
-          .wizard-step-content {
-            animation: stepFade 0.22s ease-out;
-          }
-          .custom-scrollbar::-webkit-scrollbar {
-            width: 5px;
-          }
-          .custom-scrollbar::-webkit-scrollbar-track {
-            background: transparent;
-          }
-          .custom-scrollbar::-webkit-scrollbar-thumb {
-            background: rgba(150, 150, 150, 0.25);
-            border-radius: 99px;
-          }
-        `}</style>
-
-        {/* Mobile Drag Indicator Bar */}
-        {isMobile && (
-          <div className="w-full flex justify-center pt-2.5 pb-1 bg-[var(--color-surface-hover)]">
-            <div className="w-10 h-1 rounded-full bg-slate-400/40" />
-          </div>
-        )}
-
-        {/* Modal Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--color-border)] bg-gradient-to-r from-indigo-500/10 via-violet-500/8 to-fuchsia-500/8 px-4 py-3.5 sm:px-6 sm:py-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-xl text-white shadow-md"
-              style={{
-                background: `linear-gradient(135deg, ${primaryAura}, ${primaryAura}cc)`,
-                boxShadow: `0 4px 14px ${auraGlow}`
-              }}
-            >
-              {selectedType.icon}
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-base sm:text-lg font-black m-0 text-[var(--color-text)] truncate">
-                {initialItem?.id ? 'Görevi Düzenle' : 'Akıllı Görev Sihirbazı'}
-              </h3>
-              <span className="text-xs text-[var(--color-text-muted)] font-semibold block truncate mt-0.5">
-                {currentStep === 1 && 'Adım 1/3: Hedef gününü ve görev türünü belirle'}
-                {currentStep === 2 && 'Adım 2/3: Dersi veya kütüphanedeki kaynağı seç'}
-                {currentStep === 3 && 'Adım 3/3: Soru ve çalışma süreni belirle, anında onayla!'}
-              </span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Kapat"
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] transition hover:border-rose-400 hover:text-rose-500"
-          >
-            <X size={16} />
-          </button>
+        {/* Mobile drag handle */}
+        <div className="atm-grab" aria-hidden="true">
+          <span />
         </div>
 
-        {/* ── INTERACTIVE 3-STEP WIZARD PROGRESS BAR ── */}
-        <div style={{
-          padding: isMobile ? '0.65rem 1.15rem' : '0.85rem 1.6rem',
-          background: isDark ? 'rgba(0, 0, 0, 0.3)' : 'rgba(248, 250, 252, 0.95)',
-          borderBottom: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid #edf2f7',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          position: 'relative',
-          flexShrink: 0
-        }}>
+        {/* Header */}
+        <header className="atm-head">
+          <div className="atm-head-main">
+            <div className="atm-head-ico" aria-hidden="true">{selectedType.icon}</div>
+            <div className="atm-head-text">
+              <h3 id="atm-title" className="atm-title">
+                {initialItem?.id ? 'Görevi Düzenle' : 'Görev Ekle'}
+              </h3>
+              <p className="atm-subtitle">{stepHint}</p>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Kapat" className="atm-close">
+            <X size={17} />
+          </button>
+        </header>
+
+        {/* Step indicator */}
+        <nav className="atm-steps" aria-label="Görev ekleme adımları">
           {STEPS.map((s, idx) => {
             const isCompleted = currentStep > s.num;
             const isCurrent = currentStep === s.num;
+            const canGo =
+              s.num === 1 ||
+              (s.num === 2 && isStep1Valid) ||
+              (s.num === 3 && isStep1Valid && isStep2Valid);
 
             return (
               <React.Fragment key={s.num}>
-                {/* Step Pill Button */}
                 <button
                   type="button"
-                  onClick={() => {
-                    // Allow navigating backward or forward if valid
-                    if (s.num === 1) setCurrentStep(1);
-                    else if (s.num === 2 && isStep1Valid) setCurrentStep(2);
-                    else if (s.num === 3 && isStep1Valid && isStep2Valid) setCurrentStep(3);
-                  }}
-                  style={{
-                    background: isCurrent
-                      ? `linear-gradient(135deg, ${primaryAura}, #4f46e5)`
-                      : isCompleted
-                      ? (isDark ? 'rgba(16, 185, 129, 0.2)' : '#dcfce7')
-                      : (isDark ? 'rgba(255, 255, 255, 0.05)' : '#f1f5f9'),
-                    border: isCurrent
-                      ? `1.5px solid ${primaryAura}`
-                      : isCompleted
-                      ? '1.5px solid rgba(16, 185, 129, 0.4)'
-                      : (isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid #e2e8f0'),
-                    borderRadius: 99,
-                    padding: isMobile ? '0.35rem 0.65rem' : '0.45rem 1rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    cursor: 'pointer',
-                    boxShadow: isCurrent ? `0 4px 14px ${auraGlow}` : 'none',
-                    transition: 'all 0.18s ease'
-                  }}
+                  onClick={() => goToStep(s.num)}
+                  disabled={!canGo}
+                  aria-current={isCurrent ? 'step' : undefined}
+                  className={`atm-step ${isCurrent ? 'is-current' : ''} ${isCompleted ? 'is-done' : ''}`}
                 >
-                  <span style={{
-                    width: 20,
-                    height: 20,
-                    borderRadius: 99,
-                    background: isCurrent
-                      ? '#ffffff'
-                      : isCompleted
-                      ? '#10b981'
-                      : (isDark ? 'rgba(255,255,255,0.1)' : '#cbd5e1'),
-                    color: isCurrent
-                      ? primaryAura
-                      : isCompleted
-                      ? '#ffffff'
-                      : (isDark ? '#ffffff' : '#475569'),
-                    fontSize: '0.68rem',
-                    fontWeight: 900,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0
-                  }}>
-                    {isCompleted ? <Check size={12} strokeWidth={3} /> : s.num}
+                  <span className="atm-step-num" aria-hidden="true">
+                    {isCompleted ? <Check size={11} strokeWidth={3} /> : s.num}
                   </span>
-                  <span style={{
-                    fontSize: isMobile ? '0.72rem' : '0.8rem',
-                    fontWeight: isCurrent ? 900 : 700,
-                    color: isCurrent
-                      ? '#ffffff'
-                      : isCompleted
-                      ? (isDark ? '#6ee7b7' : '#15803d')
-                      : (isDark ? 'rgba(255,255,255,0.6)' : '#64748b'),
-                    whiteSpace: 'nowrap'
-                  }}>
-                    {s.label}
-                  </span>
+                  <span className="atm-step-short">{s.short}</span>
+                  <span className="atm-step-long">{s.label}</span>
                 </button>
-
-                {/* Connecting Line */}
                 {idx < STEPS.length - 1 && (
-                  <div style={{
-                    flex: 1,
-                    height: 2,
-                    margin: '0 8px',
-                    background: currentStep > idx + 1
-                      ? '#10b981'
-                      : (isDark ? 'rgba(255,255,255,0.1)' : '#e2e8f0'),
-                    transition: 'background 0.3s ease'
-                  }} />
+                  <span
+                    className={`atm-step-line ${currentStep > s.num ? 'is-done' : ''}`}
+                    aria-hidden="true"
+                  />
                 )}
               </React.Fragment>
             );
           })}
-        </div>
+        </nav>
 
-        {/* 1-Click Smart Quick Presets Bar */}
-        <div style={{
-          padding: isMobile ? '0.45rem 1.15rem' : '0.55rem 1.6rem',
-          background: isDark ? 'rgba(0, 0, 0, 0.18)' : 'rgba(241, 245, 249, 0.8)',
-          borderBottom: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid #edf2f7',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          overflowX: 'auto',
-          scrollbarWidth: 'none',
-          WebkitOverflowScrolling: 'touch',
-          flexShrink: 0
-        }}>
-          <span style={{
-            fontSize: '0.68rem',
-            fontWeight: 900,
-            color: primaryAura,
-            textTransform: 'uppercase',
-            letterSpacing: '0.04em',
-            whiteSpace: 'nowrap',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 4
-          }}>
-            <Sparkles size={12} color={primaryAura} /> Hızlı Şablonlar:
-          </span>
-          {SMART_PRESETS.map(preset => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => applyPreset(preset)}
-              style={{
-                padding: '3px 10px',
-                borderRadius: 99,
-                border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1.5px solid #cbd5e1',
-                background: isDark ? 'rgba(255,255,255,0.04)' : '#ffffff',
-                color: isDark ? 'rgba(255,255,255,0.85)' : '#334155',
-                fontSize: '0.7rem',
-                fontWeight: 800,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                transition: 'all 0.15s ease',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-              }}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
-
-        {/* ── MODAL BODY: STEP-BY-STEP CONTENT ── */}
-        <div
-          className="custom-scrollbar"
-          style={{
-            padding: isMobile ? '1rem 1.15rem 1.25rem' : '1.25rem 1.6rem',
-            overflowY: 'auto',
-            flex: 1,
-            WebkitOverflowScrolling: 'touch',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1.25rem'
-          }}
-        >
-
-          {/* ═══════════════════════════════════════════════════════════════
-              ADIM 1: GÖREV TÜRÜ & GÜN SEÇİMİ
-              ═══════════════════════════════════════════════════════════════ */}
+        {/* Body */}
+        <div className="atm-body" ref={bodyRef}>
+          {/* ═════════════ ADIM 1: GÖREV TÜRÜ & GÜN ═════════════ */}
           {currentStep === 1 && (
-            <div className="wizard-step-content" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              
-              {/* 1.1 Hangi Gün Yapılacak? */}
-              <div>
-                <label style={{ fontSize: '0.74rem', fontWeight: 900, color: isDark ? '#c7d2fe' : '#475569', display: 'flex', alignItems: 'center', gap: 6, marginBottom: '0.6rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  <Calendar size={14} color={primaryAura} /> Hedef Gününü Seç
-                </label>
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(7, 1fr)',
-                  gap: 6
-                }}>
+            <div className="atm-step-panel">
+              <div className="atm-field">
+                <div className="atm-label">
+                  <Calendar size={13} aria-hidden="true" />
+                  <span>Hedef günü</span>
+                  <span className="atm-optional">({selectedDayLong})</span>
+                </div>
+                <div className="atm-days" role="group" aria-label="Hedef günü seçin">
                   {DAYS.map(d => {
                     const isSelected = selectedDayKey === d.key;
                     const isToday = todayKey === d.key;
-
                     return (
                       <button
                         key={d.key}
                         type="button"
                         onClick={() => setSelectedDayKey(d.key)}
-                        style={{
-                          padding: '0.65rem 0.2rem',
-                          borderRadius: 12,
-                          border: isSelected
-                            ? `2px solid ${primaryAura}`
-                            : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1.5px solid #e2e8f0'),
-                          background: isSelected
-                            ? `linear-gradient(135deg, ${primaryAura}, #4f46e5)`
-                            : (isDark ? 'rgba(255,255,255,0.04)' : '#f8fafc'),
-                          color: isSelected
-                            ? '#ffffff'
-                            : (isDark ? 'rgba(255,255,255,0.85)' : '#334155'),
-                          cursor: 'pointer',
-                          textAlign: 'center',
-                          fontFamily: 'inherit',
-                          boxShadow: isSelected ? `0 4px 14px ${auraGlow}` : 'none',
-                          transition: 'all 0.16s ease',
-                          position: 'relative'
-                        }}
+                        aria-pressed={isSelected}
+                        aria-label={`${d.long}${isToday ? ' (Bugün)' : ''}`}
+                        className={`atm-day ${isSelected ? 'is-selected' : ''}`}
                       >
-                        <div style={{ fontSize: '0.82rem', fontWeight: 900 }}>{d.short}</div>
-                        {isToday && (
-                          <div style={{
-                            fontSize: '0.56rem',
-                            fontWeight: 900,
-                            color: isSelected ? '#ffffff' : '#f59e0b',
-                            marginTop: 1
-                          }}>
-                            Bugün
-                          </div>
-                        )}
+                        <span>{d.short}</span>
+                        <span
+                          className="atm-day-dot"
+                          style={{ visibility: isToday ? 'visible' : 'hidden' }}
+                          aria-hidden="true"
+                        />
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* 1.2 Görev Kategorisi - 7 Büyük Lüks 3D Kart */}
-              <div>
-                <label style={{ fontSize: '0.74rem', fontWeight: 900, color: isDark ? '#c7d2fe' : '#475569', display: 'flex', alignItems: 'center', gap: 6, marginBottom: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  <Layers size={14} color={primaryAura} /> Görev Türünü Seç
-                </label>
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(3, 1fr)',
-                  gap: '0.65rem'
-                }}>
+              <div className="atm-field">
+                <div className="atm-label">
+                  <Layers size={13} aria-hidden="true" />
+                  <span>Görev türü</span>
+                </div>
+                <div className="atm-types" role="group" aria-label="Görev türü seçin">
                   {TASK_TYPES.map(t => {
                     const isSelected = taskType === t.id;
-
                     return (
                       <button
                         key={t.id}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => {
                           setTaskType(t.id);
                           if (t.id === 'okuma') {
@@ -889,697 +731,468 @@ export default function AddTaskModal({
                             if (!hours) setHours('30 dk');
                           }
                         }}
-                        style={{
-                          padding: '0.85rem 0.75rem',
-                          border: isSelected ? `2.5px solid ${t.color}` : (isDark ? '1.5px solid rgba(255,255,255,0.08)' : '1.5px solid #e8ecf0'),
-                          borderRadius: 16,
-                          background: isSelected
-                            ? (isDark ? `${t.color}25` : t.bg)
-                            : (isDark ? 'rgba(255,255,255,0.03)' : '#ffffff'),
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                          transition: 'all 0.18s ease',
-                          fontFamily: 'inherit',
-                          boxShadow: isSelected ? `0 6px 20px ${t.glow}` : '0 2px 6px rgba(0,0,0,0.02)',
-                          position: 'relative',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          justifyContent: 'space-between',
-                          gap: 8,
-                          transform: isSelected ? 'translateY(-2px)' : 'none'
-                        }}
+                        className={`atm-type ${isSelected ? 'is-selected' : ''}`}
+                        style={{ '--tc': t.color }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <span style={{ fontSize: '1.65rem' }}>{t.icon}</span>
-                          <span style={{
-                            width: 20,
-                            height: 20,
-                            borderRadius: 99,
-                            border: isSelected ? `2px solid ${t.color}` : (isDark ? '1.5px solid rgba(255,255,255,0.2)' : '1.5px solid #cbd5e1'),
-                            background: isSelected ? t.color : 'transparent',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: '#ffffff'
-                          }}>
-                            {isSelected ? <Check size={12} strokeWidth={3.5} /> : null}
-                          </span>
-                        </div>
-
-                        <div>
-                          <div style={{
-                            fontSize: '0.86rem',
-                            fontWeight: 900,
-                            color: isSelected ? (isDark ? '#ffffff' : t.color) : (isDark ? '#f8fafc' : '#1e293b'),
-                            lineHeight: 1.25,
-                            fontFamily: "'Outfit', sans-serif"
-                          }}>
-                            {t.label}
-                          </div>
-                          <div style={{
-                            fontSize: '0.68rem',
-                            color: isDark ? 'rgba(255,255,255,0.6)' : '#64748b',
-                            marginTop: 3,
-                            lineHeight: 1.2
-                          }}>
-                            {t.desc}
-                          </div>
-                        </div>
+                        <span className="atm-type-ico" aria-hidden="true">{t.icon}</span>
+                        <span className="atm-type-info">
+                          <span className="atm-type-label">{t.label}</span>
+                          <span className="atm-type-desc">{t.desc}</span>
+                        </span>
+                        <span className="atm-type-mark" aria-hidden="true">
+                          {isSelected ? <Check size={11} strokeWidth={3.5} /> : null}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
+              <div className="atm-field">
+                <div className="atm-label">
+                  <Sparkles size={13} aria-hidden="true" />
+                  <span>Hızlı şablon</span>
+                  <span className="atm-optional">(tek dokunuşla doldur)</span>
+                </div>
+                <div className="atm-presets" role="group" aria-label="Hızlı görev şablonları">
+                  {SMART_PRESETS.map(preset => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => applyPreset(preset)}
+                      className="atm-preset"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
 
-          {/* ═══════════════════════════════════════════════════════════════
-              ADIM 2: DERS & KAYNAK SEÇİMİ
-              ═══════════════════════════════════════════════════════════════ */}
+          {/* ═════════════ ADIM 2: DERS & KAYNAK ═════════════ */}
           {currentStep === 2 && (
-            <div className="wizard-step-content" style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-              
-              {/* Kitap Okuma Modu Kaynak Seçimi */}
+            <div className="atm-step-panel">
               {taskType === 'okuma' ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
-                  <div>
-                    <label style={{ fontSize: '0.74rem', fontWeight: 900, color: '#ec4899', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      <BookOpen size={14} color="#ec4899" /> Okuma Listenizden Kitap Seçin
-                    </label>
-                    {activeReadingBooks.length > 0 && (
-                      <select
-                        value={selectedReadingBookId}
-                        onChange={e => {
-                          const bId = e.target.value;
-                          setSelectedReadingBookId(bId);
-                          if (bId) {
-                            const bObj = activeReadingBooks.find(b => String(b.id) === String(bId));
-                            if (bObj) {
-                              setBookName(bObj.title || '');
-                              if (bObj.category) setSubject(bObj.category);
-                              if (!hours) setHours('30 dk');
+                <>
+                  <div className="atm-field">
+                    <div className="atm-label is-pink">
+                      <BookOpen size={13} aria-hidden="true" />
+                      <span>Kitap seç</span>
+                    </div>
+                    <div className="atm-stack">
+                      {readingBookOptions.length > 0 && (
+                        <select
+                          className="atm-select is-pink"
+                          aria-label="Okuma listesinden kitap seç"
+                          value={selectedReadingBookId}
+                          onChange={e => {
+                            const bId = e.target.value;
+                            setSelectedReadingBookId(bId);
+                            if (bId) {
+                              const bObj = readingBookOptions.find(b => String(b.id) === String(bId));
+                              if (bObj) {
+                                setBookName(bObj.title || '');
+                                if (bObj.category) setSubject(bObj.category);
+                                if (!hours) setHours('30 dk');
+                              }
                             }
-                          }
+                          }}
+                        >
+                          <option value="">Okuma listemden kitap seç</option>
+                          {readingBookOptions.map(b => (
+                            <option key={b.id} value={b.id}>
+                              📚 {b.title} {b.author ? `— ${b.author}` : ''} ({b.currentPage || 0}/{b.totalPages || 0} sf)
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <input
+                        className="atm-input"
+                        aria-label="Kitap adı"
+                        value={bookName}
+                        onChange={e => {
+                          setBookName(e.target.value);
+                          if (selectedReadingBookId) setSelectedReadingBookId('');
                         }}
-                        style={{
-                          width: '100%',
-                          padding: '0.75rem 1rem',
-                          border: isDark ? '1.5px solid rgba(236,72,153,0.35)' : '1.5px solid #fbcfe8',
-                          borderRadius: 14,
-                          fontSize: '0.9rem',
-                          fontWeight: 700,
-                          outline: 'none',
-                          background: isDark ? 'rgba(236,72,153,0.08)' : '#ffffff',
-                          color: isDark ? '#ffffff' : '#0f172a',
-                          fontFamily: 'inherit',
-                          cursor: 'pointer',
-                          marginBottom: 8
-                        }}
-                      >
-                        <option value="" style={{ background: '#0f172a', color: '#ffffff' }}>-- Okuma Listemden Kitap Seç --</option>
-                        {activeReadingBooks.map(b => (
-                          <option key={b.id} value={b.id} style={{ background: '#0f172a', color: '#ffffff' }}>
-                            📚 {b.title} {b.author ? `— ${b.author}` : ''} ({b.currentPage || 0}/{b.totalPages || 0} sf)
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    <input
-                      value={bookName}
-                      onChange={e => {
-                        setBookName(e.target.value);
-                        if (selectedReadingBookId) setSelectedReadingBookId('');
-                      }}
-                      placeholder="Veya serbest kitap adı yazın (Örn: Beyaz Diş, Küçük Prens, Nutuk)..."
-                      style={{
-                        width: '100%',
-                        padding: '0.75rem 1rem',
-                        border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1',
-                        borderRadius: 14,
-                        fontSize: '0.9rem',
-                        outline: 'none',
-                        fontFamily: 'inherit',
-                        boxSizing: 'border-box',
-                        background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
-                        color: isDark ? '#ffffff' : '#0f172a'
-                      }}
-                    />
+                        placeholder="Veya serbest kitap adı yaz (Küçük Prens, Nutuk...)"
+                      />
+                    </div>
                   </div>
 
-                  {/* Sayfa / Bölüm Aralığı */}
-                  <div>
-                    <label style={{ fontSize: '0.72rem', fontWeight: 800, color: isDark ? '#c7d2fe' : '#475569', display: 'block', marginBottom: 5 }}>
-                      SAYFA / BÖLÜM ARALIĞI (İSTEĞE BAĞLI)
-                    </label>
+                  <div className="atm-field">
+                    <div className="atm-label is-pink">
+                      <Bookmark size={13} aria-hidden="true" />
+                      <span>Sayfa / bölüm aralığı</span>
+                      <span className="atm-optional">(isteğe bağlı)</span>
+                    </div>
                     <input
+                      className="atm-input"
+                      aria-label="Sayfa veya bölüm aralığı"
                       value={pageRange}
                       onChange={e => setPageRange(e.target.value)}
-                      placeholder="Örn: Sayfa 40 - 65 veya 3. Bölüm..."
-                      style={{
-                        width: '100%',
-                        padding: '0.7rem 0.95rem',
-                        border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1',
-                        borderRadius: 12,
-                        fontSize: '0.88rem',
-                        outline: 'none',
-                        fontFamily: 'inherit',
-                        boxSizing: 'border-box',
-                        background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
-                        color: isDark ? '#ffffff' : '#0f172a'
-                      }}
+                      placeholder="Örn: Sayfa 40 - 65 veya 3. Bölüm"
                     />
                   </div>
-                </div>
+                </>
               ) : taskType === 'kitap' ? (
-                /* Kitap Takibi (Soru Bankası) Modu Kaynak Seçimi */
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
-                  <div>
-                    <label style={{ fontSize: '0.74rem', fontWeight: 900, color: '#06b6d4', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      <BookOpen size={14} color="#06b6d4" /> Kütüphanedeki Soru Bankanızı Seçin
-                    </label>
-                    {books.filter(b => isStandardOrMixedBook(b)).length > 0 && (
-                      <select
-                        value={selectedBookId}
-                        onChange={e => {
-                          const bId = e.target.value;
-                          setSelectedBookId(bId);
-                          if (bId) {
-                            const bObj = books.find(b => String(b.id) === String(bId));
-                            if (bObj) {
-                              setBookName(bObj.title || '');
-                              if (bObj.subject) setSubject(bObj.subject);
-                              setSelectedTestId('');
-                              setTestName('');
-                              setUnit('');
+                <>
+                  <div className="atm-field">
+                    <div className="atm-label is-cyan">
+                      <BookOpen size={13} aria-hidden="true" />
+                      <span>Soru bankası</span>
+                    </div>
+                    <div className="atm-stack">
+                      {standardBooks.length > 0 && (
+                        <select
+                          className="atm-select is-cyan"
+                          aria-label="Kütüphanedeki soru bankası"
+                          value={selectedBookId}
+                          onChange={e => {
+                            const bId = e.target.value;
+                            setSelectedBookId(bId);
+                            if (bId) {
+                              const bObj = books.find(b => String(b.id) === String(bId));
+                              if (bObj) {
+                                setBookName(bObj.title || '');
+                                if (bObj.subject) setSubject(bObj.subject);
+                                setSelectedTestId('');
+                                setTestName('');
+                                setUnit('');
+                              }
                             }
-                          }
-                        }}
-                        style={{
-                          width: '100%',
-                          padding: '0.75rem 1rem',
-                          border: isDark ? '1.5px solid rgba(6,182,212,0.35)' : '1.5px solid #a5f3fc',
-                          borderRadius: 14,
-                          fontSize: '0.9rem',
-                          fontWeight: 700,
-                          outline: 'none',
-                          background: isDark ? 'rgba(6,182,212,0.08)' : '#ffffff',
-                          color: isDark ? '#ffffff' : '#0f172a',
-                          fontFamily: 'inherit',
-                          cursor: 'pointer',
-                          marginBottom: 8
-                        }}
-                      >
-                        <option value="" style={{ background: '#0f172a', color: '#ffffff' }}>-- Kayıtlı Soru Bankalarımdan Seç --</option>
-                        {books.filter(b => isStandardOrMixedBook(b)).map(b => (
-                          <option key={b.id} value={b.id} style={{ background: '#0f172a', color: '#ffffff' }}>
-                            📖 {b.title} {b.publisher ? `(${b.publisher})` : ''}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    <input
-                      value={bookName}
-                      onChange={e => setBookName(e.target.value)}
-                      placeholder="Veya serbest soru bankası adı yazın..."
-                      style={{
-                        width: '100%',
-                        padding: '0.75rem 1rem',
-                        border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1',
-                        borderRadius: 14,
-                        fontSize: '0.9rem',
-                        outline: 'none',
-                        fontFamily: 'inherit',
-                        boxSizing: 'border-box',
-                        background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
-                        color: isDark ? '#ffffff' : '#0f172a'
-                      }}
-                    />
+                          }}
+                        >
+                          <option value="">Kayıtlı soru bankalarımdan seç</option>
+                          {standardBooks.map(b => (
+                            <option key={b.id} value={b.id}>
+                              📖 {b.title} {b.publisher ? `(${b.publisher})` : ''}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <input
+                        className="atm-input"
+                        aria-label="Soru bankası adı"
+                        value={bookName}
+                        onChange={e => setBookName(e.target.value)}
+                        placeholder="Veya serbest soru bankası adı yaz"
+                      />
+                    </div>
                   </div>
 
-                  {/* Kitabın Testlerinden Seç */}
-                  <div>
-                    <label style={{ fontSize: '0.74rem', fontWeight: 900, color: '#06b6d4', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-                      <Target size={14} color="#06b6d4" /> ÇÖZÜLECEK TESTİ SEÇİN
-                    </label>
-                    {availableBookTests.length > 0 && (
-                      <select
-                        value={selectedTestId}
-                        onChange={e => {
-                          const tId = e.target.value;
-                          setSelectedTestId(tId);
-                          if (tId) {
-                            const tObj = availableBookTests.find(t => String(t.id) === String(tId));
-                            if (tObj) {
-                              setTestName(tObj.name || tObj.title || '');
-                              if (tObj.unit || tObj.unitName) setUnit(tObj.unit || tObj.unitName);
-                              if (tObj.subject || tObj.subjectName) setSubject(tObj.subject || tObj.subjectName);
-                              if (tObj.questionCount) setQuestionCount(String(tObj.questionCount));
+                  <div className="atm-field">
+                    <div className="atm-label is-cyan">
+                      <Target size={13} aria-hidden="true" />
+                      <span>Çözülecek test</span>
+                      <span className="atm-optional">(isteğe bağlı)</span>
+                    </div>
+                    <div className="atm-stack">
+                      {availableBookTests.length > 0 && (
+                        <select
+                          className="atm-select is-cyan"
+                          aria-label="Kitabın testlerinden seç"
+                          value={selectedTestId}
+                          onChange={e => {
+                            const tId = e.target.value;
+                            setSelectedTestId(tId);
+                            if (tId) {
+                              const tObj = availableBookTests.find(t => String(t.id) === String(tId));
+                              if (tObj) {
+                                setTestName(tObj.name || tObj.title || '');
+                                if (tObj.unit || tObj.unitName) setUnit(tObj.unit || tObj.unitName);
+                                if (tObj.subject || tObj.subjectName) setSubject(tObj.subject || tObj.subjectName);
+                                if (tObj.questionCount) setQuestionCount(String(tObj.questionCount));
+                              }
                             }
-                          }
-                        }}
-                        style={{
-                          width: '100%',
-                          padding: '0.75rem 1rem',
-                          border: isDark ? '1.5px solid rgba(6,182,212,0.35)' : '1.5px solid #a5f3fc',
-                          borderRadius: 14,
-                          fontSize: '0.9rem',
-                          outline: 'none',
-                          background: isDark ? 'rgba(6,182,212,0.08)' : '#ffffff',
-                          color: isDark ? '#ffffff' : '#0f172a',
-                          fontFamily: 'inherit',
-                          cursor: 'pointer',
-                          marginBottom: 8
-                        }}
-                      >
-                        <option value="" style={{ background: '#0f172a', color: '#ffffff' }}>-- Kitabın Testlerinden Seç --</option>
-                        {availableBookTests.map(t => (
-                          <option key={t.id} value={t.id} style={{ background: '#0f172a', color: '#ffffff' }}>
-                            🎯 {t.name || t.title} {t.questionCount ? `(${t.questionCount} Soru)` : ''}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    <input
-                      value={testName}
-                      onChange={e => setTestName(e.target.value)}
-                      placeholder="Örn: 1. Fasikül Test 1, Beceri Temelli Test 2..."
-                      style={{
-                        width: '100%',
-                        padding: '0.75rem 1rem',
-                        border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1',
-                        borderRadius: 14,
-                        fontSize: '0.9rem',
-                        outline: 'none',
-                        fontFamily: 'inherit',
-                        boxSizing: 'border-box',
-                        background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
-                        color: isDark ? '#ffffff' : '#0f172a'
-                      }}
-                    />
+                          }}
+                        >
+                          <option value="">Kitabın testlerinden seç</option>
+                          {availableBookTests.map(t => (
+                            <option key={t.id} value={t.id}>
+                              🎯 {t.name || t.title} {t.questionCount ? `(${t.questionCount} Soru)` : ''}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <input
+                        className="atm-input"
+                        aria-label="Test adı"
+                        value={testName}
+                        onChange={e => setTestName(e.target.value)}
+                        placeholder="Örn: 1. Fasikül Test 1, Beceri Temelli Test 2"
+                      />
+                    </div>
                   </div>
-                </div>
+                </>
               ) : (
-                /* Standart Ders ve Konu Seçimi (Soru, Konu, Tekrar, Deneme, vb.) */
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-                  
-                  {/* Görsel Hızlı Ders Seçim Kartları */}
-                  <div>
-                    <label style={{ fontSize: '0.74rem', fontWeight: 900, color: isDark ? '#c7d2fe' : '#475569', display: 'flex', alignItems: 'center', gap: 6, marginBottom: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      <Compass size={14} color={primaryAura} /> Ders Seçimi *
-                    </label>
-                    <div style={{
-                      display: 'grid',
-                      gridTemplateColumns: isMobile ? 'repeat(3, 1fr)' : 'repeat(6, 1fr)',
-                      gap: 6,
-                      marginBottom: 8
-                    }}>
+                <>
+                  <div className="atm-field">
+                    <div className="atm-label">
+                      <Compass size={13} aria-hidden="true" />
+                      <span>Ders seç</span>
+                    </div>
+                    <div className="atm-subjects" role="group" aria-label="Ders seçin">
                       {POPULAR_SUBJECTS.map(ps => {
                         const isSubjSelected = subject === ps.name;
                         return (
                           <button
                             key={ps.name}
                             type="button"
-                            onClick={() => { setSubject(ps.name); setTopic(''); setUnit(''); setSelectedUnitFilter(''); setTopicInputMode('meb'); }}
-                            style={{
-                              padding: '0.65rem 0.35rem',
-                              borderRadius: 12,
-                              border: isSubjSelected ? `2px solid ${ps.color}` : (isDark ? '1px solid rgba(255,255,255,0.08)' : '1.5px solid #e2e8f0'),
-                              background: isSubjSelected ? `${ps.color}25` : (isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc'),
-                              color: isSubjSelected ? (isDark ? '#ffffff' : ps.color) : (isDark ? '#cbd5e1' : '#334155'),
-                              cursor: 'pointer',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'center',
-                              gap: 3,
-                              textAlign: 'center',
-                              boxShadow: isSubjSelected ? `0 4px 12px ${ps.color}35` : 'none',
-                              transition: 'all 0.16s ease'
+                            aria-pressed={isSubjSelected}
+                            onClick={() => {
+                              setSubject(ps.name);
+                              setTopic('');
+                              setUnit('');
+                              setSelectedUnitFilter('');
+                              setTopicInputMode('meb');
                             }}
+                            className={`atm-subject ${isSubjSelected ? 'is-selected' : ''}`}
+                            style={{ '--sc': ps.color }}
                           >
-                            <span style={{ fontSize: '1.25rem' }}>{ps.icon}</span>
-                            <span style={{ fontSize: '0.72rem', fontWeight: 800 }}>{ps.name}</span>
+                            <span className="atm-subject-ico" aria-hidden="true">{ps.icon}</span>
+                            <span className="atm-subject-name">{ps.name}</span>
                           </button>
                         );
                       })}
                     </div>
-
-                    {/* Diğer Tüm Dersler Dropdown */}
                     <select
+                      className="atm-select"
+                      style={{ marginTop: '0.5rem' }}
+                      aria-label="Tüm dersler"
                       value={subject}
-                      onChange={e => { setSubject(e.target.value); setTopic(''); setUnit(''); setSelectedUnitFilter(''); setTopicInputMode('meb'); }}
-                      style={{
-                        width: '100%',
-                        padding: '0.75rem 1rem',
-                        border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1',
-                        borderRadius: 14,
-                        fontSize: '0.88rem',
-                        outline: 'none',
-                        background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
-                        color: isDark ? '#ffffff' : '#0f172a',
-                        fontFamily: 'inherit',
-                        cursor: 'pointer'
+                      onChange={e => {
+                        setSubject(e.target.value);
+                        setTopic('');
+                        setUnit('');
+                        setSelectedUnitFilter('');
+                        setTopicInputMode('meb');
                       }}
                     >
-                      <option value="" style={{ background: '#0f172a', color: '#ffffff' }}>-- Veya Tüm Dersler Listesinden Seç --</option>
+                      <option value="">Veya tüm dersler listesinden seç</option>
                       {allSubjects.map((s, idx) => (
-                        <option key={`${s}_${idx}`} value={s} style={{ background: '#0f172a', color: '#ffffff' }}>{s}</option>
+                        <option key={`${s}_${idx}`} value={s}>{s}</option>
                       ))}
                     </select>
                   </div>
 
-                  {/* Konu / Alt Başlık Seçimi — Kayıtlı Sınıfın MEB Müfredatı veya Özel Konu */}
                   {subject && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                        <label style={{ fontSize: '0.74rem', fontWeight: 900, color: isDark ? '#c7d2fe' : '#475569', display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <FileText size={14} color={primaryAura} /> KONU VEYA TEST ADI (İSTEĞE BAĞLI)
-                        </label>
-                        <span style={{
-                          fontSize: '0.68rem',
-                          fontWeight: 700,
-                          padding: '2px 8px',
-                          borderRadius: 999,
-                          background: isDark ? 'rgba(99,102,241,0.2)' : '#eef2ff',
-                          color: isDark ? '#a5b4fc' : '#4338ca'
-                        }}>
-                          📚 {studentGradeInfo.gradeLabel} MEB Müfredatı
-                        </span>
+                    <div className="atm-field">
+                      <div className="atm-label-row">
+                        <div className="atm-label">
+                          <FileText size={13} aria-hidden="true" />
+                          <span>Konu / test adı</span>
+                        </div>
+                        <span className="atm-badge">📚 {studentGradeInfo.gradeLabel} MEB</span>
                       </div>
 
-                      {/* Seçim Modu: MEB Müfredatından Seç <-> Kendi Konunu Yaz */}
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          aria-pressed={topicInputMode === 'meb'}
-                          disabled={totalMebTopicsCount === 0}
-                          onClick={() => setTopicInputMode('meb')}
-                          style={{
-                            flex: 1,
-                            minWidth: 140,
-                            minHeight: 38,
-                            padding: '0.45rem 0.75rem',
-                            borderRadius: 12,
-                            border: topicInputMode === 'meb' ? `1.5px solid ${primaryAura}` : (isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid #cbd5e1'),
-                            background: topicInputMode === 'meb' ? `${primaryAura}22` : (isDark ? 'rgba(255,255,255,0.04)' : '#f8fafc'),
-                            color: topicInputMode === 'meb' ? (isDark ? '#ffffff' : primaryAura) : (isDark ? '#94a3b8' : '#475569'),
-                            fontSize: '0.76rem',
-                            fontWeight: 700,
-                            cursor: totalMebTopicsCount === 0 ? 'not-allowed' : 'pointer',
-                            opacity: totalMebTopicsCount === 0 ? 0.5 : 1
-                          }}
-                        >
-                          📚 MEB Müfredatından ({totalMebTopicsCount})
-                        </button>
-                        <button
-                          type="button"
-                          aria-pressed={topicInputMode === 'custom'}
-                          onClick={() => setTopicInputMode('custom')}
-                          style={{
-                            flex: 1,
-                            minWidth: 140,
-                            minHeight: 38,
-                            padding: '0.45rem 0.75rem',
-                            borderRadius: 12,
-                            border: topicInputMode === 'custom' ? `1.5px solid ${primaryAura}` : (isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid #cbd5e1'),
-                            background: topicInputMode === 'custom' ? `${primaryAura}22` : (isDark ? 'rgba(255,255,255,0.04)' : '#f8fafc'),
-                            color: topicInputMode === 'custom' ? (isDark ? '#ffffff' : primaryAura) : (isDark ? '#94a3b8' : '#475569'),
-                            fontSize: '0.76rem',
-                            fontWeight: 700,
-                            cursor: 'pointer'
-                          }}
-                        >
-                          ✏️ Kendi Konumu Yaz
-                        </button>
-                      </div>
-
-                      {topicInputMode === 'meb' && totalMebTopicsCount > 0 ? (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                          {mebUnitsForSubject.length > 1 && (
-                            <select
-                              value={selectedUnitFilter}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setSelectedUnitFilter(val);
-                                setUnit(val);
-                              }}
-                              aria-label="Ünite veya tema filtresi"
-                              style={{
-                                width: '100%',
-                                padding: '0.65rem 0.9rem',
-                                border: isDark ? '1px solid rgba(255,255,255,0.14)' : '1px solid #cbd5e1',
-                                borderRadius: 12,
-                                fontSize: '0.82rem',
-                                outline: 'none',
-                                background: isDark ? 'rgba(255,255,255,0.05)' : '#f8fafc',
-                                color: isDark ? '#e2e8f0' : '#334155',
-                                fontFamily: 'inherit',
-                                cursor: 'pointer'
-                              }}
-                            >
-                              <option value="" style={{ background: '#0f172a', color: '#ffffff' }}>
-                                Tüm Ünite / Temalar ({mebUnitsForSubject.length})
-                              </option>
-                              {mebUnitsForSubject.map((u, idx) => (
-                                <option key={`${u.name}_${idx}`} value={u.name} style={{ background: '#0f172a', color: '#ffffff' }}>
-                                  {u.name} ({u.topics.length} konu)
-                                </option>
-                              ))}
-                            </select>
-                          )}
-
-                          <select
-                            value={topic}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              if (val === '__CUSTOM__') {
-                                setTopic('');
-                                setTopicInputMode('custom');
-                                return;
-                              }
-                              setTopic(val);
-                              if (val) {
-                                const parentUnit = mebUnitsForSubject.find((u) => u.topics.includes(val));
-                                if (parentUnit) setUnit(parentUnit.name);
-                              }
-                            }}
-                            aria-label="MEB müfredatı konusu seçin"
-                            style={{
-                              width: '100%',
-                              padding: '0.75rem 1rem',
-                              border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1',
-                              borderRadius: 14,
-                              fontSize: '0.88rem',
-                              outline: 'none',
-                              background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
-                              color: isDark ? '#ffffff' : '#0f172a',
-                              fontFamily: 'inherit',
-                              cursor: 'pointer'
-                            }}
+                      <div className="atm-stack">
+                        <div className="atm-seg" role="group" aria-label="Konu seçim yöntemi">
+                          <button
+                            type="button"
+                            aria-pressed={topicInputMode === 'meb'}
+                            disabled={totalMebTopicsCount === 0}
+                            onClick={() => setTopicInputMode('meb')}
+                            className={`atm-seg-btn ${topicInputMode === 'meb' ? 'is-active' : ''}`}
                           >
-                            <option value="" style={{ background: '#0f172a', color: '#ffffff' }}>
-                              -- {studentGradeInfo.gradeLabel} MEB Müfredatından Konu Seçin --
-                            </option>
-                            {filteredUnitsForSubject.map((u, uIdx) => (
-                              <optgroup key={`grp_${u.name}_${uIdx}`} label={u.name}>
-                                {u.topics.map((t, tIdx) => (
-                                  <option key={`${uIdx}_${t}_${tIdx}`} value={t} style={{ background: '#0f172a', color: '#ffffff' }}>
-                                    {t}
+                            📚 MEB müfredatı ({totalMebTopicsCount})
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={topicInputMode === 'custom'}
+                            onClick={() => setTopicInputMode('custom')}
+                            className={`atm-seg-btn ${topicInputMode === 'custom' ? 'is-active' : ''}`}
+                          >
+                            ✏️ Kendi konum
+                          </button>
+                        </div>
+
+                        {topicInputMode === 'meb' && totalMebTopicsCount > 0 ? (
+                          <div className="atm-stack">
+                            {mebUnitsForSubject.length > 1 && (
+                              <select
+                                className="atm-select"
+                                aria-label="Ünite veya tema filtresi"
+                                value={selectedUnitFilter}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setSelectedUnitFilter(val);
+                                  setUnit(val);
+                                }}
+                              >
+                                <option value="">Tüm ünite / temalar ({mebUnitsForSubject.length})</option>
+                                {mebUnitsForSubject.map((u, idx) => (
+                                  <option key={`${u.name}_${idx}`} value={u.name}>
+                                    {u.name} ({u.topics.length} konu)
                                   </option>
                                 ))}
-                              </optgroup>
-                            ))}
-                            <option value="__CUSTOM__" style={{ background: '#0f172a', color: '#fbbf24' }}>
-                              ✏️ Listede yok, kendi konumu yazayım...
-                            </option>
-                          </select>
-                        </div>
-                      ) : (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                          {totalMebTopicsCount === 0 && (
-                            <span style={{ fontSize: '0.74rem', color: isDark ? '#94a3b8' : '#64748b' }}>
-                              {studentGradeInfo.gradeLabel} müfredatında bu ders için kayıtlı alt konu bulunmadı; kendi konunu serbest yazabilirsin.
-                            </span>
-                          )}
-                          <input
-                            value={topic}
-                            onChange={(e) => setTopic(e.target.value)}
-                            placeholder="Örn: Kesirler, Noktalama İşaretleri, Kendi Çalışma Başlığım..."
-                            style={{
-                              width: '100%',
-                              padding: '0.75rem 1rem',
-                              border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1',
-                              borderRadius: 14,
-                              fontSize: '1rem',
-                              outline: 'none',
-                              fontFamily: 'inherit',
-                              boxSizing: 'border-box',
-                              background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
-                              color: isDark ? '#ffffff' : '#0f172a'
-                            }}
-                          />
-                        </div>
-                      )}
+                              </select>
+                            )}
+
+                            <select
+                              className="atm-select"
+                              aria-label="MEB müfredatı konusu seçin"
+                              value={topic}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (val === '__CUSTOM__') {
+                                  setTopic('');
+                                  setTopicInputMode('custom');
+                                  return;
+                                }
+                                setTopic(val);
+                                if (val) {
+                                  const parentUnit = mebUnitsForSubject.find((u) => u.topics.includes(val));
+                                  if (parentUnit) setUnit(parentUnit.name);
+                                }
+                              }}
+                            >
+                              <option value="">
+                                {studentGradeInfo.gradeLabel} MEB müfredatından konu seç
+                              </option>
+                              {filteredUnitsForSubject.map((u, uIdx) => (
+                                <optgroup key={`grp_${u.name}_${uIdx}`} label={u.name}>
+                                  {u.topics.map((t, tIdx) => (
+                                    <option key={`${uIdx}_${t}_${tIdx}`} value={t}>{t}</option>
+                                  ))}
+                                </optgroup>
+                              ))}
+                              <option value="__CUSTOM__">✏️ Listede yok, kendi konumu yazayım...</option>
+                            </select>
+                          </div>
+                        ) : (
+                          <div className="atm-stack">
+                            {totalMebTopicsCount === 0 && (
+                              <p className="atm-help">
+                                {studentGradeInfo.gradeLabel} müfredatında bu ders için kayıtlı alt konu yok; kendi konunu serbest yazabilirsin.
+                              </p>
+                            )}
+                            <input
+                              className="atm-input"
+                              aria-label="Konu adı"
+                              value={topic}
+                              onChange={(e) => setTopic(e.target.value)}
+                              placeholder="Örn: Kesirler, Noktalama İşaretleri..."
+                            />
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
 
-                </div>
+                  {!isStep2Valid && (
+                    <div className="atm-hint" role="status">💡 {step2Hint}</div>
+                  )}
+                </>
               )}
-
             </div>
           )}
 
-          {/* ═══════════════════════════════════════════════════════════════
-              ADIM 3: HEDEF, SÜRE, TEKRAR & CANLI ÖNİZLEME
-              ═══════════════════════════════════════════════════════════════ */}
+          {/* ═════════════ ADIM 3: HEDEF, SÜRE, TEKRAR & ÖNİZLEME ═════════════ */}
           {currentStep === 3 && (
-            <div className="wizard-step-content" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              
-              {/* Soru Sayısı Kontrolü (Okuma değilse) */}
-              {taskType !== 'okuma' && (
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <label style={{ fontSize: '0.74rem', fontWeight: 900, color: '#10b981', display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <Hash size={14} color="#10b981" /> HEDEF SORU SAYISI
-                    </label>
+            <div className="atm-step-panel">
+              {canAdd && (
+                <div className="atm-preview" aria-live="polite">
+                  <span className="atm-preview-ico" aria-hidden="true">{selectedType.icon}</span>
+                  <div className="atm-preview-main">
+                    <div className="atm-preview-tags">
+                      <span className="atm-preview-tag is-accent">{previewTag}</span>
+                      <span className="atm-preview-tag is-indigo">{previewDay}</span>
+                    </div>
+                    <p className="atm-preview-title">{previewTitle}</p>
+                    <p className="atm-preview-meta">
+                      {taskType !== 'okuma' && questionCount && <span>📝 {questionCount} soru</span>}
+                      {pageCount && <span>📄 {pageCount}</span>}
+                      {hours && <span>⏱️ {hours}</span>}
+                      <span className="atm-preview-xp">⚡ +25 XP</span>
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {taskType !== 'okuma' ? (
+                <div className="atm-field">
+                  <div className="atm-label-row">
+                    <div className="atm-label is-emerald">
+                      <Hash size={13} aria-hidden="true" />
+                      <span>Hedef soru sayısı</span>
+                    </div>
                     {questionCount && (
-                      <span style={{ fontSize: '0.72rem', color: '#10b981', fontWeight: 900 }}>✓ {questionCount} Soru Hedeflendi</span>
+                      <span className="atm-check-note" style={{ '--note-c': '#10b981' }}>
+                        ✓ {questionCount} soru
+                      </span>
                     )}
                   </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div className="atm-stepper">
                     <button
                       type="button"
+                      className="atm-stepper-btn"
+                      aria-label="Soru sayısını 5 azalt"
                       onClick={() => handleQuestionStepper(-5)}
-                      style={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 12,
-                        border: isDark ? '1px solid rgba(255,255,255,0.15)' : '1.5px solid #cbd5e1',
-                        background: isDark ? 'rgba(255,255,255,0.06)' : '#f8fafc',
-                        color: isDark ? '#ffffff' : '#334155',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '1.2rem'
-                      }}
                     >
                       <Minus size={18} />
                     </button>
-
                     <input
+                      className="atm-input"
+                      inputMode="numeric"
+                      aria-label="Hedef soru sayısı"
                       value={questionCount}
                       onChange={e => setQuestionCount(e.target.value)}
                       placeholder="20"
-                      style={{
-                        flex: 1,
-                        padding: '0.75rem 1rem',
-                        border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1',
-                        borderRadius: 14,
-                        fontSize: '1rem',
-                        outline: 'none',
-                        fontFamily: "'Outfit', sans-serif",
-                        boxSizing: 'border-box',
-                        background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
-                        color: isDark ? '#ffffff' : '#0f172a',
-                        textAlign: 'center',
-                        fontWeight: 900
-                      }}
                     />
-
                     <button
                       type="button"
+                      className="atm-stepper-btn"
+                      aria-label="Soru sayısını 5 artır"
                       onClick={() => handleQuestionStepper(5)}
-                      style={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 12,
-                        border: isDark ? '1px solid rgba(255,255,255,0.15)' : '1.5px solid #cbd5e1',
-                        background: isDark ? 'rgba(255,255,255,0.06)' : '#f8fafc',
-                        color: isDark ? '#ffffff' : '#334155',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '1.2rem'
-                      }}
                     >
                       <Plus size={18} />
                     </button>
                   </div>
-
-                  {/* Hızlı Soru Çipleri */}
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                  <div className="atm-chips">
                     {QUICK_QUESTION_CHIPS.map(qVal => (
                       <button
                         key={qVal}
                         type="button"
+                        aria-pressed={questionCount === qVal}
                         onClick={() => setQuestionCount(qVal)}
-                        style={{
-                          padding: '4px 12px',
-                          borderRadius: 99,
-                          border: questionCount === qVal ? '1.5px solid #10b981' : '1px solid var(--color-border)',
-                          background: questionCount === qVal ? 'rgba(16,185,129,0.2)' : 'var(--color-surface-hover)',
-                          color: questionCount === qVal ? '#10b981' : 'var(--color-text-muted)',
-                          fontSize: '0.72rem',
-                          fontWeight: 800,
-                          cursor: 'pointer',
-                          fontFamily: 'inherit'
-                        }}
+                        className={`atm-chip ${questionCount === qVal ? 'is-on' : ''}`}
+                        style={{ '--chip-c': '#10b981' }}
                       >
-                        {qVal} Soru
+                        {qVal} soru
                       </button>
                     ))}
                   </div>
                 </div>
-              )}
-
-              {/* Okunacak Sayfa Sayısı (Okuma modunda ise) */}
-              {taskType === 'okuma' && (
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <label style={{ fontSize: '0.74rem', fontWeight: 900, color: '#ec4899', display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <Bookmark size={14} color="#ec4899" /> HEDEF SAYFA SAYISI
-                    </label>
+              ) : (
+                <div className="atm-field">
+                  <div className="atm-label-row">
+                    <div className="atm-label is-pink">
+                      <Bookmark size={13} aria-hidden="true" />
+                      <span>Hedef sayfa sayısı</span>
+                    </div>
                     {pageCount && (
-                      <span style={{ fontSize: '0.72rem', color: '#ec4899', fontWeight: 900 }}>✓ {pageCount}</span>
+                      <span className="atm-check-note" style={{ '--note-c': '#ec4899' }}>
+                        ✓ {pageCount}
+                      </span>
                     )}
                   </div>
                   <input
+                    className="atm-input"
+                    aria-label="Hedef sayfa sayısı"
                     value={pageCount}
                     onChange={e => setPageCount(e.target.value)}
-                    placeholder="Örn: 20 sayfa, 30 sayfa..."
-                    style={{
-                      width: '100%',
-                      padding: '0.75rem 1rem',
-                      border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1',
-                      borderRadius: 14,
-                      fontSize: '0.9rem',
-                      outline: 'none',
-                      fontFamily: 'inherit',
-                      boxSizing: 'border-box',
-                      background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
-                      color: isDark ? '#ffffff' : '#0f172a'
-                    }}
+                    placeholder="Örn: 20 Sayfa"
                   />
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                  <div className="atm-chips">
                     {QUICK_PAGE_CHIPS.map(pText => (
                       <button
                         key={pText}
                         type="button"
+                        aria-pressed={pageCount === pText}
                         onClick={() => setPageCount(pText)}
-                        style={{
-                          padding: '4px 12px',
-                          borderRadius: 99,
-                          border: pageCount === pText ? '1.5px solid #ec4899' : '1px solid var(--color-border)',
-                          background: pageCount === pText ? 'rgba(236,72,153,0.2)' : 'var(--color-surface-hover)',
-                          color: pageCount === pText ? '#ec4899' : 'var(--color-text-muted)',
-                          fontSize: '0.72rem',
-                          fontWeight: 800,
-                          cursor: 'pointer',
-                          fontFamily: 'inherit'
-                        }}
+                        className={`atm-chip ${pageCount === pText ? 'is-on' : ''}`}
+                        style={{ '--chip-c': '#ec4899' }}
                       >
                         {pText}
                       </button>
@@ -1588,50 +1201,34 @@ export default function AddTaskModal({
                 </div>
               )}
 
-              {/* Süre / Hedef & Hızlı Süre Çipleri */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <label style={{ fontSize: '0.74rem', fontWeight: 900, color: primaryAura, display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Clock size={14} color={primaryAura} /> HEDEF ÇALIŞMA SÜRESİ
-                  </label>
+              <div className="atm-field">
+                <div className="atm-label-row">
+                  <div className="atm-label">
+                    <Clock size={13} aria-hidden="true" />
+                    <span>Hedef çalışma süresi</span>
+                  </div>
                   {hours && (
-                    <span style={{ fontSize: '0.72rem', color: primaryAura, fontWeight: 900 }}>✓ {hours}</span>
+                    <span className="atm-check-note" style={{ '--note-c': primaryAura }}>
+                      ✓ {hours}
+                    </span>
                   )}
                 </div>
                 <input
+                  className="atm-input"
+                  aria-label="Hedef çalışma süresi"
                   value={hours}
                   onChange={e => setHours(e.target.value)}
-                  placeholder="Örn: 30 dk, 45 dk, 1 saat..."
-                  style={{
-                    width: '100%',
-                    padding: '0.75rem 1rem',
-                    border: isDark ? '1.5px solid rgba(255,255,255,0.16)' : '1.5px solid #cbd5e1',
-                    borderRadius: 14,
-                    fontSize: '0.9rem',
-                    outline: 'none',
-                    fontFamily: 'inherit',
-                    boxSizing: 'border-box',
-                    background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
-                    color: isDark ? '#ffffff' : '#0f172a'
-                  }}
+                  placeholder="Örn: 30 dk, 45 dk, 1 saat"
                 />
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                <div className="atm-chips">
                   {QUICK_DURATION_CHIPS.map(dText => (
                     <button
                       key={dText}
                       type="button"
+                      aria-pressed={hours === dText}
                       onClick={() => setHours(dText)}
-                      style={{
-                        padding: '4px 12px',
-                        borderRadius: 99,
-                        border: hours === dText ? `1.5px solid ${primaryAura}` : '1px solid var(--color-border)',
-                        background: hours === dText ? `${primaryAura}20` : 'var(--color-surface-hover)',
-                        color: hours === dText ? primaryAura : 'var(--color-text-muted)',
-                        fontSize: '0.72rem',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                        fontFamily: 'inherit'
-                      }}
+                      className={`atm-chip ${hours === dText ? 'is-on' : ''}`}
+                      style={{ '--chip-c': primaryAura }}
                     >
                       {dText}
                     </button>
@@ -1639,195 +1236,46 @@ export default function AddTaskModal({
                 </div>
               </div>
 
-              {/* Tekrar Düzeni */}
-              <div style={{
-                background: isDark ? 'rgba(0,0,0,0.3)' : '#f8fafc',
-                padding: '0.95rem 1.15rem',
-                borderRadius: 16,
-                border: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid #e2e8f0'
-              }}>
-                <label style={{ fontSize: '0.74rem', fontWeight: 900, color: isDark ? '#c7d2fe' : '#475569', display: 'block', marginBottom: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  TEKRAR DÜZENİ
-                </label>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.55rem' }}>
-                  {[
-                    { id: 'weekly', label: '📅 Her Hafta', desc: 'Sadece bu gün' },
-                    { id: 'daily', label: '🔁 Her Gün', desc: 'Haftanın 7 günü' },
-                    { id: 'none', label: '🚫 Tek Sefer', desc: 'Sadece bu hafta' },
-                  ].map(mode => (
+              <div className="atm-field">
+                <div className="atm-label">
+                  <Repeat size={13} aria-hidden="true" />
+                  <span>Tekrar düzeni</span>
+                </div>
+                <div className="atm-repeat" role="group" aria-label="Tekrar düzeni">
+                  {REPEAT_MODES.map(mode => (
                     <button
                       key={mode.id}
                       type="button"
+                      aria-pressed={repeatType === mode.id}
                       onClick={() => setRepeatType(mode.id)}
-                      style={{
-                        padding: '0.65rem 0.4rem',
-                        border: repeatType === mode.id ? `2px solid ${primaryAura}` : (isDark ? '1px solid rgba(255,255,255,0.1)' : '1.5px solid #cbd5e1'),
-                        borderRadius: 12,
-                        background: repeatType === mode.id ? (isDark ? `${primaryAura}25` : '#eef2ff') : (isDark ? 'rgba(255,255,255,0.04)' : '#ffffff'),
-                        color: repeatType === mode.id ? (isDark ? '#ffffff' : primaryAura) : (isDark ? 'rgba(255,255,255,0.7)' : '#475569'),
-                        cursor: 'pointer',
-                        textAlign: 'center',
-                        fontFamily: 'inherit',
-                        transition: 'all 0.15s ease'
-                      }}
+                      className={`atm-repeat-btn ${repeatType === mode.id ? 'is-selected' : ''}`}
                     >
-                      <div style={{ fontSize: '0.8rem', fontWeight: 900 }}>{mode.label}</div>
-                      <div style={{ fontSize: '0.64rem', color: isDark ? 'rgba(255,255,255,0.5)' : '#64748b', fontWeight: 650, marginTop: 2 }}>{mode.desc}</div>
+                      <span className="atm-repeat-label">{mode.label}</span>
+                      <span className="atm-repeat-desc">{mode.desc}</span>
                     </button>
                   ))}
                 </div>
               </div>
-
-              {/* ── ŞOV PARÇASI: CANLI 3D KOKPİT GÖREV KARTI ÖNİZLEMESİ ── */}
-              {canAdd && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginTop: 4 }}>
-                  <span style={{ fontSize: '0.72rem', fontWeight: 900, color: primaryAura, textTransform: 'uppercase', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <Zap size={14} color={primaryAura} /> Panodaki Canlı Görünüm Önizlemesi:
-                  </span>
-                  
-                  <div style={{
-                    padding: '0.95rem 1.25rem',
-                    background: isDark ? 'rgba(26, 30, 54, 0.95)' : '#ffffff',
-                    borderRadius: 16,
-                    border: `1.5px solid ${primaryAura}60`,
-                    borderLeft: `5px solid ${primaryAura}`,
-                    boxShadow: `0 8px 25px ${auraGlow}`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 14
-                  }}>
-                    <div style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 10,
-                      border: `2px solid ${primaryAura}`,
-                      background: `${primaryAura}20`,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: primaryAura,
-                      flexShrink: 0
-                    }}>
-                      <Check size={18} strokeWidth={3} />
-                    </div>
-
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span style={{
-                          fontSize: '0.68rem',
-                          fontWeight: 900,
-                          color: primaryAura,
-                          background: `${primaryAura}20`,
-                          border: `1px solid ${primaryAura}40`,
-                          padding: '2px 8px',
-                          borderRadius: 7,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4
-                        }}>
-                          <span>{selectedType.icon}</span>
-                          <span>{taskType === 'okuma' ? 'Kitap Okuma' : (subject || 'Ders')}</span>
-                        </span>
-
-                        <span style={{ fontSize: '0.92rem', fontWeight: 800, color: isDark ? '#ffffff' : '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {taskType === 'kitap'
-                            ? (testName || bookName || 'Kitap Testi')
-                            : taskType === 'okuma'
-                            ? (bookName || 'Kitap Okuma')
-                            : (topic || note || `${subject} Çalışması`)}
-                        </span>
-
-                        <span style={{
-                          fontSize: '0.64rem',
-                          fontWeight: 900,
-                          padding: '2px 7px',
-                          borderRadius: 99,
-                          background: 'rgba(99,102,241,0.15)',
-                          color: '#6366f1'
-                        }}>
-                          {DAYS.find(d => d.key === selectedDayKey)?.long}
-                        </span>
-                      </div>
-
-                      <div style={{ fontSize: '0.74rem', color: isDark ? '#94a3b8' : '#64748b', fontWeight: 700, marginTop: 4 }}>
-                        {questionCount && <span>📝 {questionCount} Soru • </span>}
-                        {pageCount && <span>📄 {pageCount} • </span>}
-                        {hours && <span>⏱️ {hours} • </span>}
-                        <span style={{ color: '#0ea5e9', fontWeight: 800 }}>⚡ +25 XP</span>
-                      </div>
-                    </div>
-
-                    <div style={{
-                      padding: '0.42rem 0.85rem',
-                      borderRadius: 9,
-                      background: `linear-gradient(135deg, ${primaryAura}, #4f46e5)`,
-                      color: '#ffffff',
-                      fontSize: '0.76rem',
-                      fontWeight: 900,
-                      whiteSpace: 'nowrap',
-                      boxShadow: `0 3px 10px ${auraGlow}`
-                    }}>
-                      {taskType === 'okuma' ? 'Okudum' : taskType === 'soru' || taskType === 'kitap' ? 'Çöz & Başla' : 'Tamamla'}
-                    </div>
-                  </div>
-                </div>
-              )}
-
             </div>
           )}
-
         </div>
 
-        {/* ── MODAL STICKY FOOTER ACTION CONTROLS ── */}
-        <div style={{
-          padding: isMobile ? '0.85rem 1.15rem 1.1rem' : '1.15rem 1.6rem',
-          borderTop: '1px solid var(--color-border)',
-          display: 'flex',
-          gap: '0.75rem',
-          background: 'var(--color-surface)',
-          flexShrink: 0
-        }}>
+        {/* Footer actions */}
+        <footer className="atm-foot">
           {currentStep > 1 ? (
             <button
               type="button"
               onClick={() => setCurrentStep(prev => prev - 1)}
-              style={{
-                flex: 1,
-                padding: isMobile ? '0.8rem' : '0.9rem',
-                background: isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9',
-                border: 'none',
-                borderRadius: 13,
-                fontWeight: 800,
-                fontSize: '0.88rem',
-                cursor: 'pointer',
-                color: isDark ? 'rgba(255,255,255,0.85)' : '#475569',
-                fontFamily: 'inherit',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6
-              }}
+              className="atm-btn atm-btn-ghost"
             >
-              <ArrowLeft size={16} /> Geri
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>Geri</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={onClose}
-              style={{
-                flex: 1,
-                padding: isMobile ? '0.8rem' : '0.9rem',
-                background: isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9',
-                border: 'none',
-                borderRadius: 13,
-                fontWeight: 800,
-                fontSize: '0.88rem',
-                cursor: 'pointer',
-                color: isDark ? 'rgba(255,255,255,0.8)' : '#64748b',
-                fontFamily: 'inherit'
-              }}
+              className="atm-btn atm-btn-ghost"
             >
               Vazgeç
             </button>
@@ -1841,70 +1289,32 @@ export default function AddTaskModal({
                 else if (currentStep === 2 && isStep2Valid) setCurrentStep(3);
               }}
               disabled={currentStep === 1 ? !isStep1Valid : !isStep2Valid}
-              style={{
-                flex: 2,
-                padding: isMobile ? '0.8rem' : '0.9rem',
-                background: (currentStep === 1 ? isStep1Valid : isStep2Valid)
-                  ? `linear-gradient(135deg, ${primaryAura}, #4f46e5)`
-                  : (isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0'),
-                border: 'none',
-                borderRadius: 13,
-                fontWeight: 900,
-                fontSize: '0.92rem',
-                cursor: (currentStep === 1 ? isStep1Valid : isStep2Valid) ? 'pointer' : 'not-allowed',
-                color: (currentStep === 1 ? isStep1Valid : isStep2Valid) ? '#ffffff' : '#94a3b8',
-                boxShadow: (currentStep === 1 ? isStep1Valid : isStep2Valid) ? `0 4px 16px ${auraGlow}` : 'none',
-                fontFamily: 'inherit',
-                transition: 'all 0.18s ease',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.5rem'
-              }}
+              className="atm-btn atm-btn-primary"
             >
               <span>Devam Et</span>
-              <ArrowRight size={17} />
+              <ArrowRight size={17} aria-hidden="true" />
             </button>
           ) : (
             <button
               type="button"
               onClick={handleSave}
               disabled={!canAdd}
-              style={{
-                flex: 2,
-                padding: isMobile ? '0.8rem' : '0.9rem',
-                background: canAdd
-                  ? `linear-gradient(135deg, ${primaryAura}, #4f46e5)`
-                  : (isDark ? 'rgba(255,255,255,0.08)' : '#e2e8f0'),
-                border: 'none',
-                borderRadius: 13,
-                fontWeight: 900,
-                fontSize: '0.94rem',
-                cursor: canAdd ? 'pointer' : 'not-allowed',
-                color: canAdd ? '#ffffff' : '#94a3b8',
-                boxShadow: canAdd ? `0 6px 20px ${auraGlow}` : 'none',
-                fontFamily: 'inherit',
-                transition: 'all 0.2s ease',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.5rem'
-              }}
+              className="atm-btn atm-btn-primary"
             >
               {initialItem?.id ? (
                 <>
-                  <span>✏️ Değişiklikleri Kaydet</span>
+                  <Check size={17} aria-hidden="true" />
+                  <span>Değişiklikleri Kaydet</span>
                 </>
               ) : (
                 <>
-                  <Zap size={18} fill="#ffffff" />
-                  <span>⚡ Görevi Programıma Ekle</span>
+                  <Zap size={17} fill="#ffffff" aria-hidden="true" />
+                  <span>Görevi Ekle</span>
                 </>
               )}
             </button>
           )}
-        </div>
-
+        </footer>
       </div>
     </div>
   );

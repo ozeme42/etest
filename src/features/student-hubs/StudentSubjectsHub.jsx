@@ -3,7 +3,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Calendar, Compass, FileText, Map, SlidersHorizontal, BookOpen } from 'lucide-react';
 import { PageShell, PageHeader, EmbeddedHubProvider } from '../../components/v2';
 import { useAuth } from '../../context/AuthContext';
+import { useUser } from '../../context/UserContext';
 import { useRoadmaps } from '../../context/RoadmapContext';
+import { useWorkspace } from '../../context/WorkspaceContext';
 
 const MebWeeklyCurriculumPage = lazy(() => import('../../pages/MebWeeklyCurriculumPage'));
 const StudentDersligPage = lazy(() => import('../../pages/StudentDersligPage'));
@@ -22,22 +24,37 @@ export default function StudentSubjectsHub() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { currentUser } = useAuth();
-  const { getAssignedRoadmapsForStudent } = useRoadmaps();
+  const { users = [] } = useUser();
+  const workspace = useWorkspace();
+  const { getRoadmapsForStudent } = useRoadmaps();
 
-  const hasAssignedRoadmaps = useMemo(() => {
-    if (!currentUser || !getAssignedRoadmapsForStudent) return false;
-    return getAssignedRoadmapsForStudent(currentUser).length > 0;
-  }, [currentUser, getAssignedRoadmapsForStudent]);
+  const targetStudent = useMemo(() => {
+    if (!currentUser) return null;
+    if (currentUser.role === 'student') return currentUser;
+    const students = (users || []).filter((u) => u.role === 'student');
+    const chosenId = searchParams.get('studentId') || workspace?.selectedStudentId || '';
+    if (chosenId) {
+      const found = students.find((s) => String(s.id) === String(chosenId));
+      if (found) return found;
+    }
+    return students[0] || currentUser;
+  }, [currentUser, users, searchParams, workspace?.selectedStudentId]);
+
+  const assignedRoadmaps = useMemo(() => {
+    if (!targetStudent || !getRoadmapsForStudent) return [];
+    return getRoadmapsForStudent(targetStudent);
+  }, [targetStudent, getRoadmapsForStudent]);
+
+  const hasAssignedRoadmaps = assignedRoadmaps.length > 0;
 
   const tabs = useMemo(() => {
-    const base = [
-      { id: 'meb', label: 'Okul Takvimi (MEB)', icon: Calendar },
-      ...(hasAssignedRoadmaps ? [{ id: 'roadmap', label: 'Konu Yol Haritam', icon: Map }] : []),
+    return [
+      { id: 'meb', label: 'MEB Konu Takibi', icon: Calendar },
+      ...(hasAssignedRoadmaps ? [{ id: 'roadmap', label: `Konu Yol Haritam (${assignedRoadmaps.length})`, icon: Map }] : []),
       { id: 'ozetler', label: 'Ders Özetleri', icon: FileText },
       { id: 'planlar', label: 'Adım Planım', icon: Compass }
     ];
-    return base;
-  }, [hasAssignedRoadmaps]);
+  }, [hasAssignedRoadmaps, assignedRoadmaps.length]);
 
   const requestedTab = searchParams.get('tab');
   const activeTab = tabs.some((t) => t.id === requestedTab) ? requestedTab : tabs[0].id;
@@ -52,7 +69,7 @@ export default function StudentSubjectsHub() {
     <PageShell>
       <PageHeader
         title="Derslerim ve Konularım"
-        subtitle="Haftalık okul müfredatı, ders özetleri ve kendi çalışma planların bir arada"
+        subtitle="MEB haftalık konu takibi, atanan yol haritası, ders özetleri ve kendi adım planların"
         icon={<BookOpen size={20} />}
         iconGradient="from-indigo-500 via-sky-500 to-teal-500"
         backTo="/student-v2"
@@ -93,7 +110,7 @@ export default function StudentSubjectsHub() {
 
       <EmbeddedHubProvider>
         {activeTab === 'meb' && (
-          <Suspense fallback={<HubFallback label="Okul takvimi yükleniyor..." />}>
+          <Suspense fallback={<HubFallback label="MEB konu takibi yükleniyor..." />}>
             <MebWeeklyCurriculumPage />
           </Suspense>
         )}

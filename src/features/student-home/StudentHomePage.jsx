@@ -221,6 +221,8 @@ export default function StudentHomePage() {
                 goalsCount={data.studentGoalsCount}
                 readingBooksCount={data.readingBooksCount}
                 gradeLevel={data.gradeLevel}
+                assignedRoadmapsCount={data.assignedRoadmapsCount}
+                assignedRoadmapTitle={data.assignedRoadmapTitle}
                 isCoachedStudent={data.isCoachedStudent}
               />
             </>

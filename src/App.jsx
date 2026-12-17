@@ -460,6 +460,33 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
 
               <div className="tready-section-title">Dersler ve kitaplar</div>
 
+              {studentRoadmapCount > 0 && (
+                <NavLink
+                  to="/student/konu-takibi"
+                  className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                  onClick={closeSidebar}
+                  data-tooltip="Konu yol haritam"
+                  data-tone="emerald"
+                >
+                  <div className="tready-nav-icon"><GraduationCap size={16} aria-hidden="true" /></div>
+                  <span className="tready-nav-label">Konu yol haritam</span>
+                  <span className="ml-auto rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-300">
+                    {studentRoadmapCount}
+                  </span>
+                </NavLink>
+              )}
+
+              <NavLink
+                to="/student/meb-curriculum"
+                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
+                onClick={closeSidebar}
+                data-tooltip="MEB konu takibi"
+                data-tone="indigo"
+              >
+                <div className="tready-nav-icon"><Calendar size={16} aria-hidden="true" /></div>
+                <span className="tready-nav-label">MEB konu takibi</span>
+              </NavLink>
+
               <NavLink
                 to="/student/dersler"
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
