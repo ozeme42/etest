@@ -1,11 +1,10 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback, useDeferredValue } from 'react';
 import {
-  Search, X, Calendar, BookOpen, CheckCircle2, ChevronRight, ChevronDown, ChevronUp,
-  Eye, EyeOff, Check, PlayCircle, ArrowLeft, Filter, Sparkles, Clock, HelpCircle,
-  Layers, Bookmark, ArrowRight, Award, Hash, Zap, FolderOpen, Folder, ExternalLink
+  Search, X, CheckCircle2, ChevronRight, Eye, EyeOff, Check, ArrowLeft, ArrowRight
 } from 'lucide-react';
 import { checkIsTaskSolved, buildSolvedIndex } from '../../../components/ProgramCenter';
 import { toUUID, legacyHexUUID } from '../../../services/supabaseService';
+import './StudyHomeworkPickerModal.css';
 
 // Yalnızca fiziki soru bankalarını filtreler (Denemeler, hazır bulunuşluk ve okuma kitaplarını ayıklar)
 const isPhysicalQuestionBook = (b) => {
@@ -118,21 +117,33 @@ export default React.memo(function StudyHomeworkPickerModal({
   currentUserId = null,
   onSelectTask
 }) {
-  if (!show) return null;
-
   const [selectedBookId, setSelectedBookId] = useState(null);
   // KONUYA TIKLAYINCA AÇILACAK TEST PENCERESİ STATE'İ
   const [selectedUnitForModal, setSelectedUnitForModal] = useState(null);
   const [mobileActiveStep, setMobileActiveStep] = useState('books'); // 'books' or 'topics' on mobile
   const searchInputRef = useRef(null);
+  const shellRef = useRef(null);
 
-  // ESC tuşuyla pencere veya tam sayfayı kapatma
+  // Açılışta odağı diyaloğa taşı; kapanınca tetikleyici kontrole geri ver
+  useEffect(() => {
+    const previous = document.activeElement;
+    shellRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (previous && previous.isConnected && typeof previous.focus === 'function') {
+        previous.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+
+  // ESC tuşuyla: test penceresi → mobilde kitaplar adımı → tam sayfa kapanır
   useEffect(() => {
     if (!show) return;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         if (selectedUnitForModal) {
           setSelectedUnitForModal(null);
+        } else if (isMobile && hwSourceTab === 'books' && mobileActiveStep === 'topics') {
+          setMobileActiveStep('books');
         } else {
           onClose();
         }
@@ -140,7 +151,28 @@ export default React.memo(function StudyHomeworkPickerModal({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [show, selectedUnitForModal, onClose]);
+  }, [show, selectedUnitForModal, onClose, isMobile, hwSourceTab, mobileActiveStep]);
+
+  // Diyalog içinde Tab/Shift+Tab odak döngüsü
+  const handleTrapTab = useCallback((e) => {
+    if (e.key !== 'Tab') return;
+    const root = shellRef.current;
+    if (!root) return;
+    const focusables = Array.from(
+      root.querySelectorAll('button:not([disabled]), input:not([disabled]), [href], select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+    ).filter(el => el.getClientRects().length > 0);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || active === root)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }, []);
 
   // Kitap değiştiğinde konu penceresini sıfırla
   useEffect(() => {
@@ -623,745 +655,467 @@ export default React.memo(function StudyHomeworkPickerModal({
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 99999,
-        width: '100vw',
-        height: '100vh',
-        background: 'linear-gradient(135deg, #182238 0%, #1a243c 50%, #151d30 100%)',
-        color: '#f8fafc',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        fontFamily: "'Outfit', system-ui, -apple-system, sans-serif"
-      }}
+      className="hw-picker"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Çalışma Görevi ve Test Seçimi"
+      style={{ '--hw-accent': themeObj?.accent || '#a855f7' }}
     >
-      {/* ─── 1. ÜST HEADER BAR (TAM SAYFA KONTROLÜ) ─── */}
-      <header
-        style={{
-          height: 64,
-          flexShrink: 0,
-          background: 'rgba(28, 39, 64, 0.96)',
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.12)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '0 1.25rem',
-          gap: 12
-        }}
+      <div
+        ref={shellRef}
+        className="hw-picker-shell"
+        tabIndex={-1}
+        onKeyDown={handleTrapTab}
       >
-        {/* Sol: Geri / Çıkış butonu & Başlık */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              background: 'rgba(255, 255, 255, 0.08)',
-              border: '1px solid rgba(255, 255, 255, 0.15)',
-              color: '#f1f5f9',
-              borderRadius: 12,
-              padding: '0.45rem 0.85rem',
-              fontSize: '0.82rem',
-              fontWeight: 800,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <ArrowLeft size={16} />
-            <span>Çalışma Odasına Dön</span>
-          </button>
+        {/* ─── 1. ÜST HEADER BAR ─── */}
+        <header className="hw-header">
+          <div className="hw-header-top">
+            <div className="hw-header-left">
+              <button
+                type="button"
+                className="hw-back-btn"
+                onClick={onClose}
+                aria-label="Çalışma odasına dön"
+                title="Çalışma Odasına Dön"
+              >
+                <ArrowLeft size={17} aria-hidden="true" />
+                <span className="hw-back-label">Çalışma Odasına Dön</span>
+              </button>
 
-          {!isMobile && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: 8, borderLeft: '1px solid rgba(255,255,255,0.12)' }}>
-              <span style={{ fontSize: '1.1rem' }}>🎯</span>
-              <div>
-                <div style={{ fontSize: '0.92rem', fontWeight: 900, color: '#ffffff' }}>
-                  Çalışma Görevi & Test Seçimi
-                </div>
-                <div style={{ fontSize: '0.7rem', color: '#cbd5e1' }}>
-                  Kitaplardan, programından veya ödevlerinden bir test seç
+              <div className="hw-brand">
+                <span className="hw-brand-icon" aria-hidden="true">🎯</span>
+                <div className="hw-brand-text">
+                  <div className="hw-title">Görev Seç &amp; Değiştir</div>
+                  <div className="hw-subtitle">
+                    Kitaplardan, programından veya ödevlerinden bir test seç
+                  </div>
                 </div>
               </div>
             </div>
-          )}
-        </div>
 
-        {/* Orta: 3 Ana Kaynak Sekmesi (Kitaplarım, Program, Ödevler) */}
-        <div style={{ display: 'flex', alignItems: 'center', background: 'rgba(15, 23, 42, 0.6)', padding: 4, borderRadius: 14, border: '1px solid rgba(255,255,255,0.12)' }}>
-          {[
-            { id: 'books', label: isMobile ? '📚 Kitaplarım' : '📚 Kitaplarım (Soru Bankası)', count: physicalBooksCount },
-            { id: 'program', label: isMobile ? '📅 Program' : '📅 Ders Programı', count: programTotalCount },
-            { id: 'homework', label: isMobile ? '📝 Ödevler' : '📝 Atanmış Ödevler', count: homeworkTotalCount }
-          ].map(tab => {
-            const isActive = hwSourceTab === tab.id;
-            return (
+            <div className="hw-header-actions">
               <button
-                key={tab.id}
                 type="button"
-                onClick={() => {
-                  setHwSourceTab(tab.id);
-                  if (tab.id === 'books') setMobileActiveStep('books');
-                }}
-                style={{
-                  padding: isMobile ? '0.4rem 0.65rem' : '0.45rem 1rem',
-                  borderRadius: 10,
-                  border: 'none',
-                  background: isActive ? 'linear-gradient(135deg, #a855f7 0%, #6366f1 100%)' : 'transparent',
-                  color: isActive ? '#ffffff' : '#cbd5e1',
-                  fontWeight: 850,
-                  fontSize: isMobile ? '0.74rem' : '0.82rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  transition: 'all 0.15s ease',
-                  boxShadow: isActive ? '0 4px 14px rgba(168, 85, 247, 0.35)' : 'none'
-                }}
+                className={`hw-filter-btn ${hideCompletedTasks ? 'is-active' : ''}`}
+                onClick={() => setHideCompletedTasks(!hideCompletedTasks)}
+                aria-pressed={Boolean(hideCompletedTasks)}
+                aria-label={hideCompletedTasks ? 'Biten testleri göster' : 'Biten testleri gizle'}
+                title={hideCompletedTasks ? 'Biten testleri göster' : 'Biten testleri gizle'}
               >
-                <span>{tab.label}</span>
-                <span
-                  style={{
-                    fontSize: '0.68rem',
-                    fontWeight: 900,
-                    background: isActive ? 'rgba(255, 255, 255, 0.25)' : 'rgba(255, 255, 255, 0.12)',
-                    color: '#ffffff',
-                    padding: '1px 6px',
-                    borderRadius: 99
-                  }}
-                >
-                  {tab.count}
+                {hideCompletedTasks ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+                <span className="hw-filter-label">
+                  {hideCompletedTasks ? 'Bitenler Gizli' : 'Bitenleri Göster'}
                 </span>
               </button>
-            );
-          })}
-        </div>
 
-        {/* Sağ: Bitenler Filtresi & Kapat */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button
-            type="button"
-            onClick={() => setHideCompletedTasks(!hideCompletedTasks)}
-            title={hideCompletedTasks ? 'Biten testleri göster' : 'Biten testleri gizle'}
-            style={{
-              background: hideCompletedTasks ? 'rgba(16, 185, 129, 0.22)' : 'rgba(255, 255, 255, 0.08)',
-              border: `1px solid ${hideCompletedTasks ? '#10b981' : 'rgba(255, 255, 255, 0.15)'}`,
-              color: hideCompletedTasks ? '#10b981' : '#f1f5f9',
-              borderRadius: 10,
-              padding: '0.42rem 0.75rem',
-              fontSize: '0.76rem',
-              fontWeight: 800,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 5,
-              transition: 'all 0.15s ease'
-            }}
-          >
-            {hideCompletedTasks ? <EyeOff size={14} color="#10b981" /> : <Eye size={14} />}
-            {!isMobile && <span>{hideCompletedTasks ? 'Bitenler Gizli' : 'Bitenleri Göster'}</span>}
-          </button>
-
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              background: 'rgba(255, 255, 255, 0.08)',
-              border: '1px solid rgba(255, 255, 255, 0.15)',
-              color: '#f1f5f9',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
-            <X size={18} />
-          </button>
-        </div>
-      </header>
-
-      {/* ─── 2. ANA ÇALIŞMA ALANI ─── */}
-      <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
-        {/* ========================================================================= */}
-        {/* SEKME 1: KİTAPLARIM (SORU BANKASI) - SOLDA KİTAPLAR, SAĞDA KONULAR        */}
-        {/* ========================================================================= */}
-        {hwSourceTab === 'books' && (
-          <div style={{ flex: 1, display: 'flex', width: '100%', height: '100%', overflow: 'hidden' }}>
-            {/* SOL SÜTUN: DERS FİLTRELERİ & KİTAP LİSTESİ */}
-            <div
-              style={{
-                width: isMobile ? '100%' : 370,
-                flexShrink: 0,
-                background: 'rgba(24, 33, 54, 0.95)',
-                borderRight: '1px solid rgba(255, 255, 255, 0.1)',
-                display: isMobile && mobileActiveStep === 'topics' ? 'none' : 'flex',
-                flexDirection: 'column',
-                overflowY: 'auto'
-              }}
-            >
-              {/* 1. Ders Filtre Çipleri */}
-              <div style={{ padding: '0.9rem 1rem 0.6rem', borderBottom: '1px solid rgba(255, 255, 255, 0.08)' }}>
-                <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8 }}>
-                  Ders Filtresi
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {[
-                    { id: 'all', name: 'Tüm Dersler', icon: '🎯' },
-                    { id: 'Türkçe', name: 'Türkçe', icon: '📘' },
-                    { id: 'Matematik', name: 'Matematik', icon: '📐' },
-                    { id: 'Fen Bilimleri', name: 'Fen Bilimleri', icon: '🔬' },
-                    { id: 'Sosyal Bilgiler', name: 'Sosyal', icon: '🌍' }
-                  ].map(subj => {
-                    const isSelected = hwFilterSubject === subj.id;
-                    return (
-                      <button
-                        key={subj.id}
-                        type="button"
-                        onClick={() => {
-                          setHwFilterSubject(subj.id);
-                        }}
-                        style={{
-                          padding: '0.35rem 0.75rem',
-                          borderRadius: 99,
-                          border: isSelected ? '1px solid #a855f7' : '1px solid rgba(255, 255, 255, 0.12)',
-                          background: isSelected ? 'rgba(168, 85, 247, 0.3)' : 'rgba(255, 255, 255, 0.06)',
-                          color: isSelected ? '#ffffff' : '#e2e8f0',
-                          fontSize: '0.74rem',
-                          fontWeight: 800,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 4,
-                          transition: 'all 0.15s ease'
-                        }}
-                      >
-                        <span>{subj.icon}</span>
-                        <span>{subj.name}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* 2. Soru Bankası Kitapları Listesi */}
-              <div style={{ padding: '0.8rem 1rem', flex: 1 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#cbd5e1', textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                    Soru Bankaları ({visiblePhysicalBooks.length})
-                  </div>
-                  <span style={{ fontSize: '0.68rem', color: '#94a3b8' }}>
-                    Seçmek için dokunun
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {visiblePhysicalBooks.map(book => {
-                    const isSelected = String(currentBook?.id) === String(book.id);
-                    const bSubj = getBookSubject(book);
-                    const icon = getSubjectIcon(bSubj);
-                    const gradient = getSubjectGradient(bSubj);
-
-                    return (
-                      <div
-                        key={book.id}
-                        onClick={() => {
-                          setSelectedBookId(book.id);
-                          if (isMobile) setMobileActiveStep('topics');
-                        }}
-                        style={{
-                          padding: '0.8rem 1rem',
-                          borderRadius: 14,
-                          background: isSelected ? 'rgba(168, 85, 247, 0.25)' : 'rgba(37, 50, 80, 0.65)',
-                          border: isSelected ? '1.5px solid #a855f7' : '1px solid rgba(255, 255, 255, 0.1)',
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 12,
-                          boxShadow: isSelected ? '0 4px 18px rgba(168, 85, 247, 0.25)' : 'none'
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: 38,
-                            height: 38,
-                            borderRadius: 10,
-                            background: gradient,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '1.15rem',
-                            flexShrink: 0,
-                            boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
-                          }}
-                        >
-                          {icon}
-                        </div>
-
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: '0.84rem', fontWeight: 900, color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {book.title}
-                          </div>
-                          <div style={{ fontSize: '0.7rem', color: '#cbd5e1', marginTop: 2, display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <span>{bSubj}</span>
-                            <span>•</span>
-                            <span style={{ color: '#c084fc', fontWeight: 700 }}>
-                              {book.publisher || 'Soru Bankası'}
-                            </span>
-                          </div>
-                        </div>
-
-                        <ChevronRight size={16} color={isSelected ? '#a855f7' : '#94a3b8'} />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              <button
+                type="button"
+                className="hw-close-btn"
+                onClick={onClose}
+                aria-label="Görev seçimini kapat"
+                title="Kapat"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
             </div>
+          </div>
 
-            {/* SAĞ SÜTUN: KONULAR / FASİKÜLLER KARTLARI (TIKLAYINCA TESTLER PENCEREDE AÇILIR) */}
-            <div
-              style={{
-                flex: 1,
-                display: isMobile && mobileActiveStep === 'books' ? 'none' : 'flex',
-                flexDirection: 'column',
-                background: 'rgba(20, 27, 45, 0.98)',
-                overflow: 'hidden'
-              }}
-            >
-              {!currentBook ? (
-                <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1', fontSize: '0.9rem' }}>
-                  Lütfen sol menüden bir soru bankası seçin.
+          {/* Kaynak Sekmeleri */}
+          <div className="hw-tabs" role="tablist" aria-label="Görev kaynağı">
+            {[
+              { id: 'books', icon: '📚', label: 'Kitaplarım (Soru Bankası)', shortLabel: 'Kitaplar', count: physicalBooksCount },
+              { id: 'program', icon: '📅', label: 'Ders Programı', shortLabel: 'Program', count: programTotalCount },
+              { id: 'homework', icon: '📝', label: 'Atanmış Ödevler', shortLabel: 'Ödevler', count: homeworkTotalCount }
+            ].map(tab => {
+              const isActive = hwSourceTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`hw-tab ${isActive ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setHwSourceTab(tab.id);
+                    if (tab.id === 'books') setMobileActiveStep('books');
+                  }}
+                >
+                  <span className="hw-tab-icon" aria-hidden="true">{tab.icon}</span>
+                  <span className="hw-tab-long">{tab.label}</span>
+                  <span className="hw-tab-short">{tab.shortLabel}</span>
+                  <span className="hw-tab-count">{tab.count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </header>
+
+        {/* ─── 2. ANA ÇALIŞMA ALANI ─── */}
+        <div className="hw-body">
+          {/* ================================================================= */}
+          {/* SEKME 1: KİTAPLARIM - SOLDA KİTAPLAR, SAĞDA KONULAR              */}
+          {/* ================================================================= */}
+          {hwSourceTab === 'books' && (
+            <div className="hw-books-layout">
+              {/* SOL SÜTUN: DERS FİLTRELERİ & KİTAP LİSTESİ */}
+              <aside className={`hw-sidebar ${isMobile && mobileActiveStep === 'topics' ? 'is-hidden-mobile' : ''}`}>
+                <div className="hw-sidebar-section">
+                  <div className="hw-section-label">Ders Filtresi</div>
+                  <div className="hw-subject-chips">
+                    {[
+                      { id: 'all', name: 'Tüm Dersler', icon: '🎯' },
+                      { id: 'Türkçe', name: 'Türkçe', icon: '📘' },
+                      { id: 'Matematik', name: 'Matematik', icon: '📐' },
+                      { id: 'Fen Bilimleri', name: 'Fen Bilimleri', icon: '🔬' },
+                      { id: 'Sosyal Bilgiler', name: 'Sosyal', icon: '🌍' }
+                    ].map(subj => {
+                      const isSelected = hwFilterSubject === subj.id;
+                      return (
+                        <button
+                          key={subj.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          className={`hw-chip ${isSelected ? 'is-active' : ''}`}
+                          onClick={() => setHwFilterSubject(subj.id)}
+                        >
+                          <span aria-hidden="true">{subj.icon}</span>
+                          <span>{subj.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              ) : (
-                <>
-                  {/* Kitap Bilgi & Arama Çubuğu */}
-                  <div
-                    style={{
-                      padding: '0.9rem 1.25rem',
-                      background: 'rgba(28, 39, 64, 0.92)',
-                      borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 10,
-                      flexShrink: 0
-                    }}
-                  >
-                    {/* Üst Satır: Mobil Geri + Kitap Başlığı + İstatistik */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                        {isMobile && (
+
+                <div className="hw-sidebar-section hw-books-list-section">
+                  <div className="hw-list-head">
+                    <div className="hw-section-label">Soru Bankaları ({visiblePhysicalBooks.length})</div>
+                    <span className="hw-tap-hint">Seçmek için dokun</span>
+                  </div>
+
+                  {visiblePhysicalBooks.length === 0 ? (
+                    <EmptyState
+                      compact
+                      emoji="📚"
+                      title="Bu derste soru bankası yok"
+                      desc="Farklı bir ders seçerek diğer kitaplarına göz atabilirsin."
+                      action={hwFilterSubject !== 'all' ? (
+                        <button type="button" className="hw-empty-btn" onClick={() => setHwFilterSubject('all')}>
+                          Tüm Dersleri Göster
+                        </button>
+                      ) : null}
+                    />
+                  ) : (
+                    <div className="hw-books-list">
+                      {visiblePhysicalBooks.map(book => {
+                        const isSelected = String(currentBook?.id) === String(book.id);
+                        const bSubj = getBookSubject(book);
+                        const icon = getSubjectIcon(bSubj);
+                        const gradient = getSubjectGradient(bSubj);
+
+                        return (
                           <button
+                            key={book.id}
                             type="button"
-                            onClick={() => setMobileActiveStep('books')}
-                            style={{
-                              background: 'rgba(255,255,255,0.08)',
-                              border: 'none',
-                              color: '#cbd5e1',
-                              borderRadius: 8,
-                              padding: '4px 8px',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 4,
-                              fontSize: '0.74rem'
+                            aria-pressed={isSelected}
+                            className={`hw-book-card ${isSelected ? 'is-active' : ''}`}
+                            onClick={() => {
+                              setSelectedBookId(book.id);
+                              if (isMobile) setMobileActiveStep('topics');
                             }}
                           >
-                            <ArrowLeft size={14} /> Kitaplar
+                            <span className="hw-book-icon" style={{ background: gradient }} aria-hidden="true">
+                              {icon}
+                            </span>
+                            <span className="hw-book-info">
+                              <span className="hw-book-title">{book.title}</span>
+                              <span className="hw-book-meta">
+                                <span>{bSubj}</span>
+                                <span className="hw-dot">•</span>
+                                <span className="hw-book-publisher">{book.publisher || 'Soru Bankası'}</span>
+                              </span>
+                            </span>
+                            <ChevronRight size={17} className="hw-book-chevron" aria-hidden="true" />
                           </button>
-                        )}
-                        <span style={{ fontSize: '1.25rem' }}>{getSubjectIcon(getBookSubject(currentBook))}</span>
-                        <div style={{ minWidth: 0 }}>
-                          <h2 style={{ margin: 0, fontSize: isMobile ? '0.95rem' : '1.1rem', fontWeight: 900, color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {currentBook.title}
-                          </h2>
-                          <div style={{ fontSize: '0.72rem', color: '#cbd5e1', marginTop: 1 }}>
-                            {selectedBookData.units.length} Fasikül / Ünite • Toplam {selectedBookData.totalTestsCount} Test
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </aside>
+
+              {/* SAĞ SÜTUN: KONULAR / FASİKÜLLER */}
+              <section className={`hw-topics-pane ${isMobile && mobileActiveStep === 'books' ? 'is-hidden-mobile' : ''}`}>
+                {!currentBook ? (
+                  <EmptyState
+                    full
+                    emoji="📚"
+                    title="Soru bankası bulunamadı"
+                    desc="Farklı bir ders filtresi seçerek tekrar deneyebilirsin."
+                    action={hwFilterSubject !== 'all' ? (
+                      <button type="button" className="hw-empty-btn" onClick={() => setHwFilterSubject('all')}>
+                        Tüm Dersleri Göster
+                      </button>
+                    ) : null}
+                  />
+                ) : (
+                  <>
+                    {/* Kitap Bilgi & Arama Çubuğu */}
+                    <div className="hw-book-bar">
+                      <div className="hw-book-bar-top">
+                        <div className="hw-book-heading">
+                          {isMobile && (
+                            <button
+                              type="button"
+                              className="hw-back-chip"
+                              onClick={() => setMobileActiveStep('books')}
+                              aria-label="Kitaplar listesine dön"
+                            >
+                              <ArrowLeft size={14} aria-hidden="true" />
+                              <span>Kitaplar</span>
+                            </button>
+                          )}
+                          <span className="hw-book-heading-icon" aria-hidden="true">
+                            {getSubjectIcon(getBookSubject(currentBook))}
+                          </span>
+                          <div className="hw-book-heading-text">
+                            <h2>{currentBook.title}</h2>
+                            <div className="hw-book-heading-meta">
+                              {selectedBookData.units.length} Fasikül / Ünite • Toplam {selectedBookData.totalTestsCount} Test
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                         <div
-                          style={{
-                            background: 'rgba(168, 85, 247, 0.2)',
-                            border: '1px solid rgba(168, 85, 247, 0.35)',
-                            padding: '0.35rem 0.75rem',
-                            borderRadius: 10,
-                            fontSize: '0.76rem',
-                            fontWeight: 900,
-                            color: '#e9d5ff',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 5
-                          }}
+                          className="hw-progress-chip"
+                          title={`${selectedBookData.solvedCount} / ${selectedBookData.totalTestsCount} test çözüldü`}
                         >
-                          <CheckCircle2 size={13} color="#10b981" />
-                          <span>{selectedBookData.solvedCount} / {selectedBookData.totalTestsCount} Çözüldü</span>
+                          <CheckCircle2 size={13} color="#34d399" aria-hidden="true" />
+                          <span>{selectedBookData.solvedCount} / {selectedBookData.totalTestsCount}</span>
+                          <span className="hw-progress-label">Çözüldü</span>
                         </div>
                       </div>
-                    </div>
 
-                    {/* Arama Kutusu */}
-                    <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                      <div
-                        style={{
-                          flex: 1,
-                          background: 'rgba(255, 255, 255, 0.08)',
-                          borderRadius: 12,
-                          border: '1px solid rgba(255, 255, 255, 0.15)',
-                          padding: '0.45rem 0.85rem',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8
-                        }}
-                      >
-                        <Search size={15} color="#cbd5e1" />
+                      <div className="hw-search">
+                        <Search size={15} aria-hidden="true" />
                         <input
                           ref={searchInputRef}
                           type="text"
-                          placeholder={`${currentBook.title} içinde test ara (örn: Öğrendiğini Kanıtla, Test 3)...`}
+                          placeholder={`${currentBook.title} içinde test ara...`}
+                          aria-label="Kitapta test ara"
                           value={hwSearchQuery}
                           onChange={e => setHwSearchQuery(e.target.value)}
-                          style={{
-                            width: '100%',
-                            background: 'transparent',
-                            border: 'none',
-                            color: '#ffffff',
-                            fontSize: '0.82rem',
-                            outline: 'none',
-                            fontWeight: 600
-                          }}
                         />
                         {hwSearchQuery && (
                           <button
                             type="button"
+                            className="hw-search-clear"
                             onClick={() => setHwSearchQuery('')}
-                            style={{ background: 'transparent', border: 'none', color: '#cbd5e1', cursor: 'pointer', padding: 0 }}
+                            aria-label="Aramayı temizle"
                           >
-                            <X size={14} />
+                            <X size={14} aria-hidden="true" />
                           </button>
                         )}
                       </div>
                     </div>
-                  </div>
 
-                  {/* 🌟 KONULAR LİSTESİ ALANI (TIKLANINCA PENCEREDE AÇILIR) */}
-                  <div
-                    style={{
-                      flex: 1,
-                      overflowY: 'auto',
-                      padding: '1.25rem',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 12
-                    }}
-                  >
-                    {/* Arama yapılmışsa doğrudan arama sonuçlarını göster */}
-                    {hwSearchQuery.trim() ? (
-                      <div>
-                        <div style={{ fontSize: '0.84rem', fontWeight: 900, color: '#e9d5ff', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <Search size={15} />
-                          <span>"{hwSearchQuery}" ile eşleşen testler ({searchMatchingTests.length})</span>
+                    {/* KONULAR LİSTESİ VEYA ARAMA SONUÇLARI */}
+                    <div className="hw-scroll-area">
+                      {hwSearchQuery.trim() ? (
+                        <div>
+                          <div className="hw-results-head">
+                            <Search size={15} aria-hidden="true" />
+                            <span>"{hwSearchQuery}" ile eşleşen testler ({searchMatchingTests.length})</span>
+                          </div>
+
+                          {searchMatchingTests.length === 0 ? (
+                            <EmptyState
+                              emoji="🔍"
+                              title="Eşleşen test bulunamadı."
+                              desc="Farklı bir kelime veya test adı deneyebilirsin."
+                            />
+                          ) : (
+                            <div className="hw-test-grid">
+                              {searchMatchingTests.map(test => (
+                                <TestCardItem key={test.id} test={test} onSelectTask={onSelectTask} />
+                              ))}
+                            </div>
+                          )}
                         </div>
-
-                        {searchMatchingTests.length === 0 ? (
-                          <div style={{ textAlign: 'center', padding: '3.5rem 1rem', color: '#cbd5e1' }}>
-                            <div style={{ fontSize: '2rem', marginBottom: 6 }}>🔍</div>
-                            <div style={{ fontSize: '0.9rem', fontWeight: 800 }}>Eşleşen test bulunamadı.</div>
-                          </div>
-                        ) : (
-                          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(360px, 1fr))', gap: 10 }}>
-                            {searchMatchingTests.map(test => (
-                              <TestCardItem key={test.id} test={test} onSelectTask={onSelectTask} />
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      /* Normal Görünüm: Konu / Fasikül Kartları */
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                          <div>
-                            <div style={{ fontSize: '0.95rem', fontWeight: 900, color: '#ffffff', display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <span>📚</span>
+                      ) : (
+                        <div>
+                          <div className="hw-units-head">
+                            <div className="hw-units-title">
+                              <span aria-hidden="true">📚</span>
                               <span>Fasiküller ve Konular ({selectedBookData.units.length})</span>
                             </div>
-                            <div style={{ fontSize: '0.74rem', color: '#cbd5e1', marginTop: 2 }}>
-                              Testleri görmek ve çözmek için istediğiniz konuya dokunun; testler ayrı pencerede açılacaktır.
+                            <div className="hw-units-desc">
+                              Testleri görmek ve çözmek için bir konuya dokun; testler ayrı pencerede açılır.
                             </div>
                           </div>
-                        </div>
 
-                        <div
-                          style={{
-                            display: 'grid',
-                            gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(380px, 1fr))',
-                            gap: 12
-                          }}
-                        >
-                          {selectedBookData.units.map((unit, uIdx) => {
-                            const isDone = unit.completedCount === unit.totalCount && unit.totalCount > 0;
-                            const pct = unit.totalCount > 0 ? Math.round((unit.completedCount / unit.totalCount) * 100) : 0;
+                          {selectedBookData.units.length === 0 ? (
+                            <EmptyState
+                              emoji="📭"
+                              title="Bu kitapta konu bulunamadı."
+                              desc="Kitabın içerikleri henüz eklenmemiş olabilir."
+                            />
+                          ) : (
+                            <div className="hw-unit-grid">
+                              {selectedBookData.units.map((unit, uIdx) => {
+                                const isDone = unit.completedCount === unit.totalCount && unit.totalCount > 0;
+                                const pct = unit.totalCount > 0
+                                  ? Math.round((unit.completedCount / unit.totalCount) * 100)
+                                  : 0;
 
-                            return (
-                              <div
-                                key={unit.id}
-                                onClick={() => setSelectedUnitForModal(unit)}
-                                style={{
-                                  background: 'rgba(37, 50, 82, 0.75)',
-                                  border: isDone ? '1.5px solid rgba(16, 185, 129, 0.45)' : '1px solid rgba(255, 255, 255, 0.12)',
-                                  borderRadius: 16,
-                                  padding: '1.1rem 1.25rem',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  gap: 12,
-                                  transition: 'all 0.2s ease',
-                                  boxShadow: '0 4px 16px rgba(0, 0, 0, 0.15)'
-                                }}
-                                className="hover:border-purple-500 hover:bg-slate-700/60"
-                              >
-                                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                                    <div
-                                      style={{
-                                        width: 42,
-                                        height: 42,
-                                        borderRadius: 12,
-                                        background: isDone
-                                          ? 'linear-gradient(135deg, #10b981, #059669)'
-                                          : 'linear-gradient(135deg, #8b5cf6, #6366f1)',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        fontSize: '1.2rem',
-                                        color: '#ffffff',
-                                        fontWeight: 900,
-                                        flexShrink: 0,
-                                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)'
-                                      }}
-                                    >
-                                      {uIdx + 1}
-                                    </div>
-                                    <div>
-                                      <div style={{ fontSize: '0.98rem', fontWeight: 900, color: '#ffffff', lineHeight: 1.3 }}>
-                                        {unit.name}
-                                      </div>
-                                      <div style={{ fontSize: '0.74rem', color: '#cbd5e1', fontWeight: 600, marginTop: 3 }}>
-                                        {unit.totalCount} Test • {unit.completedCount} Çözüldü
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <div
-                                    style={{
-                                      background: 'rgba(255, 255, 255, 0.08)',
-                                      borderRadius: 10,
-                                      padding: '0.4rem 0.75rem',
-                                      fontSize: '0.74rem',
-                                      fontWeight: 850,
-                                      color: '#c084fc',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      gap: 4,
-                                      flexShrink: 0
-                                    }}
+                                return (
+                                  <button
+                                    key={unit.id}
+                                    type="button"
+                                    className={`hw-unit-card ${isDone ? 'is-done' : ''}`}
+                                    onClick={() => setSelectedUnitForModal(unit)}
                                   >
-                                    <span>Testleri Aç</span>
-                                    <ChevronRight size={14} />
-                                  </div>
-                                </div>
+                                    <span className="hw-unit-top">
+                                      <span className="hw-unit-left">
+                                        <span className="hw-unit-num" aria-hidden="true">
+                                          {isDone ? <Check size={18} /> : (uIdx + 1)}
+                                        </span>
+                                        <span className="hw-unit-info">
+                                          <span className="hw-unit-name">{unit.name}</span>
+                                          <span className="hw-unit-meta">
+                                            {unit.totalCount} Test • {unit.completedCount} Çözüldü
+                                          </span>
+                                        </span>
+                                      </span>
+                                      <span className="hw-unit-cta">
+                                        <span>Testleri Aç</span>
+                                        <ChevronRight size={14} aria-hidden="true" />
+                                      </span>
+                                    </span>
 
-                                {/* İlerleme Çubuğu */}
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                  <div style={{ flex: 1, height: 6, background: 'rgba(255, 255, 255, 0.1)', borderRadius: 99, overflow: 'hidden' }}>
-                                    <div
-                                      style={{
-                                        width: `${pct}%`,
-                                        height: '100%',
-                                        background: isDone
-                                          ? 'linear-gradient(90deg, #10b981, #34d399)'
-                                          : 'linear-gradient(90deg, #a855f7, #6366f1)',
-                                        borderRadius: 99,
-                                        transition: 'width 0.3s ease'
-                                      }}
-                                    />
-                                  </div>
-                                  <span style={{ fontSize: '0.7rem', fontWeight: 800, color: isDone ? '#10b981' : '#cbd5e1' }}>
-                                    %{pct}
-                                  </span>
-                                </div>
-                              </div>
-                            );
-                          })}
+                                    <span className="hw-unit-progress">
+                                      <span className="hw-unit-bar">
+                                        <span className="hw-unit-bar-fill" style={{ width: `${pct}%` }} />
+                                      </span>
+                                      <span className="hw-unit-pct">%{pct}</span>
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
+                      )}
+                    </div>
+                  </>
+                )}
+              </section>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* ========================================================================= */}
-        {/* SEKME 2: HAFTALIK DERS PROGRAMI                                            */}
-        {/* ========================================================================= */}
-        {hwSourceTab === 'program' && (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', width: '100%', overflow: 'hidden' }}>
-            {/* Gün Seçici Çubuğu */}
-            <div
-              style={{
-                padding: '0.75rem 1.25rem',
-                background: 'rgba(28, 39, 64, 0.92)',
-                borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-                display: 'flex',
-                gap: 8,
-                overflowX: 'auto',
-                flexShrink: 0
-              }}
-            >
-              {weeklyProgramGrouped.map(day => {
-                const isSelected = selectedProgramDay === day.key;
-                const count = (day.tasks || []).filter(t => !hideCompletedTasks || !t.isCompleted).length;
-                return (
-                  <button
-                    key={day.key}
-                    type="button"
-                    onClick={() => setSelectedProgramDay(day.key)}
-                    style={{
-                      padding: '0.55rem 1rem',
-                      borderRadius: 12,
-                      border: isSelected ? '1px solid #a855f7' : '1px solid rgba(255, 255, 255, 0.12)',
-                      background: isSelected ? 'linear-gradient(135deg, #a855f7, #6366f1)' : 'rgba(255, 255, 255, 0.06)',
-                      color: isSelected ? '#ffffff' : '#e2e8f0',
-                      fontSize: '0.8rem',
-                      fontWeight: 850,
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6
-                    }}
-                  >
-                    <span>{day.icon}</span>
-                    <span>{day.long}</span>
-                    <span
-                      style={{
-                        background: isSelected ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.1)',
-                        color: '#ffffff',
-                        fontSize: '0.66rem',
-                        padding: '1px 6px',
-                        borderRadius: 99,
-                        fontWeight: 900
-                      }}
+          {/* ================================================================= */}
+          {/* SEKME 2: HAFTALIK DERS PROGRAMI                                   */}
+          {/* ================================================================= */}
+          {hwSourceTab === 'program' && (
+            <div className="hw-tab-panel">
+              <div className="hw-day-strip" aria-label="Haftanın günleri">
+                {weeklyProgramGrouped.map(day => {
+                  const isSelected = selectedProgramDay === day.key;
+                  const count = (day.tasks || []).filter(t => !hideCompletedTasks || !t.isCompleted).length;
+                  return (
+                    <button
+                      key={day.key}
+                      type="button"
+                      aria-pressed={isSelected}
+                      className={`hw-day-chip ${isSelected ? 'is-active' : ''}`}
+                      onClick={() => setSelectedProgramDay(day.key)}
                     >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                      <span aria-hidden="true">{day.icon}</span>
+                      <span>{day.long}</span>
+                      <span className="hw-day-count">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
 
-            {/* Günün Görevleri */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {programTasksForDay.length > 0 ? (
-                <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(380px, 1fr))', gap: 12 }}>
-                  {programTasksForDay.map(task => (
-                    <ProgramTaskCard key={task.id || task.dedupeKey} task={task} onSelectTask={onSelectTask} />
-                  ))}
-                </div>
-              ) : (
-                <div style={{ textAlign: 'center', padding: '3.5rem 1rem', color: '#cbd5e1' }}>
-                  <div style={{ fontSize: '2.2rem', marginBottom: 8 }}>📅</div>
-                  <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#ffffff' }}>
-                    {currentDayGroup.long || 'Bu gün'} için kayıtlı görev bulunamadı.
+              <div className="hw-scroll-area">
+                {programTasksForDay.length > 0 ? (
+                  <div className="hw-test-grid">
+                    {programTasksForDay.map(task => (
+                      <ProgramTaskCard key={task.id || task.dedupeKey} task={task} onSelectTask={onSelectTask} />
+                    ))}
                   </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* SEKME 3: ATANMIŞ ÖDEVLER                                                  */}
-        {/* ========================================================================= */}
-        {hwSourceTab === 'homework' && (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', width: '100%', overflow: 'hidden' }}>
-            {/* Ödev Filtre Çubuğu */}
-            <div
-              style={{
-                padding: '0.75rem 1.25rem',
-                background: 'rgba(28, 39, 64, 0.92)',
-                borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-                display: 'flex',
-                gap: 10,
-                alignItems: 'center',
-                flexShrink: 0
-              }}
-            >
-              <div
-                style={{
-                  flex: 1,
-                  background: 'rgba(255, 255, 255, 0.08)',
-                  borderRadius: 12,
-                  border: '1px solid rgba(255, 255, 255, 0.15)',
-                  padding: '0.45rem 0.85rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8
-                }}
-              >
-                <Search size={15} color="#cbd5e1" />
-                <input
-                  type="text"
-                  placeholder="Ödev başlığı veya ders ara..."
-                  value={hwSearchQuery}
-                  onChange={e => setHwSearchQuery(e.target.value)}
-                  style={{
-                    width: '100%',
-                    background: 'transparent',
-                    border: 'none',
-                    color: '#ffffff',
-                    fontSize: '0.82rem',
-                    outline: 'none',
-                    fontWeight: 600
-                  }}
-                />
+                ) : (
+                  <EmptyState
+                    emoji="📅"
+                    title={`${currentDayGroup.long || 'Bu gün'} için kayıtlı görev bulunamadı.`}
+                    desc={
+                      deferredSearch.trim() || hwFilterSubject !== 'all'
+                        ? 'Arama veya ders filtresini temizleyip tekrar deneyebilirsin.'
+                        : hideCompletedTasks
+                          ? 'Bitenleri göstererek tamamlanan görevleri görebilirsin.'
+                          : 'Programına yeni görev eklediğinde burada görünecek.'
+                    }
+                  />
+                )}
               </div>
             </div>
+          )}
 
-            {/* Ödevler Listesi */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {homeworkTasks.length > 0 ? (
-                <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(380px, 1fr))', gap: 12 }}>
-                  {homeworkTasks.map(task => (
-                    <ProgramTaskCard key={task.id || task.dedupeKey} task={task} onSelectTask={onSelectTask} />
-                  ))}
+          {/* ================================================================= */}
+          {/* SEKME 3: ATANMIŞ ÖDEVLER                                          */}
+          {/* ================================================================= */}
+          {hwSourceTab === 'homework' && (
+            <div className="hw-tab-panel">
+              <div className="hw-toolbar">
+                <div className="hw-search">
+                  <Search size={15} aria-hidden="true" />
+                  <input
+                    type="text"
+                    placeholder="Ödev başlığı veya ders ara..."
+                    aria-label="Ödev ara"
+                    value={hwSearchQuery}
+                    onChange={e => setHwSearchQuery(e.target.value)}
+                  />
+                  {hwSearchQuery && (
+                    <button
+                      type="button"
+                      className="hw-search-clear"
+                      onClick={() => setHwSearchQuery('')}
+                      aria-label="Aramayı temizle"
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
-              ) : (
-                <div style={{ textAlign: 'center', padding: '3.5rem 1rem', color: '#cbd5e1' }}>
-                  <div style={{ fontSize: '2.2rem', marginBottom: 8 }}>📝</div>
-                  <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#ffffff' }}>
-                    Atanmış ödev bulunamadı.
+              </div>
+
+              <div className="hw-scroll-area">
+                {homeworkTasks.length > 0 ? (
+                  <div className="hw-test-grid">
+                    {homeworkTasks.map(task => (
+                      <ProgramTaskCard key={task.id || task.dedupeKey} task={task} onSelectTask={onSelectTask} />
+                    ))}
                   </div>
-                </div>
-              )}
+                ) : (
+                  <EmptyState
+                    emoji="📝"
+                    title="Atanmış ödev bulunamadı."
+                    desc={
+                      deferredSearch.trim()
+                        ? 'Farklı bir başlık veya ders adıyla aramayı dene.'
+                        : hideCompletedTasks
+                          ? 'Bitenleri göstererek tamamlanan ödevleri görebilirsin.'
+                          : 'Öğretmenin yeni ödev atadığında burada görünecek.'
+                    }
+                  />
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
-      {/* ─── 3. KONU TESTLERİ PENCERESİ (MODAL DIALOG) ─── */}
+      {/* ─── 3. KONU TESTLERİ PENCERESİ ─── */}
       {selectedUnitForModal && (
         <TopicTestsModal
           unit={selectedUnitForModal}
@@ -1376,9 +1130,54 @@ export default React.memo(function StudyHomeworkPickerModal({
   );
 });
 
+// ─── Yardımcı: Boş durum bileşeni ───
+function EmptyState({ emoji, title, desc, action, full = false, compact = false }) {
+  return (
+    <div className={`hw-empty ${full ? 'hw-empty--full' : ''} ${compact ? 'hw-empty--compact' : ''}`}>
+      <div className="hw-empty-emoji" aria-hidden="true">{emoji}</div>
+      <div className="hw-empty-title">{title}</div>
+      {desc && <div className="hw-empty-desc">{desc}</div>}
+      {action}
+    </div>
+  );
+}
+
 // ─── 📂 KONUYA TIKLAYINCA AÇILAN TESTLER PENCERESİ ───
 function TopicTestsModal({ unit, bookTitle, onClose, onSelectTask, hideCompletedTasks, isMobile }) {
   const [localSearch, setLocalSearch] = useState('');
+  const sheetRef = useRef(null);
+
+  // Açılışta odağı pencereye taşı, kapanınca açan kontrole geri dön
+  useEffect(() => {
+    const previous = document.activeElement;
+    sheetRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (previous && previous.isConnected && typeof previous.focus === 'function') {
+        previous.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+
+  const handleTrapTab = (e) => {
+    if (e.key !== 'Tab') return;
+    e.stopPropagation();
+    const root = sheetRef.current;
+    if (!root) return;
+    const focusables = Array.from(
+      root.querySelectorAll('button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')
+    ).filter(el => el.getClientRects().length > 0);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || active === root)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
 
   const filteredTests = useMemo(() => {
     return (unit.tests || []).filter(t => {
@@ -1394,71 +1193,24 @@ function TopicTestsModal({ unit, bookTitle, onClose, onSelectTask, hideCompleted
   }, [unit.tests, hideCompletedTasks, localSearch]);
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 100010,
-        background: 'rgba(0, 0, 0, 0.72)',
-        backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: isMobile ? '0.75rem' : '1.5rem'
-      }}
-      onClick={onClose}
-    >
+    <div className="hw-topic-overlay" onClick={onClose} role="presentation">
       <div
+        ref={sheetRef}
+        className="hw-topic-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${unit.name} testleri`}
+        tabIndex={-1}
         onClick={e => e.stopPropagation()}
-        style={{
-          width: '100%',
-          maxWidth: 960,
-          maxHeight: '88vh',
-          background: 'linear-gradient(135deg, #1c2742 0%, #172036 100%)',
-          border: '1.5px solid rgba(168, 85, 247, 0.35)',
-          borderRadius: 22,
-          display: 'flex',
-          flexDirection: 'column',
-          boxShadow: '0 25px 70px rgba(0, 0, 0, 0.7)',
-          overflow: 'hidden'
-        }}
+        onKeyDown={handleTrapTab}
       >
         {/* Pencere Başlığı */}
-        <div
-          style={{
-            padding: '1rem 1.25rem',
-            background: 'rgba(30, 42, 68, 0.95)',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.12)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-            <div
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 12,
-                background: 'linear-gradient(135deg, #a855f7, #6366f1)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '1.2rem',
-                color: '#fff',
-                flexShrink: 0,
-                boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
-              }}
-            >
-              📂
-            </div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {unit.name}
-              </div>
-              <div style={{ fontSize: '0.74rem', color: '#cbd5e1', marginTop: 1 }}>
+        <div className="hw-topic-header">
+          <div className="hw-topic-heading">
+            <span className="hw-topic-icon" aria-hidden="true">📂</span>
+            <div className="hw-topic-title-wrap">
+              <div className="hw-topic-title">{unit.name}</div>
+              <div className="hw-topic-meta">
                 {bookTitle} • {unit.totalCount} Test • {unit.completedCount} Çözüldü
               </div>
             </div>
@@ -1466,97 +1218,51 @@ function TopicTestsModal({ unit, bookTitle, onClose, onSelectTask, hideCompleted
 
           <button
             type="button"
+            className="hw-topic-close"
             onClick={onClose}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              background: 'rgba(255, 255, 255, 0.08)',
-              border: '1px solid rgba(255, 255, 255, 0.15)',
-              color: '#f1f5f9',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}
+            aria-label="Test penceresini kapat"
+            title="Kapat"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
         {/* Arama ve Sayaç Şeridi */}
-        <div
-          style={{
-            padding: '0.75rem 1.25rem',
-            background: 'rgba(24, 33, 54, 0.85)',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12
-          }}
-        >
-          <div
-            style={{
-              flex: 1,
-              background: 'rgba(255, 255, 255, 0.08)',
-              borderRadius: 10,
-              border: '1px solid rgba(255, 255, 255, 0.12)',
-              padding: '0.45rem 0.8rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8
-            }}
-          >
-            <Search size={14} color="#cbd5e1" />
+        <div className="hw-topic-toolbar">
+          <div className="hw-search">
+            <Search size={14} aria-hidden="true" />
             <input
               type="text"
               placeholder={`${unit.name} içinde test ara...`}
+              aria-label="Konuda test ara"
               value={localSearch}
               onChange={e => setLocalSearch(e.target.value)}
-              style={{
-                width: '100%',
-                background: 'transparent',
-                border: 'none',
-                color: '#ffffff',
-                fontSize: '0.8rem',
-                outline: 'none',
-                fontWeight: 600
-              }}
             />
             {localSearch && (
               <button
                 type="button"
+                className="hw-search-clear"
                 onClick={() => setLocalSearch('')}
-                style={{ background: 'transparent', border: 'none', color: '#cbd5e1', cursor: 'pointer', padding: 0 }}
+                aria-label="Aramayı temizle"
               >
-                <X size={14} />
+                <X size={14} aria-hidden="true" />
               </button>
             )}
           </div>
 
-          <div style={{ fontSize: '0.76rem', color: '#c084fc', fontWeight: 800, whiteSpace: 'nowrap' }}>
-            {filteredTests.length} Test Gösteriliyor
+          <div className="hw-topic-count">
+            {filteredTests.length} Test{!isMobile && ' Gösteriliyor'}
           </div>
         </div>
 
         {/* Testler Grid Alanı */}
-        <div
-          style={{
-            flex: 1,
-            overflowY: 'auto',
-            padding: '1.25rem',
-            display: 'grid',
-            gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(380px, 1fr))',
-            gap: 10,
-            alignContent: 'flex-start'
-          }}
-        >
+        <div className="hw-topic-grid">
           {filteredTests.length === 0 ? (
-            <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '3.5rem 1rem', color: '#cbd5e1' }}>
-              <div style={{ fontSize: '2rem', marginBottom: 6 }}>🔍</div>
-              <div style={{ fontSize: '0.9rem', fontWeight: 800 }}>Eşleşen test bulunamadı.</div>
-            </div>
+            <EmptyState
+              emoji="🔍"
+              title="Eşleşen test bulunamadı."
+              desc={localSearch.trim() ? 'Farklı bir test adı deneyebilirsin.' : 'Bu konuda gösterilecek test yok.'}
+            />
           ) : (
             filteredTests.map(test => (
               <TestCardItem key={test.id} test={test} onSelectTask={onSelectTask} />
@@ -1565,33 +1271,11 @@ function TopicTestsModal({ unit, bookTitle, onClose, onSelectTask, hideCompleted
         </div>
 
         {/* Pencere Altı */}
-        <div
-          style={{
-            padding: '0.75rem 1.25rem',
-            background: 'rgba(28, 39, 64, 0.95)',
-            borderTop: '1px solid rgba(255, 255, 255, 0.1)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between'
-          }}
-        >
-          <div style={{ fontSize: '0.76rem', color: '#cbd5e1', fontWeight: 700 }}>
+        <div className="hw-topic-footer">
+          <div className="hw-topic-footnote">
             {unit.totalCount} testten {unit.completedCount} tanesi çözüldü
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              background: 'rgba(255, 255, 255, 0.1)',
-              border: '1px solid rgba(255, 255, 255, 0.15)',
-              color: '#ffffff',
-              borderRadius: 10,
-              padding: '0.45rem 1rem',
-              fontSize: '0.78rem',
-              fontWeight: 800,
-              cursor: 'pointer'
-            }}
-          >
+          <button type="button" className="hw-topic-done-btn" onClick={onClose}>
             Pencereyi Kapat
           </button>
         </div>
@@ -1603,129 +1287,38 @@ function TopicTestsModal({ unit, bookTitle, onClose, onSelectTask, hideCompleted
 // ─── TEKİL TEST KARTI (TIKLAYINCA ODAYA ALIR - MEMO) ───
 const TestCardItem = React.memo(function TestCardItem({ test, onSelectTask }) {
   return (
-    <div
+    <button
+      type="button"
+      className={`hw-test-card ${test.isCompleted ? 'is-done' : ''}`}
       onClick={() => onSelectTask(test)}
-      style={{
-        background: test.isCompleted ? 'rgba(16, 185, 129, 0.08)' : 'rgba(37, 50, 82, 0.75)',
-        border: test.isCompleted
-          ? '1px solid rgba(16, 185, 129, 0.35)'
-          : '1px solid rgba(255, 255, 255, 0.12)',
-        borderRadius: 14,
-        padding: '0.85rem 1rem',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        cursor: 'pointer',
-        transition: 'all 0.15s ease',
-        gap: 12
-      }}
-      className="hover:border-purple-500/60 hover:bg-slate-700/60"
     >
-      <div style={{ minWidth: 0, flex: 1 }}>
-        {/* Üst Rozetler */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
-          <span
-            style={{
-              fontSize: '0.66rem',
-              fontWeight: 900,
-              background: 'rgba(59, 130, 246, 0.2)',
-              color: '#93c5fd',
-              padding: '1px 7px',
-              borderRadius: 6
-            }}
-          >
-            {test.questionCount || 12} Soru
-          </span>
+      <span className="hw-test-info">
+        <span className="hw-test-badges">
+          <span className="hw-badge hw-badge--blue">{test.questionCount || 12} Soru</span>
 
           {test.answerKey && (
-            <span
-              style={{
-                fontSize: '0.66rem',
-                fontWeight: 900,
-                background: 'rgba(168, 85, 247, 0.2)',
-                color: '#e9d5ff',
-                padding: '1px 7px',
-                borderRadius: 6
-              }}
-            >
-              🔑 Cevap Anahtarlı
+            <span className="hw-badge hw-badge--purple">
+              <span aria-hidden="true">🔑</span> Cevap Anahtarlı
             </span>
           )}
 
           {test.isCompleted ? (
-            <span
-              style={{
-                fontSize: '0.64rem',
-                fontWeight: 900,
-                background: 'rgba(16, 185, 129, 0.2)',
-                color: '#10b981',
-                padding: '1px 7px',
-                borderRadius: 99,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 3
-              }}
-            >
-              <CheckCircle2 size={11} /> Çözüldü
+            <span className="hw-badge hw-badge--green">
+              <CheckCircle2 size={11} aria-hidden="true" /> Çözüldü
             </span>
           ) : (
-            <span
-              style={{
-                fontSize: '0.64rem',
-                fontWeight: 800,
-                background: 'rgba(255, 255, 255, 0.08)',
-                color: '#cbd5e1',
-                padding: '1px 7px',
-                borderRadius: 99
-              }}
-            >
-              ⏳ Çözülmedi
-            </span>
+            <span className="hw-badge hw-badge--muted">Çözülmedi</span>
           )}
-        </div>
+        </span>
 
-        {/* Test Adı */}
-        <div
-          style={{
-            fontSize: '0.88rem',
-            fontWeight: 850,
-            color: test.isCompleted ? '#a7f3d0' : '#ffffff',
-            lineHeight: 1.3
-          }}
-        >
-          {test.name || test.title}
-        </div>
-      </div>
+        <span className="hw-test-name">{test.name || test.title}</span>
+      </span>
 
-      {/* Odaya Al Butonu */}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onSelectTask(test);
-        }}
-        style={{
-          background: test.isCompleted
-            ? 'rgba(16, 185, 129, 0.25)'
-            : 'linear-gradient(135deg, #a855f7 0%, #6366f1 100%)',
-          color: test.isCompleted ? '#10b981' : '#ffffff',
-          border: test.isCompleted ? '1px solid rgba(16, 185, 129, 0.45)' : 'none',
-          borderRadius: 10,
-          padding: '0.5rem 0.9rem',
-          fontSize: '0.78rem',
-          fontWeight: 900,
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 5,
-          flexShrink: 0,
-          boxShadow: test.isCompleted ? 'none' : '0 4px 12px rgba(168, 85, 247, 0.35)'
-        }}
-      >
+      <span className="hw-card-cta">
         <span>{test.isCompleted ? 'Yeniden Çöz' : 'Odaya Al'}</span>
-        <ArrowRight size={13} />
-      </button>
-    </div>
+        <ArrowRight size={14} aria-hidden="true" />
+      </span>
+    </button>
   );
 });
 
@@ -1735,107 +1328,42 @@ const ProgramTaskCard = React.memo(function ProgramTaskCard({ task, onSelectTask
     task.taskType === 'okuma' ||
     task.subject === 'Kitap Okuma' ||
     (task.title && task.title.toLowerCase().includes('kitap okuma'));
+  const sub = task.bookTitle || task.unit || task.topic;
 
   return (
-    <div
+    <button
+      type="button"
+      className={`hw-test-card ${task.isCompleted ? 'is-done' : ''}`}
       onClick={() => onSelectTask(task)}
-      style={{
-        background: 'rgba(37, 50, 82, 0.75)',
-        border: task.isCompleted ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid rgba(255, 255, 255, 0.12)',
-        borderRadius: 14,
-        padding: '0.85rem 1rem',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        cursor: 'pointer',
-        gap: 12,
-        transition: 'all 0.15s ease'
-      }}
     >
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 3 }}>
-          <span
-            style={{
-              fontSize: '0.66rem',
-              fontWeight: 800,
-              background: 'rgba(99, 102, 241, 0.25)',
-              color: '#a5b4fc',
-              padding: '1px 6px',
-              borderRadius: 6
-            }}
-          >
-            {task.subject || 'Ders'}
-          </span>
-
-          <span
-            style={{
-              fontSize: '0.66rem',
-              fontWeight: 800,
-              background: 'rgba(255, 255, 255, 0.08)',
-              color: '#cbd5e1',
-              padding: '1px 6px',
-              borderRadius: 6
-            }}
-          >
+      <span className="hw-test-info">
+        <span className="hw-test-badges">
+          <span className="hw-badge hw-badge--indigo">{task.subject || 'Ders'}</span>
+          <span className="hw-badge hw-badge--muted">
             {isReading ? '📖 Okuma Görevi' : `${task.questionCount || 12} Soru`}
           </span>
-
           {task.isCompleted && (
-            <span
-              style={{
-                fontSize: '0.64rem',
-                fontWeight: 900,
-                background: 'rgba(16, 185, 129, 0.2)',
-                color: '#10b981',
-                padding: '1px 7px',
-                borderRadius: 99,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 3
-              }}
-            >
-              <CheckCircle2 size={11} /> Çözüldü
+            <span className="hw-badge hw-badge--green">
+              <CheckCircle2 size={11} aria-hidden="true" /> Çözüldü
             </span>
           )}
-        </div>
+        </span>
 
-        <div style={{ fontSize: '0.88rem', fontWeight: 850, color: '#ffffff', lineHeight: 1.3 }}>
+        <span className="hw-test-name">
           {task.title || task.name || (isReading ? 'Kitap Okuma' : 'Test')}
-        </div>
+        </span>
 
-        {(task.bookTitle || task.unit || task.topic) && (
-          <div style={{ fontSize: '0.7rem', color: '#cbd5e1', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {sub && (
+          <span className="hw-test-sub">
             {task.bookTitle ? `${task.bookTitle} • ` : ''}{task.unit || task.topic}
-          </div>
+          </span>
         )}
-      </div>
+      </span>
 
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onSelectTask(task);
-        }}
-        style={{
-          background: task.isCompleted
-            ? 'rgba(16, 185, 129, 0.25)'
-            : 'linear-gradient(135deg, #a855f7 0%, #6366f1 100%)',
-          color: task.isCompleted ? '#10b981' : '#ffffff',
-          border: task.isCompleted ? '1px solid rgba(16, 185, 129, 0.45)' : 'none',
-          borderRadius: 10,
-          padding: '0.45rem 0.85rem',
-          fontSize: '0.76rem',
-          fontWeight: 850,
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 4,
-          flexShrink: 0
-        }}
-      >
+      <span className="hw-card-cta">
         <span>{task.isCompleted ? 'Yeniden Çöz' : 'Odaya Al'}</span>
-        <ArrowRight size={13} />
-      </button>
-    </div>
+        <ArrowRight size={14} aria-hidden="true" />
+      </span>
+    </button>
   );
 });
