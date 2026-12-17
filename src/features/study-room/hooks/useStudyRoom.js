@@ -278,22 +278,74 @@ export function useStudyRoom() {
     [selectedTask, matchedTestObj, rawAnswerKey]
   );
 
-  const [durations] = useState({ pomodoro: 25, shortBreak: 5, longBreak: 15 });
-  const [pomodoroMode] = useState('focus');
+  // ─── SÜRE AYARLARI (kalıcı) ───────────────────────────────────────────────
+  // Odak süresi: pomodoro odak dilimi (5-120 dk, 5'er adım)
+  // Mola süresi: mola dilimi (1-30 dk)
+  const [focusMinutes, setFocusMinutes] = useState(() => {
+    const saved = Number(localStorage.getItem('study_focus_minutes'));
+    return Number.isFinite(saved) && saved >= 5 && saved <= 120 ? Math.round(saved) : 25;
+  });
+  const [breakMinutes, setBreakMinutes] = useState(() => {
+    const saved = Number(localStorage.getItem('study_break_minutes'));
+    return Number.isFinite(saved) && saved >= 1 && saved <= 30 ? Math.round(saved) : 5;
+  });
+
+  const updateFocusMinutes = useCallback((value) => {
+    const num = Number(value);
+    const safe = Number.isFinite(num) ? Math.min(120, Math.max(5, Math.round(num / 5) * 5)) : 25;
+    setFocusMinutes(safe);
+    localStorage.setItem('study_focus_minutes', String(safe));
+  }, []);
+
+  const updateBreakMinutes = useCallback((value) => {
+    const num = Number(value);
+    const safe = Number.isFinite(num) ? Math.min(30, Math.max(1, Math.round(num))) : 5;
+    setBreakMinutes(safe);
+    localStorage.setItem('study_break_minutes', String(safe));
+  }, []);
+
+  const handleChangeTargetGoal = useCallback((value) => {
+    const num = Number(value);
+    const safe = Number.isFinite(num) ? Math.min(100, Math.max(1, Math.round(num))) : 12;
+    setTargetGoalCount(safe);
+    localStorage.setItem('study_target_goal', String(safe));
+  }, []);
+
+  const handleChangeMinutesPerQuestion = useCallback((value) => {
+    const num = Number(value);
+    const safe = Number.isFinite(num) ? Math.min(10, Math.max(0.25, Math.round(num * 4) / 4)) : 2;
+    setMinutesPerQuestion(safe);
+    localStorage.setItem('study_min_per_q', String(safe));
+  }, []);
+
+  const handleResetDurations = useCallback(() => {
+    updateFocusMinutes(25);
+    updateBreakMinutes(5);
+    // Okuma görevinde hedef soru sayısı 0'dır; sıfırlamada bunu bozma
+    if (!isReadingStudyTask(selectedTask)) {
+      handleChangeTargetGoal(12);
+      handleChangeMinutesPerQuestion(2);
+    }
+  }, [
+    selectedTask,
+    updateFocusMinutes,
+    updateBreakMinutes,
+    handleChangeTargetGoal,
+    handleChangeMinutesPerQuestion,
+  ]);
+
   const [completedCycles, setCompletedCycles] = useState(0);
 
-  const calculatedBudgetMinutes = useMemo(() => {
-    if (activeStudyMode === 'pomodoro') {
-      return pomodoroMode === 'focus'
-        ? durations.pomodoro
-        : pomodoroMode === 'shortBreak'
-        ? durations.shortBreak
-        : durations.longBreak;
-    }
+  // Odak diliminin toplam süresi (moda göre)
+  const focusBudgetMinutes = useMemo(() => {
+    if (activeStudyMode === 'pomodoro') return focusMinutes;
+    if (activeStudyMode === 'stopwatch') return Math.max(1, focusMinutes);
     return Math.max(1, Math.round((targetGoalCount || 10) * (minutesPerQuestion || 1.5)));
-  }, [activeStudyMode, pomodoroMode, durations, targetGoalCount, minutesPerQuestion]);
+  }, [activeStudyMode, focusMinutes, targetGoalCount, minutesPerQuestion]);
+  // Geriye dönük uyumluluk için aynı değer
+  const calculatedBudgetMinutes = focusBudgetMinutes;
 
-  const [timeLeft, setTimeLeft] = useState(() => calculatedBudgetMinutes * 60);
+  const [timeLeft, setTimeLeft] = useState(() => focusBudgetMinutes * 60);
   const [isRunning, setIsRunning] = useState(false);
   const [stopwatchSeconds, setStopwatchSeconds] = useState(0);
   const [sessionElapsedSeconds, setSessionElapsedSeconds] = useState(0);
@@ -372,6 +424,9 @@ export function useStudyRoom() {
   const [activeDrawerView, setActiveDrawerView] = useState(null);
   const [focusSegment, setFocusSegment] = useState('focus');
 
+  // Aktif dilimin toplam süresi: mola diliminde mola süresi, odakta odak bütçesi
+  const activeBudgetMinutes = focusSegment === 'break' ? breakMinutes : focusBudgetMinutes;
+
   const currentTree = TREE_SPECIES[completedCycles % TREE_SPECIES.length];
 
   const recordSubjectStudy = useCallback((subject, questionsCount, elapsedSec) => {
@@ -401,7 +456,7 @@ export function useStudyRoom() {
       // Ignore
     }
     const elapsedSec =
-      sessionElapsedSeconds > 0 ? sessionElapsedSeconds : calculatedBudgetMinutes * 60 - timeLeft;
+      sessionElapsedSeconds > 0 ? sessionElapsedSeconds : Math.max(0, activeBudgetMinutes * 60 - timeLeft);
     if (activeStudyMode === 'question' && currentProgressCount > 0) {
       recordSubjectStudy(selectedSubject, currentProgressCount, elapsedSec);
     }
@@ -424,7 +479,7 @@ export function useStudyRoom() {
     setIsRunning(false);
   }, [
     sessionElapsedSeconds,
-    calculatedBudgetMinutes,
+    activeBudgetMinutes,
     timeLeft,
     activeStudyMode,
     currentProgressCount,
@@ -496,9 +551,9 @@ export function useStudyRoom() {
 
   useEffect(() => {
     if (!isRunning && sessionElapsedSeconds === 0 && activeStudyMode !== 'stopwatch') {
-      setTimeLeft(calculatedBudgetMinutes * 60);
+      setTimeLeft(activeBudgetMinutes * 60);
     }
-  }, [calculatedBudgetMinutes, isRunning, sessionElapsedSeconds, activeStudyMode]);
+  }, [activeBudgetMinutes, isRunning, sessionElapsedSeconds, activeStudyMode]);
 
   useEffect(() => {
     const incomingTask =
@@ -652,6 +707,7 @@ export function useStudyRoom() {
         recommendedMin = +(stat.totalSeconds / stat.totalQuestions / 60).toFixed(1);
       }
       setMinutesPerQuestion(recommendedMin);
+      localStorage.setItem('study_min_per_q', String(recommendedMin));
     },
     [subjectStats]
   );
@@ -962,10 +1018,10 @@ export function useStudyRoom() {
 
   const progressPercentage = useMemo(() => {
     if (activeStudyMode === 'stopwatch') return 100;
-    const total = calculatedBudgetMinutes * 60;
+    const total = Math.max(1, activeBudgetMinutes) * 60;
     if (!total || total <= 0) return 0;
-    return Math.round(((total - timeLeft) / total) * 100);
-  }, [activeStudyMode, calculatedBudgetMinutes, timeLeft]);
+    return Math.min(100, Math.max(0, Math.round(((total - timeLeft) / total) * 100)));
+  }, [activeStudyMode, activeBudgetMinutes, timeLeft]);
 
   const selectedTaskIsReading = useMemo(
     () => isReadingStudyTask(selectedTask),
@@ -1011,9 +1067,28 @@ export function useStudyRoom() {
       setFocusSegment(seg);
       setIsRunning(false);
       setSessionElapsedSeconds(0);
-      setTimeLeft(seg === 'break' ? 5 * 60 : calculatedBudgetMinutes * 60);
+      setStopwatchSeconds(0);
+      setTimeLeft(Math.max(1, seg === 'break' ? breakMinutes : focusBudgetMinutes) * 60);
     },
-    [calculatedBudgetMinutes]
+    [breakMinutes, focusBudgetMinutes]
+  );
+
+  const handleChangeStudyMode = useCallback(
+    (mode) => {
+      if (!mode) return;
+      setActiveStudyMode(mode);
+      localStorage.setItem('study_master_mode', mode);
+      setIsRunning(false);
+      setSessionElapsedSeconds(0);
+      setStopwatchSeconds(0);
+      const nextFocusBudget =
+        mode === 'pomodoro' || mode === 'stopwatch'
+          ? focusMinutes
+          : Math.max(1, Math.round((targetGoalCount || 10) * (minutesPerQuestion || 1.5)));
+      const nextBudget = focusSegment === 'break' ? breakMinutes : nextFocusBudget;
+      setTimeLeft(Math.max(1, nextBudget) * 60);
+    },
+    [focusMinutes, breakMinutes, focusSegment, targetGoalCount, minutesPerQuestion]
   );
 
   const toggleFullscreen = useCallback(() => {
@@ -1082,6 +1157,16 @@ export function useStudyRoom() {
     activeMaxPage,
     activeHideAnswerKey,
     calculatedBudgetMinutes,
+    focusBudgetMinutes,
+    activeBudgetMinutes,
+    focusMinutes,
+    breakMinutes,
+    updateFocusMinutes,
+    updateBreakMinutes,
+    minutesPerQuestion,
+    handleChangeTargetGoal,
+    handleChangeMinutesPerQuestion,
+    handleResetDurations,
     isRunning,
     setIsRunning,
     sessionElapsedSeconds,
@@ -1143,12 +1228,13 @@ export function useStudyRoom() {
     toggleSoundPower,
     handleVolumeChange,
     handleSelectFocusSegment,
+    handleChangeStudyMode,
     handleToggleTimer: () => setIsRunning((r) => !r),
     handleResetTimer: () => {
       setIsRunning(false);
       setSessionElapsedSeconds(0);
       setStopwatchSeconds(0);
-      setTimeLeft(calculatedBudgetMinutes * 60);
+      setTimeLeft(Math.max(1, activeBudgetMinutes) * 60);
     },
   };
 }

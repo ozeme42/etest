@@ -373,11 +373,20 @@
   box-shadow: 0 4px 14px rgba(168, 85, 247, 0.45);
 }
 
+.focus-mode-switcher.is-break {
+  border-color: rgba(52, 211, 153, 0.28);
+}
+
+.focus-mode-switcher.is-break .focus-mode-btn.active {
+  background: linear-gradient(135deg, #34d399 0%, #059669 100%);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.42);
+}
+
 /* Circular Timer Wrapper */
 .focus-circle-wrapper {
   position: relative;
-  width: clamp(190px, min(38vh, 68vw), 320px);
-  height: clamp(190px, min(38vh, 68vw), 320px);
+  width: clamp(210px, min(43vh, 68vw), 370px);
+  height: clamp(210px, min(43vh, 68vw), 370px);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -420,7 +429,7 @@
 
 .focus-timer-digits {
   font-family: 'Outfit', sans-serif;
-  font-size: clamp(2.9rem, 9.5vh, 5.2rem);
+  font-size: clamp(3rem, 10.5vh, 5.8rem);
   font-weight: 800;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
@@ -582,281 +591,49 @@
   color: #ffffff;
 }
 
-/* ─── 3. BOTTOM FLOATING DOCK ─── */
-.focus-bottom-dock {
-  position: relative;
-  flex-shrink: 0;
-  width: calc(100% - 32px);
-  max-width: 900px;
-  margin: 0 auto calc(env(safe-area-inset-bottom, 0px) + 14px);
-  background: rgba(18, 16, 28, 0.8);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 22px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.15);
-  display: grid;
-  grid-template-columns: 1.05fr 1.9fr 0.95fr;
-  align-items: stretch;
-  z-index: 30;
-  overflow: visible;
-}
-
-.focus-dock-col {
-  padding: 12px 16px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 8px;
-  position: relative;
-  min-width: 0;
-}
-
-.focus-dock-col:not(:last-child) {
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.focus-dock-title {
-  font-family: 'Outfit', sans-serif;
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: #94a3b8;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  text-transform: capitalize;
-}
-
-.focus-dock-title > span:first-child,
-.focus-dock-title-btn {
+/* ─── 3. SÜRE ÇİPİ (SAHNE ÜZERİNDE HIZLI SÜRE AYARI GİRİŞİ) ─── */
+.focus-duration-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-width: 0;
-}
-
-.focus-dock-title-btn {
-  padding: 2px 4px;
-  margin-left: -4px;
-  border-radius: 7px;
-  background: none;
-  border: none;
-  color: #cbd5e1;
-  font-family: inherit;
-  font-size: inherit;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: color 0.2s ease, background 0.2s ease;
-}
-
-.focus-dock-title-btn:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.07);
-}
-
-.focus-sound-picker {
-  position: absolute;
-  bottom: calc(100% + 10px);
-  left: 10px;
-  width: 228px;
-  max-width: calc(100vw - 32px);
-  background: rgba(20, 18, 30, 0.97);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
-  padding: 8px;
-  box-shadow: 0 16px 35px rgba(0, 0, 0, 0.6);
-  z-index: 60;
-  animation: focusPickerIn 0.18s ease;
-}
-
-.focus-sound-picker-title {
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: #94a3b8;
-  padding: 4px 8px 6px;
-}
-
-.focus-sound-option {
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: none;
-  background: transparent;
-  color: #cbd5e1;
-  font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  text-align: left;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.focus-sound-option:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
-}
-
-.focus-sound-option.is-active {
-  background: rgba(168, 85, 247, 0.2);
-  color: #ffffff;
-}
-
-@keyframes focusPickerIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* Sound Controller Row */
-.focus-sound-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.focus-sound-icon-btn {
-  width: 34px;
+  gap: 6px;
   height: 34px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  max-width: 100%;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(20, 18, 30, 0.62);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.11);
   color: #cbd5e1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: all 0.2s;
-}
-
-.focus-sound-icon-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-}
-
-.focus-slider-track {
-  flex: 1 1 0;
-  min-width: 0;
-  width: auto;
-  height: 4px;
-  margin: 0;
-  border-radius: 99px;
-  position: relative;
-  cursor: pointer;
-}
-
-.focus-slider-fill {
-  height: 100%;
-  border-radius: 99px;
-  background: linear-gradient(90deg, #a855f7, #6366f1);
-}
-
-.focus-sound-label {
-  font-size: 0.75rem;
+  font-family: inherit;
+  font-size: 0.76rem;
   font-weight: 700;
-  color: #cbd5e1;
-  min-width: 32px;
-  text-align: right;
-}
-
-/* Environment Thumbnails Grid */
-.focus-env-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
-  align-items: center;
-}
-
-.focus-env-card {
-  height: 44px;
-  min-width: 0;
-  width: 100%;
-  border-radius: 10px;
-  position: relative;
-  overflow: hidden;
   cursor: pointer;
-  border: 1.5px solid transparent;
-  background-size: cover;
-  background-position: center;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0 2px 2px;
-}
-
-.focus-env-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 40%, rgba(0, 0, 0, 0.7) 100%);
-  pointer-events: none;
-}
-
-.focus-env-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(255, 255, 255, 0.3);
-}
-
-.focus-env-card.active {
-  border-color: #a855f7;
-  box-shadow: 0 0 14px rgba(168, 85, 247, 0.55), inset 0 0 0 1px rgba(168, 85, 247, 0.6);
-}
-
-.focus-env-name {
-  position: relative;
-  z-index: 1;
-  font-size: 0.58rem;
-  font-weight: 700;
-  color: #ffffff;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 0 2px;
-  text-align: center;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
-/* Timer Summary & Customize Button */
-.focus-timer-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.78rem;
-  color: #cbd5e1;
-}
-
-.focus-customize-btn {
-  width: 100%;
-  height: 32px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+.focus-duration-pill:hover {
+  background: rgba(30, 27, 45, 0.85);
+  border-color: rgba(168, 85, 247, 0.45);
   color: #ffffff;
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: all 0.2s;
 }
 
-.focus-customize-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(168, 85, 247, 0.4);
+.focus-duration-pill-main {
+  color: #e9d5ff;
+  font-weight: 800;
 }
 
-/* ─── 4. SLIDE-OVER DRAWERS & GLASS OVERLAYS (NO FEATURE LOSS) ─── */
+.focus-duration-pill-dot {
+  opacity: 0.45;
+}
+
+.focus-duration-pill-edit {
+  color: #c084fc;
+  flex-shrink: 0;
+}
+
+/* ─── 4. SLIDE-OVER DRAWERS & GLASS OVERLAYS (NO FEATURE LOSS) ─── *//* ─── 4. SLIDE-OVER DRAWERS & GLASS OVERLAYS (NO FEATURE LOSS) ─── */
 .focus-drawer-overlay {
   position: fixed;
   inset: 0;
@@ -906,7 +683,7 @@
 }
 
 .focus-drawer-panel.focus-settings-panel {
-  width: 380px;
+  width: 440px;
 }
 
 /* Floating Frosted Glass Optical Panel */
@@ -1203,15 +980,697 @@
   box-shadow: 0 6px 18px rgba(168, 85, 247, 0.3);
 }
 
+/* ─── Ayarlar: Sekmeler ─────────────────────────────────────────────────── */
+.focus-set-tabbar {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.focus-set-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: #94a3b8;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.focus-set-tab:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+}
+
+.focus-set-tab.is-active {
+  background: linear-gradient(135deg, #c084fc 0%, #7c3aed 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(168, 85, 247, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.focus-settings-panel .focus-settings-body {
+  gap: 16px;
+  padding: 16px 18px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Body bir flex kolon; kartların sıkışıp ezilmemesi için küçülmelerini engelle */
+.focus-settings-panel .focus-settings-body > * {
+  flex-shrink: 0;
+}
+
+/* ─── Ayarlar: Süre özeti (hero) ────────────────────────────────────────── */
+.focus-dur-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 15px 16px 14px;
+  border-radius: 18px;
+  background:
+    radial-gradient(260px 160px at 100% 0%, rgba(192, 132, 252, 0.32), transparent 70%),
+    linear-gradient(150deg, rgba(168, 85, 247, 0.24), rgba(99, 102, 241, 0.12) 60%, rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(192, 132, 252, 0.35);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.focus-dur-hero.is-break {
+  background:
+    radial-gradient(260px 160px at 100% 0%, rgba(52, 211, 153, 0.3), transparent 70%),
+    linear-gradient(150deg, rgba(16, 185, 129, 0.22), rgba(13, 148, 136, 0.1) 60%, rgba(255, 255, 255, 0.04));
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.focus-dur-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.focus-dur-hero-kicker {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #c4b5fd;
+}
+
+.focus-dur-hero.is-break .focus-dur-hero-kicker {
+  color: #a7f3d0;
+}
+
+.focus-dur-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f1f5f9;
+  font-size: 0.66rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.focus-dur-hero-value {
+  font-family: 'Outfit', sans-serif;
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-dur-hero-sub {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: rgba(241, 245, 249, 0.82);
+}
+
+.focus-dur-hero-note {
+  margin-top: 6px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #fde68a;
+}
+
+/* ─── Ayarlar: Sayaç modu & hazır profiller ─────────────────────────────── */
+.focus-set-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 13px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.focus-dur-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.focus-dur-mode-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 66px;
+  padding: 8px 4px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.055);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.focus-dur-mode-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.focus-dur-mode-btn.is-active {
+  background: linear-gradient(150deg, rgba(168, 85, 247, 0.32), rgba(99, 102, 241, 0.22));
+  border-color: rgba(192, 132, 252, 0.65);
+  color: #ffffff;
+  box-shadow: 0 8px 20px rgba(124, 58, 237, 0.25);
+}
+
+.focus-dur-mode-icon {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.focus-dur-mode-label {
+  white-space: nowrap;
+}
+
+.focus-dur-profile-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.focus-dur-profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 10px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.055);
+  color: #e2e8f0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.focus-dur-profile:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.focus-dur-profile.is-active {
+  background: rgba(168, 85, 247, 0.24);
+  border-color: rgba(192, 132, 252, 0.65);
+  box-shadow: 0 8px 18px rgba(124, 58, 237, 0.22);
+}
+
+.focus-dur-profile-icon {
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.focus-dur-profile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.focus-dur-profile-name {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.focus-dur-profile-detail {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #c4b5fd;
+  white-space: nowrap;
+}
+
+/* ─── Ayarlar: Süre kontrol kartı (preset + adım + slider) ──────────────── */
+.focus-dur-control--violet {
+  border-color: rgba(192, 132, 252, 0.22);
+}
+
+.focus-dur-control--emerald {
+  border-color: rgba(52, 211, 153, 0.22);
+}
+
+.focus-dur-control-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.focus-dur-control-head .focus-settings-label {
+  margin: 0;
+}
+
+.focus-dur-value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.86rem;
+  font-weight: 900;
+  color: #ffffff;
+  background: rgba(168, 85, 247, 0.28);
+  border: 1px solid rgba(192, 132, 252, 0.45);
+  white-space: nowrap;
+}
+
+.focus-dur-value small {
+  font-size: 0.64rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.focus-dur-control--emerald .focus-dur-value {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #d1fae5;
+}
+
+.focus-dur-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  gap: 6px;
+}
+
+.focus-dur-preset {
+  min-width: 0;
+  height: 34px;
+  padding: 0 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.focus-dur-preset:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.focus-dur-preset.is-active {
+  background: linear-gradient(135deg, #c084fc 0%, #7c3aed 100%);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(168, 85, 247, 0.28);
+}
+
+.focus-dur-control--emerald .focus-dur-preset.is-active {
+  background: linear-gradient(135deg, #34d399 0%, #059669 100%);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+}
+
+.focus-dur-adjust {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.focus-dur-step-btn {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.focus-dur-step-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.focus-dur-step-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.focus-dur-slider {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  accent-color: #a855f7;
+  cursor: pointer;
+}
+
+.focus-dur-control--emerald .focus-dur-slider {
+  accent-color: #34d399;
+}
+
+/* ─── Ayarlar: Soru bazlı formül & kronometre notu ──────────────────────── */
+.focus-dur-formula {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(168, 85, 247, 0.12);
+  border: 1px dashed rgba(192, 132, 252, 0.35);
+  color: #e2e8f0;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.focus-dur-formula strong {
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 0.86rem;
+}
+
+.focus-dur-formula-op {
+  color: #c084fc;
+  font-weight: 900;
+}
+
+.focus-dur-formula-total {
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: linear-gradient(135deg, #c084fc, #7c3aed);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 0.74rem;
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
+}
+
+.focus-dur-stopwatch-note {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.focus-dur-stopwatch-icon {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.focus-dur-stopwatch-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 2px;
+}
+
+.focus-set-reset-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.focus-set-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.focus-set-reset-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+/* ─── Ayarlar: Ses & Ortam sekmesi ──────────────────────────────────────── */
+.focus-set-env-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.focus-set-env-card {
+  position: relative;
+  height: 74px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  background-size: cover;
+  background-position: center;
+  cursor: pointer;
+  padding: 8px 9px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 5px;
+  text-align: left;
+  font-family: inherit;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.focus-set-env-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 25%, rgba(0, 0, 0, 0.78) 100%);
+  pointer-events: none;
+}
+
+.focus-set-env-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.focus-set-env-card.is-active {
+  border-color: #a855f7;
+  box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.35), 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.focus-set-env-icon {
+  position: relative;
+  z-index: 1;
+  font-size: 0.9rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.focus-set-env-name {
+  position: relative;
+  z-index: 1;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+
+.focus-set-sound-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.focus-set-power-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.focus-set-power-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.focus-set-power-btn.is-on {
+  background: linear-gradient(135deg, #c084fc 0%, #7c3aed 100%);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(168, 85, 247, 0.4);
+}
+
+.focus-set-sound-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.focus-set-sound-name {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.focus-set-sound-status {
+  margin-top: 1px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #34d399;
+}
+
+.focus-set-sound-pct {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.focus-set-volume-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 2px;
+  color: #94a3b8;
+}
+
+.focus-set-sound-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.focus-set-sound-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 54px;
+  min-width: 0;
+  padding: 8px 9px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.045);
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.focus-set-sound-card:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.focus-set-sound-card.is-active {
+  background: rgba(168, 85, 247, 0.2);
+  border-color: rgba(192, 132, 252, 0.6);
+  box-shadow: 0 6px 16px rgba(124, 58, 237, 0.18);
+}
+
+.focus-set-sound-icon {
+  font-size: 1.1rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.focus-set-sound-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.focus-set-sound-title {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.focus-set-sound-desc {
+  font-size: 0.63rem;
+  font-weight: 600;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.focus-set-check {
+  flex-shrink: 0;
+  color: #c084fc;
+}
+
+
 /* ─── HARMONIOUS SPLIT MODE (OPTİK FORM AÇIKKEN ODA ARKA PLANDA KALMAZ) ─── */
 @media (min-width: 960px) {
   /* Sağdaki cam optik panel açıkken oda içeriğini panelin solunda tut */
   .focus-room-container.has-optical-open {
     padding-right: 492px;
-  }
-
-  .focus-room-container.has-optical-open .focus-bottom-dock {
-    max-width: 660px;
   }
 
   .focus-room-container.has-optical-open .focus-brand-title,
@@ -1220,46 +1679,6 @@
   .focus-room-container.has-optical-open .focus-top-divider,
   .focus-room-container.has-optical-open .focus-tab-label {
     display: none;
-  }
-}
-
-@media (min-width: 960px) and (max-width: 1280px) {
-  .focus-room-container.has-optical-open .focus-bottom-dock {
-    max-width: 560px;
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .focus-room-container.has-optical-open .focus-dock-col-sound {
-    order: 1;
-    border-right: 1px solid rgba(255, 255, 255, 0.08);
-    border-bottom: none;
-  }
-
-  .focus-room-container.has-optical-open .focus-dock-col:nth-child(3) {
-    order: 2;
-    border-right: none;
-  }
-
-  .focus-room-container.has-optical-open .focus-dock-col:nth-child(2) {
-    order: 3;
-    grid-column: 1 / -1;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-    border-right: none;
-  }
-
-  .focus-room-container.has-optical-open .focus-env-grid {
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    padding-bottom: 2px;
-    scrollbar-width: none;
-  }
-
-  .focus-room-container.has-optical-open .focus-env-grid::-webkit-scrollbar { display: none; }
-
-  .focus-room-container.has-optical-open .focus-env-card {
-    flex: 0 0 64px;
-    height: 40px;
   }
 }
 
@@ -1295,8 +1714,8 @@
 
 @media (max-width: 620px) {
   .focus-drawer-panel.focus-dashboard-panel { width: 100%; max-width: 100vw; }
-  .focus-drawer-panel.focus-notes-panel,
-  .focus-drawer-panel.focus-settings-panel { width: 92vw; }
+  .focus-drawer-panel.focus-notes-panel { width: 92vw; }
+  .focus-drawer-panel.focus-settings-panel { width: 100%; max-width: 100vw; }
   .focus-drawer-header { padding: 14px 16px; }
   .focus-drawer-body { padding: 16px 16px 28px; }
   /* Dar ekranda optik panel başlığı kesilmesin: mini saat içerikteki "Sayacı Göster" ile erişilebilir */
@@ -1624,7 +2043,6 @@
   outline-offset: 2px;
 }
 
-.focus-sound-option:focus-visible,
 .focus-tab-btn:focus-visible,
 .focus-mode-btn:focus-visible {
   outline-offset: -2px;
@@ -1654,34 +2072,7 @@
   }
 }
 
-/* Two-row dock: Sound + Timer on top, Environments full width below */
-@media (max-width: 900px) {
-  .focus-bottom-dock {
-    grid-template-columns: 1fr 1fr;
-    max-width: 620px;
-  }
-
-  .focus-dock-col { padding: 10px 14px; gap: 6px; }
-
-  .focus-bottom-dock .focus-dock-col-sound {
-    order: 1;
-    border-right: 1px solid rgba(255, 255, 255, 0.08);
-  }
-
-  .focus-bottom-dock .focus-dock-col:nth-child(3) {
-    order: 2;
-    border-right: none;
-  }
-
-  .focus-bottom-dock .focus-dock-col:nth-child(2) {
-    order: 3;
-    grid-column: 1 / -1;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-    border-right: none;
-  }
-}
-
-/* Phones: icon-only tabs so the top bar never overflows */
+/* Phones: icon-only tabs so the top bar never overflows *//* Phones: icon-only tabs so the top bar never overflows */
 @media (max-width: 620px) {
   .focus-tab-label { display: none; }
 
@@ -1714,28 +2105,7 @@
   .focus-reset-btn { width: 42px; height: 42px; }
   .focus-play-btn { width: 60px; height: 60px; }
 
-  .focus-bottom-dock {
-    width: calc(100% - 16px);
-    margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
-    border-radius: 18px;
-  }
-
-  .focus-dock-col { padding: 9px 11px; }
-  .focus-dock-title { font-size: 0.72rem; }
-
-  .focus-env-grid {
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    padding-bottom: 2px;
-    scrollbar-width: none;
-  }
-
-  .focus-env-grid::-webkit-scrollbar { display: none; }
-
-  .focus-env-card { flex: 0 0 62px; height: 42px; }
-
-  .focus-sound-picker { left: 0; }
+  .focus-duration-pill { height: 32px; padding: 0 10px; font-size: 0.73rem; gap: 5px; }
 }
 
 /* Split mode: optical panel + taller dock leave less vertical room for the timer */
@@ -1755,7 +2125,6 @@
   .focus-room-container.has-optical-open .focus-play-btn { width: 54px; height: 54px; }
   .focus-room-container.has-optical-open .focus-play-btn svg { width: 24px; height: 24px; }
   .focus-room-container.has-optical-open .focus-reset-btn { width: 38px; height: 38px; }
-  .focus-room-container.has-optical-open .focus-dock-col { padding-top: 8px; padding-bottom: 8px; gap: 6px; }
 }
 
 /* Short viewports (small laptops / landscape phones): keep everything on one screen */
@@ -1763,10 +2132,10 @@
   .focus-center-stage { padding-top: 6px; padding-bottom: 4px; }
   .focus-center-inner { gap: 6px; }
   .focus-circle-wrapper {
-    width: clamp(150px, min(31vh, 60vw), 250px);
-    height: clamp(150px, min(31vh, 60vw), 250px);
+    width: clamp(170px, min(37vh, 60vw), 280px);
+    height: clamp(170px, min(37vh, 60vw), 280px);
   }
-  .focus-timer-digits { font-size: clamp(2.2rem, 8.2vh, 3.8rem); }
+  .focus-timer-digits { font-size: clamp(2.4rem, 8.8vh, 4rem); }
   .focus-timer-sub { margin-top: 4px; font-size: 0.66rem; }
   .focus-mode-switcher { padding: 3px; }
   .focus-mode-btn { padding: 4px 12px; font-size: 0.76rem; }
@@ -1777,20 +2146,17 @@
   .focus-task-pill,
   .focus-fast-add-btn,
   .focus-center-optical-pill { height: 34px; }
-  .focus-dock-col { padding-top: 8px; padding-bottom: 8px; gap: 6px; }
-  .focus-env-card { height: 38px; }
-  .focus-dock-title { font-size: 0.72rem; }
-  .focus-customize-btn { height: 30px; }
+  .focus-duration-pill { height: 30px; }
 }
 
 @media (max-height: 600px) {
   .focus-center-stage { padding-top: 4px; padding-bottom: 4px; }
   .focus-center-inner { gap: 4px; }
   .focus-circle-wrapper {
-    width: clamp(130px, min(27vh, 55vw), 250px);
-    height: clamp(130px, min(27vh, 55vw), 250px);
+    width: clamp(150px, min(33vh, 55vw), 240px);
+    height: clamp(150px, min(33vh, 55vw), 240px);
   }
-  .focus-timer-digits { font-size: clamp(2rem, 7.4vh, 3.6rem); }
+  .focus-timer-digits { font-size: clamp(2rem, 7.8vh, 3.6rem); }
   .focus-timer-sub { margin-top: 2px; }
   .focus-controls-row { gap: 12px; }
   .focus-play-btn { width: 46px; height: 46px; }
@@ -1800,9 +2166,7 @@
   .focus-fast-add-btn,
   .focus-center-optical-pill { height: 32px; }
   .focus-center-optical-pill { font-size: 0.76rem; padding: 0 12px; }
-  .focus-bottom-dock { margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); }
-  .focus-dock-col { padding-top: 6px; padding-bottom: 6px; }
-  .focus-env-card { height: 34px; }
+  .focus-duration-pill { height: 28px; font-size: 0.7rem; }
 }
 
 @media (max-height: 560px) {
@@ -1827,3 +2191,43 @@
   .focus-exit-btn { width: 30px; height: 30px; }
 }
 
+
+/* ─── Ayarlar: mobil ince ayarlar ───────────────────────────────────────── */
+@media (max-width: 620px) {
+  .focus-settings-panel .focus-drawer-header {
+    padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 12px;
+  }
+
+  .focus-set-tabbar {
+    padding: 8px 12px;
+  }
+
+  .focus-settings-panel .focus-settings-body {
+    padding: 14px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+    gap: 14px;
+  }
+
+  .focus-dur-hero-value { font-size: 1.8rem; }
+
+  .focus-dur-preset { min-height: 38px; }
+
+  .focus-dur-step-btn { width: 40px; height: 40px; }
+
+  .focus-dur-slider { height: 28px; }
+
+  .focus-set-env-card { height: 76px; }
+
+  .focus-set-sound-card { min-height: 58px; }
+
+  .focus-set-power-btn { width: 44px; height: 44px; }
+}
+
+@media (max-width: 380px) {
+  .focus-set-tab { font-size: 0.7rem; gap: 4px; height: 36px; }
+
+  .focus-set-sound-grid { grid-template-columns: 1fr; }
+
+  .focus-dur-profile-grid { grid-template-columns: 1fr; }
+
+  .focus-dur-preset { min-width: 0; padding: 0 2px; font-size: 0.66rem; }
+}
