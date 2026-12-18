@@ -1304,7 +1304,7 @@ export default function AddTaskModal({
               {initialItem?.id ? (
                 <>
                   <Check size={17} aria-hidden="true" />
-                  <span>Değişiklikleri Kaydet</span>
+                  <span>Kaydet</span>
                 </>
               ) : (
                 <>
