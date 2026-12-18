@@ -1,5 +1,5 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   BookOpen,
   Eye,
@@ -51,10 +51,42 @@ function TabLoadingState({ icon: Icon = ListChecks, label = 'Yükleniyor...' }) 
  */
 export default function StudentHomePage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const data = useStudentHomeData();
   const [isAddTaskOpen, setIsAddTaskOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState(null);
+  const [addTaskModalType, setAddTaskModalType] = useState(null);
   const [isGamificationOpen, setIsGamificationOpen] = useState(false);
   const [gamificationInitialTab, setGamificationInitialTab] = useState('xp_breakdown');
+
+  const openAddTaskModal = (type = null) => {
+    setEditingTask(null);
+    setAddTaskModalType(type);
+    setIsAddTaskOpen(true);
+  };
+
+  const openEditTaskModal = (task) => {
+    if (!task) return;
+    setAddTaskModalType(null);
+    setEditingTask(task);
+    setIsAddTaskOpen(true);
+  };
+
+  const closeAddTaskModal = () => {
+    setIsAddTaskOpen(false);
+    setEditingTask(null);
+    setAddTaskModalType(null);
+  };
+
+  // Deep link from /goals ("Rutin görevi ekle" / "Görevlerden yönet") opens the task flow
+  useEffect(() => {
+    const requestedType = location.state?.openAddTask;
+    if (!requestedType) return;
+    setEditingTask(null);
+    setAddTaskModalType(requestedType === 'rutin' ? 'rutin' : null);
+    setIsAddTaskOpen(true);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.state, location.pathname, navigate]);
 
   const openGamificationTab = (tab = 'xp_breakdown') => {
     setGamificationInitialTab(tab);
@@ -141,7 +173,7 @@ export default function StudentHomePage() {
             status={data.status}
             onOpenGamification={(tab) => openGamificationTab(tab || 'badges')}
             onOpenAnalytics={() => setActiveTab('analytics')}
-            onOpenAddTask={() => setIsAddTaskOpen(true)}
+            onOpenAddTask={() => openAddTaskModal()}
             onOpenManualTest={data.isCoachedStudent ? () => setIsManualTestOpen(true) : undefined}
           />
         </div>
@@ -190,7 +222,11 @@ export default function StudentHomePage() {
                     catchUpTasks={weeklySchedule.catchUpTasks}
                     onToggleTask={weeklySchedule.handleToggleTask}
                     onTaskAction={(task) => weeklySchedule.handleTaskAction(task, navigate)}
-                    onOpenAddTask={() => setIsAddTaskOpen(true)}
+                    onOpenAddTask={() => openAddTaskModal()}
+                    onOpenAddRoutine={() => openAddTaskModal('rutin')}
+                    onEditTask={openEditTaskModal}
+                    onDeleteTask={(task) => weeklySchedule.handleDeleteScheduleTask(task)}
+                    streakDays={data.status?.streakDays || 0}
                   />
                 </div>
 
@@ -269,9 +305,13 @@ export default function StudentHomePage() {
 
         {isAddTaskOpen && (
           <AddTaskModal
-            dayKey={weeklySchedule.activeDayKey}
+            dayKey={editingTask?.routineDayKey || editingTask?.dayKey || weeklySchedule.activeDayKey}
+            initialItem={editingTask}
+            initialTaskType={addTaskModalType}
             onAdd={weeklySchedule.handleAddScheduleTask}
-            onClose={() => setIsAddTaskOpen(false)}
+            onEdit={weeklySchedule.handleEditScheduleTask}
+            onDelete={weeklySchedule.handleDeleteScheduleTask}
+            onClose={closeAddTaskModal}
             topicPool={weeklySchedule.topicPool}
             student={data.selectedStudent}
             isDark={data.isDark}

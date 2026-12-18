@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Calendar,
@@ -17,7 +18,9 @@ import {
   Bookmark,
   Target,
   FileText,
-  Compass
+  Compass,
+  Flame,
+  Trash2
 } from 'lucide-react';
 import { useTrackedBooks } from '../../context/TrackedBookContext';
 import { useReading } from '../../context/ReadingContext';
@@ -31,6 +34,16 @@ import { canonicalSubjectKey } from '../../utils/dersligPoolHelpers';
 import './AddTaskModal.css';
 
 export const TASK_TYPES = [
+  {
+    id: 'rutin',
+    label: 'Günlük Rutin',
+    desc: 'Alışkanlık, tekrar ve rutin planla',
+    icon: '🔥',
+    color: '#f43f5e',
+    bg: 'rgba(244, 63, 94, 0.12)',
+    border: '#fb7185',
+    glow: 'rgba(244, 63, 94, 0.35)'
+  },
   {
     id: 'soru',
     label: 'Soru Çözme',
@@ -183,6 +196,32 @@ const QUICK_DURATION_CHIPS = ['20 dk', '30 dk', '45 dk', '1 saat', '1.5 saat', '
 const QUICK_QUESTION_CHIPS = ['10', '15', '20', '30', '40', '50'];
 const QUICK_PAGE_CHIPS = ['10 Sayfa', '15 Sayfa', '20 Sayfa', '30 Sayfa', '50 Sayfa'];
 
+export const ROUTINE_DAYS = ['Pzt', 'Sal', 'Çrş', 'Prş', 'Cum', 'Cts', 'Paz'];
+
+const ROUTINE_CATEGORIES = ['Genel', 'Paragraf', 'Matematik', 'Okuma', 'Tekrar', 'Deneme'];
+
+const ROUTINE_DAY_PRESETS = [
+  { label: 'Her gün', days: ['Pzt', 'Sal', 'Çrş', 'Prş', 'Cum', 'Cts', 'Paz'] },
+  { label: 'Hafta içi', days: ['Pzt', 'Sal', 'Çrş', 'Prş', 'Cum'] },
+  { label: 'Hafta sonu', days: ['Cts', 'Paz'] },
+  { label: 'Pzt-Çrş-Cum', days: ['Pzt', 'Çrş', 'Cum'] }
+];
+
+const summarizeRoutineDays = (days = []) => {
+  const list = Array.isArray(days) && days.length > 0 ? days : ROUTINE_DAYS;
+  if (list.length === 7) return 'Her gün';
+  if (list.length === 5 && ['Pzt', 'Sal', 'Çrş', 'Prş', 'Cum'].every((d) => list.includes(d))) return 'Hafta içi';
+  if (list.length === 2 && ['Cts', 'Paz'].every((d) => list.includes(d))) return 'Hafta sonu';
+  return list.join(', ');
+};
+
+const getLocalYMD = (dateObj = new Date()) => {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
 const STEPS = [
   { num: 1, label: 'Tür & Gün', short: 'Tür' },
   { num: 2, label: 'Ders & Kaynak', short: 'Kaynak' },
@@ -311,17 +350,44 @@ export default function AddTaskModal({
   dayKey,
   onAdd,
   onEdit,
+  onDelete = null,
   initialItem = null,
+  initialTaskType = null,
   onClose,
   topicPool = [],
   student: propStudent = null
 }) {
+  const isRoutineInitial =
+    initialItem?.taskType === 'rutin' ||
+    Boolean(initialItem?.isDailyHabit) ||
+    (!initialItem?.id && initialTaskType === 'rutin');
+  const isEditMode = Boolean(initialItem?.id);
+  const isRoutineEdit = Boolean(initialItem?.id) && isRoutineInitial;
+
   // Step Management: 1: Tür & Gün, 2: Ders & Kaynak, 3: Hedef & Detaylar (ve Canlı Önizleme)
-  const [currentStep, setCurrentStep] = useState(initialItem?.id ? 2 : 1);
+  const [currentStep, setCurrentStep] = useState(initialItem?.id || initialTaskType === 'rutin' ? 2 : 1);
 
   const todayKey = useMemo(() => getTodayKey(), []);
   const [selectedDayKey, setSelectedDayKey] = useState(dayKey || initialItem?.dayKey || todayKey);
-  const [taskType, setTaskType] = useState(initialItem?.taskType || 'soru');
+  const [taskType, setTaskType] = useState(
+    isRoutineInitial ? 'rutin' : (initialItem?.taskType || 'soru')
+  );
+  const [routineTitle, setRoutineTitle] = useState(
+    isRoutineInitial ? (initialItem?.text || initialItem?.title || initialItem?.topic || '') : ''
+  );
+  const [routineCategory, setRoutineCategory] = useState(initialItem?.category || 'Genel');
+  const [routineDays, setRoutineDays] = useState(
+    Array.isArray(initialItem?.targetDays) && initialItem.targetDays.length > 0
+      ? initialItem.targetDays
+      : [...ROUTINE_DAYS]
+  );
+  const [routineStartDate, setRoutineStartDate] = useState(
+    initialItem?.startDate || initialItem?.habitStartDate || ''
+  );
+  const [routineEndDate, setRoutineEndDate] = useState(
+    initialItem?.endDate || initialItem?.habitEndDate || ''
+  );
+  const [routineReminder, setRoutineReminder] = useState(initialItem?.reminderTime || '');
   const [subject, setSubject] = useState(initialItem?.subject || '');
   const [unit, setUnit] = useState(initialItem?.unit || '');
   const [testName, setTestName] = useState(initialItem?.testName || '');
@@ -441,8 +507,11 @@ export default function AddTaskModal({
   }, [gradeCurriculumTree, topicPool]);
 
   // Validation per step
-  const isStep1Valid = Boolean(selectedDayKey && taskType);
+  const isStep1Valid = Boolean(taskType && (taskType === 'rutin' || selectedDayKey));
   const isStep2Valid = useMemo(() => {
+    if (taskType === 'rutin') {
+      return Boolean(routineTitle?.trim() && routineDays.length > 0);
+    }
     if (taskType === 'okuma') {
       return Boolean(bookName?.trim() || selectedReadingBookId || subject?.trim());
     }
@@ -453,15 +522,47 @@ export default function AddTaskModal({
       return Boolean(subject?.trim() || note?.trim());
     }
     return Boolean(subject?.trim());
-  }, [taskType, bookName, selectedReadingBookId, selectedBookId, subject, note]);
+  }, [taskType, bookName, selectedReadingBookId, selectedBookId, subject, note, routineTitle, routineDays]);
 
   const canAdd = useMemo(() => {
+    if (taskType === 'rutin') return Boolean(routineTitle?.trim().length > 0 && routineDays.length > 0);
     if (taskType === 'okuma') return (bookName && bookName.trim().length > 0) || (pageCount && pageCount.trim().length > 0) || (note && note.trim().length > 0) || (subject && subject.trim().length > 0);
     if (taskType === 'kitap') return Boolean(bookName?.trim().length > 0 || testName?.trim().length > 0 || subject?.trim().length > 0 || selectedBookId);
     if (taskType === 'deneme') return Boolean(subject?.trim().length > 0 || note?.trim().length > 0);
     if (taskType === 'diger') return Boolean(note?.trim().length > 0 || subject?.trim().length > 0);
     return Boolean(subject?.trim().length > 0);
-  }, [taskType, bookName, testName, subject, note, pageCount, selectedBookId]);
+  }, [taskType, bookName, testName, subject, note, pageCount, selectedBookId, routineTitle, routineDays]);
+
+  const availableTaskTypes = useMemo(() => {
+    if (!isEditMode) return TASK_TYPES;
+    if (isRoutineEdit) return TASK_TYPES.filter((t) => t.id === 'rutin');
+    return TASK_TYPES.filter((t) => t.id !== 'rutin');
+  }, [isEditMode, isRoutineEdit]);
+
+  const toggleRoutineDay = (dayKey) => {
+    setRoutineDays((prev) => {
+      const exists = prev.includes(dayKey);
+      if (exists && prev.length === 1) return prev;
+      const next = exists
+        ? prev.filter((d) => d !== dayKey)
+        : ROUTINE_DAYS.filter((d) => prev.includes(d) || d === dayKey);
+      return next;
+    });
+  };
+
+  const applyRoutineDuration = (daysCount) => {
+    if (daysCount === null) {
+      setRoutineStartDate('');
+      setRoutineEndDate('');
+      return;
+    }
+    const baseYMD = routineStartDate || getLocalYMD(new Date());
+    const parts = baseYMD.split('-').map(Number);
+    const endDt = new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+    endDt.setDate(endDt.getDate() + daysCount);
+    setRoutineStartDate(baseYMD);
+    setRoutineEndDate(getLocalYMD(endDt));
+  };
 
   // Apply Smart Preset & Jump straight to Step 3 for quick review & save
   const applyPreset = (preset) => {
@@ -482,6 +583,40 @@ export default function AddTaskModal({
 
   const handleSave = () => {
     if (!canAdd) return;
+
+    if (taskType === 'rutin') {
+      const cleanTitle = routineTitle.trim();
+      if (!cleanTitle) return;
+      const existingHabitId = isRoutineInitial && initialItem
+        ? (initialItem.habitId || String(initialItem.id || '').replace(/^routine_/, ''))
+        : '';
+      const routineItemData = {
+        id: existingHabitId || `d_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        habitId: existingHabitId || undefined,
+        taskType: 'rutin',
+        isDailyHabit: true,
+        isRoutine: true,
+        text: cleanTitle,
+        title: cleanTitle,
+        topic: cleanTitle,
+        category: routineCategory || 'Genel',
+        subject: 'Rutin',
+        targetDays: routineDays.length > 0 ? routineDays : [...ROUTINE_DAYS],
+        startDate: routineStartDate || '',
+        endDate: routineEndDate || '',
+        reminderTime: routineReminder || '',
+        repeatType: 'daily',
+        isRecurring: true,
+        isDaily: true
+      };
+      if (isEditMode && onEdit) {
+        onEdit(routineItemData, selectedDayKey);
+      } else if (onAdd) {
+        onAdd(routineItemData, selectedDayKey);
+      }
+      onClose();
+      return;
+    }
 
     const isRecurring = repeatType !== 'none';
     const isDaily = repeatType === 'daily';
@@ -565,28 +700,41 @@ export default function AddTaskModal({
     currentStep === 1
       ? 'Günü ve görev türünü seç'
       : currentStep === 2
-        ? taskType === 'okuma'
-          ? 'Okuma kaynağını belirle'
-          : taskType === 'kitap'
-            ? 'Kitap ve test seç'
-            : 'Ders ve konuyu belirle'
-        : 'Süre, hedef ve tekrar düzenini ayarla';
+        ? taskType === 'rutin'
+          ? 'Rutin adını ve günlerini belirle'
+          : taskType === 'okuma'
+            ? 'Okuma kaynağını belirle'
+            : taskType === 'kitap'
+              ? 'Kitap ve test seç'
+              : 'Ders ve konuyu belirle'
+        : taskType === 'rutin'
+          ? 'Hatırlatma ve tarih aralığını ayarla'
+          : 'Süre, hedef ve tekrar düzenini ayarla';
 
   const step2Hint =
-    taskType === 'kitap'
-      ? 'Devam etmek için bir kitap veya test seç.'
-      : taskType === 'okuma'
-        ? 'Devam etmek için bir kitap seç veya adını yaz.'
-        : 'Devam etmek için bir ders seç.';
+    taskType === 'rutin'
+      ? 'Devam etmek için rutin adını yaz ve en az bir gün seç.'
+      : taskType === 'kitap'
+        ? 'Devam etmek için bir kitap veya test seç.'
+        : taskType === 'okuma'
+          ? 'Devam etmek için bir kitap seç veya adını yaz.'
+          : 'Devam etmek için bir ders seç.';
 
   const previewTitle =
-    taskType === 'kitap'
-      ? (testName || bookName || 'Kitap Testi')
-      : taskType === 'okuma'
-        ? (bookName || 'Kitap Okuma')
-        : (topic || note || `${subject} Çalışması`);
+    taskType === 'rutin'
+      ? (routineTitle.trim() || 'Günlük Rutin')
+      : taskType === 'kitap'
+        ? (testName || bookName || 'Kitap Testi')
+        : taskType === 'okuma'
+          ? (bookName || 'Kitap Okuma')
+          : (topic || note || `${subject} Çalışması`);
 
-  const previewTag = taskType === 'okuma' ? 'Kitap Okuma' : (subject || 'Ders');
+  const previewTag =
+    taskType === 'rutin'
+      ? 'Günlük Rutin'
+      : taskType === 'okuma'
+        ? 'Kitap Okuma'
+        : (subject || 'Ders');
   const previewDay = DAYS.find(d => d.key === selectedDayKey)?.long || selectedDayKey;
   const selectedDayLong = DAYS.find(d => d.key === selectedDayKey)?.long || selectedDayKey;
   const readingBookOptions = activeReadingBooks;
@@ -598,7 +746,7 @@ export default function AddTaskModal({
     else if (num === 3 && isStep1Valid && isStep2Valid) setCurrentStep(3);
   };
 
-  return (
+  return createPortal(
     <div
       className="atm-overlay"
       role="presentation"
@@ -623,14 +771,32 @@ export default function AddTaskModal({
             <div className="atm-head-ico" aria-hidden="true">{selectedType.icon}</div>
             <div className="atm-head-text">
               <h3 id="atm-title" className="atm-title">
-                {initialItem?.id ? 'Görevi Düzenle' : 'Görev Ekle'}
+                {isEditMode
+                  ? (isRoutineEdit ? 'Rutini Düzenle' : 'Görevi Düzenle')
+                  : (taskType === 'rutin' ? 'Rutin Ekle' : 'Görev Ekle')}
               </h3>
               <p className="atm-subtitle">{stepHint}</p>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Kapat" className="atm-close">
-            <X size={17} />
-          </button>
+          <div className="atm-head-actions">
+            {isEditMode && onDelete && (
+              <button
+                type="button"
+                onClick={() => {
+                  onDelete(initialItem, selectedDayKey);
+                  onClose();
+                }}
+                aria-label={isRoutineEdit ? 'Rutini sil' : 'Görevi sil'}
+                title={isRoutineEdit ? 'Rutini sil' : 'Görevi sil'}
+                className="atm-close atm-close-danger"
+              >
+                <Trash2 size={17} />
+              </button>
+            )}
+            <button type="button" onClick={onClose} aria-label="Kapat" className="atm-close">
+              <X size={17} />
+            </button>
+          </div>
         </header>
 
         {/* Step indicator */}
@@ -674,36 +840,42 @@ export default function AddTaskModal({
           {/* ═════════════ ADIM 1: GÖREV TÜRÜ & GÜN ═════════════ */}
           {currentStep === 1 && (
             <div className="atm-step-panel">
-              <div className="atm-field">
-                <div className="atm-label">
-                  <Calendar size={13} aria-hidden="true" />
-                  <span>Hedef günü</span>
-                  <span className="atm-optional">({selectedDayLong})</span>
+              {taskType === 'rutin' ? (
+                <div className="atm-hint" role="status">
+                  🔥 Günlük rutinler seçtiğin günlerde <strong>Bugünün programı</strong> içinde otomatik görünür.
                 </div>
-                <div className="atm-days" role="group" aria-label="Hedef günü seçin">
-                  {DAYS.map(d => {
-                    const isSelected = selectedDayKey === d.key;
-                    const isToday = todayKey === d.key;
-                    return (
-                      <button
-                        key={d.key}
-                        type="button"
-                        onClick={() => setSelectedDayKey(d.key)}
-                        aria-pressed={isSelected}
-                        aria-label={`${d.long}${isToday ? ' (Bugün)' : ''}`}
-                        className={`atm-day ${isSelected ? 'is-selected' : ''}`}
-                      >
-                        <span>{d.short}</span>
-                        <span
-                          className="atm-day-dot"
-                          style={{ visibility: isToday ? 'visible' : 'hidden' }}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    );
-                  })}
+              ) : (
+                <div className="atm-field">
+                  <div className="atm-label">
+                    <Calendar size={13} aria-hidden="true" />
+                    <span>Hedef günü</span>
+                    <span className="atm-optional">({selectedDayLong})</span>
+                  </div>
+                  <div className="atm-days" role="group" aria-label="Hedef günü seçin">
+                    {DAYS.map(d => {
+                      const isSelected = selectedDayKey === d.key;
+                      const isToday = todayKey === d.key;
+                      return (
+                        <button
+                          key={d.key}
+                          type="button"
+                          onClick={() => setSelectedDayKey(d.key)}
+                          aria-pressed={isSelected}
+                          aria-label={`${d.long}${isToday ? ' (Bugün)' : ''}`}
+                          className={`atm-day ${isSelected ? 'is-selected' : ''}`}
+                        >
+                          <span>{d.short}</span>
+                          <span
+                            className="atm-day-dot"
+                            style={{ visibility: isToday ? 'visible' : 'hidden' }}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="atm-field">
                 <div className="atm-label">
@@ -711,7 +883,7 @@ export default function AddTaskModal({
                   <span>Görev türü</span>
                 </div>
                 <div className="atm-types" role="group" aria-label="Görev türü seçin">
-                  {TASK_TYPES.map(t => {
+                  {availableTaskTypes.map(t => {
                     const isSelected = taskType === t.id;
                     return (
                       <button
@@ -748,32 +920,125 @@ export default function AddTaskModal({
                 </div>
               </div>
 
-              <div className="atm-field">
-                <div className="atm-label">
-                  <Sparkles size={13} aria-hidden="true" />
-                  <span>Hızlı şablon</span>
-                  <span className="atm-optional">(tek dokunuşla doldur)</span>
+              {taskType !== 'rutin' && (
+                <div className="atm-field">
+                  <div className="atm-label">
+                    <Sparkles size={13} aria-hidden="true" />
+                    <span>Hızlı şablon</span>
+                    <span className="atm-optional">(tek dokunuşla doldur)</span>
+                  </div>
+                  <div className="atm-presets" role="group" aria-label="Hızlı görev şablonları">
+                    {SMART_PRESETS.map(preset => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => applyPreset(preset)}
+                        className="atm-preset"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="atm-presets" role="group" aria-label="Hızlı görev şablonları">
-                  {SMART_PRESETS.map(preset => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => applyPreset(preset)}
-                      className="atm-preset"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              )}
             </div>
           )}
 
           {/* ═════════════ ADIM 2: DERS & KAYNAK ═════════════ */}
           {currentStep === 2 && (
             <div className="atm-step-panel">
-              {taskType === 'okuma' ? (
+              {taskType === 'rutin' ? (
+                <>
+                  <div className="atm-field">
+                    <div className="atm-label is-pink">
+                      <Flame size={13} aria-hidden="true" />
+                      <span>Rutin / alışkanlık adı</span>
+                    </div>
+                    <input
+                      className="atm-input"
+                      aria-label="Rutin adı"
+                      value={routineTitle}
+                      onChange={e => setRoutineTitle(e.target.value)}
+                      placeholder="Örn: Her gün 20 paragraf sorusu çöz"
+                    />
+                  </div>
+
+                  <div className="atm-field">
+                    <div className="atm-label is-pink">
+                      <Sparkles size={13} aria-hidden="true" />
+                      <span>Kategori</span>
+                    </div>
+                    <div className="atm-chips" role="group" aria-label="Rutin kategorisi">
+                      {ROUTINE_CATEGORIES.map(cat => (
+                        <button
+                          key={cat}
+                          type="button"
+                          aria-pressed={routineCategory === cat}
+                          onClick={() => setRoutineCategory(cat)}
+                          className={`atm-chip ${routineCategory === cat ? 'is-on' : ''}`}
+                          style={{ '--chip-c': '#f43f5e' }}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="atm-field">
+                    <div className="atm-label-row">
+                      <div className="atm-label is-pink">
+                        <Calendar size={13} aria-hidden="true" />
+                        <span>Hangi günler?</span>
+                      </div>
+                      <span className="atm-badge">{summarizeRoutineDays(routineDays)}</span>
+                    </div>
+                    <div className="atm-chips" role="group" aria-label="Rutin günü kısayolları">
+                      {ROUTINE_DAY_PRESETS.map(preset => {
+                        const allSelected = preset.days.every(d => routineDays.includes(d)) && routineDays.length === preset.days.length;
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            aria-pressed={allSelected}
+                            onClick={() => setRoutineDays([...preset.days])}
+                            className={`atm-chip ${allSelected ? 'is-on' : ''}`}
+                            style={{ '--chip-c': '#f43f5e' }}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="atm-days" style={{ marginTop: '0.5rem' }} role="group" aria-label="Rutin günleri">
+                      {DAYS.map(d => {
+                        const isSelected = routineDays.includes(d.key);
+                        const isToday = todayKey === d.key;
+                        return (
+                          <button
+                            key={d.key}
+                            type="button"
+                            onClick={() => toggleRoutineDay(d.key)}
+                            aria-pressed={isSelected}
+                            aria-label={`${d.long}${isToday ? ' (Bugün)' : ''}`}
+                            className={`atm-day ${isSelected ? 'is-selected' : ''}`}
+                          >
+                            <span>{d.short}</span>
+                            <span
+                              className="atm-day-dot"
+                              style={{ visibility: isToday ? 'visible' : 'hidden' }}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {!isStep2Valid && (
+                    <div className="atm-hint" role="status">💡 {step2Hint}</div>
+                  )}
+                </>
+              ) : taskType === 'okuma' ? (
                 <>
                   <div className="atm-field">
                     <div className="atm-label is-pink">
@@ -1097,20 +1362,128 @@ export default function AddTaskModal({
                   <div className="atm-preview-main">
                     <div className="atm-preview-tags">
                       <span className="atm-preview-tag is-accent">{previewTag}</span>
-                      <span className="atm-preview-tag is-indigo">{previewDay}</span>
+                      <span className="atm-preview-tag is-indigo">
+                        {taskType === 'rutin' ? summarizeRoutineDays(routineDays) : previewDay}
+                      </span>
                     </div>
                     <p className="atm-preview-title">{previewTitle}</p>
                     <p className="atm-preview-meta">
-                      {taskType !== 'okuma' && questionCount && <span>📝 {questionCount} soru</span>}
-                      {pageCount && <span>📄 {pageCount}</span>}
-                      {hours && <span>⏱️ {hours}</span>}
-                      <span className="atm-preview-xp">⚡ +25 XP</span>
+                      {taskType === 'rutin' ? (
+                        <>
+                          {routineCategory && routineCategory !== 'Genel' && <span>🏷️ {routineCategory}</span>}
+                          {routineReminder && <span>⏰ {routineReminder}</span>}
+                          <span className="atm-preview-xp">🔥 Günlük rutin</span>
+                        </>
+                      ) : (
+                        <>
+                          {taskType !== 'okuma' && questionCount && <span>📝 {questionCount} soru</span>}
+                          {pageCount && <span>📄 {pageCount}</span>}
+                          {hours && <span>⏱️ {hours}</span>}
+                          <span className="atm-preview-xp">⚡ +25 XP</span>
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>
               )}
 
-              {taskType !== 'okuma' ? (
+              {taskType === 'rutin' ? (
+                <>
+                  <div className="atm-field">
+                    <div className="atm-label-row">
+                      <div className="atm-label is-pink">
+                        <Clock size={13} aria-hidden="true" />
+                        <span>Hatırlatma saati</span>
+                        <span className="atm-optional">(isteğe bağlı)</span>
+                      </div>
+                      {routineReminder && (
+                        <span className="atm-check-note" style={{ '--note-c': '#f43f5e' }}>
+                          ⏰ {routineReminder}
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      type="time"
+                      className="atm-input"
+                      aria-label="Hatırlatma saati"
+                      value={routineReminder}
+                      onChange={e => setRoutineReminder(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="atm-field">
+                    <div className="atm-label-row">
+                      <div className="atm-label is-pink">
+                        <Calendar size={13} aria-hidden="true" />
+                        <span>Tarih aralığı</span>
+                        <span className="atm-optional">(isteğe bağlı)</span>
+                      </div>
+                      {(routineStartDate || routineEndDate) && (
+                        <span className="atm-check-note" style={{ '--note-c': '#f43f5e' }}>
+                          📅 {routineStartDate || 'Bugün'} – {routineEndDate || 'Süresiz'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="atm-chips" style={{ marginTop: 0 }}>
+                      {[
+                        { label: '7 gün', days: 6 },
+                        { label: '14 gün', days: 13 },
+                        { label: '30 gün', days: 29 },
+                        { label: 'Süresiz', days: null }
+                      ].map((dur) => (
+                        <button
+                          key={dur.label}
+                          type="button"
+                          onClick={() => applyRoutineDuration(dur.days)}
+                          className="atm-chip"
+                          style={{ '--chip-c': '#f43f5e' }}
+                        >
+                          {dur.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                        gap: '0.5rem',
+                        marginTop: '0.5rem'
+                      }}
+                    >
+                      <label
+                        className="atm-label"
+                        style={{ flexDirection: 'column', alignItems: 'stretch', gap: '0.3rem', marginBottom: 0 }}
+                      >
+                        <span>Başlangıç</span>
+                        <input
+                          type="date"
+                          className="atm-input"
+                          aria-label="Rutin başlangıç tarihi"
+                          value={routineStartDate}
+                          onChange={e => setRoutineStartDate(e.target.value)}
+                        />
+                      </label>
+                      <label
+                        className="atm-label"
+                        style={{ flexDirection: 'column', alignItems: 'stretch', gap: '0.3rem', marginBottom: 0 }}
+                      >
+                        <span>Bitiş</span>
+                        <input
+                          type="date"
+                          className="atm-input"
+                          aria-label="Rutin bitiş tarihi"
+                          min={routineStartDate || undefined}
+                          value={routineEndDate}
+                          onChange={e => setRoutineEndDate(e.target.value)}
+                        />
+                      </label>
+                    </div>
+                    <p className="atm-help" style={{ marginTop: '0.45rem' }}>
+                      Tarih aralığı boş bırakılırsa rutin süresiz devam eder.
+                    </p>
+                  </div>
+                </>
+              ) : taskType !== 'okuma' ? (
                 <div className="atm-field">
                   <div className="atm-label-row">
                     <div className="atm-label is-emerald">
@@ -1201,61 +1574,65 @@ export default function AddTaskModal({
                 </div>
               )}
 
-              <div className="atm-field">
-                <div className="atm-label-row">
-                  <div className="atm-label">
-                    <Clock size={13} aria-hidden="true" />
-                    <span>Hedef çalışma süresi</span>
+              {taskType !== 'rutin' && (
+                <>
+                  <div className="atm-field">
+                    <div className="atm-label-row">
+                      <div className="atm-label">
+                        <Clock size={13} aria-hidden="true" />
+                        <span>Hedef çalışma süresi</span>
+                      </div>
+                      {hours && (
+                        <span className="atm-check-note" style={{ '--note-c': primaryAura }}>
+                          ✓ {hours}
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      className="atm-input"
+                      aria-label="Hedef çalışma süresi"
+                      value={hours}
+                      onChange={e => setHours(e.target.value)}
+                      placeholder="Örn: 30 dk, 45 dk, 1 saat"
+                    />
+                    <div className="atm-chips">
+                      {QUICK_DURATION_CHIPS.map(dText => (
+                        <button
+                          key={dText}
+                          type="button"
+                          aria-pressed={hours === dText}
+                          onClick={() => setHours(dText)}
+                          className={`atm-chip ${hours === dText ? 'is-on' : ''}`}
+                          style={{ '--chip-c': primaryAura }}
+                        >
+                          {dText}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  {hours && (
-                    <span className="atm-check-note" style={{ '--note-c': primaryAura }}>
-                      ✓ {hours}
-                    </span>
-                  )}
-                </div>
-                <input
-                  className="atm-input"
-                  aria-label="Hedef çalışma süresi"
-                  value={hours}
-                  onChange={e => setHours(e.target.value)}
-                  placeholder="Örn: 30 dk, 45 dk, 1 saat"
-                />
-                <div className="atm-chips">
-                  {QUICK_DURATION_CHIPS.map(dText => (
-                    <button
-                      key={dText}
-                      type="button"
-                      aria-pressed={hours === dText}
-                      onClick={() => setHours(dText)}
-                      className={`atm-chip ${hours === dText ? 'is-on' : ''}`}
-                      style={{ '--chip-c': primaryAura }}
-                    >
-                      {dText}
-                    </button>
-                  ))}
-                </div>
-              </div>
 
-              <div className="atm-field">
-                <div className="atm-label">
-                  <Repeat size={13} aria-hidden="true" />
-                  <span>Tekrar düzeni</span>
-                </div>
-                <div className="atm-repeat" role="group" aria-label="Tekrar düzeni">
-                  {REPEAT_MODES.map(mode => (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      aria-pressed={repeatType === mode.id}
-                      onClick={() => setRepeatType(mode.id)}
-                      className={`atm-repeat-btn ${repeatType === mode.id ? 'is-selected' : ''}`}
-                    >
-                      <span className="atm-repeat-label">{mode.label}</span>
-                      <span className="atm-repeat-desc">{mode.desc}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
+                  <div className="atm-field">
+                    <div className="atm-label">
+                      <Repeat size={13} aria-hidden="true" />
+                      <span>Tekrar düzeni</span>
+                    </div>
+                    <div className="atm-repeat" role="group" aria-label="Tekrar düzeni">
+                      {REPEAT_MODES.map(mode => (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          aria-pressed={repeatType === mode.id}
+                          onClick={() => setRepeatType(mode.id)}
+                          className={`atm-repeat-btn ${repeatType === mode.id ? 'is-selected' : ''}`}
+                        >
+                          <span className="atm-repeat-label">{mode.label}</span>
+                          <span className="atm-repeat-desc">{mode.desc}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -1316,6 +1693,7 @@ export default function AddTaskModal({
           )}
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -19,6 +19,22 @@ import {
   getBookOrderSortMaps
 } from '../../../utils/testResolver';
 import { normalizeWeeklyProgram, checkIsTaskSolved, buildSolvedIndex } from '../../../utils/programHelpers';
+import { parseDailyHabitList, WEEK_DAYS } from '../../goals/domain/goalsSelectors';
+
+const EMPTY_HABIT_DAYS = { Pzt: false, Sal: false, Çrş: false, Prş: false, Cum: false, Cts: false, Paz: false };
+
+const extractHabitIdFromRoutine = (taskOrId, rawId = '') => {
+  if (taskOrId && typeof taskOrId === 'object') {
+    if (taskOrId.habitId) return String(taskOrId.habitId);
+    if (taskOrId.isDailyHabit || taskOrId.taskType === 'rutin') {
+      return String(taskOrId.id || rawId || '').replace(/^routine_/, '');
+    }
+    return '';
+  }
+  const idStr = String(taskOrId || rawId || '');
+  if (idStr.startsWith('routine_')) return idStr.replace(/^routine_/, '');
+  return '';
+};
 
 export const SUBJECT_ROW_THEMES = {
   'matematik':       { bg: '#f0f7ff', border: '#bfdbfe', accent: '#3b82f6', text: '#1d4ed8', badgeBg: '#dbeafe' },
@@ -574,11 +590,47 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
           });
         });
 
-        // Combined raw items
+        // Daily routine / habit items scheduled for this day (managed from goals + task flow)
+        const routineItems = [];
+        const parsedHabits = parseDailyHabitList(activeProfile?.dailyGoals || activeProfile?.goals?.dailyGoals, []);
+        parsedHabits.forEach((habit) => {
+          if (!habit || !habit.text) return;
+          const targetDays =
+            Array.isArray(habit.targetDays) && habit.targetDays.length > 0 ? habit.targetDays : WEEK_DAYS;
+          if (!targetDays.includes(dayMeta.key)) return;
+          if (habit.startDate && dayYMD && dayYMD < habit.startDate) return;
+          if (habit.endDate && dayYMD && dayYMD > habit.endDate) return;
+          routineItems.push({
+            id: `routine_${habit.id}`,
+            habitId: habit.id,
+            isDailyHabit: true,
+            isRoutine: true,
+            taskType: 'rutin',
+            subject: 'Rutin',
+            category: habit.category || 'Genel',
+            title: habit.text,
+            topic: habit.text,
+            unit: '',
+            hours: '',
+            questionCount: 0,
+            reminderTime: habit.reminderTime || '',
+            targetDays,
+            habitStartDate: habit.startDate || '',
+            habitEndDate: habit.endDate || '',
+            routineDayKey: dayMeta.key,
+            repeatType: 'daily',
+            isRecurring: true,
+            isDaily: true,
+            done: Boolean(habit.days?.[dayMeta.key])
+          });
+        });
+
+        // Combined raw items (routines stay pinned at the top of the day)
         const combinedRaw = [...scheduledBookItems, ...autoHwItems, ...dayManualItems];
-        const rawAllItems = combinedRaw.length > 1
+        const sortedNonRoutineItems = combinedRaw.length > 1
           ? sortItemsByBookOrder(combinedRaw, books, bookTests, bookOrderSortMaps)
           : combinedRaw;
+        const rawAllItems = [...routineItems, ...sortedNonRoutineItems];
 
         // Deduplication & done checking
         const seenIds = new Set();
@@ -741,7 +793,7 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
       const pastDayKey = DAYS_OF_WEEK[i].key;
       const pastDay = fullProcessedWeekMap[pastDayKey];
       if (pastDay && pastDay.items) {
-        pastDay.items.filter(it => !it.done).forEach(item => {
+        pastDay.items.filter(it => !it.done && !it.isDailyHabit).forEach(item => {
           list.push({ ...item, pastDayKey, pastDayName: pastDay.dayName });
         });
       }
@@ -754,6 +806,31 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
     if (!taskOrId) return;
     const isObj = typeof taskOrId === 'object' && taskOrId !== null;
     const taskId = isObj ? (taskOrId.id || taskOrId.uniqueKey) : taskOrId;
+
+    // Daily routine (habit) completion: persist into coachingProfile.dailyGoals
+    const routineHabitId = extractHabitIdFromRoutine(taskOrId, taskId);
+    if (routineHabitId) {
+      if (activeProfile && saveCoachingProfile) {
+        const routineDayKey = (isObj && taskOrId.routineDayKey) || activeDayKey;
+        const currentHabits = parseDailyHabitList(activeProfile.dailyGoals || activeProfile.goals?.dailyGoals, []);
+        const nextHabits = currentHabits.map((habit) => {
+          if (String(habit.id) !== String(routineHabitId)) return habit;
+          const prevDone = Boolean(habit.days?.[routineDayKey]);
+          return {
+            ...habit,
+            days: { ...(habit.days || {}), [routineDayKey]: !prevDone }
+          };
+        });
+        await saveCoachingProfile({
+          ...activeProfile,
+          studentId,
+          dailyGoals: nextHabits,
+          goals: { ...(activeProfile.goals || {}), dailyGoals: nextHabits }
+        });
+        refreshCoaching?.(true);
+      }
+      return;
+    }
 
     // Reading task: sync reading progress
     if (isObj && (taskOrId.taskType === 'okuma' || taskOrId.readingBookId)) {
@@ -807,9 +884,45 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
     }
   }, [activeProfile, activeDayKey, readingBooksList, updateReadingProgress, studyAssignments, updateStudyAssignment, saveCoachingProfile, studentId, refreshCoaching]);
 
-  // Add task to schedule
+  // Add task to schedule (supports regular schedule tasks + daily routines/habits)
   const handleAddScheduleTask = useCallback(async (newItem, targetDayKey) => {
     try {
+      if (!newItem) return;
+
+      if (newItem.taskType === 'rutin' || newItem.isDailyHabit) {
+        const cleanRoutineText = String(newItem.text || newItem.title || newItem.topic || '').trim();
+        if (!cleanRoutineText) return;
+        const currentHabits = parseDailyHabitList(activeProfile?.dailyGoals || activeProfile?.goals?.dailyGoals, []);
+        const rawHabitId = newItem.habitId || String(newItem.id || '').replace(/^routine_/, '');
+        const habitId =
+          rawHabitId && !String(rawHabitId).startsWith('id_')
+            ? String(rawHabitId)
+            : `d_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const nextHabit = {
+          id: habitId,
+          text: cleanRoutineText,
+          category: newItem.category || 'Genel',
+          startDate: newItem.startDate || '',
+          endDate: newItem.endDate || '',
+          reminderTime: newItem.reminderTime || '',
+          targetDays:
+            Array.isArray(newItem.targetDays) && newItem.targetDays.length > 0
+              ? newItem.targetDays
+              : [...WEEK_DAYS],
+          days: newItem.days || { ...EMPTY_HABIT_DAYS }
+        };
+        const nextHabits = [...currentHabits.filter((h) => String(h.id) !== String(habitId)), nextHabit];
+        await saveCoachingProfile({
+          ...(activeProfile || {}),
+          studentId,
+          dailyGoals: nextHabits,
+          goals: { ...((activeProfile && activeProfile.goals) || {}), dailyGoals: nextHabits }
+        });
+        refreshCoaching?.(true);
+        refreshSchedules?.(true);
+        return;
+      }
+
       const dayToUse = targetDayKey || activeDayKey || 'Pzt';
       const rawWeekly = normalizeWeeklyProgram(activeProfile?.weeklyProgram);
 
@@ -836,9 +949,120 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
     }
   }, [activeDayKey, activeProfile, saveCoachingProfile, studentId, refreshCoaching, refreshSchedules]);
 
-  // Delete task from schedule
-  const handleDeleteScheduleTask = useCallback(async (taskId, targetDayKey) => {
+  // Edit an existing schedule task or daily routine
+  const handleEditScheduleTask = useCallback(async (updatedItem, targetDayKey) => {
     try {
+      if (!updatedItem || !activeProfile || !saveCoachingProfile) return;
+
+      const isRoutine = updatedItem.taskType === 'rutin' || updatedItem.isDailyHabit;
+      if (isRoutine) {
+        const habitId = extractHabitIdFromRoutine(updatedItem);
+        if (!habitId) return;
+        const currentHabits = parseDailyHabitList(activeProfile.dailyGoals || activeProfile.goals?.dailyGoals, []);
+        const nextHabits = currentHabits.map((habit) => {
+          if (String(habit.id) !== String(habitId)) return habit;
+          const cleanText = String(updatedItem.text || updatedItem.title || updatedItem.topic || habit.text || '').trim();
+          return {
+            ...habit,
+            text: cleanText || habit.text,
+            category: updatedItem.category || habit.category || 'Genel',
+            startDate: updatedItem.startDate || '',
+            endDate: updatedItem.endDate || '',
+            reminderTime: updatedItem.reminderTime || '',
+            targetDays:
+              Array.isArray(updatedItem.targetDays) && updatedItem.targetDays.length > 0
+                ? updatedItem.targetDays
+                : habit.targetDays
+          };
+        });
+        await saveCoachingProfile({
+          ...activeProfile,
+          studentId,
+          dailyGoals: nextHabits,
+          goals: { ...(activeProfile.goals || {}), dailyGoals: nextHabits }
+        });
+        refreshCoaching?.(true);
+        return;
+      }
+
+      const targetId = updatedItem.id;
+      if (!targetId) return;
+      const rawWeekly = normalizeWeeklyProgram(activeProfile.weeklyProgram);
+      const exists = rawWeekly.some((dayRow) =>
+        (dayRow.items || []).some((item) => item && String(item.id) === String(targetId))
+      );
+      if (!exists) return;
+
+      const dayToUse = targetDayKey || activeDayKey || 'Pzt';
+      const updatedWeeklyProgram = rawWeekly.map((dayRow) => {
+        const items = dayRow.items || [];
+        const hasTask = items.some((item) => item && String(item.id) === String(targetId));
+        if (dayRow.day === dayToUse) {
+          if (hasTask) {
+            return {
+              ...dayRow,
+              items: items.map((item) =>
+                item && String(item.id) === String(targetId) ? { ...item, ...updatedItem } : item
+              )
+            };
+          }
+          return { ...dayRow, items: [...items, updatedItem] };
+        }
+        if (hasTask) {
+          return {
+            ...dayRow,
+            items: items.filter((item) => !(item && String(item.id) === String(targetId)))
+          };
+        }
+        return dayRow;
+      });
+
+      await saveCoachingProfile({
+        ...activeProfile,
+        studentId,
+        weeklyProgram: updatedWeeklyProgram
+      });
+
+      refreshCoaching?.(true);
+      refreshSchedules?.(true);
+    } catch (e) {
+      console.error('Error editing schedule task:', e);
+    }
+  }, [activeDayKey, activeProfile, saveCoachingProfile, studentId, refreshCoaching, refreshSchedules]);
+
+  // Delete task from schedule (or a daily routine/habit)
+  const handleDeleteScheduleTask = useCallback(async (taskOrId, targetDayKey) => {
+    try {
+      if (!taskOrId) return;
+      const rawId =
+        typeof taskOrId === 'object' && taskOrId !== null
+          ? (taskOrId.id || taskOrId.uniqueKey || '')
+          : taskOrId;
+      const routineHabitId = extractHabitIdFromRoutine(taskOrId, rawId);
+      const isRoutineTarget =
+        Boolean(routineHabitId) ||
+        (typeof taskOrId === 'object' && taskOrId !== null && (taskOrId.isDailyHabit || taskOrId.taskType === 'rutin'));
+
+      if (isRoutineTarget) {
+        if (!activeProfile || !saveCoachingProfile) return;
+        const habitId =
+          routineHabitId ||
+          (typeof taskOrId === 'object' && taskOrId !== null
+            ? String(taskOrId.habitId || '').replace(/^routine_/, '')
+            : String(rawId).replace(/^routine_/, ''));
+        if (!habitId) return;
+        const currentHabits = parseDailyHabitList(activeProfile.dailyGoals || activeProfile.goals?.dailyGoals, []);
+        const nextHabits = currentHabits.filter((habit) => String(habit.id) !== String(habitId));
+        await saveCoachingProfile({
+          ...activeProfile,
+          studentId,
+          dailyGoals: nextHabits,
+          goals: { ...(activeProfile.goals || {}), dailyGoals: nextHabits }
+        });
+        refreshCoaching?.(true);
+        return;
+      }
+
       const dayToUse = targetDayKey || activeDayKey || 'Pzt';
       const rawWeekly = normalizeWeeklyProgram(activeProfile?.weeklyProgram);
 
@@ -846,7 +1070,7 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
         if (dayRow.day === dayToUse) {
           return {
             ...dayRow,
-            items: (dayRow.items || []).filter(item => item.id !== taskId)
+            items: (dayRow.items || []).filter(item => item.id !== rawId)
           };
         }
         return dayRow;
@@ -872,6 +1096,12 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
   const handleTaskAction = useCallback((task, customNavigate) => {
     const nav = customNavigate || navigate;
     if (!task || !nav) return;
+
+    // Daily routine (habit): toggle completion directly
+    if (task.isDailyHabit || task.taskType === 'rutin') {
+      handleToggleTask(task);
+      return;
+    }
 
     // Reading task
     const isReading = task.taskType === 'okuma' ||
@@ -957,6 +1187,7 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
     handleToggleTask,
     handleTaskAction,
     handleAddScheduleTask,
+    handleEditScheduleTask,
     handleDeleteScheduleTask,
     getRowTheme,
     coachingProfile: activeProfile,

@@ -892,6 +892,11 @@
   color: #b45309;
 }
 
+.sh-chip.is-rose {
+  background: rgba(244, 63, 94, 0.12);
+  color: #be123c;
+}
+
 .dark .sh-chip.is-indigo {
   color: #c7d2fe;
 }
@@ -902,6 +907,10 @@
 
 .dark .sh-chip.is-amber {
   color: #fcd34d;
+}
+
+.dark .sh-chip.is-rose {
+  color: #fda4af;
 }
 
 .sh-linkbtn {
@@ -1472,6 +1481,185 @@
 .dark .sh-task-play {
   background: rgba(129, 140, 248, 0.16);
   color: #a5b4fc;
+}
+
+/* Routines + task management */
+.sh-task-head {
+  flex-wrap: wrap;
+  row-gap: 0.45rem;
+}
+
+.sh-task-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.sh-routine-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.65rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid rgba(244, 63, 94, 0.22);
+  border-radius: 15px;
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.09), rgba(251, 113, 133, 0.04));
+}
+
+.sh-routine-strip-ico {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #fb7185, #e11d48);
+  color: #fff;
+  box-shadow: 0 6px 14px -8px rgba(225, 29, 72, 0.65);
+}
+
+.sh-routine-strip-text {
+  min-width: 0;
+}
+
+.sh-routine-strip-title {
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: #be123c;
+}
+
+.sh-routine-strip-sub {
+  margin: 0.05rem 0 0;
+  font-size: 0.64rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--sh-muted);
+}
+
+.dark .sh-routine-strip {
+  border-color: rgba(251, 113, 133, 0.24);
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.14), rgba(251, 113, 133, 0.04));
+}
+
+.dark .sh-routine-strip-title {
+  color: #fda4af;
+}
+
+.sh-task.is-routine {
+  background: rgba(244, 63, 94, 0.055);
+  box-shadow: inset 3px 0 0 #fb7185;
+}
+
+.sh-task.is-routine.is-done {
+  background: rgba(16, 185, 129, 0.07);
+  box-shadow: inset 3px 0 0 #34d399;
+}
+
+.dark .sh-task.is-routine {
+  background: rgba(244, 63, 94, 0.1);
+}
+
+.dark .sh-task.is-routine.is-done {
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.sh-task-routine-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.16rem;
+  flex-shrink: 0;
+  padding: 0.02rem 0.4rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(251, 113, 133, 0.22), rgba(225, 29, 72, 0.16));
+  color: #be123c;
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1.55;
+}
+
+.dark .sh-task-routine-pill {
+  color: #fecdd3;
+}
+
+.sh-task-category {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.02rem 0.36rem;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.1);
+  color: var(--sh-muted);
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+
+.sh-task-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+
+.sh-task-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.sh-task-icon-btn:active {
+  transform: scale(0.92);
+}
+
+.sh-task-icon-btn.is-edit {
+  background: rgba(99, 102, 241, 0.1);
+  color: #4f46e5;
+}
+
+.sh-task-icon-btn.is-edit:hover {
+  background: rgba(99, 102, 241, 0.2);
+}
+
+.sh-task-icon-btn.is-delete {
+  background: rgba(244, 63, 94, 0.09);
+  color: #e11d48;
+}
+
+.sh-task-icon-btn.is-delete:hover {
+  background: rgba(244, 63, 94, 0.18);
+}
+
+.dark .sh-task-icon-btn.is-edit {
+  background: rgba(129, 140, 248, 0.16);
+  color: #a5b4fc;
+}
+
+.dark .sh-task-icon-btn.is-delete {
+  background: rgba(251, 113, 133, 0.14);
+  color: #fda4af;
+}
+
+.sh-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+
+.sh-empty-actions .sh-linkbtn {
+  margin-top: 0;
 }
 
 .sh-empty {

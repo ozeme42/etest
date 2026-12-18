@@ -200,6 +200,25 @@
   background: rgba(244, 63, 94, 0.08);
 }
 
+.atm-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.atm-close-danger {
+  color: #e11d48;
+  border-color: rgba(244, 63, 94, 0.35);
+  background: rgba(244, 63, 94, 0.08);
+}
+
+.atm-close-danger:hover {
+  color: #ffffff;
+  border-color: #e11d48;
+  background: linear-gradient(135deg, #f43f5e, #e11d48);
+}
+
 /* ---------- Step indicator ---------- */
 .atm-steps {
   display: flex;

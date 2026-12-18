@@ -10,7 +10,6 @@ import { computeStudentGamificationData } from '../../../services/gamificationSe
 import {
   DEFAULT_MONTHLY_GOALS,
   DEFAULT_WEEKLY_HABITS,
-  DEFAULT_DAILY_HABITS,
   parseCheckableGoalList,
   parseDailyHabitList,
   parseWeeklyHabitList,
@@ -105,7 +104,7 @@ export function useGoalsAndSchedule() {
     parseWeeklyHabitList(coachingProfile.weeklyGoals, DEFAULT_WEEKLY_HABITS)
   );
   const [dailyHabitItems, setDailyHabitItems] = useState(() =>
-    parseDailyHabitList(coachingProfile.dailyGoals, DEFAULT_DAILY_HABITS)
+    parseDailyHabitList(coachingProfile.dailyGoals || coachingProfile.goals?.dailyGoals, [])
   );
 
   const [isSavedNotice, setIsSavedNotice] = useState(false);
@@ -145,8 +144,9 @@ export function useGoalsAndSchedule() {
     if (coachingProfile.weeklyGoals) {
       setWeeklyHabitItems(parseWeeklyHabitList(coachingProfile.weeklyGoals, []));
     }
-    if (coachingProfile.dailyGoals) {
-      setDailyHabitItems(parseDailyHabitList(coachingProfile.dailyGoals, []));
+    const profileDailyGoals = coachingProfile.dailyGoals || coachingProfile.goals?.dailyGoals;
+    if (profileDailyGoals) {
+      setDailyHabitItems(parseDailyHabitList(profileDailyGoals, []));
     }
   }, [coachingProfile]);
 

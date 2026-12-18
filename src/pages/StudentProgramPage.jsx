@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import {
   Calendar,
   CalendarDays,
@@ -52,6 +52,7 @@ export default function StudentProgramPage() {
   const { isDark } = useTheme();
   const isMobile = useMediaQuery('(max-width: 768px)');
   const navigate = useNavigate();
+  const location = useLocation();
 
   const studentMembers = useMemo(() => (users || []).filter((u) => u.role === 'student'), [users]);
 
@@ -90,6 +91,7 @@ export default function StudentProgramPage() {
     handleToggleTask,
     handleTaskAction,
     handleAddScheduleTask,
+    handleEditScheduleTask,
     handleDeleteScheduleTask,
     getRowTheme,
     coachingProfile,
@@ -109,10 +111,38 @@ export default function StudentProgramPage() {
     initialTab && ['haftalik', 'aylik', 'konular'].includes(initialTab) ? initialTab : 'haftalik'
   );
   const [isAddTaskModalOpen, setIsAddTaskModalOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState(null);
+  const [addTaskModalType, setAddTaskModalType] = useState(null);
   const [showTemplatesModal, setShowTemplatesModal] = useState(false);
   const [showBookDistributorModal, setShowBookDistributorModal] = useState(false);
   const [showAllDayTasks, setShowAllDayTasks] = useState(false);
   const [printMode, setPrintMode] = useState('standard');
+
+  const openAddTaskModal = useCallback((type = null) => {
+    setEditingTask(null);
+    setAddTaskModalType(type);
+    setIsAddTaskModalOpen(true);
+  }, []);
+
+  const openEditTaskModal = useCallback((task) => {
+    if (!task) return;
+    setAddTaskModalType(null);
+    setEditingTask(task);
+    setIsAddTaskModalOpen(true);
+  }, []);
+
+  const closeAddTaskModal = useCallback(() => {
+    setIsAddTaskModalOpen(false);
+    setEditingTask(null);
+    setAddTaskModalType(null);
+  }, []);
+
+  useEffect(() => {
+    const requestedType = location.state?.openAddTask;
+    if (!requestedType) return;
+    openAddTaskModal(requestedType === 'rutin' ? 'rutin' : null);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.state, location.pathname, location.search, navigate, openAddTaskModal]);
 
   const handlePrintWeekly = useCallback((mode = 'standard') => {
     setPrintMode(mode);
@@ -242,7 +272,15 @@ export default function StudentProgramPage() {
             </button>
             <button
               type="button"
-              onClick={() => setIsAddTaskModalOpen(true)}
+              onClick={() => openAddTaskModal('rutin')}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm font-black text-rose-600 transition hover:bg-rose-500 hover:text-white dark:text-rose-300"
+            >
+              <span aria-hidden="true">🔥</span>
+              <span>Rutin Ekle</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openAddTaskModal()}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:brightness-110"
             >
               <Plus size={16} strokeWidth={2.5} />
@@ -330,7 +368,10 @@ export default function StudentProgramPage() {
           onToggleTask={handleToggleTask}
           onTaskClick={handleTaskAction}
           getRowTheme={getRowTheme}
-          onAddTask={() => setIsAddTaskModalOpen(true)}
+          onAddTask={() => openAddTaskModal()}
+          onAddRoutine={() => openAddTaskModal('rutin')}
+          onEditTask={openEditTaskModal}
+          onDeleteTask={(task) => handleDeleteScheduleTask(task)}
           onNavigateRemedial={() => navigate('/wrong-answers')}
           onNavigateBooks={() => navigate('/student/books')}
         />
@@ -378,10 +419,15 @@ export default function StudentProgramPage() {
       {/* Modals & Printable Document */}
       {isAddTaskModalOpen && (
         <AddTaskModal
-          dayKey={activeDayKey}
+          dayKey={editingTask?.routineDayKey || editingTask?.dayKey || activeDayKey}
+          initialItem={editingTask}
+          initialTaskType={addTaskModalType}
           onAdd={handleAddScheduleTask}
-          onClose={() => setIsAddTaskModalOpen(false)}
+          onEdit={handleEditScheduleTask}
+          onDelete={handleDeleteScheduleTask}
+          onClose={closeAddTaskModal}
           topicPool={topicPool}
+          student={effectiveStudent}
           isDark={isDark}
         />
       )}

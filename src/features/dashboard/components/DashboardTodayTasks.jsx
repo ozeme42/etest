@@ -28,10 +28,29 @@ import {
   Compass,
   CheckCircle2,
   Bookmark,
-  ExternalLink
+  ExternalLink,
+  Pencil,
+  Trash2
 } from 'lucide-react';
 import { useTheme } from '../../../context/ThemeContext';
 import { getRemedialLockStatus } from '../../../services/remedialSpacedRepetitionService';
+
+const ROUTINE_THEME = {
+  from: '#fb7185',
+  to: '#e11d48',
+  icon: '🔥',
+  badgeBg: 'rgba(244, 63, 94, 0.12)',
+  badgeText: '#be123c',
+  badgeBorder: 'rgba(244, 63, 94, 0.3)',
+  glow: 'rgba(244, 63, 94, 0.3)'
+};
+
+const summarizeRoutineDays = (days) => {
+  if (!Array.isArray(days) || days.length === 0 || days.length === 7) return 'Her gün';
+  if (days.length === 5 && ['Pzt', 'Sal', 'Çrş', 'Prş', 'Cum'].every((d) => days.includes(d))) return 'Hafta içi';
+  if (days.length === 2 && ['Cts', 'Paz'].every((d) => days.includes(d))) return 'Hafta sonu';
+  return days.join(', ');
+};
 
 const SUBJECT_THEMES = {
   'Matematik': {
@@ -222,6 +241,9 @@ export default memo(function DashboardTodayTasks({
   onTaskClick,
   getRowTheme,
   onAddTask,
+  onAddRoutine,
+  onEditTask,
+  onDeleteTask,
   onNavigateRemedial,
   onNavigateBooks
 }) {
@@ -245,6 +267,7 @@ export default memo(function DashboardTodayTasks({
     let comp = 0;
     items.forEach(t => {
       if (!t) return;
+      if (t.isDailyHabit || t.isRoutine || t.taskType === 'rutin') return;
       const sSubj = typeof t.subject === 'object' ? (t.subject?.name || '') : String(t.subject || '');
       const sTopic = typeof t.topic === 'object' ? (t.topic?.name || '') : String(t.topic || '');
       const sTitle = typeof t.title === 'object' ? (t.title?.name || '') : String(t.title || '');
@@ -269,6 +292,7 @@ export default memo(function DashboardTodayTasks({
     let earned = 0;
     items.forEach(t => {
       if (!t) return;
+      if (t.isDailyHabit || t.isRoutine || t.taskType === 'rutin') return;
       const isExam = t.isExamTask || t.taskType === 'deneme' || Boolean(t.roadmapAssignmentId);
       const xpVal = isExam ? 50 : 25;
       tot += xpVal;
@@ -1189,17 +1213,20 @@ export default memo(function DashboardTodayTasks({
               const sUnit = typeof task.unitTopic === 'object' ? (task.unitTopic?.name || '') : String(task.unitTopic || '');
               const sBook = typeof task.bookTitle === 'object' ? (task.bookTitle?.title || task.bookTitle?.name || '') : String(task.bookTitle || '');
 
-              const isReadingTask = sType.toLowerCase().includes('okuma') ||
+              const isRoutineTask = Boolean(task.isDailyHabit || task.isRoutine || task.taskType === 'rutin');
+              const isReadingTask = !isRoutineTask && (sType.toLowerCase().includes('okuma') ||
                 sSubj === 'Kitap Okuma' ||
                 sTopic.toLowerCase().includes('kitap okuma') ||
                 sTitle.toLowerCase().includes('kitap okuma') ||
-                Boolean(task.readingBookId);
-              const isQuizTask = !isReadingTask && Boolean(task.isAutoHomework || task.testId || task.bookTestId || task.realTestId || task.hwId || task.roadmapAssignmentId);
-              const cleanSubj = sSubj.toLowerCase() === 'geometri' ? 'Matematik' : (sSubj || 'Ders');
-              const sTheme = resolveSubjectTheme(cleanSubj);
+                Boolean(task.readingBookId));
+              const isQuizTask = !isRoutineTask && !isReadingTask && Boolean(task.isAutoHomework || task.testId || task.bookTestId || task.realTestId || task.hwId || task.roadmapAssignmentId);
+              const cleanSubj = isRoutineTask ? 'Rutin' : (sSubj.toLowerCase() === 'geometri' ? 'Matematik' : (sSubj || 'Ders'));
+              const sTheme = isRoutineTask
+                ? { ...ROUTINE_THEME, badgeText: isDarkEffective ? '#fda4af' : ROUTINE_THEME.badgeText }
+                : resolveSubjectTheme(cleanSubj);
               const isExamItem = task.isExamTask || task.taskType === 'deneme';
 
-              const isTestTask = !isReadingTask && (
+              const isTestTask = !isRoutineTask && !isReadingTask && (
                 Boolean(task.testResult) ||
                 isQuizTask ||
                 Boolean(task.testId || task.bookTestId || task.realTestId) ||
@@ -1290,7 +1317,9 @@ export default memo(function DashboardTodayTasks({
               ) : null;
 
               const rawBook = sBook.replace(/\s*\(Tüm Kitap Görevi\)/gi, '').replace(/\s*\(Tüm Kitap\)/gi, '').replace(/\s*\(Kendi Eklediğim\)/gi, '').trim();
-              let displayTitle = String(sTestName || sTitle || sTopic || 'Ders Çalışması')
+              let displayTitle = isRoutineTask
+                ? String(sTitle || sTopic || 'Günlük Rutin')
+                : String(sTestName || sTitle || sTopic || 'Ders Çalışması')
                 .replace(/\s*\(Tüm Kitap Görevi\)/gi, '')
                 .replace(/\s*\(Tüm Kitap\)/gi, '')
                 .replace(/\s*\(Kendi Eklediğim\)/gi, '')
@@ -1564,7 +1593,12 @@ export default memo(function DashboardTodayTasks({
                     width: isMobile ? '100%' : 'auto'
                   }}
                 >
-                  {isReadingTask ? (
+                  {isRoutineTask ? (
+                    <>
+                      <Flame size={13} />
+                      <span>Rutini Tamamla</span>
+                    </>
+                  ) : isReadingTask ? (
                     <>
                       <BookOpen size={13} />
                       <span>Okudum</span>
@@ -1577,6 +1611,57 @@ export default memo(function DashboardTodayTasks({
                   )}
                 </button>
               );
+
+              const canManageTask =
+                Boolean(task.isDailyHabit || task.isRoutine || task.isWeeklyProgItem) &&
+                !task.isAutoHomework &&
+                (onEditTask || onDeleteTask);
+
+              const cardIconBtnStyle = (variant) => ({
+                display: 'grid',
+                placeItems: 'center',
+                width: isMobile ? 27 : 30,
+                height: isMobile ? 27 : 30,
+                padding: 0,
+                borderRadius: isMobile ? 8 : 9,
+                border: 'none',
+                cursor: 'pointer',
+                background:
+                  variant === 'delete'
+                    ? (isDarkEffective ? 'rgba(251, 113, 133, 0.14)' : 'rgba(244, 63, 94, 0.08)')
+                    : (isDarkEffective ? 'rgba(129, 140, 248, 0.16)' : 'rgba(99, 102, 241, 0.1)'),
+                color:
+                  variant === 'delete'
+                    ? (isDarkEffective ? '#fda4af' : '#e11d48')
+                    : (isDarkEffective ? '#a5b4fc' : '#4f46e5')
+              });
+
+              const manageNode = canManageTask ? (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: isMobile ? 3 : 5, flexShrink: 0 }}>
+                  {onEditTask && (
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); onEditTask(task); }}
+                      aria-label={isRoutineTask ? `${displayTitle} rutinini düzenle` : `${displayTitle} görevini düzenle`}
+                      title="Düzenle"
+                      style={cardIconBtnStyle('edit')}
+                    >
+                      <Pencil size={isMobile ? 13 : 14} />
+                    </button>
+                  )}
+                  {onDeleteTask && (
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); onDeleteTask(task); }}
+                      aria-label={isRoutineTask ? `${displayTitle} rutinini sil` : `${displayTitle} görevini sil`}
+                      title="Sil"
+                      style={cardIconBtnStyle('delete')}
+                    >
+                      <Trash2 size={isMobile ? 13 : 14} />
+                    </button>
+                  )}
+                </div>
+              ) : null;
 
               return (
                 <div
@@ -1594,8 +1679,10 @@ export default memo(function DashboardTodayTasks({
                       ? (isDarkEffective ? 'rgba(16, 185, 129, 0.08)' : 'rgba(16, 185, 129, 0.05)')
                       : (isNextTarget
                           ? (isDarkEffective ? 'linear-gradient(145deg, rgba(99, 102, 241, 0.18), rgba(26, 30, 54, 0.9))' : 'linear-gradient(145deg, rgba(99, 102, 241, 0.08), #ffffff)')
-                          : (isDarkEffective ? 'rgba(255, 255, 255, 0.035)' : '#ffffff')),
-                    border: `1.5px solid ${task.done ? 'rgba(16,185,129,0.38)' : isNextTarget ? '#818cf8' : (isDarkEffective ? 'rgba(255, 255, 255, 0.09)' : '#e2e8f0')}`,
+                          : isRoutineTask
+                            ? (isDarkEffective ? 'rgba(244, 63, 94, 0.085)' : 'linear-gradient(145deg, rgba(255, 241, 242, 0.95), #ffffff)')
+                            : (isDarkEffective ? 'rgba(255, 255, 255, 0.035)' : '#ffffff')),
+                    border: `1.5px solid ${task.done ? 'rgba(16,185,129,0.38)' : isNextTarget ? '#818cf8' : isRoutineTask ? 'rgba(244,63,94,0.22)' : (isDarkEffective ? 'rgba(255, 255, 255, 0.09)' : '#e2e8f0')}`,
                     borderLeft: `${isMobile ? 4 : 5}px solid ${task.done ? '#10b981' : isNextTarget ? '#6366f1' : sTheme.from}`,
                     borderRadius: isMobile ? 13 : 16,
                     padding: isMobile ? '0.6rem 0.62rem' : '0.85rem 1.15rem',
@@ -1678,33 +1765,54 @@ export default memo(function DashboardTodayTasks({
                           fontWeight: 700,
                           minWidth: 0
                         }}>
-                          {sBook && !/^kitap$/i.test(sBook.trim()) && !/^takip kitabı$/i.test(sBook.trim()) && (
-                            <span style={{
-                              color: (task.roadmapAssignmentId || task.isRoadmapTask) ? '#a855f7' : subTextColor,
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                              maxWidth: '100%'
-                            }}>
-                              {(task.roadmapAssignmentId || task.isRoadmapTask) ? `🗺️ ${sBook}` : `📖 ${sBook}`}
-                            </span>
-                          )}
-                          {task.questionCount && !isReadingTask && (
-                            <span style={{ color: '#10b981', fontWeight: 800 }}>📝 {task.questionCount} Soru</span>
-                          )}
-                          {isReadingTask && (
-                            <span style={{ color: '#ec4899', fontWeight: 800 }}>📚 Okuma</span>
-                          )}
-                          {pageBadge && <span>📄 {pageBadge}</span>}
-                          {isRemedialTask && (
-                            <span style={{ color: '#a855f7', fontWeight: 800 }}>🔄 {syncAttemptNumber}. Tekrar</span>
+                          {isRoutineTask ? (
+                            <>
+                              {task.category && task.category !== 'Genel' && (
+                                <span style={{ color: '#e11d48', fontWeight: 800 }}>🏷️ {task.category}</span>
+                              )}
+                              <span>🔁 {summarizeRoutineDays(task.targetDays)}</span>
+                              {task.reminderTime && (
+                                <span style={{ color: '#e11d48', fontWeight: 800 }}>⏰ {task.reminderTime}</span>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              {sBook && !/^kitap$/i.test(sBook.trim()) && !/^takip kitabı$/i.test(sBook.trim()) && (
+                                <span style={{
+                                  color: (task.roadmapAssignmentId || task.isRoadmapTask) ? '#a855f7' : subTextColor,
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                  maxWidth: '100%'
+                                }}>
+                                  {(task.roadmapAssignmentId || task.isRoadmapTask) ? `🗺️ ${sBook}` : `📖 ${sBook}`}
+                                </span>
+                              )}
+                              {task.questionCount && !isReadingTask && (
+                                <span style={{ color: '#10b981', fontWeight: 800 }}>📝 {task.questionCount} Soru</span>
+                              )}
+                              {isReadingTask && (
+                                <span style={{ color: '#ec4899', fontWeight: 800 }}>📚 Okuma</span>
+                              )}
+                              {pageBadge && <span>📄 {pageBadge}</span>}
+                              {isRemedialTask && (
+                                <span style={{ color: '#a855f7', fontWeight: 800 }}>🔄 {syncAttemptNumber}. Tekrar</span>
+                              )}
+                            </>
                           )}
                         </div>
                       </div>
 
-                      {/* Mobil Alt: Tam Genişlik Kompakt Buton */}
-                      <div style={{ marginTop: 'auto', paddingTop: 2 }}>
-                        {actionNode}
+                      {/* Mobil Alt: Tam Genişlik Kompakt Buton + Yönetim */}
+                      <div style={{
+                        marginTop: 'auto',
+                        paddingTop: 2,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 5
+                      }}>
+                        <div style={{ flex: 1, minWidth: 0 }}>{actionNode}</div>
+                        {manageNode}
                       </div>
                     </>
                   ) : (
@@ -1777,41 +1885,56 @@ export default memo(function DashboardTodayTasks({
                           color: subTextColor,
                           fontWeight: 650
                         }}>
-                          {sBook && !/^kitap$/i.test(sBook.trim()) && !/^takip kitabı$/i.test(sBook.trim()) && (
-                            <span style={{
-                              color: (task.roadmapAssignmentId || task.isRoadmapTask) ? '#a855f7' : subTextColor,
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                              maxWidth: 220,
-                              fontWeight: 700
-                            }}>
-                              {(task.roadmapAssignmentId || task.isRoadmapTask) ? `🗺️ ${sBook}` : `📖 ${sBook}`}
-                            </span>
-                          )}
-                          {task.questionCount && !isReadingTask && (
-                            <span style={{ color: '#10b981', fontWeight: 800 }}>• 📝 {task.questionCount} Soru</span>
-                          )}
-                          {isReadingTask && (
-                            <span style={{ color: '#ec4899', fontWeight: 800 }}>• 📚 Kitap Okuma</span>
-                          )}
-                          {pageBadge && (
-                            <span>• 📄 {pageBadge}</span>
-                          )}
-                          {isRemedialTask && (
-                            <span style={{ color: '#a855f7', fontWeight: 800 }}>• 🔄 {syncAttemptNumber}. Tekrar</span>
-                          )}
-                          {sUnit && !sBook && (
-                            <span>• 📌 {sUnit}</span>
-                          )}
-                          {(task.time || task.dueDateStr) && (
-                            <span>• ⏱️ {String(task.time || task.dueDateStr)}</span>
+                          {isRoutineTask ? (
+                            <>
+                              {task.category && task.category !== 'Genel' && (
+                                <span style={{ color: '#e11d48', fontWeight: 800 }}>• 🏷️ {task.category}</span>
+                              )}
+                              <span>• 🔁 {summarizeRoutineDays(task.targetDays)}</span>
+                              {task.reminderTime && (
+                                <span style={{ color: '#e11d48', fontWeight: 800 }}>• ⏰ {task.reminderTime}</span>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              {sBook && !/^kitap$/i.test(sBook.trim()) && !/^takip kitabı$/i.test(sBook.trim()) && (
+                                <span style={{
+                                  color: (task.roadmapAssignmentId || task.isRoadmapTask) ? '#a855f7' : subTextColor,
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                  maxWidth: 220,
+                                  fontWeight: 700
+                                }}>
+                                  {(task.roadmapAssignmentId || task.isRoadmapTask) ? `🗺️ ${sBook}` : `📖 ${sBook}`}
+                                </span>
+                              )}
+                              {task.questionCount && !isReadingTask && (
+                                <span style={{ color: '#10b981', fontWeight: 800 }}>• 📝 {task.questionCount} Soru</span>
+                              )}
+                              {isReadingTask && (
+                                <span style={{ color: '#ec4899', fontWeight: 800 }}>• 📚 Kitap Okuma</span>
+                              )}
+                              {pageBadge && (
+                                <span>• 📄 {pageBadge}</span>
+                              )}
+                              {isRemedialTask && (
+                                <span style={{ color: '#a855f7', fontWeight: 800 }}>• 🔄 {syncAttemptNumber}. Tekrar</span>
+                              )}
+                              {sUnit && !sBook && (
+                                <span>• 📌 {sUnit}</span>
+                              )}
+                              {(task.time || task.dueDateStr) && (
+                                <span>• ⏱️ {String(task.time || task.dueDateStr)}</span>
+                              )}
+                            </>
                           )}
                         </div>
                       </div>
 
-                      {/* Masaüstü Sağ: Aksiyon Butonu */}
+                      {/* Masaüstü Sağ: Aksiyon Butonu + Yönetim */}
                       <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        {manageNode}
                         {actionNode}
                       </div>
                     </>
@@ -1910,6 +2033,28 @@ export default memo(function DashboardTodayTasks({
                   }}
                 >
                   <Plus size={16} strokeWidth={3} /> Yeni Görev Ekle
+                </button>
+              )}
+              {onAddRoutine && (
+                <button
+                  type="button"
+                  onClick={onAddRoutine}
+                  style={{
+                    borderRadius: 14,
+                    padding: '0.75rem 1.45rem',
+                    fontSize: '0.88rem',
+                    fontWeight: 900,
+                    background: 'linear-gradient(135deg, #fb7185, #e11d48)',
+                    border: 'none',
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                    boxShadow: '0 4px 14px rgba(225, 29, 72, 0.35)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6
+                  }}
+                >
+                  <Flame size={16} /> Rutin Ekle
                 </button>
               )}
               {onNavigateBooks && (
