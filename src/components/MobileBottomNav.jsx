@@ -34,6 +34,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useNavBadges } from '../hooks/useNavBadges';
 import { triggerHapticFeedback } from '../services/nativeMobileService';
 import { isDeviceOnline } from '../services/offlineSyncService';
+import './MobileBottomNav.css';
 
 // Preload chunk as soon as finger touches the tab for near-instant transitions
 const PAGE_PRELOADS = {
@@ -119,23 +120,21 @@ export default function MobileBottomNav() {
   const studentTabs = useMemo(
     () => [
       { label: 'Ana Sayfa', path: '/student-v2', icon: Home },
-      ...(isCoachedStudent
-        ? [{ label: 'Ödevler', path: '/student/homeworks', icon: BookMarked, badge: studentOverdueBadgeCount }]
-        : [{ label: 'Hedefler', path: '/goals', icon: Target }]),
+      { label: 'Hedefler', path: '/goals', icon: Target },
+      { label: 'Tümü', path: '__hub__', icon: LayoutGrid },
       { label: 'Kitaplar', path: '/student/books', icon: BookOpen },
       { label: 'Planım', path: '/my-program', icon: Calendar },
-      { label: 'Tümü', path: '__hub__', icon: LayoutGrid },
     ],
-    [studentOverdueBadgeCount, isCoachedStudent]
+    []
   );
 
   const teacherTabs = useMemo(
     () => [
       { label: 'Panel', path: role === 'admin' ? '/admin' : '/teacher', icon: Home },
       { label: 'Çalışma', path: '/teacher/workspace', icon: Compass },
+      { label: 'Tümü', path: '__hub__', icon: LayoutGrid },
       { label: 'Operasyon', path: '/operations', icon: ShieldCheck, badge: pendingApprovalsCount },
       { label: 'Stüdyo', path: '/studio', icon: Database },
-      { label: 'Tümü', path: '__hub__', icon: LayoutGrid },
     ],
     [role, pendingApprovalsCount]
   );
@@ -419,120 +418,44 @@ export default function MobileBottomNav() {
         </div>
       )}
 
-      {/* ── FLOATING GLASSMORPHIC MOBILE DOCK ── */}
+      {/* ── FLOATING GLASS MOBILE DOCK ── */}
       <nav
-        className="mobile-bottom-nav fixed bottom-0 left-0 right-0 z-[9999] flex items-center justify-around"
-        style={{
-          background: isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.90)',
-          backdropFilter: 'blur(24px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-          borderTop: isDark ? '1px solid rgba(148, 163, 184, 0.16)' : '1px solid rgba(226, 232, 240, 0.9)',
-          boxShadow: isDark ? '0 -8px 28px rgba(0, 0, 0, 0.48)' : '0 -6px 24px rgba(15, 23, 42, 0.08)',
-          paddingTop: '0.4rem',
-          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 0.4rem)',
-          paddingLeft: '0.5rem',
-          paddingRight: '0.5rem',
-        }}
+        className="mobile-bottom-nav mbn-dock"
+        aria-label="Mobil ana menü"
       >
         {tabs.map((tab) => {
           const Icon = tab.icon;
+          const isHub = tab.path === '__hub__';
           const isActive = isTabActive(tab.path);
           return (
             <button
               key={tab.path}
               type="button"
-              onPointerDown={() => tab.path !== '__hub__' && preloadRoute(tab.path)}
+              onPointerDown={() => !isHub && preloadRoute(tab.path)}
               onClick={() => handleTabClick(tab.path)}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flex: 1,
-                padding: '0.1rem 0',
-                cursor: 'pointer',
-                position: 'relative',
-                outline: 'none',
-                touchAction: 'manipulation',
-                WebkitTapHighlightColor: 'transparent',
-                transform: isActive ? 'translateY(-2px)' : 'none',
-                transition: 'transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
-              }}
+              className={`mbn-item ${isHub ? 'is-hub' : ''} ${isActive ? 'is-active' : ''}`}
+              aria-label={tab.label}
+              aria-current={isActive && !isHub ? 'page' : undefined}
+              aria-expanded={isHub ? isHubOpen : undefined}
             >
-              {isActive && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: -6,
-                    width: 24,
-                    height: 3,
-                    borderRadius: 99,
-                    background: 'linear-gradient(90deg, #6366f1, #ec4899)',
-                  }}
-                />
+              {isActive && !isHub && (
+                <span className="mbn-active-halo" aria-hidden="true" />
               )}
-              <div
-                style={{
-                  position: 'relative',
-                  width: 38,
-                  height: 34,
-                  borderRadius: 12,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: isActive
-                    ? 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 60%, #ec4899 100%)'
-                    : 'transparent',
-                  boxShadow: isActive
-                    ? isDark
-                      ? '0 4px 14px rgba(99, 102, 241, 0.55)'
-                      : '0 4px 12px rgba(99, 102, 241, 0.32)'
-                    : 'none',
-                  transition: 'all 0.2s ease',
-                }}
-              >
+              <span className="mbn-icon-shell" aria-hidden="true">
                 <Icon
-                  size={18}
-                  strokeWidth={isActive ? 2.4 : 2}
-                  color={isActive ? '#ffffff' : isDark ? '#94a3b8' : '#64748b'}
+                  size={isHub ? 21 : 19}
+                  strokeWidth={isActive ? 2.5 : 2.1}
                 />
                 {tab.badge > 0 && (
-                  <span
-                    style={{
-                      position: 'absolute',
-                      top: -3,
-                      right: -4,
-                      minWidth: 16,
-                      height: 16,
-                      padding: '0 4px',
-                      borderRadius: 99,
-                      background: 'linear-gradient(135deg, #f43f5e, #f97316)',
-                      color: '#fff',
-                      fontSize: '0.6rem',
-                      fontWeight: 900,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      boxShadow: '0 2px 6px rgba(244,63,94,0.45)',
-                    }}
-                  >
+                  <span className="mbn-badge">
                     {tab.badge > 99 ? '99+' : tab.badge}
                   </span>
                 )}
-              </div>
-              <span
-                style={{
-                  fontSize: '0.64rem',
-                  fontWeight: isActive ? 900 : 700,
-                  marginTop: '0.18rem',
-                  letterSpacing: '0.01em',
-                  color: isActive ? (isDark ? '#c4b5fd' : '#4f46e5') : isDark ? '#94a3b8' : '#64748b',
-                }}
-              >
-                {tab.label}
               </span>
+              <span className="mbn-label">{tab.label}</span>
+              {isActive && !isHub && (
+                <span className="mbn-active-dot" aria-hidden="true" />
+              )}
             </button>
           );
         })}

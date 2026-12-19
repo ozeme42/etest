@@ -1,0 +1,298 @@
+/* =========================================================
+   MobileBottomNav — floating glass dock
+   Scoped under .mbn-dock so it cannot affect other navigation.
+   ========================================================= */
+
+.mbn-dock {
+  --mbn-bg-top: rgba(255, 255, 255, 0.93);
+  --mbn-bg-bottom: rgba(248, 250, 252, 0.88);
+  --mbn-border: rgba(226, 232, 240, 0.9);
+  --mbn-shine: rgba(255, 255, 255, 0.7);
+  --mbn-text: #334155;
+  --mbn-muted: #64748b;
+  --mbn-accent: #4f46e5;
+  --mbn-hover: rgba(99, 102, 241, 0.1);
+  --mbn-halo: rgba(99, 102, 241, 0.34);
+  --mbn-hub-border: rgba(255, 255, 255, 0.42);
+  --mbn-hub-ring: rgba(99, 102, 241, 0.22);
+  --mbn-badge-ring: #ffffff;
+  --mbn-focus: rgba(99, 102, 241, 0.45);
+  --mbn-shadow:
+    0 20px 44px -18px rgba(15, 23, 42, 0.42),
+    0 8px 18px -10px rgba(15, 23, 42, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+
+  position: fixed;
+  left: 0.65rem;
+  right: 0.65rem;
+  bottom: calc(0.55rem + env(safe-area-inset-bottom, 0px));
+  z-index: 9999;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.08rem;
+  padding: 0.36rem 0.42rem 0.34rem;
+  box-sizing: border-box;
+  border: 1px solid var(--mbn-border);
+  border-radius: 27px;
+  background: linear-gradient(180deg, var(--mbn-bg-top), var(--mbn-bg-bottom));
+  box-shadow: var(--mbn-shadow);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  isolation: isolate;
+}
+
+.mbn-dock::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, var(--mbn-shine), transparent 42%);
+  pointer-events: none;
+}
+
+.dark .mbn-dock {
+  --mbn-bg-top: rgba(30, 41, 59, 0.92);
+  --mbn-bg-bottom: rgba(15, 23, 42, 0.9);
+  --mbn-border: rgba(148, 163, 184, 0.2);
+  --mbn-shine: rgba(255, 255, 255, 0.09);
+  --mbn-text: #e2e8f0;
+  --mbn-muted: #94a3b8;
+  --mbn-accent: #c4b5fd;
+  --mbn-hover: rgba(148, 163, 184, 0.14);
+  --mbn-halo: rgba(129, 140, 248, 0.38);
+  --mbn-hub-border: rgba(255, 255, 255, 0.22);
+  --mbn-hub-ring: rgba(167, 139, 250, 0.26);
+  --mbn-badge-ring: #0f172a;
+  --mbn-focus: rgba(165, 180, 252, 0.6);
+  --mbn-shadow:
+    0 22px 48px -18px rgba(0, 0, 0, 0.85),
+    0 8px 18px -10px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* ---------- Tab item ---------- */
+.mbn-item {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.16rem;
+  padding: 0.15rem 0.05rem 0;
+  margin: 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--mbn-muted);
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: color 0.2s ease;
+}
+
+.mbn-item:focus-visible {
+  box-shadow: 0 0 0 2px var(--mbn-focus);
+}
+
+.mbn-icon-shell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 31px;
+  border-radius: 12px;
+  color: inherit;
+  background: transparent;
+  transition:
+    transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background 0.22s ease,
+    box-shadow 0.22s ease,
+    color 0.22s ease;
+}
+
+.mbn-icon-shell svg {
+  display: block;
+}
+
+.mbn-label {
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  overflow: hidden;
+  color: inherit;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.005em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+/* ---------- Active tab ---------- */
+.mbn-active-halo {
+  position: absolute;
+  top: 1px;
+  left: 50%;
+  z-index: 0;
+  width: 50px;
+  height: 36px;
+  border-radius: 16px;
+  background: radial-gradient(closest-side, var(--mbn-halo), transparent);
+  filter: blur(4px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.mbn-item.is-active:not(.is-hub) .mbn-icon-shell {
+  color: #ffffff;
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #db2777 100%);
+  box-shadow:
+    0 9px 18px -7px rgba(99, 102, 241, 0.82),
+    0 2px 6px -2px rgba(219, 39, 119, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  transform: translateY(-1px);
+  animation: mbnPop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mbn-item.is-active:not(.is-hub) .mbn-label {
+  color: var(--mbn-accent);
+  font-weight: 800;
+}
+
+.mbn-active-dot {
+  position: absolute;
+  bottom: -0.12rem;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #6366f1, #ec4899);
+  box-shadow: 0 0 8px rgba(99, 102, 241, 0.9);
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: mbnDotIn 0.28s ease both;
+}
+
+/* ---------- Hub / center action ---------- */
+.mbn-item.is-hub {
+  height: 48px;
+  color: var(--mbn-text);
+}
+
+.mbn-item.is-hub .mbn-icon-shell {
+  width: 50px;
+  height: 50px;
+  border-radius: 18px;
+  border: 2px solid var(--mbn-hub-border);
+  box-sizing: border-box;
+  color: #ffffff;
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 48%, #db2777 100%);
+  box-shadow:
+    0 15px 26px -10px rgba(99, 102, 241, 0.9),
+    0 6px 12px -5px rgba(219, 39, 119, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+
+.mbn-item.is-hub .mbn-label {
+  font-weight: 800;
+  color: var(--mbn-text);
+}
+
+.mbn-item.is-hub.is-active .mbn-icon-shell {
+  transform: translateY(-1px) scale(1.04);
+  box-shadow:
+    0 18px 30px -9px rgba(99, 102, 241, 0.98),
+    0 6px 14px -4px rgba(219, 39, 119, 0.55),
+    0 0 0 4px var(--mbn-hub-ring),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.mbn-item.is-hub.is-active .mbn-label {
+  color: var(--mbn-accent);
+}
+
+/* ---------- Press / hover feedback ---------- */
+@media (hover: hover) {
+  .mbn-item:not(.is-active):not(.is-hub):hover .mbn-icon-shell {
+    color: var(--mbn-text);
+    background: var(--mbn-hover);
+  }
+}
+
+.mbn-item:not(.is-hub):active .mbn-icon-shell {
+  transform: scale(0.92);
+}
+
+.mbn-item.is-active:not(.is-hub):active .mbn-icon-shell {
+  transform: translateY(-1px) scale(0.95);
+}
+
+.mbn-item.is-hub:active .mbn-icon-shell {
+  transform: scale(0.94);
+}
+
+/* ---------- Badge ---------- */
+.mbn-badge {
+  position: absolute;
+  top: -4px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f43f5e, #f97316);
+  box-shadow:
+    0 3px 7px rgba(244, 63, 94, 0.45),
+    0 0 0 2px var(--mbn-badge-ring);
+  color: #ffffff;
+  font-size: 0.56rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Animations ---------- */
+@keyframes mbnPop {
+  0% {
+    transform: translateY(-1px) scale(0.88);
+  }
+  70% {
+    transform: translateY(-1px) scale(1.06);
+  }
+  100% {
+    transform: translateY(-1px) scale(1);
+  }
+}
+
+@keyframes mbnDotIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.3);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mbn-item,
+  .mbn-icon-shell,
+  .mbn-label,
+  .mbn-active-dot {
+    transition: none;
+    animation: none;
+  }
+}
