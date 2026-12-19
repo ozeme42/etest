@@ -1,16 +1,17 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import {
+  ArrowLeft,
   Calendar,
   CalendarDays,
   Plus,
   Layers,
   BookOpen,
   Printer,
-  Headphones,
   CheckCircle2,
   Target,
-  Eye
+  Flame,
+  Sparkles
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCoaching } from '../context/CoachingContext';
@@ -23,9 +24,8 @@ import { useCurriculum } from '../context/CurriculumContext';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { toUUID } from '../services/supabaseService';
 
-import { PageShell, PageHeader, StatCard } from '../components/v2';
 import { useStudentWeeklySchedule } from '../features/dashboard/hooks/useStudentWeeklySchedule';
-import DashboardTodayTasks from '../features/dashboard/components/DashboardTodayTasks';
+import ProgramWeekBoard from '../features/dashboard/components/ProgramWeekBoard';
 import AddTaskModal from '../components/program/AddTaskModal';
 import ProgramTemplatesModal from '../components/program/ProgramTemplatesModal';
 import BookDistributorWizardModal from '../components/program/BookDistributorWizardModal';
@@ -33,6 +33,13 @@ import CurriculumRoadmapView from '../components/roadmap/CurriculumRoadmapView';
 import PrintableWeeklyDocument from '../components/program/PrintableWeeklyDocument';
 import { MonthlyListPanel } from '../components/ProgramCenter';
 import { normalizeWeeklyProgram } from '../utils/programHelpers';
+import './StudentProgramPage.css';
+
+const PROGRAM_TABS = [
+  { id: 'haftalik', label: 'Haftalık', longLabel: 'Haftalık Program', icon: CalendarDays },
+  { id: 'aylik', label: 'Aylık', longLabel: 'Aylık Takvim', icon: Calendar },
+  { id: 'konular', label: 'Konular', longLabel: 'Konu Havuzu', icon: Layers }
+];
 
 function getWeekDateRange() {
   const d = new Date();
@@ -93,7 +100,6 @@ export default function StudentProgramPage() {
     handleAddScheduleTask,
     handleEditScheduleTask,
     handleDeleteScheduleTask,
-    getRowTheme,
     coachingProfile,
     topicPool,
     rawWeeklyProgram
@@ -130,6 +136,13 @@ export default function StudentProgramPage() {
     setEditingTask(task);
     setIsAddTaskModalOpen(true);
   }, []);
+
+  const handleSelectStudent = useCallback((newId) => {
+    if (!newId) return;
+    localStorage.setItem('etest_selected_student_id', newId);
+    window.dispatchEvent(new CustomEvent('etest_selected_student_changed', { detail: { studentId: newId } }));
+    setSearchParams({ studentId: newId });
+  }, [setSearchParams]);
 
   const closeAddTaskModal = useCallback(() => {
     setIsAddTaskModalOpen(false);
@@ -170,6 +183,12 @@ export default function StudentProgramPage() {
   const dayDone = dayItems.filter((i) => i?.done).length;
   const dayPct = dayTotal > 0 ? Math.round((dayDone / dayTotal) * 100) : 0;
 
+  const routineItems = dayItems.filter(
+    (item) => item && (item.isDailyHabit || item.isRoutine || item.taskType === 'rutin')
+  );
+  const routineTotal = routineItems.length;
+  const routineDone = routineItems.filter((item) => item.done).length;
+
   const { totalTopics, doneTopics } = useMemo(() => {
     if (!Array.isArray(topicPool)) return { totalTopics: 0, doneTopics: 0 };
     let total = 0;
@@ -200,221 +219,307 @@ export default function StudentProgramPage() {
   );
 
   const studentDisplayName = effectiveStudent?.name || effectiveStudent?.username || currentUser?.name || 'Öğrenci';
+  const isStudent = currentUser?.role === 'student';
+  const todayLabel = new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const weekLabel = weekInfo?.weekRangeLabel || weekRange;
+  const selectedDayName = activeDayConfig?.name || (dayProgramInfo?.isToday ? 'Bugün' : 'Seçili gün');
+
+  const stats = [
+    {
+      key: 'week',
+      label: 'Haftalık ilerleme',
+      value: `%${weekPct}`,
+      sub: `${doneWeekTasks}/${totalWeekTasks} görev tamamlandı`,
+      Icon: CalendarDays,
+      tone: 'is-indigo'
+    },
+    {
+      key: 'day',
+      label: selectedDayName,
+      value: `%${dayPct}`,
+      sub: `${dayDone}/${dayTotal} günlük görev`,
+      Icon: CheckCircle2,
+      tone: 'is-emerald'
+    },
+    {
+      key: 'routine',
+      label: 'Günlük rutin',
+      value: `${routineDone}/${routineTotal}`,
+      sub: routineTotal > 0 ? `${selectedDayName} rutinleri` : 'Bu gün için rutin yok',
+      Icon: Flame,
+      tone: 'is-rose'
+    },
+    {
+      key: 'topic',
+      label: 'Konu havuzu',
+      value: `${doneTopics}`,
+      unit: `/ ${totalTopics}`,
+      sub: 'Tamamlanan konu',
+      Icon: Target,
+      tone: 'is-amber'
+    }
+  ];
+
+  const tabBadge = (tabId) => {
+    if (tabId === 'haftalik') return totalWeekTasks;
+    if (tabId === 'konular') return totalTopics;
+    return 0;
+  };
 
   if (!currentUser) return null;
 
-  const tabs = [
-    { id: 'haftalik', label: isMobile ? 'Haftalık' : 'Haftalık Odak Programı', icon: CalendarDays, gradient: 'from-indigo-500 to-violet-600' },
-    { id: 'aylik', label: isMobile ? 'Aylık' : 'Aylık Takvim & Liste', icon: Calendar, gradient: 'from-sky-500 to-indigo-600' },
-    { id: 'konular', label: isMobile ? 'Konular' : 'Konu & Hedef Havuzu', icon: Layers, gradient: 'from-fuchsia-500 to-violet-600' }
-  ];
-
   return (
-    <PageShell>
-      {/* Teacher Student Switcher */}
-      {currentUser?.role !== 'student' && studentMembers.length > 0 && (
-        <div className="flex items-center gap-2.5 rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 px-3.5 py-2 shadow-2xs backdrop-blur-xl">
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-extrabold text-indigo-500">
-            <Eye size={14} />
-            Öğrenci:
+    <div className="sp-page">
+      <div className="sp-shell">
+        {/* Kompakt üst bar */}
+        <header className="sp-topbar">
+          <button type="button" onClick={() => navigate('/student-v2')} className="sp-back">
+            <ArrowLeft size={15} aria-hidden="true" />
+            <span>Ana sayfa</span>
+          </button>
+          <span className="sp-date">
+            <Calendar size={14} aria-hidden="true" />
+            <span>{todayLabel}</span>
           </span>
-          <select
-            value={effectiveStudent?.id || ''}
-            onChange={(e) => {
-              const newId = e.target.value;
-              localStorage.setItem('etest_selected_student_id', newId);
-              window.dispatchEvent(new CustomEvent('etest_selected_student_changed', { detail: { studentId: newId } }));
-              setSearchParams({ studentId: newId });
-            }}
-            className="min-w-0 flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text)] outline-none focus:border-indigo-500"
-          >
-            {studentMembers.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name || s.username || s.email}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+        </header>
 
-      <PageHeader
-        title="Çalışma Programım"
-        subtitle={`${studentDisplayName} · ${weekInfo?.weekRangeLabel || weekRange}`}
-        icon={<CalendarDays size={20} />}
-        iconGradient="from-indigo-500 via-violet-500 to-fuchsia-500"
-        backTo="/student-v2"
-        actions={
-          <>
-            <button
-              type="button"
-              onClick={() => handlePrintWeekly('standard')}
-              title="Programı Yazdır"
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2.5 text-sm font-extrabold text-[var(--color-text)] shadow-xs transition hover:border-indigo-400"
-            >
-              <Printer size={16} />
-              <span className="hidden sm:inline">Yazdır</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowTemplatesModal(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3.5 py-2.5 text-sm font-extrabold text-violet-600 transition hover:bg-violet-500 hover:text-white dark:text-violet-300"
-            >
-              <Layers size={16} />
-              <span>Şablonlar</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowBookDistributorModal(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-2.5 text-sm font-extrabold text-cyan-600 transition hover:bg-cyan-500 hover:text-white dark:text-cyan-300"
-            >
-              <BookOpen size={16} />
-              <span>Kitap Dağıt</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openAddTaskModal('rutin')}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm font-black text-rose-600 transition hover:bg-rose-500 hover:text-white dark:text-rose-300"
-            >
-              <span aria-hidden="true">🔥</span>
-              <span>Rutin Ekle</span>
-            </button>
+        {/* Öğretmen / koç öğrenci seçici */}
+        {!isStudent && studentMembers.length > 1 && (
+          <div className="sp-students" role="group" aria-label="Görüntülenecek öğrenci">
+            {studentMembers.map((s) => {
+              const on = String(s.id) === String(effectiveStudent?.id);
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => handleSelectStudent(s.id)}
+                  className={`sp-student-pill${on ? ' is-on' : ''}`}
+                >
+                  {s.name || s.username || s.email}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Hero */}
+        <section className="sp-hero" aria-label="Çalışma programı özeti">
+          <div className="sp-hero-main">
+            <span className="sp-hero-eyebrow">
+              <Sparkles size={11} aria-hidden="true" />
+              Haftalık çalışma planı
+            </span>
+            <h1 className="sp-hero-title">Çalışma programım</h1>
+            <p className="sp-hero-sub">
+              {studentDisplayName} · Günlük görevler, rutinler ve haftalık planın tek ekranda
+            </p>
+            <div className="sp-hero-chips">
+              <span className="sp-hero-chip">
+                <CalendarDays size={12} aria-hidden="true" />
+                {weekLabel}
+              </span>
+              <span className="sp-hero-chip">
+                <CheckCircle2 size={12} aria-hidden="true" />
+                {doneWeekTasks}/{totalWeekTasks} görev
+              </span>
+              <span className="sp-hero-chip">
+                <Flame size={12} aria-hidden="true" />
+                {routineDone}/{routineTotal} rutin
+              </span>
+            </div>
+          </div>
+
+          <div className="sp-hero-side">
+            <div className="sp-hero-progress" title="Haftalık tamamlanma yüzdesi">
+              <span className="sp-hero-progress-ico" aria-hidden="true">
+                <CheckCircle2 size={19} />
+              </span>
+              <strong>%{weekPct}</strong>
+              <span>haftalık</span>
+            </div>
             <button
               type="button"
               onClick={() => openAddTaskModal()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:brightness-110"
+              className="sp-hero-btn"
             >
-              <Plus size={16} strokeWidth={2.5} />
+              <Plus size={15} aria-hidden="true" />
               <span>Görev Ekle</span>
             </button>
-          </>
-        }
-      />
+          </div>
+        </section>
 
-      {/* 3 Clean KPI StatCards */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5">
-        <StatCard
-          label="Haftalık İlerleme"
-          value={`%${weekPct}`}
-          subtext={`${doneWeekTasks} / ${totalWeekTasks} görev tamamlandı`}
-          icon={<Calendar size={18} />}
-          tone="indigo"
-          progressPct={weekPct}
-        />
-        <StatCard
-          label={activeDayConfig?.name || 'Seçili Gün'}
-          value={`%${dayPct}`}
-          subtext={`${dayDone} / ${dayTotal} günlük görev`}
-          icon={<CheckCircle2 size={18} />}
-          tone="emerald"
-          progressPct={dayPct}
-        />
-        <div className="col-span-2 sm:col-span-1">
-          <StatCard
-            label="Konu Havuzu İlerlemesi"
-            value={`${doneTopics}`}
-            subtext={`${totalTopics} toplam konu içinde`}
-            icon={<Target size={18} />}
-            tone="amber"
-            progressPct={totalTopics > 0 ? Math.round((doneTopics / totalTopics) * 100) : 0}
-          />
+        {/* Hızlı işlemler */}
+        <div className="sp-tools" role="group" aria-label="Hızlı işlemler">
+          <button
+            type="button"
+            onClick={() => openAddTaskModal('rutin')}
+            className="sp-tool is-rose"
+          >
+            <Flame size={13} aria-hidden="true" />
+            <span>Rutin Ekle</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowTemplatesModal(true)}
+            className="sp-tool is-violet"
+          >
+            <Layers size={13} aria-hidden="true" />
+            <span>Şablonlar</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowBookDistributorModal(true)}
+            className="sp-tool is-sky"
+          >
+            <BookOpen size={13} aria-hidden="true" />
+            <span>Kitap Dağıt</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handlePrintWeekly('standard')}
+            className="sp-tool is-neutral"
+          >
+            <Printer size={13} aria-hidden="true" />
+            <span>Yazdır</span>
+          </button>
         </div>
-      </div>
 
-      {/* Segmented Tabs */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-1.5 shadow-sm backdrop-blur-xl sm:p-2">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-extrabold transition sm:rounded-2xl sm:text-sm ${
-                isActive
-                  ? `bg-gradient-to-r ${tab.gradient} text-white shadow-sm`
-                  : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]'
-              }`}
+        {/* Özet ölçüler */}
+        <section aria-label="Program özeti">
+          <dl className="sp-stats">
+            {stats.map(({ key, label, value, unit, sub, Icon, tone }) => (
+              <div key={key} className="sp-stat">
+                <span className={`sp-stat-ico ${tone}`} aria-hidden="true">
+                  <Icon size={17} />
+                </span>
+                <div className="sp-stat-body">
+                  <dd className="sp-stat-val">
+                    {value}
+                    {unit && <span>{unit}</span>}
+                  </dd>
+                  <dt className="sp-stat-label">{label}</dt>
+                  <dd className="sp-stat-sub">{sub}</dd>
+                </div>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        {/* Sekmeler */}
+        <nav className="sp-tabs-wrap" aria-label="Program sekmeleri">
+          <div className="sp-tabs" role="tablist" aria-label="Program görünümü">
+            {PROGRAM_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const on = activeTab === tab.id;
+              const badge = tabBadge(tab.id);
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`program-tab-${tab.id}`}
+                  aria-selected={on}
+                  aria-controls={`program-panel-${tab.id}`}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`sp-tab ${on ? 'is-on' : ''}`}
+                  title={tab.longLabel}
+                >
+                  <Icon size={15} aria-hidden="true" />
+                  <span className="sp-tab-label">{tab.label}</span>
+                  {badge > 0 && <span className="sp-tab-badge">{badge}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        {/* Panel */}
+        <section className="sp-panel" aria-label="Program içeriği">
+          {activeTab === 'haftalik' && (
+            <div
+              role="tabpanel"
+              id="program-panel-haftalik"
+              aria-labelledby="program-tab-haftalik"
+              className="sp-weekly"
             >
-              <Icon size={15} />
-              <span className="truncate">{tab.label}</span>
-            </button>
-          );
-        })}
+              <ProgramWeekBoard
+                isMobile={isMobile}
+                daysOfWeek={daysOfWeek}
+                activeDayKey={activeDayKey}
+                todayDayKey={todayDayKey}
+                weekTasksCountMap={weekTasksCountMap}
+                weekInfo={weekInfo}
+                weekOffset={weekOffset}
+                onPrevWeek={handlePrevWeek}
+                onNextWeek={handleNextWeek}
+                onCurrentWeek={handleCurrentWeek}
+                onSelectDay={setActiveDayKey}
+                activeDayConfig={activeDayConfig}
+                dayProgramInfo={dayProgramInfo}
+                showAllDayTasks={showAllDayTasks}
+                setShowAllDayTasks={setShowAllDayTasks}
+                onToggleTask={handleToggleTask}
+                onTaskClick={handleTaskAction}
+                onAddTask={() => openAddTaskModal()}
+                onAddRoutine={() => openAddTaskModal('rutin')}
+                onEditTask={openEditTaskModal}
+                onDeleteTask={(task) => handleDeleteScheduleTask(task)}
+                onNavigateBooks={() => navigate('/student/books')}
+              />
+            </div>
+          )}
+
+          {activeTab === 'aylik' && (
+            <div
+              role="tabpanel"
+              id="program-panel-aylik"
+              aria-labelledby="program-tab-aylik"
+              className="sp-panel-pad"
+            >
+              <MonthlyListPanel
+                weeklyProgram={rawWeeklyProgram}
+                allHomeworks={homeworks}
+                currentUser={currentUser}
+                studentId={studentId}
+                submissions={submissions}
+                curData={curData}
+                books={books}
+                bookTests={bookTests}
+                studyPlans={studyPlans}
+                studyAssignments={studyAssignments}
+                onToggle={handleToggleTask}
+                onDelete={(taskId, dayKey) => handleDeleteScheduleTask(taskId, dayKey)}
+                isDark={isDark}
+              />
+            </div>
+          )}
+
+          {activeTab === 'konular' && (
+            <div
+              role="tabpanel"
+              id="program-panel-konular"
+              aria-labelledby="program-tab-konular"
+              className="sp-panel-pad"
+            >
+              <CurriculumRoadmapView
+                topicPool={topicPool}
+                setTopicPool={handleSaveTopicPool}
+                onAssignTopic={(topic, dayKey) => {
+                  handleAddScheduleTask({
+                    subject: topic.subject || 'Genel',
+                    topic: topic.name,
+                    targetQuestionCount: 20,
+                    type: 'soru',
+                    targetDayKey: dayKey || activeDayKey
+                  });
+                }}
+                isDark={isDark}
+              />
+            </div>
+          )}
+        </section>
       </div>
-
-      {/* Tab Content */}
-      {activeTab === 'haftalik' && (
-        <DashboardTodayTasks
-          isMobile={isMobile}
-          isDark={isDark}
-          daysOfWeek={daysOfWeek}
-          activeDayKey={activeDayKey}
-          todayDayKey={todayDayKey}
-          weekTasksCountMap={weekTasksCountMap}
-          weekInfo={weekInfo}
-          weekOffset={weekOffset}
-          onPrevWeek={handlePrevWeek}
-          onNextWeek={handleNextWeek}
-          onCurrentWeek={handleCurrentWeek}
-          onSelectDay={setActiveDayKey}
-          onPrint={() => handlePrintWeekly('standard')}
-          showProgramButton={false}
-          activeDayConfig={activeDayConfig}
-          dayProgramInfo={dayProgramInfo}
-          catchUpTasks={catchUpTasks}
-          showAllDayTasks={showAllDayTasks}
-          setShowAllDayTasks={setShowAllDayTasks}
-          onToggleTask={handleToggleTask}
-          onTaskClick={handleTaskAction}
-          getRowTheme={getRowTheme}
-          onAddTask={() => openAddTaskModal()}
-          onAddRoutine={() => openAddTaskModal('rutin')}
-          onEditTask={openEditTaskModal}
-          onDeleteTask={(task) => handleDeleteScheduleTask(task)}
-          onNavigateRemedial={() => navigate('/wrong-answers')}
-          onNavigateBooks={() => navigate('/student/books')}
-        />
-      )}
-
-      {activeTab === 'aylik' && (
-        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-2.5 shadow-sm backdrop-blur-md sm:rounded-3xl sm:p-6">
-          <MonthlyListPanel
-            weeklyProgram={rawWeeklyProgram}
-            allHomeworks={homeworks}
-            currentUser={currentUser}
-            studentId={studentId}
-            submissions={submissions}
-            curData={curData}
-            books={books}
-            bookTests={bookTests}
-            studyPlans={studyPlans}
-            studyAssignments={studyAssignments}
-            onToggle={handleToggleTask}
-            onDelete={(taskId, dayKey) => handleDeleteScheduleTask(taskId, dayKey)}
-            isDark={isDark}
-          />
-        </div>
-      )}
-
-      {activeTab === 'konular' && (
-        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-2.5 shadow-sm backdrop-blur-md sm:rounded-3xl sm:p-6">
-          <CurriculumRoadmapView
-            topicPool={topicPool}
-            setTopicPool={handleSaveTopicPool}
-            onAssignTopic={(topic, dayKey) => {
-              handleAddScheduleTask({
-                subject: topic.subject || 'Genel',
-                topic: topic.name,
-                targetQuestionCount: 20,
-                type: 'soru',
-                targetDayKey: dayKey || activeDayKey
-              });
-            }}
-            isDark={isDark}
-          />
-        </div>
-      )}
 
       {/* Modals & Printable Document */}
       {isAddTaskModalOpen && (
@@ -455,7 +560,7 @@ export default function StudentProgramPage() {
 
       <PrintableWeeklyDocument
         studentName={studentDisplayName}
-        weekRange={weekInfo?.weekRangeLabel || weekRange}
+        weekRange={weekRange}
         fullProcessedWeekMap={fullProcessedWeekMap}
         weekInfo={weekInfo}
         catchUpTasks={catchUpTasks}
@@ -466,6 +571,6 @@ export default function StudentProgramPage() {
         pct={weekPct}
         printMode={printMode}
       />
-    </PageShell>
+    </div>
   );
 }
