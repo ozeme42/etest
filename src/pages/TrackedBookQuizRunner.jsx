@@ -19,6 +19,7 @@ import { createCompositeTestKey } from '../utils/testResolver';
 import { QuizLoadingState, QuizNotFoundState } from '../features/quiz-session/components/QuizStateScreens';
 import QuizFinishModal from '../features/quiz-session/components/QuizFinishModal';
 import NoAnswerKeyTestPanel from '../features/student-books/components/NoAnswerKeyTestPanel';
+import './TrackedBookQuizRunner.css';
 import { 
   ArrowLeft, CheckCircle2, Clock, FileSpreadsheet, X as XIcon, 
   PanelLeft, PanelTop, Maximize2, Eye, EyeOff, Pencil, ChevronRight, ChevronLeft, ChevronUp, ChevronDown,
@@ -1964,114 +1965,45 @@ export default function TrackedBookQuizRunner() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', width: '100%', boxSizing: 'border-box', background: 'var(--color-bg)', color: 'var(--color-text)' }}>
-      
+    <div className="tbq-page">
+
+      {saveToast && (
+        <div className="tbq-toast" role="status">
+          <Check size={14} aria-hidden="true" />
+          <span>{saveToast}</span>
+        </div>
+      )}
+
       {/* ── HEADER ── */}
       {isMobile ? (
-        /* ── MOBILE NATIVE APP BAR (Single-line Compact Header + Segmented View Tabs) ── */
-        <header style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 50,
-          background: 'var(--color-surface, #ffffff)',
-          borderBottom: '1.5px solid var(--color-border)',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-          display: 'flex',
-          flexDirection: 'column',
-          width: '100%',
-          flexShrink: 0
-        }}>
-          {saveToast && (
-            <div style={{
-              position: 'fixed',
-              top: 56,
-              right: 12,
-              background: '#0f172a',
-              color: '#ffffff',
-              padding: '0.45rem 0.85rem',
-              borderRadius: 8,
-              fontSize: '0.75rem',
-              fontWeight: 800,
-              zIndex: 999,
-              boxShadow: '0 4px 16px rgba(0,0,0,0.25)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 5
-            }}>
-              <Check size={13} color="#10b981" />
-              {saveToast}
-            </div>
-          )}
-
-          {/* Main Top Bar Row */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0.45rem 0.75rem',
-            gap: '0.5rem',
-            width: '100%',
-            boxSizing: 'border-box'
-          }}>
-            {/* Back Button */}
-            <button 
+        /* ── MOBILE NATIVE APP BAR (Compact header + segmented view tabs) ── */
+        <header className="tbq-appbar">
+          <div className="tbq-appbar-top">
+            <button
+              type="button"
               onClick={handleGoBack}
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: '50%',
-                border: '1.5px solid var(--color-border)',
-                background: 'var(--color-surface-hover, #f8fafc)',
-                color: 'var(--color-text)',
-                cursor: 'pointer',
-                padding: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                transition: 'all 0.15s'
-              }}
+              className="tbq-back"
               title="Geri Dön"
+              aria-label="Geri Dön"
             >
-              <ArrowLeft size={17} />
+              <ArrowLeft size={17} aria-hidden="true" />
             </button>
 
-            {/* Test Title & Compact Info */}
-            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                <span style={{
-                  fontSize: '0.58rem',
-                  fontWeight: 900,
-                  background: 'linear-gradient(135deg, #0284c7, #0369a1)',
-                  color: '#ffffff',
-                  padding: '0.1rem 0.35rem',
-                  borderRadius: 4,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
-                  flexShrink: 0
-                }}>
-                  KİTAP TESTİ
-                </span>
-                <span style={{
-                  color: 'var(--color-text)',
-                  fontSize: '0.84rem',
-                  fontWeight: 800,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  lineHeight: 1.2
-                }}>
+            <div className="tbq-heading">
+              <div className="tbq-heading-row">
+                <span className="tbq-badge">KİTAP TESTİ</span>
+                <span className="tbq-title">
                   {resolvedTest.name || (resolvedBook?.title ? `${resolvedBook.title}` : 'Test')}
                 </span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 2, fontSize: '0.66rem', color: 'var(--color-text-muted)' }}>
-                <span style={{ fontWeight: 700 }}>{resolvedSubject}</span>
-                <span>•</span>
+              <div className="tbq-meta">
+                <span className="tbq-meta-subject">{resolvedSubject}</span>
+                <span className="tbq-dot" aria-hidden="true">•</span>
                 <span>{questionCount} Soru</span>
                 {!isSubmitted && (
                   <>
-                    <span>•</span>
-                    <span style={{ color: '#16a34a', fontWeight: 800 }}>
+                    <span className="tbq-dot" aria-hidden="true">•</span>
+                    <span className="tbq-meta-progress">
                       Kodlanan: {answeredCount}/{questionCount} (%{progressPct})
                     </span>
                   </>
@@ -2079,23 +2011,10 @@ export default function TrackedBookQuizRunner() {
               </div>
             </div>
 
-            {/* Right: Timer Pill & Theme Toggle */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+            <div className="tbq-bar-actions">
               {!isSubmitted && !isTeacherReviewing && (
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  padding: '0.25rem 0.55rem',
-                  borderRadius: 99,
-                  background: timeLeft < 300 ? '#fef2f2' : (isDark ? 'rgba(99,102,241,0.15)' : '#eff6ff'),
-                  border: timeLeft < 300 ? '1.5px solid #fecaca' : (isDark ? '1px solid rgba(165,180,252,0.3)' : '1px solid #bfdbfe'),
-                  color: timeLeft < 300 ? '#dc2626' : (isDark ? '#a5b4fc' : '#2563eb'),
-                  fontWeight: 900,
-                  fontSize: '0.82rem',
-                  fontFamily: "'JetBrains Mono', monospace"
-                }}>
-                  <Clock size={12} color={timeLeft < 300 ? '#dc2626' : (isDark ? '#a5b4fc' : '#2563eb')} />
+                <div className={`tbq-timer${timeLeft < 300 ? ' is-warn' : ''}`} title="Kalan süre">
+                  <Clock size={12} aria-hidden="true" />
                   <span>{formatTime(timeLeft)}</span>
                 </div>
               )}
@@ -2103,414 +2022,196 @@ export default function TrackedBookQuizRunner() {
               <button
                 type="button"
                 onClick={toggleTheme}
-                title={isDark ? "Açık Temaya Geç" : "Koyu Temaya Geç"}
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: '50%',
-                  border: '1.5px solid var(--color-border)',
-                  background: 'var(--color-surface)',
-                  color: 'var(--color-text)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: 0
-                }}
+                title={isDark ? 'Açık Temaya Geç' : 'Koyu Temaya Geç'}
+                aria-label={isDark ? 'Açık temaya geç' : 'Koyu temaya geç'}
+                className="tbq-iconbtn"
               >
-                {isDark ? <Sun size={14} color="#f59e0b" /> : <Moon size={14} color="#6366f1" />}
+                {isDark ? <Sun size={14} color="#f59e0b" aria-hidden="true" /> : <Moon size={14} color="#6366f1" aria-hidden="true" />}
               </button>
             </div>
           </div>
 
-          {/* Thin Progress Indicator */}
           {!isSubmitted && (
-            <div style={{ width: '100%', height: 3, background: 'var(--color-border)', position: 'relative', overflow: 'hidden' }}>
-              <div style={{
-                width: `${progressPct}%`,
-                height: '100%',
-                background: progressPct >= 100 ? '#10b981' : 'linear-gradient(90deg, #3b82f6, #6366f1)',
-                transition: 'width 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
-              }} />
+            <div className="tbq-progress" aria-hidden="true">
+              <span
+                style={{
+                  width: `${Math.min(100, Math.max(0, Number(progressPct) || 0))}%`,
+                  ...(progressPct >= 100 ? { background: 'linear-gradient(90deg, #10b981, #059669)' } : null)
+                }}
+              />
             </div>
           )}
 
-          {/* Segmented PDF / Optik Tab Bar on Mobile when hasPdf */}
           {hasPdf && (
-            <div style={{
-              display: 'flex',
-              padding: '0.3rem 0.65rem',
-              background: 'var(--color-surface-hover, #f8fafc)',
-              borderTop: '1px solid var(--color-border)',
-              gap: 4
-            }}>
+            <div className="tbq-viewtabs" role="tablist" aria-label="Görünüm seçimi">
               <button
+                type="button"
+                role="tab"
+                aria-selected={!showOptikForm && effectivePdfMode !== 'hidden'}
                 onClick={() => { setShowOptikForm(false); setPdfMode('top'); }}
-                style={{
-                  flex: 1,
-                  padding: '0.35rem 0',
-                  border: 'none',
-                  borderRadius: 8,
-                  fontSize: '0.72rem',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 4,
-                  background: (!showOptikForm && effectivePdfMode !== 'hidden') ? '#2563eb' : 'transparent',
-                  color: (!showOptikForm && effectivePdfMode !== 'hidden') ? '#ffffff' : 'var(--color-text-muted)',
-                  boxShadow: (!showOptikForm && effectivePdfMode !== 'hidden') ? '0 2px 6px rgba(37,99,235,0.25)' : 'none',
-                  transition: 'all 0.15s'
-                }}
+                className={`tbq-viewtab${!showOptikForm && effectivePdfMode !== 'hidden' ? ' is-on' : ''}`}
               >
-                <FileText size={12} /> Soru (PDF)
+                <FileText size={12} aria-hidden="true" /> Soru (PDF)
               </button>
 
               <button
+                type="button"
+                role="tab"
+                aria-selected={showOptikForm && effectivePdfMode !== 'hidden'}
                 onClick={() => { setShowOptikForm(true); setPdfMode('top'); }}
-                style={{
-                  flex: 1,
-                  padding: '0.35rem 0',
-                  border: 'none',
-                  borderRadius: 8,
-                  fontSize: '0.72rem',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 4,
-                  background: (showOptikForm && effectivePdfMode !== 'hidden') ? '#2563eb' : 'transparent',
-                  color: (showOptikForm && effectivePdfMode !== 'hidden') ? '#ffffff' : 'var(--color-text-muted)',
-                  boxShadow: (showOptikForm && effectivePdfMode !== 'hidden') ? '0 2px 6px rgba(37,99,235,0.25)' : 'none',
-                  transition: 'all 0.15s'
-                }}
+                className={`tbq-viewtab${showOptikForm && effectivePdfMode !== 'hidden' ? ' is-on' : ''}`}
               >
-                <CheckSquare size={12} /> Bölünmüş
+                <CheckSquare size={12} aria-hidden="true" /> Bölünmüş
               </button>
 
               <button
+                type="button"
+                role="tab"
+                aria-selected={showOptikForm && effectivePdfMode === 'hidden'}
                 onClick={() => { setShowOptikForm(true); setPdfMode('hidden'); }}
-                style={{
-                  flex: 1,
-                  padding: '0.35rem 0',
-                  border: 'none',
-                  borderRadius: 8,
-                  fontSize: '0.72rem',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 4,
-                  background: (showOptikForm && effectivePdfMode === 'hidden') ? '#2563eb' : 'transparent',
-                  color: (showOptikForm && effectivePdfMode === 'hidden') ? '#ffffff' : 'var(--color-text-muted)',
-                  boxShadow: (showOptikForm && effectivePdfMode === 'hidden') ? '0 2px 6px rgba(37,99,235,0.25)' : 'none',
-                  transition: 'all 0.15s'
-                }}
+                className={`tbq-viewtab${showOptikForm && effectivePdfMode === 'hidden' ? ' is-on' : ''}`}
               >
-                <CheckCircle2 size={12} /> Optik ({answeredCount}/{questionCount})
+                <CheckCircle2 size={12} aria-hidden="true" /> Optik ({answeredCount}/{questionCount})
               </button>
             </div>
           )}
         </header>
       ) : (
-        /* ── DESKTOP HEADER ── */
-        <header style={{ 
-          padding: '0.75rem 1.25rem', 
-          display: 'flex', 
-          alignItems: 'center', 
-          justifyContent: 'space-between', 
-          background: 'var(--color-surface)', 
-          borderBottom: '1.5px solid var(--color-border)',
-          position: 'sticky', 
-          top: 0, 
-          zIndex: 10,
-          flexShrink: 0,
-          gap: '0.5rem',
-          flexWrap: 'wrap',
-          boxShadow: '0 2px 10px rgba(0,0,0,0.03)'
-        }}>
-          {saveToast && (
-            <div style={{
-              position: 'fixed',
-              top: 66,
-              right: 20,
-              background: '#0f172a',
-              color: '#ffffff',
-              padding: '0.55rem 1rem',
-              borderRadius: 10,
-              fontSize: '0.78rem',
-              fontWeight: 800,
-              zIndex: 999,
-              boxShadow: '0 6px 20px rgba(0,0,0,0.25)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              animation: 'fadeIn 0.2s ease'
-            }}>
-              <Check size={14} color="#10b981" />
-              {saveToast}
-            </div>
-          )}
-          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <button 
-                onClick={handleGoBack}
-                style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                title="Geri Dön"
-              >
-                <ArrowLeft size={22} />
-              </button>
-              <span style={{ fontSize: '0.62rem', fontWeight: 900, background: 'linear-gradient(135deg, #0284c7, #0369a1)', color: 'white', padding: '0.15rem 0.5rem', borderRadius: '0.35rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                KİTAP TESTİ
-              </span>
-              <h2 style={{ 
-                color: 'var(--color-text)', 
-                fontSize: '1.05rem', 
-                fontWeight: 800, 
-                margin: 0, 
-                whiteSpace: 'nowrap', 
-                overflow: 'hidden', 
-                textOverflow: 'ellipsis' 
-              }}>
-                {resolvedBook?.title ? `${resolvedBook.title} — ` : ''}{resolvedTest.name}
-              </h2>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
-              <span style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <span>{resolvedSubject}</span>
+        /* ── DESKTOP TOP BAR ── */
+        <header className="tbq-deskbar">
+          <div className="tbq-desk-left">
+            <button
+              type="button"
+              onClick={handleGoBack}
+              className="tbq-back"
+              title="Geri Dön"
+              aria-label="Geri Dön"
+            >
+              <ArrowLeft size={18} aria-hidden="true" />
+            </button>
+            <div className="tbq-heading">
+              <div className="tbq-heading-row">
+                <span className="tbq-badge">KİTAP TESTİ</span>
+                <h2 className="tbq-title tbq-title-lg">
+                  {resolvedBook?.title ? `${resolvedBook.title} — ` : ''}{resolvedTest.name}
+                </h2>
+              </div>
+              <div className="tbq-meta">
+                <span className="tbq-meta-subject">{resolvedSubject}</span>
                 {resolvedUnit && (
-                  <span style={{ color: '#0284c7', fontWeight: 800, background: 'rgba(2,132,199,0.12)', padding: '0.08rem 0.45rem', borderRadius: 6, border: '1px solid rgba(2,132,199,0.25)' }}>
-                    📌 {resolvedUnit}
-                  </span>
+                  <span className="tbq-meta-unit">📌 {resolvedUnit}</span>
                 )}
-                <span>• {questionCount} Soru</span>
-              </span>
-              {!isSubmitted && !needsAnswerKeySetup && (
-                <span style={{ color: '#16a34a', fontSize: '0.75rem', fontWeight: 800 }}>
-                  • Kodlanan: {answeredCount}/{questionCount} (%{progressPct})
-                </span>
-              )}
+                <span className="tbq-dot" aria-hidden="true">•</span>
+                <span>{questionCount} Soru</span>
+                {!isSubmitted && !needsAnswerKeySetup && (
+                  <>
+                    <span className="tbq-dot" aria-hidden="true">•</span>
+                    <span className="tbq-meta-progress">
+                      Kodlanan: {answeredCount}/{questionCount} (%{progressPct})
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
-          {/* Right: Actions */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            
-            {/* Large Stylish Countdown Timer in Navbar */}
+          <div className="tbq-desk-actions">
             {!isSubmitted && !isTeacherReviewing && (
-              <div style={{
-                padding: '0.4rem 1rem',
-                borderRadius: '0.75rem',
-                background: timeLeft < 300
-                  ? '#fef2f2'
-                  : 'var(--color-surface)',
-                border: timeLeft < 300 ? '1.5px solid #fecaca' : '1.5px solid var(--color-border)',
-                boxShadow: timeLeft < 300 ? '0 0 15px rgba(239, 68, 68, 0.2)' : '0 2px 8px rgba(0, 0, 0, 0.04)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.65rem',
-                transition: 'all 0.2s ease'
-              }}>
-                <div style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: '50%',
-                  background: timeLeft < 300 ? 'rgba(239, 68, 68, 0.1)' : 'rgba(5, 150, 105, 0.1)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
-                  <Clock size={16} color={timeLeft < 300 ? '#dc2626' : '#059669'} />
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1 }}>
-                  <span style={{ fontSize: '0.6rem', fontWeight: 900, color: timeLeft < 300 ? '#dc2626' : 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                    {timeLeft < 300 ? '⚠️ AZ KALDI' : 'SÜRE'}
-                  </span>
-                  <span style={{
-                    fontFamily: "'JetBrains Mono', 'Fira Code', 'Roboto Mono', monospace",
-                    fontSize: '1.15rem',
-                    fontWeight: 900,
-                    color: timeLeft < 300 ? '#dc2626' : 'var(--color-text)',
-                    letterSpacing: '0.06em',
-                    marginTop: 2
-                  }}>
-                    {formatTime(timeLeft)}
-                  </span>
-                </div>
+              <div className={`tbq-timer is-lg${timeLeft < 300 ? ' is-warn' : ''}`} title="Kalan süre">
+                <Clock size={15} aria-hidden="true" />
+                <span className="tbq-timer-label">{timeLeft < 300 ? '⚠️ Az Kaldı' : 'Süre'}</span>
+                <strong>{formatTime(timeLeft)}</strong>
               </div>
             )}
 
-            {/* Theme Toggle Button */}
             <button
               type="button"
               onClick={toggleTheme}
-              title={isDark ? "Açık Temaya Geç" : "Koyu Temaya Geç"}
-              style={{
-                padding: '0.45rem 0.85rem',
-                borderRadius: '0.7rem',
-                background: 'var(--color-surface)',
-                border: '1.5px solid var(--color-border)',
-                color: 'var(--color-text)',
-                fontWeight: 800,
-                fontSize: '0.8rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                transition: 'all 0.15s ease'
-              }}
+              title={isDark ? 'Açık Temaya Geç' : 'Koyu Temaya Geç'}
+              aria-label={isDark ? 'Açık temaya geç' : 'Koyu temaya geç'}
+              className="tbq-chip-btn"
             >
-              {isDark ? <Sun size={14} color="#f59e0b" /> : <Moon size={14} color="#6366f1" />}
+              {isDark ? <Sun size={14} color="#f59e0b" aria-hidden="true" /> : <Moon size={14} color="#6366f1" aria-hidden="true" />}
               <span>{isDark ? 'Açık' : 'Koyu'}</span>
             </button>
 
-            {/* PDF Mode Selector */}
             {hasPdf && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+              <div className="tbq-segment" role="group" aria-label="PDF yerleşimi">
                 <button
+                  type="button"
                   onClick={() => setPdfMode('side')}
                   title="Sol panele sabitle"
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 4,
-                    padding: '0.4rem 0.65rem',
-                    borderRadius: '0.6rem', border: `1.5px solid ${effectivePdfMode === 'side' ? '#2563eb' : '#cbd5e1'}`,
-                    background: effectivePdfMode === 'side' ? '#eff6ff' : '#ffffff',
-                    color: effectivePdfMode === 'side' ? '#1d4ed8' : '#475569',
-                    fontWeight: 800, fontSize: '0.75rem', cursor: 'pointer'
-                  }}
+                  className={`tbq-seg-btn${effectivePdfMode === 'side' ? ' is-on' : ''}`}
                 >
-                  <PanelLeft size={14} />
-                  Sol Panel
+                  <PanelLeft size={14} aria-hidden="true" /> Sol Panel
                 </button>
                 <button
+                  type="button"
                   onClick={() => setPdfMode('top')}
                   title="Üst panele sabitle"
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 4,
-                    padding: '0.4rem 0.65rem',
-                    borderRadius: '0.6rem', border: `1.5px solid ${effectivePdfMode === 'top' ? '#2563eb' : '#cbd5e1'}`,
-                    background: effectivePdfMode === 'top' ? '#eff6ff' : '#ffffff',
-                    color: effectivePdfMode === 'top' ? '#1d4ed8' : '#475569',
-                    fontWeight: 800, fontSize: '0.75rem', cursor: 'pointer'
-                  }}
+                  className={`tbq-seg-btn${effectivePdfMode === 'top' ? ' is-on' : ''}`}
                 >
-                  <PanelTop size={14} />
-                  Üst Panel
+                  <PanelTop size={14} aria-hidden="true" /> Üst Panel
                 </button>
                 <button
+                  type="button"
                   onClick={() => setPdfMode('float')}
                   title="Yüzen pencere"
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 4,
-                    padding: '0.4rem 0.65rem',
-                    borderRadius: '0.6rem', border: `1.5px solid ${effectivePdfMode === 'float' ? '#2563eb' : '#cbd5e1'}`,
-                    background: effectivePdfMode === 'float' ? '#eff6ff' : '#ffffff',
-                    color: effectivePdfMode === 'float' ? '#1d4ed8' : '#475569',
-                    fontWeight: 800, fontSize: '0.75rem', cursor: 'pointer'
-                  }}
+                  className={`tbq-seg-btn${effectivePdfMode === 'float' ? ' is-on' : ''}`}
                 >
-                  <Maximize2 size={14} />
-                  Pencere
+                  <Maximize2 size={14} aria-hidden="true" /> Pencere
                 </button>
                 <button
+                  type="button"
                   onClick={() => setPdfMode('hidden')}
                   title="PDF'yi Gizle"
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 4,
-                    padding: '0.4rem 0.65rem',
-                    borderRadius: '0.6rem', border: `1.5px solid ${effectivePdfMode === 'hidden' ? '#fecaca' : '#cbd5e1'}`,
-                    background: effectivePdfMode === 'hidden' ? '#fef2f2' : '#ffffff',
-                    color: effectivePdfMode === 'hidden' ? '#dc2626' : '#64748b',
-                    fontWeight: 800, fontSize: '0.75rem', cursor: 'pointer'
-                  }}
+                  className={`tbq-seg-btn is-danger${effectivePdfMode === 'hidden' ? ' is-on' : ''}`}
                 >
-                  <XIcon size={14} />
-                  Gizle
+                  <XIcon size={14} aria-hidden="true" /> Gizle
                 </button>
               </div>
             )}
 
-            {/* Optik / Cevap Formu Göster / Gizle Button — only when hasPdf */}
             {hasPdf && (
               <>
                 <button
+                  type="button"
                   onClick={() => setShowOptikForm(!showOptikForm)}
-                  style={{
-                    padding: '0.45rem 0.85rem',
-                    borderRadius: '0.7rem',
-                    background: showOptikForm ? (isOpenEnded ? 'rgba(124,58,237,0.15)' : 'rgba(37,99,235,0.15)') : 'var(--color-surface)',
-                    border: `1.5px solid ${showOptikForm ? (isOpenEnded ? '#7c3aed' : '#3b82f6') : 'var(--color-border)'}`,
-                    color: showOptikForm ? (isOpenEnded ? '#a78bfa' : '#60a5fa') : 'var(--color-text)',
-                    fontWeight: 800,
-                    fontSize: '0.8rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem'
-                  }}
-                  title={showOptikForm ? (isOpenEnded ? "Cevap Formunu Gizle" : "Optik Alanı Gizle") : (isOpenEnded ? "Cevap Formunu Göster" : "Optik Alanı Göster")}
+                  title={showOptikForm ? (isOpenEnded ? 'Cevap Formunu Gizle' : 'Optik Alanı Gizle') : (isOpenEnded ? 'Cevap Formunu Göster' : 'Optik Alanı Göster')}
+                  className="tbq-chip-btn"
                 >
-                  {showOptikForm ? <EyeOff size={15} /> : <Eye size={15} />}
+                  {showOptikForm ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
                   <span>{showOptikForm ? (isOpenEnded ? 'Cevapları Gizle' : 'Optik Gizle') : (isOpenEnded ? 'Cevapları Göster' : 'Optik Göster')}</span>
                 </button>
 
-                {/* Drawing Canvas Button */}
                 <button
+                  type="button"
                   onClick={() => setIsDrawingOpen(!isDrawingOpen)}
-                  style={{
-                    padding: '0.45rem 0.85rem',
-                    borderRadius: '0.7rem',
-                    background: isDrawingOpen ? '#fffbeb' : 'var(--color-surface)',
-                    border: `1.5px solid ${isDrawingOpen ? '#fde68a' : 'var(--color-border)'}`,
-                    color: isDrawingOpen ? '#b45309' : 'var(--color-text)',
-                    fontWeight: 800,
-                    fontSize: '0.8rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem'
-                  }}
                   title="Çizim Aracı"
+                  className={`tbq-chip-btn${isDrawingOpen ? ' is-amber' : ''}`}
                 >
-                  <Pencil size={15} /> 
-                  {isDrawingOpen ? "Çizimi Kapat" : "Çizim"}
+                  <Pencil size={15} aria-hidden="true" />
+                  <span>{isDrawingOpen ? 'Çizimi Kapat' : 'Çizim'}</span>
                 </button>
               </>
             )}
 
-            {/* Submit Button */}
             {!isSubmitted && !isTeacherReviewing && !needsAnswerKeySetup && (
               <button
+                type="button"
                 onClick={() => handleSubmit(false)}
-                style={{
-                  padding: '0.45rem 1.1rem',
-                  borderRadius: '0.7rem',
-                  background: 'linear-gradient(135deg, #10b981, #059669)',
-                  border: 'none',
-                  color: 'white',
-                  fontWeight: 900,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  boxShadow: '0 3px 10px rgba(16,185,129,0.25)'
-                }}
+                className="tbq-primary-btn"
               >
-                <CheckCircle2 size={16} /> 
-                Testi Bitir
+                <CheckCircle2 size={16} aria-hidden="true" />
+                <span>Testi Bitir</span>
               </button>
             )}
 
             {isSubmitted && (
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#f0fdf4', color: '#15803d', border: '1px solid #bbf7d0', padding: '0.35rem 0.75rem', borderRadius: 8, fontSize: '0.75rem', fontWeight: 900 }}>
-                <CheckCircle2 size={14} /> Test Tamamlandı
-              </div>
+              <span className="tbq-done-pill">
+                <CheckCircle2 size={14} aria-hidden="true" /> Test Tamamlandı
+              </span>
             )}
-
           </div>
         </header>
       )}
@@ -2596,97 +2297,69 @@ export default function TrackedBookQuizRunner() {
 
         {/* Optical Area */}
         {showOptikForm && (
-          <div 
-            ref={opticalContainerRef}
-            style={{ 
-              flex: 1, 
-              overflowY: isMobile ? 'visible' : 'auto', 
-              display: 'flex', 
-              flexDirection: 'column', 
-              minWidth: 0, 
-              background: 'var(--color-bg)',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <div style={{ maxWidth: !isSidePdf ? 1480 : undefined, width: '100%', margin: !isSidePdf ? '0 auto' : undefined, padding: isMobile ? '0.65rem 0.65rem 6.5rem 0.65rem' : isSidePdf ? '0.75rem 0.95rem' : '1.25rem', display: 'flex', flexDirection: 'column', gap: isSidePdf ? '0.75rem' : '1rem', boxSizing: 'border-box' }}>
+          <div ref={opticalContainerRef} className="tbq-optical">
+            <div className={`tbq-content${isSidePdf ? ' is-side-pdf' : ''}`}>
               
               {/* 1. SCORECARD HERO AFTER SUBMISSION */}
               {isSubmitted && results && (
-                <div style={{ background: 'var(--color-surface)', borderRadius: '1.4rem', padding: '1.25rem 1.4rem', color: 'var(--color-text)', boxShadow: '0 4px 20px -2px rgba(0,0,0,0.04)', border: '1.5px solid var(--color-border)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1.25rem', flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <div style={{ width: 48, height: 48, borderRadius: 14, background: results.scorePct >= 70 ? '#f0fdf4' : results.scorePct >= 50 ? '#fffbeb' : '#fef2f2', display: 'flex', alignItems: 'center', justifyContent: 'center', border: results.scorePct >= 70 ? '1.5px solid #bbf7d0' : results.scorePct >= 50 ? '1.5px solid #fde68a' : '1.5px solid #fecaca' }}>
-                        <Trophy size={26} color={results.scorePct >= 70 ? '#15803d' : results.scorePct >= 50 ? '#b45309' : '#b91c1c'} />
-                      </div>
-                      <div>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(37,99,235,0.15)', border: '1px solid #3b82f6', borderRadius: 99, padding: '0.15rem 0.6rem', marginBottom: 4 }}>
-                          <span style={{ fontSize: '0.68rem', fontWeight: 900, color: '#60a5fa', letterSpacing: '0.05em' }}>TEST TAMAMLANDI</span>
-                        </div>
-                        <div style={{ fontSize: '1.15rem', fontWeight: 900, color: 'var(--color-text)' }}>
+                <section className="tbq-result" aria-label="Test sonucu">
+                  <div className="tbq-result-main">
+                    <div className="tbq-result-head">
+                      <span
+                        className={`tbq-result-ico${results.scorePct >= 70 ? ' is-good' : results.scorePct >= 50 ? ' is-mid' : ' is-low'}`}
+                        aria-hidden="true"
+                      >
+                        <Trophy size={23} />
+                      </span>
+                      <div className="tbq-result-titles">
+                        <span className="tbq-result-eyebrow">🎉 Test Tamamlandı</span>
+                        <h3 className="tbq-result-title">
                           {resolvedUnit ? `${resolvedUnit} › ${resolvedTest.name}` : resolvedTest.name}
-                        </div>
+                        </h3>
+                        {resolvedBook?.title && (
+                          <p className="tbq-result-book">{resolvedBook.title}</p>
+                        )}
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                      {/* Doğru */}
-                      <div style={{ background: '#f0fdf4', border: '1.5px solid #bbf7d0', borderRadius: 14, padding: '0.55rem 0.95rem', textAlign: 'center', minWidth: 68 }}>
-                        <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#15803d', lineHeight: 1.1 }}>{results.correct}</div>
-                        <div style={{ fontSize: '0.68rem', fontWeight: 900, color: '#16a34a', letterSpacing: '0.04em', marginTop: 3 }}>DOĞRU</div>
+                    <div className="tbq-result-stats">
+                      <div className="tbq-rstat is-correct">
+                        <strong>{results.correct}</strong>
+                        <span>Doğru</span>
                       </div>
 
-                      {/* Yanlış */}
-                      <div style={{ background: '#fef2f2', border: '1.5px solid #fecaca', borderRadius: 14, padding: '0.55rem 0.95rem', textAlign: 'center', minWidth: 68 }}>
-                        <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#b91c1c', lineHeight: 1.1 }}>{results.wrong}</div>
-                        <div style={{ fontSize: '0.68rem', fontWeight: 900, color: '#dc2626', letterSpacing: '0.04em', marginTop: 3 }}>YANLIŞ</div>
+                      <div className="tbq-rstat is-wrong">
+                        <strong>{results.wrong}</strong>
+                        <span>Yanlış</span>
                       </div>
 
-                      {/* Boş */}
-                      <div style={{ background: '#f8fafc', border: '1.5px solid #e2e8f0', borderRadius: 14, padding: '0.55rem 0.95rem', textAlign: 'center', minWidth: 68 }}>
-                        <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#475569', lineHeight: 1.1 }}>{results.blank}</div>
-                        <div style={{ fontSize: '0.68rem', fontWeight: 900, color: '#64748b', letterSpacing: '0.04em', marginTop: 3 }}>BOŞ</div>
+                      <div className="tbq-rstat is-blank">
+                        <strong>{results.blank}</strong>
+                        <span>Boş</span>
                       </div>
 
-                      {/* Kontrol Bekliyor (açık uçlu, anahtarsız) */}
                       {(results.pending || 0) > 0 && (
-                        <div style={{ background: '#fffbeb', border: '1.5px solid #fde68a', borderRadius: 14, padding: '0.55rem 0.95rem', textAlign: 'center', minWidth: 68 }}>
-                          <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#b45309', lineHeight: 1.1 }}>{results.pending}</div>
-                          <div style={{ fontSize: '0.68rem', fontWeight: 900, color: '#d97706', letterSpacing: '0.04em', marginTop: 3 }}>KONTROL</div>
+                        <div className="tbq-rstat is-pending">
+                          <strong>{results.pending}</strong>
+                          <span>Kontrol</span>
                         </div>
                       )}
 
-                      {/* Toplam Net (çoktan seçmeli) veya Yüzde (açık uçlu) */}
                       {results.isOpenEnded && !results.hasAnswerKey ? (
-                        <div style={{ background: 'rgba(8,145,178,0.12)', border: '1.5px solid #67e8f9', borderRadius: 16, padding: '0.55rem 1.25rem', textAlign: 'center', minWidth: 95 }}>
-                          <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#0891b2', lineHeight: 1.1 }}>
-                            {results.pending}/{results.totalQuestions}
-                          </div>
-                          <div style={{ fontSize: '0.68rem', fontWeight: 900, color: '#0e7490', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: 3 }}>
-                            ✍️ YAZILDI
-                          </div>
+                        <div className="tbq-rstat is-net is-cyan">
+                          <strong>{results.pending}/{results.totalQuestions}</strong>
+                          <span>✍️ Yazıldı</span>
                         </div>
                       ) : (
-                        <div style={{
-                          background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-                          borderRadius: 16,
-                          padding: '0.55rem 1.25rem',
-                          textAlign: 'center',
-                          minWidth: 95,
-                          boxShadow: '0 4px 14px rgba(99,102,241,0.25)'
-                        }}>
-                          <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#ffffff', lineHeight: 1.1 }}>
-                            {results.isOpenEnded ? `%${results.scorePct}` : results.net}
-                          </div>
-                          <div style={{ fontSize: '0.68rem', fontWeight: 900, color: '#e0e7ff', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: 3 }}>
-                            {results.isOpenEnded ? '🎯 BAŞARI' : '🎯 NET'}
-                          </div>
+                        <div className="tbq-rstat is-net">
+                          <strong>{results.isOpenEnded ? `%${results.scorePct}` : results.net}</strong>
+                          <span>{results.isOpenEnded ? '🎯 Başarı' : '🎯 Net'}</span>
                         </div>
                       )}
                     </div>
                   </div>
 
-                  {/* Action buttons after submission */}
-                  <div style={{ display: 'flex', gap: 10, marginTop: '1.1rem', paddingTop: '0.85rem', borderTop: '1.5px solid #e2e8f0', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <div className="tbq-result-actions">
                     {nextTest && (
                       <button
                         type="button"
@@ -2694,62 +2367,36 @@ export default function TrackedBookQuizRunner() {
                           navigate(`/book-quiz/${nextTest.id}?studentId=${studentId}`);
                           window.scrollTo(0, 0);
                         }}
-                        style={{
-                          padding: '0.65rem 1.45rem',
-                          borderRadius: '0.75rem',
-                          background: 'linear-gradient(135deg, #10b981, #059669)',
-                          border: 'none',
-                          color: 'white',
-                          fontWeight: 900,
-                          fontSize: '0.88rem',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
-                          boxShadow: '0 4px 14px rgba(16,185,129,0.35)',
-                          transition: 'all 0.15s ease'
-                        }}
-                        onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-1px)'}
-                        onMouseLeave={e => e.currentTarget.style.transform = 'none'}
+                        className="tbq-btn is-emerald"
                       >
-                        <PlayCircle size={18} />
+                        <PlayCircle size={16} aria-hidden="true" />
                         <span>Sıradaki Teste Geç ({nextTest.name})</span>
-                        <ChevronRight size={16} />
+                        <ChevronRight size={15} aria-hidden="true" />
                       </button>
                     )}
 
-                    <button 
+                    <button
+                      type="button"
                       onClick={handleGoBack}
-                      style={{ padding: '0.6rem 1.35rem', borderRadius: '0.75rem', background: 'linear-gradient(135deg, #6366f1, #4f46e5)', border: 'none', color: 'white', fontWeight: 900, fontSize: '0.86rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 7, boxShadow: '0 3px 10px rgba(79,70,229,0.25)', transition: 'transform 0.15s' }}
-                      onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-1px)'}
-                      onMouseLeave={e => e.currentTarget.style.transform = 'none'}
+                      className="tbq-btn is-indigo"
                     >
-                      <Trophy size={16} /> {returnUrl ? (returnUrl.includes('/program') || returnUrl.includes('/my-program') ? '📅 Programa Dön' : (returnUrl.includes('/homeworks') ? '📝 Ödevlere Dön' : (returnUrl.includes('/student') ? '🏠 Ana Sayfaya Dön' : 'Geri Dön'))) : (resolvedBook?.bookType === 'exam' ? 'Denemelerime Dön' : 'Kitap Testlerine Dön')}
+                      <Trophy size={15} aria-hidden="true" />
+                      <span>
+                        {returnUrl ? (returnUrl.includes('/program') || returnUrl.includes('/my-program') ? '📅 Programa Dön' : (returnUrl.includes('/homeworks') ? '📝 Ödevlere Dön' : (returnUrl.includes('/student') ? '🏠 Ana Sayfaya Dön' : 'Geri Dön'))) : (resolvedBook?.bookType === 'exam' ? 'Denemelerime Dön' : 'Kitap Testlerine Dön')}
+                      </span>
                     </button>
 
                     <button
+                      type="button"
                       onClick={handleSaveAllMistakesToDb}
                       disabled={isSavingDb}
-                      style={{
-                        padding: '0.6rem 1.35rem',
-                        borderRadius: '0.75rem',
-                        background: 'linear-gradient(135deg, #10b981, #059669)',
-                        border: 'none',
-                        color: 'white',
-                        fontWeight: 900,
-                        fontSize: '0.86rem',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 7,
-                        boxShadow: '0 3px 10px rgba(16,185,129,0.3)',
-                        transition: 'all 0.15s'
-                      }}
+                      className="tbq-btn is-glass"
                     >
-                      <Save size={16} /> {isSavingDb ? 'Kaydediliyor...' : '💾 Hata Analizini Veritabanına Kaydet'}
+                      <Save size={15} aria-hidden="true" />
+                      <span>{isSavingDb ? 'Kaydediliyor...' : '💾 Hata Analizini Veritabanına Kaydet'}</span>
                     </button>
                   </div>
-                </div>
+                </section>
               )}
 
               {needsAnswerKeySetup ? (
@@ -2769,32 +2416,19 @@ export default function TrackedBookQuizRunner() {
               ) : !(isSubmitted && results?.isSelfReported) ? (
                 <>
               {/* 2. OPTICAL FORM CARD */}
-              <div style={{
-                background: 'var(--color-surface)',
-                borderRadius: '1.25rem',
-                border: '1.5px solid var(--color-border)',
-                padding: isMobile ? '0.9rem' : '1.25rem',
-                paddingBottom: (isMobile && isOpenEnded && activeFocusedQ !== null && !isSubmitted) ? '14rem' : (isMobile ? '0.9rem' : '1.25rem'),
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '1rem',
-                boxShadow: '0 4px 16px -2px rgba(0,0,0,0.03)',
-                transition: 'padding-bottom 0.2s ease'
-              }}>
+              <div className="tbq-form-card">
                 {/* Header */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--color-border)', paddingBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <div style={{ width: 10, height: 10, borderRadius: '50%', background: isOpenEnded ? '#7c3aed' : '#2563eb' }} />
-                    <h3 style={{ margin: 0, fontSize: isMobile ? '0.95rem' : '1.1rem', fontWeight: 900, color: 'var(--color-text)' }}>
+                <div className="tbq-form-head">
+                  <div className="tbq-form-head-main">
+                    <span className={`tbq-form-dot${isOpenEnded ? ' is-violet' : ''}`} aria-hidden="true" />
+                    <h3 className="tbq-form-title">
                       {resolvedUnit ? `${resolvedUnit} › ${resolvedTest.name}` : resolvedTest.name} — {isOpenEnded ? '✍️ Açık Uçlu Yanıt Formu' : '📋 Optik Form'}
                     </h3>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-text-muted)' }}>
-                      ({questionCount} Soru)
-                    </span>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: isOpenEnded ? '#7c3aed' : '#2563eb', background: isOpenEnded ? 'rgba(124,58,237,0.1)' : 'rgba(37,99,235,0.1)', padding: '0.2rem 0.6rem', borderRadius: 99 }}>
+                  <div className="tbq-form-head-side">
+                    <span className="tbq-form-count"><strong>{questionCount}</strong> Soru</span>
+                    <span className={`tbq-form-pill${isOpenEnded ? ' is-violet' : ''}`}>
                       {answeredCount}/{questionCount} {isOpenEnded ? 'Yanıtlandı' : 'Kodlandı'} (%{Math.round((answeredCount / (questionCount || 1)) * 100)})
                     </span>
                   </div>
@@ -3865,15 +3499,9 @@ export default function TrackedBookQuizRunner() {
                       : questionColumns;
 
                     return (
-                      <div style={{
-                        display: 'grid',
-                        gridTemplateColumns: effectiveColumns.length === 1 ? '1fr' : `repeat(${effectiveColumns.length}, minmax(0, 1fr))`,
-                        gap: isCompact ? '0.65rem' : '1rem',
-                        alignItems: 'start',
-                        width: '100%'
-                      }}>
+                      <div className="tbq-q-grid" style={effectiveColumns.length === 1 ? undefined : { gridTemplateColumns: `repeat(${effectiveColumns.length}, minmax(0, 1fr))` }}>
                       {effectiveColumns.map((col, colIdx) => (
-                        <div key={colIdx} style={{ display: 'flex', flexDirection: 'column', gap: isCompact ? '0.55rem' : '0.75rem', width: '100%', minWidth: 0 }}>
+                        <div key={colIdx} className="tbq-q-col">
                           {col.map(qNo => {
                             const idx = qNo - (startQuestionNumber || 1);
                             const selected = answers[qNo] || answers[String(qNo)] || '';
@@ -4199,177 +3827,85 @@ export default function TrackedBookQuizRunner() {
                               );
                             }
 
+                            const cardState = isSubmitted
+                              ? (isCorrect ? ' is-correct' : isWrong ? ' is-wrong' : ' is-blank')
+                              : (flagged[qNo] ? ' is-flagged' : selected ? ' is-selected' : '');
+
                             return (
-                              <div 
-                                key={qNo} 
-                                style={{
-                                  background: flagged[qNo] && !isSubmitted
-                                    ? '#fffbeb'
-                                    : selected 
-                                      ? 'rgba(37,99,235,0.12)' 
-                                      : 'var(--color-surface-hover)',
-                                  padding: isVeryNarrow ? '0.5rem 0.65rem' : isCompact ? '0.6rem 0.8rem' : '0.65rem 1rem',
-                                  borderRadius: '1rem',
-                                  border: isCorrect 
-                                    ? '1.5px solid #bbf7d0' 
-                                    : isWrong 
-                                    ? '1.5px solid #fecaca' 
-                                    : flagged[qNo] && !isSubmitted
-                                    ? '1.5px solid #fde68a'
-                                    : selected 
-                                    ? '1.5px solid #93c5fd' 
-                                    : '1.5px solid var(--color-border)',
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  gap: '0.45rem',
-                                  transition: 'all 0.15s ease',
-                                  boxShadow: selected ? '0 2px 8px rgba(37,99,235,0.08)' : 'none',
-                                  boxSizing: 'border-box',
-                                  width: '100%'
-                                }}
-                              >
+                              <div key={qNo} className={`tbq-q${cardState}`}>
                                 {/* Top Question Row */}
-                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: isMobile ? '0.5rem' : (isVeryNarrow ? '0.35rem' : '0.65rem') }}>
-                                    {/* Question Number Badge & Flag */}
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 4 : (isVeryNarrow ? 3 : 5), minWidth: isMobile ? 52 : (isVeryNarrow ? 44 : 64), flexShrink: 0 }}>
-                                      <div style={{
-                                        width: isMobile ? 32 : (isVeryNarrow ? 24 : 30),
-                                        height: isMobile ? 32 : (isVeryNarrow ? 24 : 30),
-                                        borderRadius: '0.6rem',
-                                        background: selected ? '#2563eb' : 'var(--color-surface)',
-                                        color: selected ? '#ffffff' : 'var(--color-text)',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        fontWeight: 900,
-                                        fontSize: isMobile ? '0.88rem' : (isVeryNarrow ? '0.74rem' : '0.84rem'),
-                                        border: selected ? 'none' : '1.5px solid var(--color-border-input)',
-                                        boxShadow: selected ? '0 2px 6px rgba(37,99,235,0.25)' : 'none'
-                                      }}>
-                                        {qNo}
-                                      </div>
+                                <div className="tbq-q-row">
+                                  {/* Question Number Badge & Flag */}
+                                  <div className="tbq-q-left">
+                                    <span className={`tbq-q-num${!isSubmitted && selected ? ' is-on' : ''}${isSubmitted ? (isCorrect ? ' is-good' : isWrong ? ' is-bad' : ' is-blank') : ''}`}>
+                                      {qNo}
+                                    </span>
 
-                                      {!isSubmitted && (
-                                        <button
-                                          type="button"
-                                          onClick={(e) => { e.stopPropagation(); toggleFlag(qNo); }}
-                                          title={flagged[qNo] ? "İşareti Kaldır" : "Şüpheli/İncele Olarak İşaretle"}
-                                          style={{
-                                            background: flagged[qNo] ? '#fffbeb' : 'transparent',
-                                            border: flagged[qNo] ? '1px solid #fde68a' : 'none',
-                                            borderRadius: '0.4rem',
-                                            padding: isVeryNarrow ? '1px' : '3px',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            color: flagged[qNo] ? '#d97706' : '#94a3b8'
-                                          }}
-                                        >
-                                          <Flag size={isMobile ? 13 : (isVeryNarrow ? 11 : 13)} fill={flagged[qNo] ? '#d97706' : 'none'} />
-                                        </button>
-                                      )}
+                                    {!isSubmitted && (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => { e.stopPropagation(); toggleFlag(qNo); }}
+                                        title={flagged[qNo] ? 'İşareti Kaldır' : 'Şüpheli/İncele Olarak İşaretle'}
+                                        aria-label={`${qNo}. soruyu işaretle`}
+                                        aria-pressed={Boolean(flagged[qNo])}
+                                        className={`tbq-flag${flagged[qNo] ? ' is-on' : ''}`}
+                                      >
+                                        <Flag size={isMobile ? 13 : (isVeryNarrow ? 11 : 13)} fill={flagged[qNo] ? 'currentColor' : 'none'} aria-hidden="true" />
+                                      </button>
+                                    )}
 
-                                      {isSubmitted && (
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-                                          <span style={{ fontSize: isVeryNarrow ? '0.65rem' : '0.72rem', fontWeight: 900, color: isCorrect ? '#15803d' : isWrong ? '#b91c1c' : '#64748b' }}>
-                                            {isCorrect ? '✓' : isWrong ? `(${correctKey})` : `(Boş)`}
-                                          </span>
-                                          {isCorrect && (
-                                            <button
-                                              type="button"
-                                              onClick={(e) => { e.stopPropagation(); setAiModalQuestionNo(qNo); }}
-                                              style={{
-                                                padding: isVeryNarrow ? '0.1rem 0.3rem' : '0.14rem 0.45rem',
-                                                fontSize: isVeryNarrow ? '0.52rem' : '0.62rem',
-                                                fontWeight: 900,
-                                                borderRadius: 6,
-                                                border: '1.5px solid #a855f7',
-                                                background: 'linear-gradient(135deg, rgba(168,85,247,0.15), rgba(124,58,237,0.1))',
-                                                color: '#7c3aed',
-                                                cursor: 'pointer',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: 2,
-                                                boxShadow: '0 2px 6px rgba(168,85,247,0.15)',
-                                                transition: 'all 0.15s ease'
-                                              }}
-                                              title={`Soru ${qNo} için yapay zeka çözümü`}
-                                            >
-                                              <Sparkles size={10} color="#a855f7" />
-                                              <span>AI</span>
-                                            </button>
-                                          )}
-                                        </div>
-                                      )}
-                                    </div>
-
-                                    {/* Option Bubbles */}
-                                    <div style={{ display: 'flex', gap: isMobile ? '0.45rem' : (isVeryNarrow ? '0.2rem' : isCompact ? '0.35rem' : '0.45rem'), flex: 1, justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'nowrap' }}>
-                                      {optionsList.map((opt) => {
-                                        const isSelected = selected === opt;
-                                        const isThisOptCorrect = isSubmitted && correctKey === opt;
-
-                                        let bubbleBg = 'var(--color-surface)';
-                                        let bubbleBorder = '1.5px solid var(--color-border-input)';
-                                        let bubbleColor = 'var(--color-text)';
-                                        let bubbleShadow = 'none';
-
-                                        if (isSelected) {
-                                          bubbleBg = '#2563eb';
-                                          bubbleBorder = '2px solid #1d4ed8';
-                                          bubbleColor = '#ffffff';
-                                          bubbleShadow = '0 2px 8px rgba(37,99,235,0.3)';
-                                        }
-
-                                        if (isSubmitted) {
-                                          if (isThisOptCorrect) {
-                                            bubbleBg = '#16a34a';
-                                            bubbleBorder = '2px solid #15803d';
-                                            bubbleColor = '#ffffff';
-                                            bubbleShadow = '0 2px 8px rgba(22,163,74,0.3)';
-                                          } else if (isSelected && !isThisOptCorrect) {
-                                            bubbleBg = '#dc2626';
-                                            bubbleBorder = '2px solid #b91c1c';
-                                            bubbleColor = '#ffffff';
-                                            bubbleShadow = '0 2px 8px rgba(220,38,38,0.3)';
-                                          }
-                                        }
-
-                                        return (
+                                    {isSubmitted && (
+                                      <div className="tbq-q-left-status">
+                                        <span className={isCorrect ? 'is-good' : isWrong ? 'is-bad' : 'is-muted'}>
+                                          {isCorrect ? '✓ Doğru' : isWrong ? `✗ (${correctKey})` : '○ Boş'}
+                                        </span>
+                                        {isCorrect && (
                                           <button
-                                            key={opt}
                                             type="button"
-                                            disabled={isSubmitted}
-                                            onClick={() => handleSelectOption(qNo, opt)}
-                                            style={{
-                                              width: bubbleSize,
-                                              height: bubbleSize,
-                                              minWidth: bubbleSize,
-                                              borderRadius: '50%',
-                                              fontWeight: 900,
-                                              fontSize: bubbleFontSize,
-                                              cursor: isSubmitted ? 'default' : 'pointer',
-                                              border: bubbleBorder,
-                                              background: bubbleBg,
-                                              color: bubbleColor,
-                                              transition: 'all 0.12s cubic-bezier(0.4, 0, 0.2, 1)',
-                                              transform: isSelected ? 'scale(1.08)' : 'scale(1)',
-                                              boxShadow: bubbleShadow,
-                                              display: 'flex',
-                                              alignItems: 'center',
-                                              justifyContent: 'center',
-                                              padding: 0,
-                                              flexShrink: 0,
-                                              touchAction: 'manipulation',
-                                              userSelect: 'none',
-                                              WebkitTapHighlightColor: 'transparent'
-                                            }}
+                                            onClick={(e) => { e.stopPropagation(); setAiModalQuestionNo(qNo); }}
+                                            className="tbq-ai-btn is-mini"
+                                            title={`Soru ${qNo} için yapay zeka çözümü`}
                                           >
-                                            {opt}
+                                            <Sparkles size={10} aria-hidden="true" />
+                                            <span>AI</span>
                                           </button>
-                                        );
-                                      })}
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* Option Bubbles */}
+                                  <div
+                                    className="tbq-bubbles"
+                                    style={{ '--tbq-bub': `${bubbleSize}px`, '--tbq-bub-font': bubbleFontSize }}
+                                  >
+                                    {optionsList.map((opt) => {
+                                      const isSelected = selected === opt;
+                                      const isThisOptCorrect = isSubmitted && correctKey === opt;
+
+                                      let bubbleClass = '';
+                                      if (isSubmitted && isThisOptCorrect) {
+                                        bubbleClass = ' is-correct';
+                                      } else if (isSubmitted && isSelected) {
+                                        bubbleClass = ' is-wrong';
+                                      } else if (isSelected) {
+                                        bubbleClass = ' is-selected';
+                                      }
+
+                                      return (
+                                        <button
+                                          key={opt}
+                                          type="button"
+                                          disabled={isSubmitted}
+                                          onClick={() => handleSelectOption(qNo, opt)}
+                                          aria-label={`${qNo}. soru ${opt} seçeneği`}
+                                          aria-pressed={isSelected}
+                                          className={`tbq-bubble${bubbleClass}`}
+                                        >
+                                          {opt}
+                                        </button>
+                                      );
+                                    })}
 
                                     {!isSubmitted && (
                                       <button
@@ -4377,25 +3913,10 @@ export default function TrackedBookQuizRunner() {
                                         onClick={() => handleClearOption(qNo)}
                                         disabled={!selected}
                                         title="İşareti Kaldır"
-                                        style={{
-                                          width: isVeryNarrow ? 20 : 24,
-                                          height: isVeryNarrow ? 20 : 24,
-                                          borderRadius: '50%',
-                                          background: selected ? '#fef2f2' : 'transparent',
-                                          border: selected ? '1px solid #fecaca' : 'none',
-                                          color: selected ? '#dc2626' : 'transparent',
-                                          cursor: selected ? 'pointer' : 'default',
-                                          display: 'flex',
-                                          alignItems: 'center',
-                                          justifyContent: 'center',
-                                          pointerEvents: selected ? 'auto' : 'none',
-                                          transition: 'all 0.12s ease',
-                                          marginLeft: 1,
-                                          padding: 0,
-                                          flexShrink: 0
-                                        }}
+                                        aria-label={`${qNo}. sorunun işaretini kaldır`}
+                                        className={`tbq-clear${selected ? ' is-on' : ''}`}
                                       >
-                                        <XIcon size={isVeryNarrow ? 10 : 12} />
+                                        <XIcon size={isVeryNarrow ? 10 : 12} aria-hidden="true" />
                                       </button>
                                     )}
                                   </div>
@@ -4403,22 +3924,12 @@ export default function TrackedBookQuizRunner() {
 
                                 {/* Mistake Diagnostic Selector & AI Button */}
                                 {isSubmitted && (isWrong || !selected) && (
-                                  <div style={{
-                                    width: '100%',
-                                    marginTop: '0.45rem',
-                                    paddingTop: '0.45rem',
-                                    borderTop: isWrong ? '1px dashed #fecaca' : '1px dashed #cbd5e1',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'space-between',
-                                    flexWrap: 'wrap',
-                                    gap: '0.35rem'
-                                  }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                                      <span style={{ fontSize: '0.66rem', fontWeight: 800, color: isWrong ? '#b91c1c' : '#475569', display: 'flex', alignItems: 'center', gap: 4 }}>
+                                  <div className="tbq-diag">
+                                    <div className="tbq-diag-main">
+                                      <span className="tbq-diag-label">
                                         {isWrong ? '🤔 Yanlış Sebebi:' : '○ Boş Sebebi:'}
                                       </span>
-                                      <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
+                                      <div className="tbq-reasons">
                                         {MISTAKE_REASON_OPTIONS.map(r => {
                                           const isSelected = Boolean(mistakeReasons && mistakeReasons[qNo] && mistakeReasons[qNo] === r.label);
                                           return (
@@ -4426,19 +3937,14 @@ export default function TrackedBookQuizRunner() {
                                               key={r.label}
                                               type="button"
                                               onClick={(e) => { e.stopPropagation(); handleSetMistakeReason(qNo, r.label); }}
+                                              className="tbq-reason"
                                               style={{
-                                                padding: isVeryNarrow ? '0.12rem 0.35rem' : '0.18rem 0.5rem',
-                                                fontSize: isVeryNarrow ? '0.55rem' : '0.62rem',
-                                                fontWeight: 800,
-                                                borderRadius: 6,
-                                                border: `1.5px solid ${isSelected ? r.color : r.border}`,
+                                                borderColor: isSelected ? r.color : r.border,
                                                 background: isSelected ? r.color : r.bg,
-                                                color: isSelected ? '#ffffff' : r.color,
-                                                cursor: 'pointer',
-                                                boxShadow: isSelected ? `0 2px 6px ${r.color}33` : 'none',
-                                                transition: 'all 0.15s'
+                                                color: isSelected ? '#ffffff' : r.color
                                               }}
                                               title={`Soru ${qNo} için sebebi "${r.label}" olarak kaydet`}
+                                              aria-pressed={isSelected}
                                             >
                                               {r.label}
                                             </button>
@@ -4451,24 +3957,10 @@ export default function TrackedBookQuizRunner() {
                                     <button
                                       type="button"
                                       onClick={(e) => { e.stopPropagation(); setAiModalQuestionNo(qNo); }}
-                                      style={{
-                                        padding: isVeryNarrow ? '0.16rem 0.45rem' : '0.2rem 0.6rem',
-                                        fontSize: isVeryNarrow ? '0.58rem' : '0.66rem',
-                                        fontWeight: 900,
-                                        borderRadius: 6,
-                                        border: '1.5px solid #a855f7',
-                                        background: 'linear-gradient(135deg, rgba(168,85,247,0.15), rgba(124,58,237,0.1))',
-                                        color: '#7c3aed',
-                                        cursor: 'pointer',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: 4,
-                                        boxShadow: '0 2px 6px rgba(168,85,247,0.2)',
-                                        transition: 'all 0.15s ease'
-                                      }}
+                                      className="tbq-ai-btn"
                                       title={`Soru ${qNo} için yapay zeka çözümü ve soru kırpma`}
                                     >
-                                      <Sparkles size={12} color="#a855f7" />
+                                      <Sparkles size={12} aria-hidden="true" />
                                       <span>✨ AI Çözüm & Kırp</span>
                                     </button>
                                   </div>
@@ -4751,28 +4243,16 @@ export default function TrackedBookQuizRunner() {
               })()}
               </div>
 
-              {/* Bottom Submit Button */}
+              {/* Bottom Submit Button (desktop / in-flow) */}
               {!isSubmitted && !isTeacherReviewing && (
-                <div style={{ display: 'flex', justifyContent: 'center', paddingBottom: '2rem', marginTop: '0.5rem' }}>
+                <div className="tbq-submit-row">
                   <button
+                    type="button"
                     onClick={() => handleSubmit(false)}
-                    style={{
-                      padding: '0.9rem 2.5rem',
-                      borderRadius: '1rem',
-                      background: 'linear-gradient(135deg, #10b981, #059669)',
-                      border: 'none',
-                      color: 'white',
-                      fontWeight: 900,
-                      fontSize: '1rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      boxShadow: '0 4px 16px rgba(16, 185, 129, 0.3)'
-                    }}
+                    className="tbq-submit-btn"
                   >
-                    <CheckCircle2 size={20} />
-                    Testi Bitir
+                    <CheckCircle2 size={18} aria-hidden="true" />
+                    <span>Testi Bitir</span>
                   </button>
                 </div>
               )}
@@ -4798,7 +4278,9 @@ export default function TrackedBookQuizRunner() {
       {/* ── MOBILE FLOATING ACTION BUTTON ── */}
       {hasPdf && isMobile && !showOptikForm && (
         <button
+          type="button"
           onClick={() => setShowMobileOpticModal(true)}
+          className="tbq-fab"
           style={{
             position: 'fixed',
             bottom: '1.5rem',
@@ -4824,111 +4306,57 @@ export default function TrackedBookQuizRunner() {
 
       {/* ── MOBILE BOTTOM-SHEET MODAL ── */}
       {isMobile && showMobileOpticModal && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 99999,
-          background: 'rgba(15, 23, 42, 0.65)',
-          backdropFilter: 'blur(8px)',
-          display: 'flex', flexDirection: 'column', justifyContent: 'flex-end'
-        }} onClick={() => setShowMobileOpticModal(false)}>
-          <div style={{
-            background: '#ffffff',
-            color: '#0f172a',
-            borderRadius: '1.5rem 1.5rem 0 0',
-            maxHeight: '85vh',
-            display: 'flex', flexDirection: 'column',
-            overflow: 'hidden',
-            boxShadow: '0 -10px 35px rgba(0,0,0,0.15)',
-            borderTop: '1.5px solid #e2e8f0'
-          }} onClick={e => e.stopPropagation()}>
-
-            <div style={{
-              padding: '0.9rem 1.25rem',
-              background: '#ffffff',
-              borderBottom: '1.5px solid #e2e8f0',
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem'
-            }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 900, color: '#0f172a' }}>
+        <div className="tbq-sheet-backdrop" onClick={() => setShowMobileOpticModal(false)}>
+          <div
+            className="tbq-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${resolvedTest.name} optik form`}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="tbq-sheet-head">
+              <div className="tbq-sheet-titles">
+                <h3 className="tbq-sheet-title">
                   📝 {resolvedTest.name}
                 </h3>
-                <p style={{ margin: 0, fontSize: '0.72rem', color: '#64748b', fontWeight: 700, marginTop: 2 }}>
+                <p className="tbq-sheet-sub">
                   {answeredCount}/{questionCount} soru kodlandı
                 </p>
               </div>
 
               {!isSubmitted && !isTeacherReviewing && (
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  background: timeLeft < 300 ? '#fef2f2' : '#f8fafc',
-                  border: timeLeft < 300 ? '1.5px solid #fecaca' : '1.5px solid #e2e8f0',
-                  borderRadius: '0.75rem',
-                  padding: '0.35rem 0.75rem'
-                }}>
-                  <Clock size={15} color={timeLeft < 300 ? '#dc2626' : '#059669'} />
-                  <span style={{
-                    fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
-                    fontSize: '1.05rem',
-                    fontWeight: 900,
-                    color: timeLeft < 300 ? '#dc2626' : '#0f172a'
-                  }}>
-                    {formatTime(timeLeft)}
-                  </span>
+                <div className={`tbq-sheet-timer${timeLeft < 300 ? ' is-warn' : ''}`}>
+                  <Clock size={15} aria-hidden="true" />
+                  <span>{formatTime(timeLeft)}</span>
                 </div>
               )}
 
               <button
+                type="button"
                 onClick={() => setShowMobileOpticModal(false)}
-                style={{
-                  background: '#f1f5f9', border: 'none', borderRadius: '50%',
-                  width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  cursor: 'pointer', color: '#475569'
-                }}
+                className="tbq-sheet-close"
+                aria-label="Optik formu kapat"
               >
-                <XIcon size={18} />
+                <XIcon size={18} aria-hidden="true" />
               </button>
             </div>
 
-            <div style={{ padding: '0.85rem', overflowY: 'auto', flex: 1, background: '#f8fafc' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            <div className="tbq-sheet-body">
+              <div className="tbq-sheet-list">
                 {Array.from({ length: questionCount }).map((_, idx) => {
                   const qNo = (startQuestionNumber || 1) + idx;
                   const selected = answers[qNo] || answers[String(qNo)] || '';
 
                   return (
-                    <div 
-                      key={qNo} 
-                      style={{ 
-                        background: selected ? '#eff6ff' : '#ffffff', 
-                        padding: '0.55rem 0.85rem', 
-                        borderRadius: '0.85rem', 
-                        border: selected ? '1.5px solid #93c5fd' : '1.5px solid #e2e8f0', 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        justifyContent: 'space-between', 
-                        gap: '0.5rem' 
-                      }}
+                    <div
+                      key={qNo}
+                      className={`tbq-sheet-row${selected ? ' is-selected' : ''}`}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 45 }}>
-                        <div style={{
-                          width: 28,
-                          height: 28,
-                          borderRadius: '0.5rem',
-                          background: selected ? '#2563eb' : '#ffffff',
-                          color: selected ? '#ffffff' : '#475569',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontWeight: 900,
-                          fontSize: '0.8rem',
-                          border: selected ? 'none' : '1.5px solid #cbd5e1'
-                        }}>
-                          {qNo}
-                        </div>
-                      </div>
+                      <span className={`tbq-sheet-num${selected ? ' is-selected' : ''}`}>
+                        {qNo}
+                      </span>
 
-                      <div style={{ display: 'flex', gap: '0.35rem', flex: 1, justifyContent: 'flex-end', alignItems: 'center' }}>
+                      <div className="tbq-sheet-bubbles">
                         {optionsList.map((opt) => {
                           const isSelected = selected === opt;
                           return (
@@ -4936,23 +4364,9 @@ export default function TrackedBookQuizRunner() {
                               key={opt}
                               type="button"
                               onClick={() => handleSelectOption(qNo, opt)}
-                              style={{
-                                width: 38,
-                                height: 38,
-                                borderRadius: '50%',
-                                fontWeight: 900,
-                                fontSize: '0.95rem',
-                                cursor: 'pointer',
-                                border: isSelected ? '2px solid #1d4ed8' : '1.5px solid #cbd5e1',
-                                background: isSelected ? '#2563eb' : '#ffffff',
-                                color: isSelected ? 'white' : '#334155',
-                                transition: 'all 0.12s ease',
-                                boxShadow: isSelected ? '0 2px 8px rgba(37,99,235,0.3)' : 'none',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                padding: 0
-                              }}
+                              aria-label={`${qNo}. soru ${opt} seçeneği`}
+                              aria-pressed={isSelected}
+                              className={`tbq-sheet-bubble${isSelected ? ' is-selected' : ''}`}
                             >
                               {opt}
                             </button>
@@ -4964,22 +4378,10 @@ export default function TrackedBookQuizRunner() {
                             type="button"
                             onClick={() => handleClearOption(qNo)}
                             title="İşareti Kaldır"
-                            style={{
-                              width: 26,
-                              height: 26,
-                              borderRadius: '50%',
-                              background: '#fef2f2',
-                              border: '1px solid #fecaca',
-                              color: '#dc2626',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              marginLeft: 2,
-                              padding: 0
-                            }}
+                            aria-label={`${qNo}. sorunun işaretini kaldır`}
+                            className="tbq-sheet-clear"
                           >
-                            <XIcon size={13} />
+                            <XIcon size={13} aria-hidden="true" />
                           </button>
                         )}
                       </div>
@@ -4989,22 +4391,16 @@ export default function TrackedBookQuizRunner() {
               </div>
             </div>
 
-            <div style={{ padding: '0.75rem 1.25rem', background: '#ffffff', borderTop: '1.5px solid #e2e8f0' }}>
+            <div className="tbq-sheet-foot">
               <button
+                type="button"
                 onClick={() => setShowMobileOpticModal(false)}
-                style={{
-                  width: '100%', padding: '0.75rem', borderRadius: '0.75rem',
-                  background: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
-                  color: 'white', border: 'none', fontWeight: 900, fontSize: '0.9rem',
-                  cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                  boxShadow: '0 3px 10px rgba(37,99,235,0.25)'
-                }}
+                className="tbq-sheet-confirm"
               >
-                <CheckCircle2 size={16} />
+                <CheckCircle2 size={16} aria-hidden="true" />
                 <span>Cevapları Onayla ve PDF'e Dön</span>
               </button>
             </div>
-
           </div>
         </div>
       )}
@@ -5461,41 +4857,15 @@ export default function TrackedBookQuizRunner() {
 
       {/* ── MOBILE STICKY BOTTOM ACTION BAR (Native Mobile Thumb Ergonomics) ── */}
       {isMobile && !isSubmitted && !isTeacherReviewing && (
-        <div style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          zIndex: 75,
-          padding: '0.55rem 0.85rem calc(0.55rem + env(safe-area-inset-bottom, 0px)) 0.85rem',
-          background: isDark ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.96)',
-          backdropFilter: 'blur(12px)',
-          borderTop: '1.5px solid var(--color-border)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.65rem',
-          boxShadow: '0 -4px 18px rgba(0,0,0,0.1)'
-        }}>
+        <div className="tbq-bottombar" role="toolbar" aria-label="Test işlemleri">
           {/* Çizim Aracı Button */}
           <button
             type="button"
             onClick={() => setIsDrawingOpen(!isDrawingOpen)}
-            style={{
-              padding: '0.55rem 0.8rem',
-              borderRadius: '0.85rem',
-              background: isDrawingOpen ? '#fffbeb' : 'var(--color-surface)',
-              border: `1.5px solid ${isDrawingOpen ? '#fde68a' : 'var(--color-border)'}`,
-              color: isDrawingOpen ? '#b45309' : 'var(--color-text)',
-              fontWeight: 800,
-              fontSize: '0.78rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4
-            }}
+            className={`tbq-bar-btn${isDrawingOpen ? ' is-amber' : ''}`}
+            aria-pressed={isDrawingOpen}
           >
-            <Pencil size={15} />
+            <Pencil size={15} aria-hidden="true" />
             <span>{isDrawingOpen ? 'Kapat' : 'Çizim'}</span>
           </button>
 
@@ -5503,21 +4873,10 @@ export default function TrackedBookQuizRunner() {
           <button
             type="button"
             onClick={() => setShowOptikForm(!showOptikForm)}
-            style={{
-              padding: '0.55rem 0.8rem',
-              borderRadius: '0.85rem',
-              background: showOptikForm ? (isOpenEnded ? 'rgba(124,58,237,0.15)' : 'rgba(37,99,235,0.15)') : 'var(--color-surface)',
-              border: `1.5px solid ${showOptikForm ? (isOpenEnded ? '#7c3aed' : '#3b82f6') : 'var(--color-border)'}`,
-              color: showOptikForm ? (isOpenEnded ? '#7c3aed' : '#2563eb') : 'var(--color-text)',
-              fontWeight: 800,
-              fontSize: '0.78rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4
-            }}
+            className={`tbq-bar-btn${showOptikForm ? ' is-indigo' : ''}`}
+            aria-pressed={showOptikForm}
           >
-            {showOptikForm ? <EyeOff size={15} /> : <Eye size={15} />}
+            {showOptikForm ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
             <span>{showOptikForm ? (isOpenEnded ? 'Cevapları Gizle' : 'Optik Gizle') : (isOpenEnded ? 'Cevapları Göster' : 'Optik Göster')}</span>
           </button>
 
@@ -5525,25 +4884,9 @@ export default function TrackedBookQuizRunner() {
           <button
             type="button"
             onClick={() => handleSubmit(false)}
-            style={{
-              flex: 1,
-              padding: '0.65rem 1rem',
-              borderRadius: '0.85rem',
-              background: 'linear-gradient(135deg, #10b981, #059669)',
-              border: 'none',
-              color: 'white',
-              fontWeight: 900,
-              fontSize: '0.88rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              boxShadow: '0 3px 12px rgba(16,185,129,0.35)',
-              transition: 'transform 0.1s'
-            }}
+            className="tbq-bar-btn is-primary"
           >
-            <CheckCircle2 size={17} />
+            <CheckCircle2 size={17} aria-hidden="true" />
             <span>Testi Bitir</span>
           </button>
         </div>
@@ -5551,40 +4894,13 @@ export default function TrackedBookQuizRunner() {
 
       {/* ── MOBILE STICKY BOTTOM ACTION BAR AFTER SUBMISSION ── */}
       {isMobile && isSubmitted && !isTeacherReviewing && (
-        <div style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          zIndex: 75,
-          padding: '0.65rem 0.85rem calc(0.65rem + env(safe-area-inset-bottom, 0px)) 0.85rem',
-          background: isDark ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.96)',
-          backdropFilter: 'blur(12px)',
-          borderTop: '1.5px solid var(--color-border)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.65rem',
-          boxShadow: '0 -4px 18px rgba(0,0,0,0.1)'
-        }}>
+        <div className="tbq-bottombar" role="toolbar" aria-label="Test sonucu işlemleri">
           <button
             type="button"
             onClick={handleGoBack}
-            style={{
-              padding: '0.65rem 1rem',
-              borderRadius: '0.85rem',
-              background: 'var(--color-surface)',
-              border: '1.5px solid var(--color-border)',
-              color: 'var(--color-text)',
-              fontWeight: 800,
-              fontSize: '0.8rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 5
-            }}
+            className="tbq-bar-btn"
           >
-            <ArrowLeft size={16} /> Geri Dön
+            <ArrowLeft size={16} aria-hidden="true" /> <span>Geri Dön</span>
           </button>
 
           {nextTest ? (
@@ -5594,46 +4910,19 @@ export default function TrackedBookQuizRunner() {
                 navigate(`/book-quiz/${nextTest.id}?studentId=${studentId}`);
                 window.scrollTo(0, 0);
               }}
-              style={{
-                flex: 1,
-                padding: '0.65rem 1rem',
-                borderRadius: '0.85rem',
-                background: 'linear-gradient(135deg, #10b981, #059669)',
-                border: 'none',
-                color: 'white',
-                fontWeight: 900,
-                fontSize: '0.82rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                boxShadow: '0 4px 14px rgba(16,185,129,0.35)'
-              }}
+              className="tbq-bar-btn is-primary"
             >
-              <PlayCircle size={16} /> Sıradaki Test ({nextTest.name}) ➔
+              <PlayCircle size={16} aria-hidden="true" />
+              <span>Sıradaki Test ({nextTest.name}) ➔</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={handleGoBack}
-              style={{
-                flex: 1,
-                padding: '0.65rem 1rem',
-                borderRadius: '0.85rem',
-                background: 'linear-gradient(135deg, #4f46e5, #6366f1)',
-                border: 'none',
-                color: 'white',
-                fontWeight: 900,
-                fontSize: '0.82rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6
-              }}
+              className="tbq-bar-btn is-solid-indigo"
             >
-              <CheckCircle2 size={16} /> Test Listesine Dön
+              <CheckCircle2 size={16} aria-hidden="true" />
+              <span>Test Listesine Dön</span>
             </button>
           )}
         </div>
