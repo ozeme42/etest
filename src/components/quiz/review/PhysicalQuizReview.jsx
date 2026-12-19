@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
-import { ArrowLeft, CheckCircle2, XCircle, HelpCircle, FileSpreadsheet, Trophy, Sparkles, Check, ChevronDown, ChevronUp, Save, RotateCcw } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, XCircle, HelpCircle, FileSpreadsheet, Trophy, Sparkles, Check, ChevronDown, ChevronUp, Save, RotateCcw, Sun, Moon } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { useEvaluation } from '../../../context/EvaluationContext';
@@ -10,6 +10,7 @@ import ScreenSnipperAndSolverModal from '../ai/ScreenSnipperAndSolverModal';
 import AiUsageBadge from '../ai/AiUsageBadge';
 import { useTheme } from '../../../context/ThemeContext';
 import { toUUID } from '../../../services/supabaseService';
+import './PhysicalQuizReview.css';
 
 function getAnsIndex(val) {
   if (val === null || val === undefined || val === '') return null;
@@ -84,7 +85,7 @@ export default function PhysicalQuizReview({ submission, test, questions = [], o
   const studentId = submission?.studentId || currentUser?.id || 'u1';
   const testId = test?.id || submission?.testId || submission?.bookTestId || 'test_1';
   const testKey = String(testId).replace(/^bt_/, '');
-  const { isDark = false } = useTheme();
+  const { isDark = false, toggleTheme } = useTheme();
 
   const metaAnswer = useMemo(() => {
     const raw = submission?.answers || [];
@@ -639,360 +640,160 @@ export default function PhysicalQuizReview({ submission, test, questions = [], o
   }, [mistakeReasons, wrongCount]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', width: '100%', boxSizing: 'border-box', background: 'var(--color-bg, #f8fafc)', color: 'var(--color-text, #0f172a)' }}>
-      
-      {/* ════════════════════════════════════════════
-          1. TOP NAVIGATION & SCORECARD HEADER
-      ════════════════════════════════════════════ */}
-      <header style={{
-        padding: isMobile ? '0.45rem 0.75rem' : '0.65rem 1.5rem',
-        background: 'var(--color-surface, #ffffff)',
-        borderBottom: isMobile ? '1px solid var(--color-border, #e2e8f0)' : '1.5px solid var(--color-border, #e2e8f0)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexShrink: 0,
-        gap: '0.75rem',
-        minHeight: isMobile ? '48px' : '58px',
-        boxSizing: 'border-box',
-        boxShadow: '0 2px 10px rgba(0,0,0,0.03)',
-        zIndex: 20
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '0.5rem' : '0.75rem', minWidth: 0, flex: 1 }}>
-          <button
-            onClick={handleGoBack}
-            style={{
-              padding: isMobile ? '0.35rem 0.6rem' : '0.45rem 0.85rem',
-              borderRadius: '0.65rem',
-              background: 'var(--color-surface-hover, #f1f5f9)',
-              border: '1.5px solid var(--color-border, #cbd5e1)',
-              color: 'var(--color-text, #475569)',
-              fontWeight: 800,
-              fontSize: isMobile ? '0.75rem' : '0.8rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              flexShrink: 0,
-              transition: 'all 0.15s'
-            }}
-            title="Geri Dön"
-          >
-            <ArrowLeft size={isMobile ? 16 : 16} />
-            {!isMobile && "Geri Dön"}
-          </button>
-          
-          <div style={{ minWidth: 0, flex: 1 }}>
-            {/* 1. Üst Satır: KİTAP İNCELEME & Kitap Adı */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 3 }}>
-              <span style={{
-                fontSize: isMobile ? '0.62rem' : '0.68rem',
-                fontWeight: 900,
-                color: isEntireTestOpenEnded ? '#7c3aed' : '#2563eb',
-                background: isEntireTestOpenEnded ? 'rgba(124,58,237,0.1)' : 'rgba(37,99,235,0.1)',
-                border: `1px solid ${isEntireTestOpenEnded ? 'rgba(124,58,237,0.2)' : 'rgba(37,99,235,0.2)'}`,
-                padding: '1px 7px',
-                borderRadius: 5,
-                flexShrink: 0
-              }}>
-                {isEntireTestOpenEnded ? '✍️ KİTAP AÇIK UÇLU İNCELEME' : '📖 KİTAP OPTİK İNCELEME'}
-              </span>
-              {resolvedMeta.bookTitle && (
-                <span style={{
-                  fontSize: isMobile ? '0.72rem' : '0.8rem',
-                  color: isDark ? '#a5b4fc' : '#4338ca',
-                  fontWeight: 900,
-                  letterSpacing: '-0.01em',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis'
-                }}>
-                  • {resolvedMeta.bookTitle}
-                </span>
-              )}
-            </div>
+    <div className="pqr-page">
+      <div className="pqr-top">
+        <header className="pqr-topbar">
+          <div className="pqr-top-left">
+            <button
+              type="button"
+              onClick={handleGoBack}
+              className="pqr-back"
+              title="Geri Dön"
+              aria-label="Geri Dön"
+            >
+              <ArrowLeft size={17} aria-hidden="true" />
+              <span className="pqr-back-label">Geri Dön</span>
+            </button>
 
-            {/* 2. Alt Satır: Ders › Ünite / Konu › Test Adı */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              flexWrap: 'wrap',
-              fontSize: isMobile ? '0.8rem' : '0.94rem',
-              lineHeight: 1.3
-            }}>
-              {resolvedMeta.subjectName && (
-                <span style={{
-                  fontWeight: 800,
-                  color: isDark ? '#38bdf8' : '#0284c7',
-                  background: isDark ? 'rgba(56,189,248,0.12)' : '#e0f2fe',
-                  padding: '1px 8px',
-                  borderRadius: 6
-                }}>
-                  {resolvedMeta.subjectName}
+            <div className="pqr-heading">
+              <div className="pqr-heading-row">
+                <span className={`pqr-badge${isEntireTestOpenEnded ? ' is-violet' : ''}`}>
+                  {isEntireTestOpenEnded ? '✍️ KİTAP AÇIK UÇLU İNCELEME' : '📖 KİTAP OPTİK İNCELEME'}
                 </span>
-              )}
-              {resolvedMeta.topicName && (
-                <span style={{
-                  color: 'var(--color-text-muted, #64748b)',
-                  fontWeight: 700,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4
-                }}>
-                  <span style={{ opacity: 0.4 }}>›</span>
-                  <span>{resolvedMeta.topicName}</span>
+                {resolvedMeta.bookTitle && (
+                  <span className="pqr-book" title={resolvedMeta.bookTitle}>
+                    • {resolvedMeta.bookTitle}
+                  </span>
+                )}
+              </div>
+
+              <div className="pqr-meta">
+                {resolvedMeta.subjectName && (
+                  <span className="pqr-subject">{resolvedMeta.subjectName}</span>
+                )}
+                {resolvedMeta.topicName && (
+                  <span className="pqr-topic" title={resolvedMeta.topicName}>
+                    <span className="pqr-chev" aria-hidden="true">›</span>
+                    {resolvedMeta.topicName}
+                  </span>
+                )}
+                <span className="pqr-test-pill" title={resolvedMeta.testName}>
+                  {(resolvedMeta.subjectName || resolvedMeta.topicName) && (
+                    <span className="pqr-chev" aria-hidden="true">›</span>
+                  )}
+                  <span className="pqr-test-name">{resolvedMeta.testName}</span>
                 </span>
-              )}
-              <span style={{
-                fontWeight: 900,
-                color: 'var(--color-text, #0f172a)',
-                background: isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9',
-                border: '1px solid var(--color-border, #cbd5e1)',
-                padding: '1px 9px',
-                borderRadius: 6,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4
-              }}>
-                {(resolvedMeta.subjectName || resolvedMeta.topicName) && <span style={{ opacity: 0.4 }}>›</span>}
-                <span>{resolvedMeta.testName}</span>
-              </span>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* DESKTOP INLINE METRICS ROW */}
-        {!isMobile && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-            {/* Net */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', background: '#eff6ff', padding: '0.35rem 0.65rem', borderRadius: '0.5rem', border: '1px solid #bfdbfe' }}>
-              <span style={{ fontWeight: 900, fontSize: '0.82rem', color: '#1d4ed8' }}>
-                {netScore} Net
-              </span>
-            </div>
+          <div className="pqr-top-actions">
+            {!isMobile && (
+              <>
+                <span className="pqr-metric is-net">
+                  <strong>{netScore}</strong>
+                  <span>Net</span>
+                </span>
 
-            {/* Doğru */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', background: '#f0fdf4', padding: '0.35rem 0.65rem', borderRadius: '0.5rem', border: '1px solid #bbf7d0' }}>
-              <CheckCircle2 size={14} color="#16a34a" />
-              <span style={{ fontWeight: 900, fontSize: '0.82rem', color: '#15803d' }}>
-                {correctCount} D
-              </span>
-            </div>
+                <span className="pqr-metric is-correct">
+                  <CheckCircle2 size={13} aria-hidden="true" />
+                  <strong>{correctCount}</strong>
+                  <span>D</span>
+                </span>
 
-            {/* Yanlış */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', background: '#fef2f2', padding: '0.35rem 0.65rem', borderRadius: '0.5rem', border: '1px solid #fecaca' }}>
-              <XCircle size={14} color="#dc2626" />
-              <span style={{ fontWeight: 900, fontSize: '0.82rem', color: '#b91c1c' }}>
-                {wrongCount} Y
-              </span>
-            </div>
+                <span className="pqr-metric is-wrong">
+                  <XCircle size={13} aria-hidden="true" />
+                  <strong>{wrongCount}</strong>
+                  <span>Y</span>
+                </span>
 
-            {/* Boş */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', background: '#f8fafc', padding: '0.35rem 0.65rem', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
-              <HelpCircle size={14} color="#64748b" />
-              <span style={{ fontWeight: 900, fontSize: '0.82rem', color: '#475569' }}>
-                {blankCount} B
-              </span>
-            </div>
+                <span className="pqr-metric is-blank">
+                  <HelpCircle size={13} aria-hidden="true" />
+                  <strong>{blankCount}</strong>
+                  <span>B</span>
+                </span>
 
-            {/* Başarı % */}
-            <div style={{
-              background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-              color: 'white',
-              padding: '0.35rem 0.85rem',
-              borderRadius: '0.5rem',
-              fontWeight: 900,
-              fontSize: '0.82rem',
-              boxShadow: '0 2px 8px rgba(99, 102, 241, 0.25)'
-            }}>
-              %{scorePct}
-            </div>
+                <span className="pqr-metric is-pct">
+                  %{scorePct}
+                </span>
 
-            {/* PDF Aç / Gizle Button */}
-            {hasPdf && (
-              <button
-                type="button"
-                onClick={() => setPdfMode(prev => prev === 'hidden' ? (isMobile ? 'top' : 'side') : 'hidden')}
-                style={{
-                  background: effectivePdfMode !== 'hidden' ? '#2563eb' : 'var(--color-surface)',
-                  border: `1.5px solid ${effectivePdfMode !== 'hidden' ? '#1d4ed8' : 'var(--color-border)'}`,
-                  color: effectivePdfMode !== 'hidden' ? '#ffffff' : 'var(--color-text)',
-                  padding: '0.35rem 0.75rem',
-                  borderRadius: '0.5rem',
-                  fontWeight: 800,
-                  fontSize: '0.78rem',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5
-                }}
-                title={effectivePdfMode !== 'hidden' ? 'PDF dokümanını gizle' : 'PDF dokümanını aç'}
-              >
-                <FileSpreadsheet size={13} />
-                <span>{effectivePdfMode !== 'hidden' ? '📖 PDF’i Gizle' : '📖 PDF’i Aç'}</span>
-              </button>
+                {hasPdf && (
+                  <button
+                    type="button"
+                    onClick={() => setPdfMode(prev => prev === 'hidden' ? (isMobile ? 'top' : 'side') : 'hidden')}
+                    className={`pqr-chip-btn${effectivePdfMode !== 'hidden' ? ' is-active' : ''}`}
+                    title={effectivePdfMode !== 'hidden' ? 'PDF dokümanını gizle' : 'PDF dokümanını aç'}
+                  >
+                    <FileSpreadsheet size={13} aria-hidden="true" />
+                    <span>{effectivePdfMode !== 'hidden' ? '📖 PDF’i Gizle' : '📖 PDF’i Aç'}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetTestId = submission?.bookTestId || submission?.realTestId || submission?.testId || test?.id;
+                    navigate(`/book-quiz/${targetTestId}?studentId=${submission?.studentId || ''}&retake=true`, {
+                      state: { from: location.pathname, retake: true }
+                    });
+                  }}
+                  className="pqr-chip-btn"
+                  title="Bu testi sıfırdan tekrar çöz"
+                >
+                  <RotateCcw size={13} aria-hidden="true" />
+                  <span>Tekrar Çöz</span>
+                </button>
+              </>
             )}
 
-            {/* Tekrar Çöz Button */}
             <button
-              onClick={() => {
-                const targetTestId = submission?.bookTestId || submission?.realTestId || submission?.testId || test?.id;
-                navigate(`/book-quiz/${targetTestId}?studentId=${submission?.studentId || ''}&retake=true`, {
-                  state: { from: location.pathname, retake: true }
-                });
-              }}
-              style={{
-                background: 'var(--color-surface)',
-                border: '1.5px solid var(--color-border)',
-                color: 'var(--color-text)',
-                padding: '0.35rem 0.75rem',
-                borderRadius: '0.5rem',
-                fontWeight: 800,
-                fontSize: '0.78rem',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4
-              }}
-              title="Bu testi sıfırdan tekrar çöz"
+              type="button"
+              onClick={toggleTheme}
+              className="pqr-icon-btn"
+              title={isDark ? 'Açık Temaya Geç' : 'Koyu Temaya Geç'}
+              aria-label={isDark ? 'Açık temaya geç' : 'Koyu temaya geç'}
             >
-              <RotateCcw size={13} /> Tekrar Çöz
+              {isDark
+                ? <Sun size={14} color="#f59e0b" aria-hidden="true" />
+                : <Moon size={14} color="#6366f1" aria-hidden="true" />}
             </button>
           </div>
+        </header>
+
+        {isMobile && (
+          <div className="pqr-stats" aria-label="Test istatistikleri">
+            <div className="pqr-stat is-net">
+              <strong>{netScore}</strong>
+              <span>Net</span>
+            </div>
+            <div className="pqr-stat is-correct">
+              <strong>{correctCount}</strong>
+              <span>Doğru</span>
+            </div>
+            <div className="pqr-stat is-wrong">
+              <strong>{wrongCount}</strong>
+              <span>Yanlış</span>
+            </div>
+            <div className="pqr-stat is-blank">
+              <strong>{blankCount}</strong>
+              <span>Boş</span>
+            </div>
+            <div className="pqr-stat is-pct">
+              <strong>%{scorePct}</strong>
+              <span>Başarı</span>
+            </div>
+          </div>
         )}
-      </header>
+      </div>
 
-      {/* MOBILE HIGH-END STATS STRIP */}
-      {isMobile && (
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(5, 1fr)',
-          gap: '0.35rem',
-          padding: '0.45rem 0.65rem',
-          background: 'var(--color-surface, #ffffff)',
-          borderBottom: '1.5px solid var(--color-border, #e2e8f0)',
-          boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
-          flexShrink: 0,
-          zIndex: 19
-        }}>
-          {/* Net */}
-          <div style={{
-            background: 'rgba(37, 99, 235, 0.08)',
-            padding: '0.35rem 0.2rem',
-            borderRadius: '0.55rem',
-            border: '1px solid rgba(37, 99, 235, 0.25)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <span style={{ fontSize: '0.88rem', fontWeight: 900, color: '#1d4ed8', lineHeight: 1.1 }}>{netScore}</span>
-            <span style={{ fontSize: '0.62rem', fontWeight: 800, color: '#3b82f6', marginTop: 2 }}>Net</span>
-          </div>
-
-          {/* Doğru */}
-          <div style={{
-            background: 'rgba(22, 163, 74, 0.08)',
-            padding: '0.35rem 0.2rem',
-            borderRadius: '0.55rem',
-            border: '1px solid rgba(22, 163, 74, 0.25)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              <span style={{ fontSize: '0.88rem', fontWeight: 900, color: '#15803d', lineHeight: 1.1 }}>{correctCount}</span>
-            </div>
-            <span style={{ fontSize: '0.62rem', fontWeight: 800, color: '#16a34a', marginTop: 2 }}>Doğru</span>
-          </div>
-
-          {/* Yanlış */}
-          <div style={{
-            background: 'rgba(220, 38, 38, 0.08)',
-            padding: '0.35rem 0.2rem',
-            borderRadius: '0.55rem',
-            border: '1px solid rgba(220, 38, 38, 0.25)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              <span style={{ fontSize: '0.88rem', fontWeight: 900, color: '#b91c1c', lineHeight: 1.1 }}>{wrongCount}</span>
-            </div>
-            <span style={{ fontSize: '0.62rem', fontWeight: 800, color: '#dc2626', marginTop: 2 }}>Yanlış</span>
-          </div>
-
-          {/* Boş */}
-          <div style={{
-            background: 'var(--color-surface-hover, #f1f5f9)',
-            padding: '0.35rem 0.2rem',
-            borderRadius: '0.55rem',
-            border: '1px solid var(--color-border, #cbd5e1)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <span style={{ fontSize: '0.88rem', fontWeight: 900, color: 'var(--color-text-muted, #64748b)', lineHeight: 1.1 }}>{blankCount}</span>
-            <span style={{ fontSize: '0.62rem', fontWeight: 800, color: 'var(--color-text-muted, #64748b)', marginTop: 2 }}>Boş</span>
-          </div>
-
-          {/* Başarı % */}
-          <div style={{
-            background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-            padding: '0.35rem 0.2rem',
-            borderRadius: '0.55rem',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#ffffff',
-            boxShadow: '0 2px 6px rgba(99, 102, 241, 0.25)'
-          }}>
-            <span style={{ fontSize: '0.88rem', fontWeight: 900, lineHeight: 1.1 }}>%{scorePct}</span>
-            <span style={{ fontSize: '0.62rem', fontWeight: 800, opacity: 0.9, marginTop: 2 }}>Başarı</span>
-          </div>
-        </div>
-      )}
-
-      {/* FEEDBACK TOAST */}
       {savedFeedbackToast && (
-        <div style={{
-          position: 'fixed',
-          top: 66,
-          right: 20,
-          background: '#0f172a',
-          color: '#ffffff',
-          padding: '0.55rem 1rem',
-          borderRadius: 10,
-          fontSize: '0.78rem',
-          fontWeight: 800,
-          zIndex: 999,
-          boxShadow: '0 6px 20px rgba(0,0,0,0.25)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          animation: 'fadeIn 0.2s ease'
-        }}>
-          <Check size={14} color="#10b981" />
-          {savedFeedbackToast}
+        <div className="pqr-toast" role="status">
+          <Check size={14} aria-hidden="true" />
+          <span>{savedFeedbackToast}</span>
         </div>
       )}
 
-      {/* ════════════════════════════════════════════
-          2. MAIN SPLIT BODY (PDF + OPTICAL FORM)
-      ════════════════════════════════════════════ */}
-      <div style={{
-        display: 'flex',
-        flexDirection: (effectivePdfMode === 'top' || isMobile) ? 'column' : 'row',
-        flex: 1,
-        overflow: isMobile ? 'visible' : 'hidden',
-        minHeight: 0
-      }}>
-        {/* PDF Panel if PDF exists */}
+      <div className={`pqr-body${(effectivePdfMode === 'top' || isMobile) ? ' is-col' : ''}`}>
         {hasPdf && effectivePdfMode !== 'hidden' && (
           <ResizablePdfPanel
             pdfUrl={pdfUrl}
@@ -1005,81 +806,35 @@ export default function PhysicalQuizReview({ submission, test, questions = [], o
           />
         )}
 
-        {/* Optical Form Area */}
         {showOptikForm && (
-          <div 
-            ref={opticalContainerRef}
-            style={{ 
-              flex: 1, 
-              overflowY: isMobile ? 'visible' : 'auto', 
-              display: 'flex', 
-              flexDirection: 'column', 
-              minWidth: 0, 
-              background: 'var(--color-bg, #f8fafc)',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <div style={{ maxWidth: effectivePdfMode === 'hidden' ? 1480 : undefined, width: '100%', margin: effectivePdfMode === 'hidden' ? '0 auto' : undefined, padding: isMobile ? '0.75rem 0.75rem 1.5rem 0.75rem' : '1.25rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem', boxSizing: 'border-box' }}>
-              
-              {/* SCORECARD HERO BANNER */}
-              <div style={{
-                background: 'var(--color-surface, #ffffff)',
-                borderRadius: '1.25rem',
-                padding: '1.1rem 1.35rem',
-                color: 'var(--color-text, #0f172a)',
-                boxShadow: '0 4px 20px -2px rgba(0,0,0,0.04)',
-                border: '1.5px solid var(--color-border, #e2e8f0)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <div style={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: 12,
-                      background: scorePct >= 70 ? '#f0fdf4' : scorePct >= 50 ? '#fffbeb' : '#fef2f2',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      border: scorePct >= 70 ? '1.5px solid #bbf7d0' : scorePct >= 50 ? '1.5px solid #fde68a' : '1.5px solid #fecaca'
-                    }}>
-                      <Trophy size={24} color={scorePct >= 70 ? '#15803d' : scorePct >= 50 ? '#b45309' : '#b91c1c'} />
-                    </div>
-                    <div>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: isEntireTestOpenEnded ? 'rgba(124,58,237,0.1)' : 'rgba(37,99,235,0.1)', border: `1px solid ${isEntireTestOpenEnded ? '#c4b5fd' : '#93c5fd'}`, borderRadius: 99, padding: '0.1rem 0.55rem', marginBottom: 3 }}>
-                        <span style={{ fontSize: '0.66rem', fontWeight: 900, color: isEntireTestOpenEnded ? '#7c3aed' : '#2563eb' }}>
-                          {isEntireTestOpenEnded ? '✍️ AÇIK UÇLU / YAZILI DEĞERLENDİRMESİ' : 'OPTİK FORM DEĞERLENDİRMESİ'}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: '1.1rem', fontWeight: 900, color: 'var(--color-text, #0f172a)' }}>
+          <div ref={opticalContainerRef} className="pqr-optical">
+            <div className={`pqr-content${effectivePdfMode === 'hidden' ? ' is-wide' : ''}`}>
+              <section className="pqr-hero" aria-label="Test sonucu özeti">
+                <div className="pqr-hero-head">
+                  <div className="pqr-hero-id">
+                    <span
+                      className={`pqr-hero-icon${scorePct >= 70 ? ' is-good' : scorePct >= 50 ? ' is-mid' : ' is-low'}`}
+                      aria-hidden="true"
+                    >
+                      <Trophy size={22} />
+                    </span>
+
+                    <div className="pqr-hero-titles">
+                      <span className={`pqr-hero-eyebrow${isEntireTestOpenEnded ? ' is-violet' : ''}`}>
+                        {isEntireTestOpenEnded ? '✍️ AÇIK UÇLU / YAZILI DEĞERLENDİRMESİ' : 'OPTİK FORM DEĞERLENDİRMESİ'}
+                      </span>
+                      <h2 className="pqr-hero-title">
                         {test?.title || test?.name || submission?.testTitle || 'Test Sonucu'}
-                      </div>
+                      </h2>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                    {/* GÖRÜNÜM MODU SEÇİCİ */}
-                    <div style={{
-                      display: 'inline-flex',
-                      background: 'var(--color-surface-hover, #f1f5f9)',
-                      padding: 2,
-                      borderRadius: '0.65rem',
-                      border: '1px solid var(--color-border, #cbd5e1)',
-                      gap: 2
-                    }}>
+                  <div className="pqr-hero-tools">
+                    <div className="pqr-segment" role="group" aria-label="Görünüm modu">
                       <button
                         type="button"
                         onClick={() => setViewMode('auto')}
-                        style={{
-                          padding: '0.25rem 0.55rem',
-                          borderRadius: '0.45rem',
-                          border: 'none',
-                          background: viewMode === 'auto' ? '#2563eb' : 'transparent',
-                          color: viewMode === 'auto' ? '#ffffff' : 'var(--color-text-muted, #64748b)',
-                          fontWeight: 900,
-                          fontSize: '0.7rem',
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease'
-                        }}
+                        className={`pqr-seg-btn${viewMode === 'auto' ? ' is-on' : ''}`}
                         title="İçeriğe göre otomatik göster"
                       >
                         ✨ Otomatik
@@ -1087,17 +842,7 @@ export default function PhysicalQuizReview({ submission, test, questions = [], o
                       <button
                         type="button"
                         onClick={() => setViewMode('optical')}
-                        style={{
-                          padding: '0.25rem 0.55rem',
-                          borderRadius: '0.45rem',
-                          border: 'none',
-                          background: viewMode === 'optical' ? '#2563eb' : 'transparent',
-                          color: viewMode === 'optical' ? '#ffffff' : 'var(--color-text-muted, #64748b)',
-                          fontWeight: 900,
-                          fontSize: '0.7rem',
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease'
-                        }}
+                        className={`pqr-seg-btn${viewMode === 'optical' ? ' is-on' : ''}`}
                         title="Optik kutucuklar (A, B, C, D) görünümü"
                       >
                         🔘 Optik
@@ -1105,453 +850,275 @@ export default function PhysicalQuizReview({ submission, test, questions = [], o
                       <button
                         type="button"
                         onClick={() => setViewMode('text')}
-                        style={{
-                          padding: '0.25rem 0.55rem',
-                          borderRadius: '0.45rem',
-                          border: 'none',
-                          background: viewMode === 'text' ? '#7c3aed' : 'transparent',
-                          color: viewMode === 'text' ? '#ffffff' : 'var(--color-text-muted, #64748b)',
-                          fontWeight: 900,
-                          fontSize: '0.7rem',
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease'
-                        }}
+                        className={`pqr-seg-btn${viewMode === 'text' ? ' is-on is-violet' : ''}`}
                         title="Yazılı açık uçlu cevap metinleri görünümü"
                       >
                         ✍️ Yazılı
                       </button>
                     </div>
 
-                    {/* COLOR LEGEND GUIDES */}
-                    <div style={{ display: 'flex', gap: '0.6rem', background: 'var(--color-surface-hover, #f1f5f9)', padding: '0.4rem 0.75rem', borderRadius: '0.6rem', fontSize: '0.72rem', fontWeight: 800, flexWrap: 'wrap' }}>
-                      <span style={{ color: '#16a34a', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                        <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#10b981' }} /> Doğru
+                    <div className="pqr-legend">
+                      <span className="pqr-legend-item is-good">
+                        <span className="pqr-legend-dot" aria-hidden="true" />
+                        Doğru
                       </span>
-                      <span style={{ color: '#dc2626', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                        <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#ef4444' }} /> Hatalı
+                      <span className="pqr-legend-item is-bad">
+                        <span className="pqr-legend-dot" aria-hidden="true" />
+                        Hatalı
                       </span>
-                      <span style={{ color: '#059669', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                        <span style={{ width: 9, height: 9, borderRadius: '50%', border: '2px solid #10b981', background: 'transparent' }} /> Cevap Anahtarı
+                      <span className="pqr-legend-item is-key">
+                        <span className="pqr-legend-dot is-key" aria-hidden="true" />
+                        Cevap Anahtarı
                       </span>
                     </div>
                   </div>
                 </div>
 
-                {/* MISTAKE DIAGNOSTIC SUMMARY ACCORDION */}
                 {wrongCount > 0 && (
-                  <div style={{ marginTop: '0.85rem', paddingTop: '0.85rem', borderTop: '1px dashed var(--color-border, #e2e8f0)' }}>
-                    <div
+                  <div className="pqr-mistake-panel">
+                    <button
+                      type="button"
+                      className="pqr-acc-trigger"
                       onClick={() => setShowMistakeSummary(p => !p)}
-                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', userSelect: 'none' }}
+                      aria-expanded={showMistakeSummary}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ fontSize: '0.8rem', fontWeight: 900, color: 'var(--color-text, #0f172a)' }}>
+                      <span className="pqr-acc-left">
+                        <span className="pqr-acc-title">
                           🤔 Bu Testteki Yanlış Sebepleri ({mistakeCounts.classified}/{wrongCount} Sınıflandırıldı)
                         </span>
                         {mistakeCounts.unclassified > 0 && (
-                          <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#d97706', background: '#fffbeb', border: '1px solid #fde68a', padding: '1px 6px', borderRadius: 99 }}>
+                          <span className="pqr-pending-pill">
                             {mistakeCounts.unclassified} bekleyen
                           </span>
                         )}
-                      </div>
-                      <span style={{ fontSize: '0.72rem', color: '#6366f1', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 2 }}>
-                        {showMistakeSummary ? 'Gizle' : 'Göster'} {showMistakeSummary ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                       </span>
-                    </div>
+                      <span className="pqr-acc-toggle">
+                        {showMistakeSummary ? 'Gizle' : 'Göster'}
+                        {showMistakeSummary
+                          ? <ChevronUp size={14} aria-hidden="true" />
+                          : <ChevronDown size={14} aria-hidden="true" />}
+                      </span>
+                    </button>
 
                     {showMistakeSummary && (
-                      <div style={{
-                        display: 'grid',
-                        gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(auto-fit, minmax(140px, 1fr))',
-                        gap: '0.5rem',
-                        marginTop: '0.65rem'
-                      }}>
-                        {MISTAKE_REASON_OPTIONS.map(opt => {
-                          const count = mistakeCounts.counts[opt.label] || 0;
-                          return (
-                            <div
-                              key={opt.label}
-                              style={{
-                                background: count > 0 ? opt.bg : 'var(--color-surface-hover, #f8fafc)',
-                                border: `1.5px solid ${count > 0 ? opt.border : 'var(--color-border, #e2e8f0)'}`,
-                                borderRadius: 10,
-                                padding: '0.45rem 0.65rem',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between'
-                              }}
-                            >
-                              <span style={{ fontSize: '0.72rem', fontWeight: 800, color: count > 0 ? opt.color : 'var(--color-text-muted, #64748b)' }}>
-                                {opt.label}
-                              </span>
-                              <span style={{ fontSize: '0.85rem', fontWeight: 900, color: count > 0 ? opt.color : 'var(--color-text-muted, #64748b)' }}>
-                                {count}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {/* Hata Analizini Veritabanına Kaydet Butonu */}
-                    <div style={{ marginTop: '0.65rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, borderTop: '1px dashed #e2e8f0', paddingTop: '0.65rem' }}>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', fontWeight: 700 }}>
-                        💡 Her soru için aşağıda işaretlediğiniz hata nedenleri veritabanına anlık senkronize edilir.
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleSaveAllMistakesToDb}
-                        disabled={isSavingDb}
-                        style={{
-                          padding: '0.4rem 0.9rem',
-                          borderRadius: 10,
-                          background: 'linear-gradient(135deg, #10b981, #059669)',
-                          border: 'none',
-                          color: 'white',
-                          fontSize: '0.78rem',
-                          fontWeight: 900,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)',
-                          transition: 'all 0.15s ease'
-                        }}
-                      >
-                        <Save size={14} />
-                        <span>{isSavingDb ? 'Kaydediliyor...' : '💾 Hata Analizini Veritabanına Kaydet'}</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* ════════════════════════════════════════════
-                  3. OPTICAL FORM COLUMNS & BUBBLE ROWS
-              ════════════════════════════════════════════ */}
-              <div style={{
-                background: 'var(--color-surface, #ffffff)',
-                borderRadius: '1.25rem',
-                padding: isMobile ? '0.75rem' : '1.25rem',
-                border: '1.5px solid var(--color-border, #e2e8f0)',
-                boxShadow: '0 4px 16px -2px rgba(0,0,0,0.03)'
-              }}>
-                {(() => {
-                  const isVeryNarrow = isMobile || containerWidth < 460;
-                  const isCompact = containerWidth < 680;
-
-                  return (
-                    <div style={{
-                      display: 'grid',
-                      gridTemplateColumns: questionColumns.length === 1 ? '1fr' : `repeat(${questionColumns.length}, minmax(0, 1fr))`,
-                      gap: isCompact ? '0.65rem' : '1rem',
-                      alignItems: 'start',
-                      width: '100%'
-                    }}>
-                      {questionColumns.map((colQuestions, colIdx) => (
-                        <div key={colIdx} style={{ display: 'flex', flexDirection: 'column', gap: isCompact ? '0.55rem' : '0.75rem', width: '100%', minWidth: 0, overflow: 'hidden' }}>
-                          {colQuestions.map(qNo => {
-                            const indexInList = questionNumbers.indexOf(qNo);
-                            const qIdx = indexInList !== -1 ? indexInList : (qNo - startQuestionNumber);
-
-                            const ansObj = answers.find(a => 
-                              Number(a?.questionNo) === qNo || 
-                              String(a?.questionNo) === String(qNo) || 
-                              Number(a?.questionIndex) === qNo || 
-                              String(a?.questionIndex) === String(qNo)
-                            ) || (qIdx >= 0 && qIdx < answers.length ? answers[qIdx] : {}) || {};
-
-                            const qObj = questions.find(q => 
-                              Number(q?.questionNo) === qNo || 
-                              String(q?.questionNo) === String(qNo) || 
-                              (ansObj.questionId && String(q?.id) === String(ansObj.questionId))
-                            ) || (qIdx >= 0 && qIdx < questions.length ? questions[qIdx] : {}) || {};
-
-                            const rawUserAns = ansObj.userAnswerText ?? ansObj.studentAnswerText ?? ansObj.userAnswerLetter ?? ansObj.userAnswer ?? submission?.studentAnswersMap?.[qNo] ?? submission?.studentAnswers?.[qNo] ?? submission?.studentAnswers?.[String(qNo)] ?? (qIdx >= 0 ? submission?.studentAnswersMap?.[qIdx + 1] : null);
-                            const userAnsStr = rawUserAns !== null && rawUserAns !== undefined ? String(rawUserAns).trim() : '';
-
-                            // Answer Key Resolution
-                            const rawAk = submission?.answerKey || test?.answer_key || test?.answerKey || resolvedBook?.answer_key || resolvedBook?.answerKey || {};
-                            const rawKeyVal = ansObj.correctAnswerText ?? ansObj.correctAnswerLetter ?? ansObj.correctAnswer ?? qObj.correctAnswer ?? qObj.correctAnswerLetter ?? (Array.isArray(rawAk) ? (rawAk[qIdx] ?? rawAk[qNo]) : (rawAk[qNo] || rawAk[String(qNo)] || (qIdx >= 0 ? (rawAk[qIdx + 1] || rawAk[String(qIdx + 1)]) : null)));
-                            const correctKeyStr = rawKeyVal !== null && rawKeyVal !== undefined ? String(rawKeyVal).trim() : '';
-
-                            // Determine if this item is Open-Ended
-                            const isItemOE = (viewMode === 'text') || (viewMode !== 'optical' && (
-                              isEntireTestOpenEnded || Boolean(
-                                ansObj.isOpenEnded ||
-                                (ansObj.userAnswerText && String(ansObj.userAnswerText).trim() !== '' && !/^[A-E]$/i.test(String(ansObj.userAnswerText).trim())) ||
-                                (ansObj.studentAnswerText && String(ansObj.studentAnswerText).trim() !== '' && !/^[A-E]$/i.test(String(ansObj.studentAnswerText).trim())) ||
-                                (correctKeyStr.length > 1 && !/^[A-E]$/i.test(correctKeyStr)) ||
-                                (userAnsStr.length > 1 && !/^[A-E]$/i.test(userAnsStr))
-                              )
-                            ));
-
-                            let isCorrect = ansObj.isCorrect;
-                            let userAnsLetter = null;
-                            let correctLetter = '';
-                            let userAnsIndex = null;
-                            let correctAnsIndex = null;
-
-                            const hasUserAnswer = Boolean(userAnsStr && userAnsStr !== 'Boş' && userAnsStr !== 'empty');
-
-                            // CRITICAL: A blank question can NEVER be marked as correct!
-                            if (!hasUserAnswer) {
-                              isCorrect = null;
-                            } else if (isItemOE) {
-                              const cleanUser = userAnsStr.toLowerCase().replace(/\s/g, '').replace(',', '.');
-                              const cleanKey = correctKeyStr.toLowerCase().replace(/\s/g, '').replace(',', '.');
-                              if (isCorrect === null || isCorrect === undefined) {
-                                if (cleanUser && cleanKey) {
-                                  isCorrect = cleanUser === cleanKey || userAnsStr.toLowerCase() === correctKeyStr.toLowerCase();
-                                } else if (cleanUser && !cleanKey) {
-                                  isCorrect = true;
-                                }
-                              }
-                            } else {
-                              userAnsLetter = userAnsStr ? (userAnsStr.length === 1 && /^[A-E]$/i.test(userAnsStr) ? userAnsStr.toUpperCase() : null) : (typeof rawUserAns === 'number' ? String.fromCharCode(65 + rawUserAns) : null);
-                              userAnsIndex = getAnsIndex(rawUserAns);
-                              correctAnsIndex = getAnsIndex(rawKeyVal);
-                              correctLetter = (correctKeyStr.length === 1 && /^[A-E]$/i.test(correctKeyStr)) ? correctKeyStr.toUpperCase() : (correctAnsIndex !== null ? String.fromCharCode(65 + correctAnsIndex) : '');
-
-                              if (isCorrect === null || isCorrect === undefined) {
-                                if (userAnsLetter && correctLetter) {
-                                  isCorrect = userAnsLetter.toUpperCase() === correctLetter.toUpperCase();
-                                } else if (userAnsIndex !== null && correctAnsIndex !== null) {
-                                  isCorrect = userAnsIndex === correctAnsIndex;
-                                }
-                              }
-                            }
-
-                            const isWrong = isCorrect === false || (hasUserAnswer && isCorrect !== true) || (ansObj.evalStatus === 'wrong');
-                            const isBlank = !hasUserAnswer;
-
+                      <>
+                        <div className="pqr-diag-grid">
+                          {MISTAKE_REASON_OPTIONS.map(opt => {
+                            const count = mistakeCounts.counts[opt.label] || 0;
                             return (
                               <div
-                                key={qNo}
+                                key={opt.label}
+                                className={`pqr-diag-card${count > 0 ? ' is-active' : ''}`}
                                 style={{
-                                  background: isCorrect === true ? 'rgba(16, 185, 129, 0.04)' : isWrong ? 'rgba(239, 68, 68, 0.04)' : 'var(--color-surface, #ffffff)',
-                                  padding: isVeryNarrow ? '0.4rem 0.6rem' : isCompact ? '0.48rem 0.7rem' : '0.55rem 0.8rem',
-                                  borderRadius: '0.85rem',
-                                  border: `1.5px solid ${isCorrect === true ? '#bbf7d0' : isWrong ? '#fecaca' : 'var(--color-border, #e2e8f0)'}`,
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  gap: '0.45rem',
-                                  transition: 'all 0.15s ease',
-                                  boxSizing: 'border-box',
-                                  width: '100%',
-                                  minWidth: 0,
-                                  overflow: 'hidden'
+                                  '--r-color': opt.color,
+                                  '--r-bg': opt.bg,
+                                  '--r-border': opt.border
                                 }}
                               >
-                                {/* Top Row: Question Number & Status / Multiple Choice Bubbles */}
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', width: '100%', minWidth: 0 }}>
-                                  {/* Question Number Badge */}
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexShrink: 0 }}>
-                                    <div style={{
-                                      width: 28,
-                                      height: 28,
-                                      borderRadius: 8,
-                                      background: isCorrect === true ? '#f0fdf4' : isWrong ? '#fef2f2' : 'var(--color-surface-hover, #f8fafc)',
-                                      color: isCorrect === true ? '#15803d' : isWrong ? '#dc2626' : 'var(--color-text-muted, #64748b)',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                      fontWeight: 900,
-                                      fontSize: '0.82rem',
-                                      border: `1px solid ${isCorrect === true ? '#bbf7d0' : isWrong ? '#fecaca' : 'var(--color-border, #e2e8f0)'}`,
-                                      flexShrink: 0
-                                    }}>
-                                      {qNo}
-                                    </div>
-                                    <span style={{ fontSize: '0.74rem', fontWeight: 900, color: isCorrect === true ? '#16a34a' : isWrong ? '#dc2626' : 'var(--color-text-muted, #64748b)', flexShrink: 0 }}>
-                                      {isCorrect === true ? '✓' : isWrong ? (correctLetter ? `(${correctLetter})` : (!isItemOE && correctKeyStr && correctKeyStr.length <= 2 ? `(${correctKeyStr})` : '✕')) : '—'}
-                                    </span>
-                                    <AiUsageBadge testId={testId} questionNo={qNo} compact />
-                                  </div>
+                                <span className="pqr-diag-name">{opt.label}</span>
+                                <strong className="pqr-diag-count">{count}</strong>
+                              </div>
+                            );
+                          })}
+                        </div>
 
-                                  {/* Options or Status Pill */}
-                                  {isItemOE ? (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                                      <span style={{
-                                        padding: '0.2rem 0.55rem',
-                                        borderRadius: '0.5rem',
-                                        fontSize: '0.72rem',
-                                        fontWeight: 800,
-                                        background: isCorrect === true ? '#dcfce7' : isWrong ? '#fee2e2' : '#f1f5f9',
-                                        color: isCorrect === true ? '#15803d' : isWrong ? '#dc2626' : '#64748b',
-                                        border: `1px solid ${isCorrect === true ? '#86efac' : isWrong ? '#fca5a5' : '#cbd5e1'}`,
-                                        whiteSpace: 'nowrap'
-                                      }}>
-                                        {isCorrect === true ? '✓ Doğru' : isWrong ? '✕ Yanlış' : '— Boş'}
-                                      </span>
-                                    </div>
-                                  ) : (
-                                    <div style={{ display: 'flex', gap: isMobile ? '0.25rem' : '0.35rem', flex: 1, justifyContent: 'flex-end', alignItems: 'center' }}>
-                                      {optionsList.map((opt, optIdx) => {
-                                        const isUserMarked = userAnsIndex === optIdx || userAnsLetter === opt;
-                                        const isAnswerKey = correctAnsIndex === optIdx;
+                        <div className="pqr-save-row">
+                          <span className="pqr-save-note">
+                            💡 Her soru için aşağıda işaretlediğiniz hata nedenleri veritabanına anlık senkronize edilir.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleSaveAllMistakesToDb}
+                            disabled={isSavingDb}
+                            className="pqr-save-btn"
+                          >
+                            <Save size={14} aria-hidden="true" />
+                            <span>{isSavingDb ? 'Kaydediliyor...' : '💾 Hata Analizini Veritabanına Kaydet'}</span>
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+              </section>
 
-                                        let bg = 'var(--color-surface, #ffffff)';
-                                        let color = 'var(--color-text-muted, #64748b)';
-                                        let border = '1.5px solid var(--color-border, #cbd5e1)';
-                                        let shadow = 'none';
+              <section className="pqr-sheet" aria-label="Optik form incelemesi">
+                <div className="pqr-sheet-head">
+                  <div className="pqr-sheet-title-wrap">
+                    <span
+                      className={`pqr-form-dot${isEntireTestOpenEnded ? ' is-violet' : ''}`}
+                      aria-hidden="true"
+                    />
+                    <h3 className="pqr-sheet-title">
+                      {isEntireTestOpenEnded ? '✍️ Açık Uçlu Yanıtlar' : '📋 Optik Form'}
+                    </h3>
+                  </div>
+                  <span className="pqr-sheet-count">
+                    <strong>{questionNumbers.length}</strong> Soru
+                  </span>
+                </div>
 
-                                        if (isUserMarked && isAnswerKey) {
-                                          bg = 'linear-gradient(135deg, #10b981, #059669)';
-                                          color = '#ffffff';
-                                          border = '2px solid #059669';
-                                          shadow = '0 2px 8px rgba(16,185,129,0.3)';
-                                        } else if (isUserMarked && !isAnswerKey) {
-                                          bg = 'linear-gradient(135deg, #ef4444, #dc2626)';
-                                          color = '#ffffff';
-                                          border = '2px solid #dc2626';
-                                          shadow = '0 2px 8px rgba(239,68,68,0.3)';
-                                        } else if (!isUserMarked && isAnswerKey) {
-                                          bg = '#f0fdf4';
-                                          color = '#16a34a';
-                                          border = '2px dashed #16a34a';
-                                        }
+                <div
+                  className="pqr-grid"
+                  style={questionColumns.length === 1 ? undefined : { gridTemplateColumns: `repeat(${questionColumns.length}, minmax(0, 1fr))` }}
+                >
+                  {questionColumns.map((colQuestions, colIdx) => (
+                    <div key={colIdx} className="pqr-col">
+                      {colQuestions.map(qNo => {
+                        const indexInList = questionNumbers.indexOf(qNo);
+                        const qIdx = indexInList !== -1 ? indexInList : (qNo - startQuestionNumber);
 
-                                        return (
-                                          <div
-                                            key={opt}
-                                            style={{
-                                              width: isMobile ? 30 : 34,
-                                              height: isMobile ? 30 : 34,
-                                              borderRadius: '50%',
-                                              background: bg,
-                                              color: color,
-                                              border: border,
-                                              display: 'flex',
-                                              alignItems: 'center',
-                                              justifyContent: 'center',
-                                              fontWeight: 900,
-                                              fontSize: isMobile ? '0.8rem' : '0.88rem',
-                                              boxShadow: shadow,
-                                          userSelect: 'none'
-                                        }}
+                        const ansObj = answers.find(a =>
+                          Number(a?.questionNo) === qNo ||
+                          String(a?.questionNo) === String(qNo) ||
+                          Number(a?.questionIndex) === qNo ||
+                          String(a?.questionIndex) === String(qNo)
+                        ) || (qIdx >= 0 && qIdx < answers.length ? answers[qIdx] : {}) || {};
+
+                        const qObj = questions.find(q =>
+                          Number(q?.questionNo) === qNo ||
+                          String(q?.questionNo) === String(qNo) ||
+                          (ansObj.questionId && String(q?.id) === String(ansObj.questionId))
+                        ) || (qIdx >= 0 && qIdx < questions.length ? questions[qIdx] : {}) || {};
+
+                        const rawUserAns = ansObj.userAnswerText ?? ansObj.studentAnswerText ?? ansObj.userAnswerLetter ?? ansObj.userAnswer ?? submission?.studentAnswersMap?.[qNo] ?? submission?.studentAnswers?.[qNo] ?? submission?.studentAnswers?.[String(qNo)] ?? (qIdx >= 0 ? submission?.studentAnswersMap?.[qIdx + 1] : null);
+                        const userAnsStr = rawUserAns !== null && rawUserAns !== undefined ? String(rawUserAns).trim() : '';
+
+                        // Answer Key Resolution
+                        const rawAk = submission?.answerKey || test?.answer_key || test?.answerKey || resolvedBook?.answer_key || resolvedBook?.answerKey || {};
+                        const rawKeyVal = ansObj.correctAnswerText ?? ansObj.correctAnswerLetter ?? ansObj.correctAnswer ?? qObj.correctAnswer ?? qObj.correctAnswerLetter ?? (Array.isArray(rawAk) ? (rawAk[qIdx] ?? rawAk[qNo]) : (rawAk[qNo] || rawAk[String(qNo)] || (qIdx >= 0 ? (rawAk[qIdx + 1] || rawAk[String(qIdx + 1)]) : null)));
+                        const correctKeyStr = rawKeyVal !== null && rawKeyVal !== undefined ? String(rawKeyVal).trim() : '';
+
+                        // Determine if this item is Open-Ended
+                        const isItemOE = (viewMode === 'text') || (viewMode !== 'optical' && (
+                          isEntireTestOpenEnded || Boolean(
+                            ansObj.isOpenEnded ||
+                            (ansObj.userAnswerText && String(ansObj.userAnswerText).trim() !== '' && !/^[A-E]$/i.test(String(ansObj.userAnswerText).trim())) ||
+                            (ansObj.studentAnswerText && String(ansObj.studentAnswerText).trim() !== '' && !/^[A-E]$/i.test(String(ansObj.studentAnswerText).trim())) ||
+                            (correctKeyStr.length > 1 && !/^[A-E]$/i.test(correctKeyStr)) ||
+                            (userAnsStr.length > 1 && !/^[A-E]$/i.test(userAnsStr))
+                          )
+                        ));
+
+                        let isCorrect = ansObj.isCorrect;
+                        let userAnsLetter = null;
+                        let correctLetter = '';
+                        let userAnsIndex = null;
+                        let correctAnsIndex = null;
+
+                        const hasUserAnswer = Boolean(userAnsStr && userAnsStr !== 'Boş' && userAnsStr !== 'empty');
+
+                        // CRITICAL: A blank question can NEVER be marked as correct!
+                        if (!hasUserAnswer) {
+                          isCorrect = null;
+                        } else if (isItemOE) {
+                          const cleanUser = userAnsStr.toLowerCase().replace(/\s/g, '').replace(',', '.');
+                          const cleanKey = correctKeyStr.toLowerCase().replace(/\s/g, '').replace(',', '.');
+                          if (isCorrect === null || isCorrect === undefined) {
+                            if (cleanUser && cleanKey) {
+                              isCorrect = cleanUser === cleanKey || userAnsStr.toLowerCase() === correctKeyStr.toLowerCase();
+                            } else if (cleanUser && !cleanKey) {
+                              isCorrect = true;
+                            }
+                          }
+                        } else {
+                          userAnsLetter = userAnsStr ? (userAnsStr.length === 1 && /^[A-E]$/i.test(userAnsStr) ? userAnsStr.toUpperCase() : null) : (typeof rawUserAns === 'number' ? String.fromCharCode(65 + rawUserAns) : null);
+                          userAnsIndex = getAnsIndex(rawUserAns);
+                          correctAnsIndex = getAnsIndex(rawKeyVal);
+                          correctLetter = (correctKeyStr.length === 1 && /^[A-E]$/i.test(correctKeyStr)) ? correctKeyStr.toUpperCase() : (correctAnsIndex !== null ? String.fromCharCode(65 + correctAnsIndex) : '');
+
+                          if (isCorrect === null || isCorrect === undefined) {
+                            if (userAnsLetter && correctLetter) {
+                              isCorrect = userAnsLetter.toUpperCase() === correctLetter.toUpperCase();
+                            } else if (userAnsIndex !== null && correctAnsIndex !== null) {
+                              isCorrect = userAnsIndex === correctAnsIndex;
+                            }
+                          }
+                        }
+
+                        const isWrong = isCorrect === false || (hasUserAnswer && isCorrect !== true) || (ansObj.evalStatus === 'wrong');
+                        const isBlank = !hasUserAnswer;
+
+                        return (
+                          <article
+                            key={qNo}
+                            className={`pqr-q${isCorrect === true ? ' is-correct' : isWrong ? ' is-wrong' : ''}`}
+                          >
+                            <div className="pqr-q-head">
+                              <div className="pqr-q-left">
+                                <span className={`pqr-q-num${isCorrect === true ? ' is-correct' : isWrong ? ' is-wrong' : ''}`}>
+                                  {qNo}
+                                </span>
+                                <span className={`pqr-q-mark${isCorrect === true ? ' is-good' : isWrong ? ' is-bad' : ' is-muted'}`}>
+                                  {isCorrect === true ? '✓' : isWrong ? (correctLetter ? `(${correctLetter})` : (!isItemOE && correctKeyStr && correctKeyStr.length <= 2 ? `(${correctKeyStr})` : '✕')) : '—'}
+                                </span>
+                                <AiUsageBadge testId={testId} questionNo={qNo} compact />
+                              </div>
+
+                              {isItemOE ? (
+                                <span className={`pqr-oe-pill${isCorrect === true ? ' is-good' : isWrong ? ' is-bad' : ' is-blank'}`}>
+                                  {isCorrect === true ? '✓ Doğru' : isWrong ? '✕ Yanlış' : '— Boş'}
+                                </span>
+                              ) : (
+                                <div className="pqr-bubbles">
+                                  {optionsList.map((opt, optIdx) => {
+                                    const isUserMarked = userAnsIndex === optIdx || userAnsLetter === opt;
+                                    const isAnswerKey = correctAnsIndex === optIdx;
+
+                                    let bubbleClass = '';
+                                    if (isUserMarked && isAnswerKey) {
+                                      bubbleClass = ' is-correct';
+                                    } else if (isUserMarked && !isAnswerKey) {
+                                      bubbleClass = ' is-wrong';
+                                    } else if (!isUserMarked && isAnswerKey) {
+                                      bubbleClass = ' is-key';
+                                    }
+
+                                    return (
+                                      <span
+                                        key={opt}
+                                        className={`pqr-bubble${bubbleClass}`}
+                                        title={`${qNo}. soru ${opt}${bubbleClass === ' is-correct' ? ' • Doğru cevap' : bubbleClass === ' is-wrong' ? ' • İşaretlenen cevap' : bubbleClass === ' is-key' ? ' • Cevap anahtarı' : ''}`}
                                       >
                                         {opt}
-                                      </div>
+                                      </span>
                                     );
                                   })}
                                 </div>
                               )}
                             </div>
 
-                            {/* Open-Ended Stacked Text Cards (Safe from any horizontal overflow) */}
                             {isItemOE && (
-                              <div style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '0.4rem',
-                                width: '100%',
-                                minWidth: 0,
-                                boxSizing: 'border-box'
-                              }}>
-                                {/* Öğrenci Yanıtı */}
-                                <div style={{
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  gap: 2,
-                                  padding: '0.45rem 0.65rem',
-                                  borderRadius: '0.6rem',
-                                  background: isCorrect === true ? '#f0fdf4' : isWrong ? '#fef2f2' : 'var(--color-surface-hover, #f8fafc)',
-                                  border: `1.5px solid ${isCorrect === true ? '#86efac' : isWrong ? '#fca5a5' : 'var(--color-border, #cbd5e1)'}`,
-                                  width: '100%',
-                                  minWidth: 0,
-                                  boxSizing: 'border-box'
-                                }}>
-                                  <div style={{
-                                    fontSize: '0.66rem',
-                                    fontWeight: 900,
-                                    color: isCorrect === true ? '#15803d' : isWrong ? '#b91c1c' : '#64748b',
-                                    textTransform: 'uppercase',
-                                    letterSpacing: '0.02em',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 4
-                                  }}>
-                                    <span>📝</span>
+                              <div className="pqr-oe-stack">
+                                <div className={`pqr-oe-card${isCorrect === true ? ' is-good' : isWrong ? ' is-bad' : ''}`}>
+                                  <div className="pqr-oe-label">
+                                    <span aria-hidden="true">📝</span>
                                     <span>Öğrenci Yanıtı:</span>
                                   </div>
-                                  <div style={{
-                                    fontSize: '0.82rem',
-                                    fontWeight: 700,
-                                    color: isCorrect === true ? '#166534' : isWrong ? '#991b1b' : '#334155',
-                                    wordBreak: 'break-word',
-                                    overflowWrap: 'anywhere',
-                                    whiteSpace: 'pre-wrap',
-                                    lineHeight: 1.45
-                                  }}>
-                                    {userAnsStr || <span style={{ fontStyle: 'italic', opacity: 0.7, fontWeight: 500 }}>Yanıt verilmedi (Boş)</span>}
+                                  <div className="pqr-oe-text">
+                                    {userAnsStr || <span className="pqr-oe-empty">Yanıt verilmedi (Boş)</span>}
                                   </div>
                                 </div>
 
-                                {/* Doğru Cevap / Anahtar */}
                                 {correctKeyStr && (
-                                  <div style={{
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: 2,
-                                    padding: '0.45rem 0.65rem',
-                                    borderRadius: '0.6rem',
-                                    background: '#f0fdf4',
-                                    border: '1.5px dashed #16a34a',
-                                    width: '100%',
-                                    minWidth: 0,
-                                    boxSizing: 'border-box'
-                                  }}>
-                                    <div style={{
-                                      fontSize: '0.66rem',
-                                      fontWeight: 900,
-                                      color: '#15803d',
-                                      textTransform: 'uppercase',
-                                      letterSpacing: '0.02em',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      gap: 4
-                                    }}>
-                                      <span>🔑</span>
+                                  <div className="pqr-oe-card is-key">
+                                    <div className="pqr-oe-label">
+                                      <span aria-hidden="true">🔑</span>
                                       <span>Doğru Cevap Anahtarı:</span>
                                     </div>
-                                    <div style={{
-                                      fontSize: '0.82rem',
-                                      fontWeight: 700,
-                                      color: '#15803d',
-                                      wordBreak: 'break-word',
-                                      overflowWrap: 'anywhere',
-                                      whiteSpace: 'pre-wrap',
-                                      lineHeight: 1.45
-                                    }}>
-                                      {correctKeyStr}
-                                    </div>
+                                    <div className="pqr-oe-text">{correctKeyStr}</div>
                                   </div>
                                 )}
                               </div>
                             )}
 
-                            {/* ════════════════════════════════════════════
-                                MISTAKE DIAGNOSTIC SELECTOR (INTERACTIVE IN REVIEW)
-                            ════════════════════════════════════════════ */}
                             {(isWrong || isBlank) && (
-                              <div style={{
-                                width: '100%',
-                                minWidth: 0,
-                                marginTop: '0.35rem',
-                                paddingTop: '0.35rem',
-                                borderTop: isWrong ? '1px dashed #fecaca' : '1px dashed #e2e8f0',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                flexWrap: 'wrap',
-                                gap: '0.35rem'
-                              }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                                  <span style={{ fontSize: '0.64rem', fontWeight: 800, color: isWrong ? '#b91c1c' : '#64748b', display: 'flex', alignItems: 'center', gap: 3 }}>
+                              <div className={`pqr-diag-row${isWrong ? ' is-wrong' : ' is-blank'}`}>
+                                <div className="pqr-diag-main">
+                                  <span className={`pqr-diag-label${isWrong ? ' is-wrong' : ''}`}>
                                     {isWrong ? '🤔 Yanlış Sebebi:' : '⚪ Boş Sebebi:'}
                                   </span>
-                                  <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
+                                  <div className="pqr-reasons">
                                     {MISTAKE_REASON_OPTIONS.map(r => {
                                       const currentVal = mistakeReasons ? mistakeReasons[qNo] : null;
                                       const cleanLabel = r.label.replace(/^[^\w\s\u00C0-\u017F]+/, '').trim();
@@ -1561,19 +1128,14 @@ export default function PhysicalQuizReview({ submission, test, questions = [], o
                                           key={r.label}
                                           type="button"
                                           onClick={() => handleSetMistakeReason(qNo, r.label)}
+                                          className={`pqr-reason${isSelected ? ' is-selected' : ''}`}
                                           style={{
-                                            padding: isMobile ? '0.14rem 0.35rem' : '0.16rem 0.45rem',
-                                            fontSize: isMobile ? '0.56rem' : '0.62rem',
-                                            fontWeight: 800,
-                                            borderRadius: 6,
-                                            border: `1.5px solid ${isSelected ? r.color : r.border}`,
-                                            background: isSelected ? r.color : r.bg,
-                                            color: isSelected ? '#ffffff' : r.color,
-                                            cursor: 'pointer',
-                                            boxShadow: isSelected ? `0 2px 6px ${r.color}33` : 'none',
-                                            transition: 'all 0.15s ease'
+                                            '--r-color': r.color,
+                                            '--r-bg': r.bg,
+                                            '--r-border': r.border
                                           }}
                                           title={`Soru ${qNo} için sebebi "${r.label}" olarak kaydet`}
+                                          aria-pressed={isSelected}
                                         >
                                           {r.label}
                                         </button>
@@ -1582,48 +1144,29 @@ export default function PhysicalQuizReview({ submission, test, questions = [], o
                                   </div>
                                 </div>
 
-                                {/* ✂️ AI Soru Çözümü & Kırpma Butonu */}
                                 <button
                                   type="button"
                                   onClick={() => setAiModalQuestionNo(qNo)}
-                                  style={{
-                                    padding: isMobile ? '0.16rem 0.45rem' : '0.2rem 0.6rem',
-                                    fontSize: isMobile ? '0.6rem' : '0.68rem',
-                                    fontWeight: 900,
-                                    borderRadius: 6,
-                                    border: '1.5px solid #a855f7',
-                                    background: 'linear-gradient(135deg, rgba(168,85,247,0.15), rgba(124,58,237,0.1))',
-                                    color: '#7c3aed',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 3,
-                                    boxShadow: '0 2px 6px rgba(168,85,247,0.2)',
-                                    transition: 'all 0.15s ease'
-                                  }}
+                                  className="pqr-ai-btn"
                                   title={`Soru ${qNo} için yapay zeka çözümü ve soru kırpma`}
                                 >
-                                  <Sparkles size={12} color="#a855f7" />
+                                  <Sparkles size={12} aria-hidden="true" />
                                   <span>✨ AI Çözüm & Kırp</span>
                                 </button>
                               </div>
                             )}
-                          </div>
+                          </article>
                         );
-                          })}
-                        </div>
-                      ))}
+                      })}
                     </div>
-                  );
-                })()}
-              </div>
-
+                  ))}
+                </div>
+              </section>
             </div>
           </div>
         )}
       </div>
 
-      {/* ── AI QUESTION SOLVER & SCREEN SNIPPER MODAL ── */}
       {aiModalQuestionNo && (() => {
         const targetQNo = aiModalQuestionNo;
         const targetQIdx = targetQNo - (startQuestionNumber || 1);
