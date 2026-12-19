@@ -168,6 +168,16 @@ export default function AnalyticsTabPanel({
                       fontSize: 12,
                       fontWeight: 500
                     }}
+                    labelStyle={{
+                      color: '#f8fafc',
+                      fontSize: 12,
+                      fontWeight: 800
+                    }}
+                    itemStyle={{
+                      color: '#f8fafc',
+                      fontSize: 12,
+                      fontWeight: 600
+                    }}
                     formatter={(value) => [`${value} soru`, 'Çözülen']}
                   />
                   <Bar dataKey="questions" radius={[6, 6, 2, 2]} maxBarSize={36}>
