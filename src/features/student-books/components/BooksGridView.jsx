@@ -1,12 +1,18 @@
 import React from 'react';
-import { BookOpen, Play, ChevronRight, Sparkles, Clock, Plus } from 'lucide-react';
+import { BookOpen, Play, ChevronRight, Sparkles, Clock, Plus, Search, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { FilterBar, EmptyState } from '../../../components/v2';
 import { getSubjectTheme } from '../../../config/subjectThemes';
 import { getBookRank } from '../domain/booksSelectors';
 
+const STATUS_TABS = [
+  { id: 'all', label: 'Tümü' },
+  { id: 'in_progress', label: 'Devam Edenler' },
+  { id: 'urgent', label: 'Acil' },
+  { id: 'completed', label: 'Tamamlananlar' }
+];
+
 /**
- * Searchable, filterable v2 book cards grid.
+ * Searchable, filterable book cards grid for StudentBooksPage.
  */
 export default function BooksGridView({
   studentId,
@@ -23,182 +29,218 @@ export default function BooksGridView({
   onOpenAddModal
 }) {
   const navigate = useNavigate();
+  const hasActiveFilters = Boolean(searchQuery) || statusFilter !== 'all' || subjectFilter !== 'all';
 
-  const statusTabs = [
-    { id: 'all', label: 'Tümü', gradient: 'from-indigo-500 to-violet-600' },
-    { id: 'in_progress', label: 'Devam Edenler', gradient: 'from-sky-500 to-blue-600' },
-    { id: 'urgent', label: 'Acil', gradient: 'from-rose-500 to-orange-500' },
-    { id: 'completed', label: 'Tamamlananlar', gradient: 'from-emerald-500 to-teal-500' }
-  ];
+  const handleResetFilters = () => {
+    onSearchChange?.('');
+    onStatusFilterChange?.('all');
+    onSubjectFilterChange?.('all');
+  };
+
+  const openDetail = (bookId) => navigate(`/student/books/${bookId}`);
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-3">
-        <FilterBar
-          tabs={statusTabs}
-          activeTab={statusFilter}
-          onTabChange={onStatusFilterChange}
-          searchQuery={searchQuery}
-          onSearchChange={onSearchChange}
-          searchPlaceholder="Kitap veya yayınevi ara..."
-          chips={subjectChips.length > 2 ? subjectChips : []}
-          activeChip={subjectFilter}
-          onChipChange={onSubjectFilterChange}
-          chipLabel="Ders:"
-        />
-
-        {/* Sort row */}
-        <div className="flex items-center justify-between px-1">
-          <span className="text-xs font-bold text-[var(--color-text-muted)]">
-            {displayedBooks.length} kitap listeleniyor
-          </span>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-[var(--color-text-muted)]">Sırala:</span>
-            <select
-              value={sortBy}
-              onChange={(e) => onSortChange(e.target.value)}
-              className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] outline-none focus:border-indigo-500"
-            >
-              <option value="progress">İlerlemeye Göre</option>
-              <option value="success">Başarı Oranına Göre</option>
-              <option value="title">İsme Göre (A-Z)</option>
-            </select>
-          </div>
+    <div className="sb-grid-wrap">
+      <div className="sb-filter">
+        <div className="sb-status" role="tablist" aria-label="Kitap durumu">
+          {STATUS_TABS.map((tab) => {
+            const on = statusFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => onStatusFilterChange?.(tab.id)}
+                className={`sb-status-chip${on ? ' is-on' : ''}`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
+
+        <div className="sb-search" role="search">
+          <Search size={14} aria-hidden="true" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => onSearchChange?.(e.target.value)}
+            placeholder="Kitap veya yayınevi ara..."
+            aria-label="Kitap veya yayınevi ara"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => onSearchChange?.('')}
+              className="sb-search-clear"
+              aria-label="Aramayı temizle"
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        {subjectChips.length > 2 && (
+          <div className="sb-subjects" role="group" aria-label="Ders filtresi">
+            {subjectChips.map((chip) => {
+              const value = typeof chip === 'string' ? chip : chip.value;
+              const label = typeof chip === 'string' ? chip : chip.label || chip.value;
+              const on = subjectFilter === value;
+              const theme = value !== 'all' ? getSubjectTheme(label) : null;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onSubjectFilterChange?.(value)}
+                  className={`sb-subject-chip${on ? ' is-on' : ''}`}
+                  style={on && theme?.gradient ? { background: theme.gradient } : undefined}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="sb-grid-meta">
+        <span className="sb-count">{displayedBooks.length} kitap listeleniyor</span>
+        <label className="sb-sort">
+          <span>Sırala:</span>
+          <select
+            value={sortBy}
+            onChange={(e) => onSortChange?.(e.target.value)}
+            aria-label="Kitapları sırala"
+          >
+            <option value="progress">İlerlemeye Göre</option>
+            <option value="success">Başarı Oranına Göre</option>
+            <option value="title">İsme Göre (A-Z)</option>
+          </select>
+        </label>
       </div>
 
       {displayedBooks.length === 0 ? (
-        <EmptyState
-          icon="📚"
-          title="Bu kriterde kitap bulunamadı"
-          description="Filtreleri sıfırlayabilir veya kendi soru bankanı ekleyebilirsin."
-          action={
-            <button
-              type="button"
-              onClick={onOpenAddModal}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm"
-            >
-              <Plus size={14} />
+        <div className="sb-empty">
+          <span className="sb-empty-emoji" aria-hidden="true">📚</span>
+          <h3 className="sb-empty-title">Bu kriterde kitap bulunamadı</h3>
+          <p className="sb-empty-sub">
+            {hasActiveFilters
+              ? 'Filtreleri sıfırlayabilir veya kendi soru bankanı ekleyebilirsin.'
+              : 'Henüz takip edilen bir kitabın yok. Kendi soru bankanı ekleyerek başlayabilirsin.'}
+          </p>
+          <div className="sb-empty-actions">
+            {hasActiveFilters && (
+              <button type="button" onClick={handleResetFilters} className="sb-btn is-ghost">
+                Filtreleri Sıfırla
+              </button>
+            )}
+            <button type="button" onClick={onOpenAddModal} className="sb-btn is-indigo">
+              <Plus size={14} aria-hidden="true" />
               <span>Kitap Ekle</span>
             </button>
-          }
-        />
+          </div>
+        </div>
       ) : (
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
+        <div className="sb-book-grid">
           {displayedBooks.map((book, idx) => {
             const theme = getSubjectTheme(book.primarySubject || book.title, idx);
             const SubjectIcon = theme.icon || BookOpen;
             const rank = getBookRank(book.progressPct);
             const nextTest = book.nextIncompleteTest;
             const isUrgent = book.remainingDays !== undefined && book.remainingDays <= 5 && book.progressPct < 100;
+            const progressPct = Math.min(100, Math.max(0, Number(book.progressPct) || 0));
 
             return (
-              <div
-                key={book.id}
-                className="flex flex-col justify-between rounded-2xl sm:rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-3 sm:p-4 shadow-xs backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-indigo-400/50 hover:shadow-md"
-              >
-                <div>
-                  {/* Header */}
-                  <div className="flex items-start gap-2 sm:gap-3">
-                    <div
-                      className="flex h-10 w-8 sm:h-12 sm:w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
-                      style={{ background: theme.gradient || 'linear-gradient(135deg, #6366f1, #4f46e5)' }}
-                    >
-                      <SubjectIcon size={16} />
-                    </div>
+              <article key={book.id} className={`sb-book${isUrgent ? ' is-urgent' : ''}`}>
+                <div className="sb-book-head">
+                  <span
+                    className="sb-book-cover"
+                    style={{ background: theme.gradient || 'linear-gradient(135deg, #0ea5e9, #4f46e5)' }}
+                    aria-hidden="true"
+                  >
+                    <SubjectIcon size={17} />
+                  </span>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span
-                          className="truncate rounded-full px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold"
-                          style={{
-                            backgroundColor: theme.badgeBg || 'rgba(99,102,241,0.14)',
-                            color: theme.color || theme.text || '#6366f1'
-                          }}
-                        >
-                          {rank.label}
+                  <div className="sb-book-info">
+                    <div className="sb-book-tags">
+                      <span
+                        className="sb-book-rank"
+                        style={{
+                          backgroundColor: theme.badgeBg || 'rgba(14, 165, 233, 0.14)',
+                          color: theme.color || theme.text || '#0369a1'
+                        }}
+                      >
+                        {rank.label}
+                      </span>
+                      {isUrgent && (
+                        <span className="sb-book-urgent">
+                          <Clock size={10} aria-hidden="true" />
+                          <span>{book.remainingDays}g</span>
                         </span>
-                        {isUrgent && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500/15 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-extrabold text-rose-600 dark:text-rose-300">
-                            <Clock size={9} />
-                            {book.remainingDays}g
-                          </span>
-                        )}
-                      </div>
-
-                      <h3 className="mt-1 line-clamp-2 text-xs sm:text-sm font-black leading-snug text-[var(--color-text)]">
-                        {book.title}
-                      </h3>
-                      {book.publisher && (
-                        <p className="mt-0.5 truncate text-[10px] sm:text-[11px] font-semibold text-[var(--color-text-muted)]">
-                          {book.publisher}
-                        </p>
                       )}
                     </div>
+                    <h3 className="sb-book-title">{book.title}</h3>
+                    {book.publisher && <p className="sb-book-pub">{book.publisher}</p>}
                   </div>
-
-                  {/* Progress & Stats */}
-                  <div className="mt-3 sm:mt-4">
-                    <div className="mb-1 flex items-center justify-between text-[10px] sm:text-[11px] font-bold">
-                      <span className="text-[var(--color-text-muted)]">
-                        {book.totalSolvedTests}/{book.totalAssignedTests}
-                      </span>
-                      <span className="font-black text-[var(--color-text)]">%{book.progressPct}</span>
-                    </div>
-                    <div className="h-1.5 sm:h-2 w-full overflow-hidden rounded-full bg-[var(--color-bg)]">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{
-                          width: `${Math.max(4, book.progressPct)}%`,
-                          background: theme.gradient || theme.accent || '#6366f1'
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* D/Y/B Mini Strip */}
-                  <div className="mt-2.5 sm:mt-3 flex items-center justify-between rounded-xl bg-[var(--color-bg)] px-2 sm:px-3 py-1.5 sm:py-2 text-[10px] sm:text-[11px] font-bold">
-                    <span className="text-emerald-600 dark:text-emerald-300">{book.totalCorrect || 0}D</span>
-                    <span className="text-rose-600 dark:text-rose-300">{book.totalWrong || 0}Y</span>
-                    <span className="text-[var(--color-text-muted)]">{book.totalBlank || 0}B</span>
-                    <span className="font-black text-indigo-600 dark:text-indigo-300">%{book.successRate || 0}</span>
-                  </div>
-
-                  {nextTest && (
-                    <p className="mt-2 truncate text-[10px] sm:text-[11px] font-semibold text-[var(--color-text-muted)]">
-                      <Sparkles size={10} className="mr-1 inline text-indigo-500" />
-                      <span className="font-bold text-[var(--color-text)]">{nextTest.name || nextTest.title}</span>
-                    </p>
-                  )}
                 </div>
 
-                {/* Actions */}
-                <div className="mt-3 sm:mt-4 flex items-center gap-1.5 sm:gap-2">
+                <div className="sb-book-progress">
+                  <div className="sb-book-progress-top">
+                    <span>{book.totalSolvedTests}/{book.totalAssignedTests} test</span>
+                    <strong>%{progressPct}</strong>
+                  </div>
+                  <div className="sb-book-bar">
+                    <span
+                      style={{
+                        width: `${Math.max(3, progressPct)}%`,
+                        background: theme.gradient || theme.accent || '#0ea5e9'
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div className="sb-book-strip" aria-label="Doğru, yanlış, boş ve başarı oranı">
+                  <span className="is-d">{book.totalCorrect || 0} D</span>
+                  <span className="is-y">{book.totalWrong || 0} Y</span>
+                  <span className="is-b">{book.totalBlank || 0} B</span>
+                  <strong className="is-rate">%{book.successRate || 0}</strong>
+                </div>
+
+                {nextTest && (
+                  <p className="sb-book-next">
+                    <Sparkles size={11} aria-hidden="true" />
+                    <span>Sıradaki: {nextTest.name || nextTest.title}</span>
+                  </p>
+                )}
+
+                <div className="sb-book-actions">
                   <button
                     type="button"
                     onClick={() => {
                       if (nextTest?.id) {
                         navigate(`/book-quiz/${nextTest.id}?studentId=${studentId}`, { state: { from: '/student/books' } });
                       } else {
-                        navigate(`/student/books/${book.id}`);
+                        openDetail(book.id);
                       }
                     }}
-                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-extrabold text-white shadow-xs transition hover:brightness-110"
+                    className="sb-btn is-indigo sb-book-play"
                   >
-                    <Play size={11} fill="currentColor" />
+                    <Play size={12} fill="currentColor" aria-hidden="true" />
                     <span>{nextTest ? 'Çöz' : 'Tekrar'}</span>
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => navigate(`/student/books/${book.id}`)}
-                    className="inline-flex items-center gap-0.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-[var(--color-text)] transition hover:border-indigo-400 hover:text-indigo-500"
+                    onClick={() => openDetail(book.id)}
+                    className="sb-btn is-ghost sb-book-detail"
                   >
                     <span>Detay</span>
-                    <ChevronRight size={12} />
+                    <ChevronRight size={13} aria-hidden="true" />
                   </button>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>

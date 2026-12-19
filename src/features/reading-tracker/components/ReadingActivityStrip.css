@@ -1,0 +1,140 @@
+/* Son 7 günlük okuma aktivitesi — hem /student/reading hem /student/books (okuma) içinde uyumlu */
+.sb-activity {
+  --act-card: var(--sb-card-bg, var(--color-surface));
+  --act-border: var(--sb-border, var(--color-border));
+  --act-text: var(--sb-text, var(--color-text));
+  --act-muted: var(--sb-muted, var(--color-text-muted));
+  --act-track: var(--sb-track, color-mix(in srgb, var(--color-border) 55%, transparent));
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.55rem 0.62rem 0.5rem;
+  border: 1px solid var(--act-border);
+  border-radius: 16px;
+  background: var(--act-card);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.sb-activity-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+}
+
+.sb-activity-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  min-width: 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--act-text);
+}
+
+.sb-activity-ico {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  background: rgba(236, 72, 153, 0.13);
+  color: #db2777;
+}
+
+.dark .sb-activity-ico {
+  background: rgba(236, 72, 153, 0.16);
+  color: #f472b6;
+}
+
+.sb-activity-total {
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: var(--act-muted);
+  white-space: nowrap;
+}
+
+.sb-activity-total strong {
+  font-weight: 800;
+  color: #db2777;
+  font-variant-numeric: tabular-nums;
+}
+
+.dark .sb-activity-total strong {
+  color: #f472b6;
+}
+
+.sb-activity-chart {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.24rem;
+  align-items: end;
+}
+
+.sb-activity-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.16rem;
+  min-width: 0;
+}
+
+.sb-activity-val {
+  min-height: 13px;
+  font-size: 0.56rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #db2777;
+  font-variant-numeric: tabular-nums;
+}
+
+.dark .sb-activity-val {
+  color: #f472b6;
+}
+
+.sb-activity-bar-wrap {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 46px;
+}
+
+.sb-activity-bar {
+  display: block;
+  width: 100%;
+  max-width: 24px;
+  border-radius: 6px 6px 3px 3px;
+  background: var(--act-track);
+  transition: height 0.3s ease;
+}
+
+.sb-activity-bar.has-value {
+  background: color-mix(in srgb, #ec4899 42%, transparent);
+}
+
+.sb-activity-col.is-today .sb-activity-bar,
+.sb-activity-col.is-today .sb-activity-bar.has-value {
+  background: linear-gradient(180deg, #ec4899, #e11d48);
+  box-shadow: 0 4px 10px -5px rgba(236, 72, 153, 0.6);
+}
+
+.sb-activity-day {
+  font-size: 0.56rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--act-muted);
+  white-space: nowrap;
+}
+
+.sb-activity-col.is-today .sb-activity-day {
+  font-weight: 800;
+  color: #e11d48;
+}
+
+.dark .sb-activity-col.is-today .sb-activity-day {
+  color: #fb7185;
+}
