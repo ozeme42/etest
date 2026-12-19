@@ -14,6 +14,7 @@ import { compressImageToWebP } from '../../../services/imageCompressionService';
 import { getLeitnerOverview } from '../../../services/spacedRepetitionService';
 import { resolveTestQuestions } from '../../../utils/testResolver';
 import { scheduleRemedialTestInProgram } from '../../../services/remedialSpacedRepetitionService';
+import { buildDeletedBookFilter } from '../../../services/unifiedResultAdapter';
 import {
   DAYS_LIST,
   readDeletedIdSet,
@@ -52,33 +53,61 @@ export function useWrongAnswers() {
   } = useCoaching();
   const { addSchedule } = useSchedule();
 
+  const deletedBookFilter = useMemo(
+    () => buildDeletedBookFilter({ submissions, homeworks, books, bookTests }),
+    [submissions, homeworks, books, bookTests]
+  );
+
+  const filteredSubmissions = useMemo(
+    () => deletedBookFilter.filterSubmissions(submissions),
+    [deletedBookFilter, submissions]
+  );
+  const filteredHomeworks = useMemo(
+    () => deletedBookFilter.filterHomeworks(homeworks),
+    [deletedBookFilter, homeworks]
+  );
+  const filteredBooks = useMemo(
+    () => deletedBookFilter.filterBooks(books),
+    [deletedBookFilter, books]
+  );
+  const filteredBookTests = useMemo(
+    () => deletedBookFilter.filterBookTests(bookTests),
+    [deletedBookFilter, bookTests]
+  );
+
   const deletedBookIdsSet = useMemo(
     () => readDeletedIdSet('eTestDeletedBooks', ['b_', 'book_']),
-    []
+    [submissions, homeworks, books, bookTests]
   );
-  const deletedHwIdsSet = useMemo(() => readDeletedIdSet('eTestDeletedHomeworks'), []);
-  const deletedSubmissionsSet = useMemo(() => readDeletedIdSet('eTestDeletedSubmissions'), []);
+  const deletedHwIdsSet = useMemo(
+    () => readDeletedIdSet('eTestDeletedHomeworks'),
+    [submissions, homeworks, books, bookTests]
+  );
+  const deletedSubmissionsSet = useMemo(
+    () => readDeletedIdSet('eTestDeletedSubmissions'),
+    [submissions, homeworks, books, bookTests]
+  );
 
   const { activeBooks, activeBookCheck } = useMemo(
-    () => filterActiveBooksAndCheck(books, deletedBookIdsSet),
-    [books, deletedBookIdsSet]
+    () => filterActiveBooksAndCheck(filteredBooks, deletedBookIdsSet),
+    [filteredBooks, deletedBookIdsSet]
   );
 
   const activeBookTests = useMemo(
     () =>
-      (bookTests || []).filter((t) => {
+      (filteredBookTests || []).filter((t) => {
         if (!t || t.isDeleted || t.deleted || t.deleted_at) return false;
         const bId = String(t.bookId || '').trim();
         if (!bId) return true;
         const uId = toUUID(bId);
         return !(deletedBookIdsSet.has(bId) || (uId && deletedBookIdsSet.has(String(uId))));
       }),
-    [bookTests, deletedBookIdsSet]
+    [filteredBookTests, deletedBookIdsSet]
   );
 
   const activeHomeworks = useMemo(
     () =>
-      (homeworks || []).filter((h) => {
+      (filteredHomeworks || []).filter((h) => {
         if (!h || h.isDeleted || h.deleted || h.deleted_at) return false;
         const sId = String(h.id || '').trim();
         const uId = toUUID(sId);
@@ -90,7 +119,7 @@ export function useWrongAnswers() {
         }
         return true;
       }),
-    [homeworks, deletedHwIdsSet, deletedBookIdsSet]
+    [filteredHomeworks, deletedHwIdsSet, deletedBookIdsSet]
   );
 
   const studentMembers = useMemo(
@@ -158,7 +187,7 @@ export function useWrongAnswers() {
       computeRemedialTests({
         bankQuestions,
         activeHomeworks,
-        submissions,
+        submissions: filteredSubmissions,
         allStudentIds,
         currentStudentId,
         deletedSubmissionsSet,
@@ -169,7 +198,7 @@ export function useWrongAnswers() {
     [
       bankQuestions,
       activeHomeworks,
-      submissions,
+      filteredSubmissions,
       allStudentIds,
       currentStudentId,
       deletedSubmissionsSet,
@@ -243,6 +272,10 @@ export function useWrongAnswers() {
   }, [getCoachingProfileForStudent, activeStudent]);
 
   const studentErrors = useMemo(() => currentProfile?.errors || [], [currentProfile]);
+  const visibleStudentErrors = useMemo(
+    () => (studentErrors || []).filter((err) => !deletedBookFilter.isDeletedBookError(err)),
+    [studentErrors, deletedBookFilter]
+  );
   const allCurTestsMap = useMemo(() => buildCurTestsMap(curData), [curData]);
   const allBookTestsMap = useMemo(
     () => buildAllBookTestsMap(activeBooks, activeBookTests),
@@ -252,7 +285,7 @@ export function useWrongAnswers() {
   const { allSubmissions, testGroupedSubmissions } = useMemo(
     () =>
       computeTestGroupedSubmissions({
-        submissions,
+        submissions: filteredSubmissions,
         activeHomeworks,
         activeBooks,
         activeBookCheck,
@@ -266,7 +299,7 @@ export function useWrongAnswers() {
         deletedBookIdsSet
       }),
     [
-      submissions,
+      filteredSubmissions,
       activeHomeworks,
       activeBooks,
       activeBookCheck,
@@ -417,11 +450,11 @@ export function useWrongAnswers() {
       computeAllFlatWrongQuestions({
         testGroupedSubmissions,
         remedialTests,
-        submissions,
+        submissions: filteredSubmissions,
         bankQuestions,
         allStudentIds
       }),
-    [testGroupedSubmissions, remedialTests, submissions, bankQuestions, allStudentIds]
+    [testGroupedSubmissions, remedialTests, filteredSubmissions, bankQuestions, allStudentIds]
   );
 
   const leitnerOverview = useMemo(() => {
@@ -433,15 +466,15 @@ export function useWrongAnswers() {
     () =>
       computeRemedialTestsLeitnerData({
         remedialTests,
-        submissions,
+        submissions: filteredSubmissions,
         allStudentIds
       }),
-    [remedialTests, submissions, allStudentIds]
+    [remedialTests, filteredSubmissions, allStudentIds]
   );
 
   const filteredStudentErrors = useMemo(() => {
     const q = notebookSearchQuery.toLowerCase().trim();
-    const list = studentErrors.filter((err) => {
+    const list = visibleStudentErrors.filter((err) => {
       const matchSubject = selectedSubject === 'Tümü' || err.subject === selectedSubject;
       const resolved = isErrorResolved(err);
       const matchStatus =
@@ -461,7 +494,7 @@ export function useWrongAnswers() {
         ? new Date(a.createdAt || 0) - new Date(b.createdAt || 0)
         : new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
     );
-  }, [studentErrors, selectedSubject, notebookStatusFilter, notebookSearchQuery, sortBy]);
+  }, [visibleStudentErrors, selectedSubject, notebookStatusFilter, notebookSearchQuery, sortBy]);
 
   const totalNotebookCount = filteredStudentErrors.length;
   const totalNotebookPages =
@@ -482,7 +515,7 @@ export function useWrongAnswers() {
       computeOverallMistakeStats({
         allSubmissions,
         activeHomeworks,
-        studentErrors,
+        studentErrors: visibleStudentErrors,
         currentWrongCount,
         currentBlankCount,
         studentId: selectedStudent?.id || currentUser?.id
@@ -490,7 +523,7 @@ export function useWrongAnswers() {
     [
       allSubmissions,
       activeHomeworks,
-      studentErrors,
+      visibleStudentErrors,
       currentWrongCount,
       currentBlankCount,
       selectedStudent?.id,
@@ -815,7 +848,7 @@ export function useWrongAnswers() {
     activeStudent,
     currentStudentId,
     studentGradeName,
-    submissions,
+    submissions: filteredSubmissions,
     activeMainTab,
     setActiveMainTab,
     reviewFilter,
@@ -861,7 +894,7 @@ export function useWrongAnswers() {
     remedialTestsLeitnerData,
     selectedLeitnerBoxLevel,
     setSelectedLeitnerBoxLevel,
-    studentErrors,
+    studentErrors: visibleStudentErrors,
     filteredStudentErrors,
     paginatedNotebookErrors,
     notebookPage: safeNotebookPage,

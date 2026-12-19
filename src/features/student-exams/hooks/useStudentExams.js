@@ -15,6 +15,7 @@ import {
   computeExamCharts,
   computeExamMistakeStats
 } from '../domain/examsSelectors';
+import { buildDeletedBookFilter } from '../../../services/unifiedResultAdapter';
 
 export function useStudentExams() {
   const navigate = useNavigate();
@@ -256,17 +257,46 @@ export function useStudentExams() {
     }
   };
 
+  const deletedBookFilter = useMemo(
+    () => buildDeletedBookFilter({ submissions, homeworks, books, bookTests }),
+    [submissions, homeworks, books, bookTests]
+  );
+
+  const filteredSubmissions = useMemo(
+    () => deletedBookFilter.filterSubmissions(submissions),
+    [deletedBookFilter, submissions]
+  );
+  const filteredHomeworks = useMemo(
+    () => deletedBookFilter.filterHomeworks(homeworks),
+    [deletedBookFilter, homeworks]
+  );
+  const filteredBooks = useMemo(
+    () => deletedBookFilter.filterBooks(books),
+    [deletedBookFilter, books]
+  );
+  const filteredBookTests = useMemo(
+    () => deletedBookFilter.filterBookTests(bookTests),
+    [deletedBookFilter, bookTests]
+  );
+
   const assignedBooks = useMemo(
     () =>
       computeAssignedExamBooks({
-        homeworks,
-        books,
-        bookTests,
-        submissions,
+        homeworks: filteredHomeworks,
+        books: filteredBooks,
+        bookTests: filteredBookTests,
+        submissions: filteredSubmissions,
         currentUser,
         grades: curData?.grades
       }),
-    [homeworks, books, bookTests, submissions, currentUser, curData?.grades]
+    [
+      filteredHomeworks,
+      filteredBooks,
+      filteredBookTests,
+      filteredSubmissions,
+      currentUser,
+      curData?.grades
+    ]
   );
 
   const studentMockExams = useMemo(
@@ -303,12 +333,12 @@ export function useStudentExams() {
     () =>
       computeExamMistakeStats({
         allExamsList,
-        submissions,
-        homeworks,
+        submissions: filteredSubmissions,
+        homeworks: filteredHomeworks,
         overallStats,
         studentId
       }),
-    [allExamsList, submissions, homeworks, overallStats, studentId]
+    [allExamsList, filteredSubmissions, filteredHomeworks, overallStats, studentId]
   );
 
   const handleOpenExam = useCallback(

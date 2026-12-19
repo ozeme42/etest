@@ -8,7 +8,7 @@ import { useTrackedBooks } from '../../../context/TrackedBookContext';
 import { useAuth } from '../../../context/AuthContext';
 import { useCoaching } from '../../../context/CoachingContext';
 import { computeStudentAnalyticsData } from '../../../utils/testResolver';
-import { getAllUnifiedStudentSubmissions } from '../../../services/unifiedResultAdapter';
+import { getAllUnifiedStudentSubmissions, buildDeletedBookFilter } from '../../../services/unifiedResultAdapter';
 import {
   getTurkeyYMD,
   getTurkeyToday,
@@ -97,18 +97,46 @@ export function useStudentResults({ propStudentId, onBack } = {}) {
   const effectiveStudent =
     selectedStudent || initialStudent || (isStudentRole ? currentUser : studentMembers[0]);
 
+  const deletedBookFilter = useMemo(
+    () => buildDeletedBookFilter({ submissions, homeworks, books, bookTests }),
+    [submissions, homeworks, books, bookTests]
+  );
+  const filteredSubmissions = useMemo(
+    () => deletedBookFilter.filterSubmissions(submissions),
+    [deletedBookFilter, submissions]
+  );
+  const filteredHomeworks = useMemo(
+    () => deletedBookFilter.filterHomeworks(homeworks),
+    [deletedBookFilter, homeworks]
+  );
+  const filteredBooks = useMemo(
+    () => deletedBookFilter.filterBooks(books),
+    [deletedBookFilter, books]
+  );
+  const filteredBookTests = useMemo(
+    () => deletedBookFilter.filterBookTests(bookTests),
+    [deletedBookFilter, bookTests]
+  );
+
   const { generalTrialExams, otherHomeworkSubmissions } = useMemo(
     () =>
       computeStudentAnalyticsData({
         studentId: effectiveStudent?.id,
         targetStudent: effectiveStudent,
-        submissions,
-        homeworks,
-        books,
-        bookTests,
+        submissions: filteredSubmissions,
+        homeworks: filteredHomeworks,
+        books: filteredBooks,
+        bookTests: filteredBookTests,
         studentMockExams
       }),
-    [effectiveStudent, submissions, homeworks, books, bookTests, studentMockExams]
+    [
+      effectiveStudent,
+      filteredSubmissions,
+      filteredHomeworks,
+      filteredBooks,
+      filteredBookTests,
+      studentMockExams
+    ]
   );
 
   const studentSubmissions = useMemo(() => {
@@ -117,13 +145,21 @@ export function useStudentResults({ propStudentId, onBack } = {}) {
     return getAllUnifiedStudentSubmissions({
       studentId: currentTargetStudent.id,
       targetStudent: currentTargetStudent,
-      submissions,
-      homeworks,
-      books,
-      bookTests,
+      submissions: filteredSubmissions,
+      homeworks: filteredHomeworks,
+      books: filteredBooks,
+      bookTests: filteredBookTests,
       mockExams: generalTrialExams
     });
-  }, [selectedStudent, effectiveStudent, submissions, homeworks, books, bookTests, generalTrialExams]);
+  }, [
+    selectedStudent,
+    effectiveStudent,
+    filteredSubmissions,
+    filteredHomeworks,
+    filteredBooks,
+    filteredBookTests,
+    generalTrialExams
+  ]);
 
   // Filters & UI State
   const [activeTab, setActiveTab] = useState('overview');
@@ -280,11 +316,11 @@ export function useStudentResults({ propStudentId, onBack } = {}) {
   const handleOpenReview = useCallback(
     (s) => {
       if (!s) return;
-      const matchedBook = books?.find((b) => String(b.id) === String(s.bookId));
+      const matchedBook = filteredBooks?.find((b) => String(b.id) === String(s.bookId));
       const route = resolveReviewRoute({ ...s, matchedBook }, selectedStudent?.id);
       if (route) navigate(route.path, { state: route.state });
     },
-    [books, navigate, selectedStudent?.id]
+    [filteredBooks, navigate, selectedStudent?.id]
   );
 
   const handleBack = useCallback(() => {
@@ -348,10 +384,10 @@ export function useStudentResults({ propStudentId, onBack } = {}) {
     activeTab,
     setActiveTab,
     // Raw contexts for Periodic/Report modals
-    submissions,
-    homeworks,
-    books,
-    bookTests,
+    submissions: filteredSubmissions,
+    homeworks: filteredHomeworks,
+    books: filteredBooks,
+    bookTests: filteredBookTests,
     grades: curData?.grades || [],
     coachedIds,
     toggleCoachedStudent,

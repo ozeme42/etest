@@ -171,7 +171,20 @@ export function EvaluationProvider({ children }) {
   const [isSyncing, setIsSyncing] = useState(() => submissions.length === 0);
 
   const syncFromSupabase = async (showLoading = false, force = false) => {
-    if (!force && (submissions || []).length > 0 && isCacheValid('submissions', 3)) {
+    // One-time refresh when cached rows predate the raw DB title field (`dbTitle`).
+    // This keeps deleted-book filtering reliable even for older localStorage caches.
+    const cacheNeedsDbTitleRefresh =
+      Array.isArray(submissions) &&
+      submissions.some(
+        (s) =>
+          s &&
+          s.supabaseId &&
+          s.status !== 'in_progress' &&
+          s.status !== 'draft' &&
+          !Object.prototype.hasOwnProperty.call(s, 'dbTitle')
+      );
+
+    if (!cacheNeedsDbTitleRefresh && !force && (submissions || []).length > 0 && isCacheValid('submissions', 3)) {
       if (showLoading) setIsSyncing(false);
       return;
     }
@@ -182,7 +195,7 @@ export function EvaluationProvider({ children }) {
 
     const run = async () => {
       // 1. Zero-bandwidth freshness check: uses HEAD request (~50 bytes) to see if local cache matches DB
-      if (!force && (submissions || []).length > 0) {
+      if (!cacheNeedsDbTitleRefresh && !force && (submissions || []).length > 0) {
         try {
           const localCount = (submissions || []).length;
           const localLatestAt = (submissions || [])

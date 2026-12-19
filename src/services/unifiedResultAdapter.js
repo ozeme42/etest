@@ -23,6 +23,8 @@ export function getCachedDeletedIds() {
   const keys = [
     'eTestDeletedSubmissions',
     'eTestDeletedRecords',
+    'eTestDeletedHomeworks',
+    'eTestDeletedBooks',
     'deletedHomeworks',
     'deletedExams',
     'deletedSubmissions'
@@ -53,12 +55,17 @@ export function isDeletedItem(s) {
     s.originalSubmissionId,
     s.testId,
     s.test_id,
+    s.bookId,
+    s.book_id,
     s.hwId,
     s.homework_id,
+    s.raw?.bookId,
     meta?.realId,
     meta?.submissionId,
     meta?.hwId,
-    meta?.realTestId
+    meta?.realTestId,
+    meta?.bookId,
+    meta?.book_id
   ];
   return candidates.some(c => {
     if (!c) return false;
@@ -356,8 +363,31 @@ export function normalizeUnifiedSubmission(rawSub, { books = [], bookTests = [],
     (testIdCandidate && b.id && testIdCandidate.includes(String(b.id)))
   );
 
+  if (!matchedBook && Array.isArray(books) && books.length > 0) {
+    const rawTitleCandidates = [
+      rawSub.bookTitle,
+      rawSub.book_title,
+      meta.bookTitle,
+      meta.book_title,
+      matchedHw?.bookTitle,
+      matchedHw?.title,
+      rawSub.title && String(rawSub.title).includes('—') ? String(rawSub.title).split('—')[0] : ''
+    ]
+      .map(v => normalizeBookTitleKey(v))
+      .filter(Boolean);
+
+    if (rawTitleCandidates.length > 0) {
+      matchedBook = books.find(b => {
+        const bookTitleKey = normalizeBookTitleKey(b?.title);
+        return bookTitleKey && rawTitleCandidates.includes(bookTitleKey);
+      }) || null;
+    }
+  }
+
+  let matchedBookWasFallback = false;
   if (!matchedBook && (rawSub.type === 'book' || rawSub.typeKey === 'book' || rawSub.sourceType === 'trackedBook' || testIdCandidate.startsWith('tbt_') || testIdCandidate.startsWith('bt_'))) {
     matchedBook = (books || []).find(b => isStandardOrMixedBook(b)) || null;
+    matchedBookWasFallback = Boolean(matchedBook);
   }
 
   let matchedSubject = (matchedBook?.subjects || []).find(s =>
@@ -429,7 +459,7 @@ export function normalizeUnifiedSubmission(rawSub, { books = [], bookTests = [],
     }
   }
 
-  let rawBookTitle = matchedBook?.title || rawSub.bookTitle || meta.bookTitle || matchedHw?.bookTitle || '';
+  let rawBookTitle = rawSub.bookTitle || rawSub.book_title || meta.bookTitle || meta.book_title || matchedHw?.bookTitle || matchedHw?.title || (!matchedBookWasFallback ? matchedBook?.title : '') || '';
   if (!rawBookTitle && rawSub.title && rawSub.title.includes('—')) {
     rawBookTitle = rawSub.title.split('—')[0].trim();
   }
@@ -1151,6 +1181,458 @@ export function normalizeUnifiedSubmission(rawSub, { books = [], bookTests = [],
 }
 
   /**
+   * 🚫 SILINMIS KITAP FILTRESI
+   *
+   * Silinen kitaplarin sonuclari DB'de kalabiliyor (submissions tablosunda book_id kolonu yok).
+   * Aktif kitap katalogu (books) yuklendiginde, aktif baslik/id listesine uymayan kitap
+   * kayitlari silinmis kitap olarak degerlendirilir. Manuel testler, basliksiz/genel
+   * kayitlar ve aktif kitap sonuclari korunur.
+   */
+  const BOOK_TITLE_SUFFIX_REGEX = /\s*\((?:Tüm Kitap Görevi|Tüm Kitap|Kendi Eklediğim)\)\s*/gi;
+
+  export function normalizeBookTitleKey(value) {
+    return String(value || '')
+      .replace(BOOK_TITLE_SUFFIX_REGEX, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLocaleLowerCase('tr');
+  }
+
+  function parseRawObject(value) {
+    if (!value) return {};
+    if (typeof value === 'string') {
+      try {
+        const parsed = JSON.parse(value);
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+    return typeof value === 'object' ? value : {};
+  }
+
+  function getSubmissionMetadata(rawSub) {
+    if (!rawSub) return {};
+    if (Array.isArray(rawSub.answers)) {
+      const meta = rawSub.answers.find(a => a?.type === 'metadata');
+      if (meta) return meta;
+    }
+    return rawSub.metadata || {};
+  }
+
+  function getSubmissionRawObject(rawSub) {
+    if (!rawSub) return {};
+    return parseRawObject(rawSub.raw_data || rawSub.raw || {});
+  }
+
+  export function isManualSubmission(rawSub) {
+    if (!rawSub) return false;
+    const meta = getSubmissionMetadata(rawSub);
+    const raw = getSubmissionRawObject(rawSub);
+    const original = rawSub.raw && typeof rawSub.raw === 'object' ? rawSub.raw : null;
+    const originalMeta = original ? getSubmissionMetadata(original) : null;
+    const sourceTypes = [
+      rawSub.sourceType,
+      rawSub.source_type,
+      meta?.sourceType,
+      meta?.source_type,
+      raw.sourceType,
+      original?.sourceType,
+      originalMeta?.sourceType
+    ].map(v => String(v || '').toLowerCase());
+    const manualFlags = [
+      rawSub.isManual,
+      meta?.isManual,
+      raw.isManual,
+      original?.isManual,
+      originalMeta?.isManual
+    ];
+    return Boolean(
+      manualFlags.some(v => v === true || v === 'true') ||
+      sourceTypes.some(v => v === 'manual_test' || v === 'manual') ||
+      String(rawSub.id || '').startsWith('sub_manual') ||
+      String(rawSub.testId || rawSub.realTestId || '').startsWith('sub_manual')
+    );
+  }
+
+  function collectSubmissionBookIds(rawSub, meta = null) {
+    const m = meta || getSubmissionMetadata(rawSub);
+    const raw = getSubmissionRawObject(rawSub);
+    return [
+      rawSub.bookId,
+      rawSub.book_id,
+      rawSub.parentBookId,
+      m?.bookId,
+      m?.book_id,
+      raw.bookId,
+      raw.book_id
+    ].filter(v => v !== undefined && v !== null && String(v).trim() !== '').map(v => String(v).trim());
+  }
+
+  function collectSubmissionBookTitles(rawSub, meta = null) {
+    const m = meta || getSubmissionMetadata(rawSub);
+    const raw = getSubmissionRawObject(rawSub);
+    return [
+      rawSub.bookTitle,
+      rawSub.book_title,
+      m?.bookTitle,
+      m?.book_title,
+      raw.bookTitle,
+      raw.book_title
+    ].filter(v => typeof v === 'string' && v.trim() !== '');
+  }
+
+  function collectSubmissionHwIds(rawSub, meta = null) {
+    const m = meta || getSubmissionMetadata(rawSub);
+    const raw = getSubmissionRawObject(rawSub);
+    const list = [
+      rawSub.hwId,
+      rawSub.homeworkId,
+      rawSub.homework_id,
+      rawSub.hw_id,
+      m?.hwId,
+      m?.homeworkId,
+      m?.homework_id,
+      raw.hwId,
+      raw.homeworkId,
+      raw.homework_id
+    ].filter(v => v !== undefined && v !== null && String(v).trim() !== '').map(v => String(v).trim());
+    const testIdStr = String(rawSub.testId || rawSub.realTestId || rawSub.id || '');
+    if (testIdStr.startsWith('hw_')) list.push(testIdStr);
+    return Array.from(new Set(list));
+  }
+
+  function addLookupId(set, value) {
+    const s = String(value || '').trim();
+    if (!s) return;
+    set.add(s);
+    set.add(s.toLowerCase());
+    const u = toUUID(s);
+    if (u) {
+      set.add(String(u));
+      set.add(String(u).toLowerCase());
+    }
+  }
+
+  function matchesLookupId(set, value) {
+    if (!set || !set.size || value === undefined || value === null) return false;
+    const s = String(value).trim();
+    if (!s) return false;
+    if (set.has(s) || set.has(s.toLowerCase())) return true;
+    const u = toUUID(s);
+    return Boolean(u && (set.has(String(u)) || set.has(String(u).toLowerCase())));
+  }
+
+  function readDeletedBookRegistry() {
+    const ids = new Set();
+    const titles = new Set();
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const looksLikeId = (s) =>
+      /^(tb_|tbt_|bt_|b_|book_|q_)/i.test(s) || uuidRe.test(s) || /^\d+$/.test(s);
+
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('eTestDeletedBooks') : null;
+      const parsed = raw ? JSON.parse(raw) : null;
+      const list = Array.isArray(parsed) ? parsed : (parsed && typeof parsed === 'object' ? Object.values(parsed) : []);
+      list.forEach(item => {
+        if (!item) return;
+        if (typeof item === 'object') {
+          if (item.id) addLookupId(ids, item.id);
+          const titleKey = normalizeBookTitleKey(item.title);
+          if (titleKey) titles.add(titleKey);
+          return;
+        }
+        const s = String(item).trim();
+        if (!s) return;
+        addLookupId(ids, s);
+        if (!looksLikeId(s)) {
+          const titleKey = normalizeBookTitleKey(s);
+          if (titleKey) titles.add(titleKey);
+        }
+      });
+    } catch {}
+
+    return { ids, titles };
+  }
+
+  function readDeletedHomeworkIdSet() {
+    const ids = new Set();
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('eTestDeletedHomeworks') : null;
+      const parsed = raw ? JSON.parse(raw) : null;
+      const list = Array.isArray(parsed) ? parsed : [];
+      list.forEach(id => {
+        if (!id) return;
+        const s = String(id).trim();
+        addLookupId(ids, s);
+        const clean = s.replace(/^hw_/, '');
+        if (clean && clean !== s) addLookupId(ids, clean);
+      });
+    } catch {}
+    return ids;
+  }
+
+  export function buildDeletedBookFilter({
+    submissions = [],
+    homeworks = [],
+    books = [],
+    bookTests = []
+  } = {}) {
+    const explicitDeleted = readDeletedBookRegistry();
+    const explicitDeletedHomeworkIds = readDeletedHomeworkIdSet();
+
+    const activeTitleKeys = new Set();
+    const activeBookIds = new Set();
+    const activeBookTestIds = new Set();
+    let activeBookCount = 0;
+
+    (books || []).forEach(b => {
+      if (!b || b.isDeleted || b.deleted || b.deleted_at) return;
+      activeBookCount++;
+      const titleKey = normalizeBookTitleKey(b.title);
+      if (titleKey) activeTitleKeys.add(titleKey);
+      [b.id, b.book_id, b.supabaseId, b.uuid].forEach(v => addLookupId(activeBookIds, v));
+    });
+
+    (bookTests || []).forEach(bt => {
+      if (!bt || bt.isDeleted || bt.deleted || bt.deleted_at) return;
+      [bt.id, bt.testId, bt.test_id, bt.bookTestId].forEach(v => addLookupId(activeBookTestIds, v));
+    });
+
+    const hasActiveBookCatalog = activeBookCount > 0;
+    const deletedTitleKeys = new Set(explicitDeleted.titles);
+    const deletedBookIds = explicitDeleted.ids;
+
+    const registerDeletedTitle = (rawTitle) => {
+      const key = normalizeBookTitleKey(rawTitle);
+      if (!key || activeTitleKeys.has(key)) return;
+      deletedTitleKeys.add(key);
+    };
+
+    if (hasActiveBookCatalog) {
+      (submissions || []).forEach(sub => {
+        if (!sub || isManualSubmission(sub)) return;
+        collectSubmissionBookTitles(sub).forEach(registerDeletedTitle);
+      });
+      (homeworks || []).forEach(hw => {
+        if (!hw) return;
+        const raw = parseRawObject(hw.raw_data);
+        const linkedBookId = hw.bookId || hw.book_id || raw.bookId || raw.book_id;
+        const isBookLinked = Boolean(
+          linkedBookId ||
+          hw.isBookAssignment ||
+          hw.is_book_assignment ||
+          raw.isBookAssignment ||
+          raw.is_book_assignment
+        );
+        if (!isBookLinked) return;
+        registerDeletedTitle(hw.title);
+        registerDeletedTitle(hw.bookTitle);
+      });
+    }
+
+    const homeworkMap = new Map();
+    (homeworks || []).forEach(hw => {
+      if (!hw) return;
+      const raw = parseRawObject(hw.raw_data);
+      const candidateIds = [hw.id, hw.supabaseId, hw.stringId, raw.id, raw.stringId]
+        .filter(Boolean)
+        .map(String);
+      candidateIds.forEach(id => {
+        homeworkMap.set(id, hw);
+        homeworkMap.set(id.toLowerCase(), hw);
+        const u = toUUID(id);
+        if (u) {
+          homeworkMap.set(String(u), hw);
+          homeworkMap.set(String(u).toLowerCase(), hw);
+        }
+        const clean = id.replace(/^hw_/, '');
+        if (clean && clean !== id) homeworkMap.set(clean, hw);
+      });
+    });
+
+    const findLinkedHomework = (hwIds) => {
+      for (const hid of hwIds) {
+        if (!hid) continue;
+        const s = String(hid).trim();
+        if (homeworkMap.has(s)) return homeworkMap.get(s);
+        if (homeworkMap.has(s.toLowerCase())) return homeworkMap.get(s.toLowerCase());
+        const u = toUUID(s);
+        if (u && homeworkMap.has(String(u))) return homeworkMap.get(String(u));
+        const clean = s.replace(/^hw_/, '');
+        if (clean && homeworkMap.has(clean)) return homeworkMap.get(clean);
+      }
+      return null;
+    };
+
+    const titleStartsWithAnyKey = (titleKey, keySet) => {
+      if (!titleKey || !keySet || !keySet.size) return false;
+      for (const prefix of keySet) {
+        if (!prefix) continue;
+        if (titleKey === prefix) return true;
+        const rest = titleKey.slice(prefix.length);
+        if (titleKey.startsWith(prefix) && rest && /^[\s—–:\-›(]/.test(rest)) return true;
+      }
+      return false;
+    };
+
+    const isDeletedBookText = (text) => {
+      const key = normalizeBookTitleKey(text);
+      if (!key) return false;
+      if (titleStartsWithAnyKey(key, activeTitleKeys)) return false;
+      return titleStartsWithAnyKey(key, deletedTitleKeys);
+    };
+
+    const isHomeworkDeletedByBook = (hw) => {
+      if (!hw) return false;
+      const raw = parseRawObject(hw.raw_data);
+      const hwIds = [hw.id, hw.supabaseId, hw.stringId, raw.id, raw.stringId].filter(Boolean).map(String);
+      if (hwIds.some(id => matchesLookupId(explicitDeletedHomeworkIds, id))) return true;
+
+      const hwTitleKey = normalizeBookTitleKey(hw.title || hw.bookTitle || '');
+      if (hwTitleKey && activeTitleKeys.has(hwTitleKey)) return false;
+      if (hwTitleKey && deletedTitleKeys.has(hwTitleKey)) return true;
+
+      const bookIds = [hw.bookId, hw.book_id, raw.bookId, raw.book_id]
+        .filter(v => v !== undefined && v !== null && String(v).trim() !== '')
+        .map(v => String(v).trim());
+      if (bookIds.some(id => matchesLookupId(deletedBookIds, id))) return true;
+      if (bookIds.some(id => matchesLookupId(activeBookIds, id))) return false;
+
+      const isBookLinked = Boolean(
+        bookIds.length > 0 ||
+        hw.isBookAssignment ||
+        raw.isBookAssignment
+      );
+      if (hasActiveBookCatalog && isBookLinked && hwTitleKey && !activeTitleKeys.has(hwTitleKey)) {
+        return true;
+      }
+      return false;
+    };
+
+    const isSubmissionDeletedByBook = (sub, linkedHw = null) => {
+      if (!sub) return false;
+      // Manuel testler her zaman korunur (kullaniciya ait serbest testler).
+      if (isManualSubmission(sub)) return false;
+
+      const meta = getSubmissionMetadata(sub);
+      const raw = getSubmissionRawObject(sub);
+
+      const bookIds = collectSubmissionBookIds(sub, meta);
+      if (bookIds.some(id => matchesLookupId(deletedBookIds, id))) return true;
+
+      const titleKeys = collectSubmissionBookTitles(sub, meta)
+        .map(normalizeBookTitleKey)
+        .filter(Boolean);
+      if (titleKeys.some(key => activeTitleKeys.has(key))) return false;
+      if (bookIds.some(id => matchesLookupId(activeBookIds, id))) return false;
+      if (titleKeys.some(key => deletedTitleKeys.has(key))) return true;
+      if (hasActiveBookCatalog && titleKeys.length > 0) return true;
+
+      const testIds = [
+        sub.testId,
+        sub.realTestId,
+        sub.bookTestId,
+        sub.test_id,
+        sub.book_test_id,
+        meta?.realTestId,
+        meta?.bookTestId,
+        raw.testId,
+        raw.realTestId
+      ].filter(v => v !== undefined && v !== null && String(v).trim() !== '').map(v => String(v).trim());
+      if (testIds.some(id => matchesLookupId(activeBookTestIds, id))) return false;
+
+      const hwIds = collectSubmissionHwIds(sub, meta);
+      if (hwIds.some(id => matchesLookupId(explicitDeletedHomeworkIds, id))) return true;
+
+      let hw = linkedHw;
+      if (!hw && hwIds.length > 0) hw = findLinkedHomework(hwIds);
+      if (hw && isHomeworkDeletedByBook(hw)) return true;
+
+      const titleCandidates = [
+        sub.fullTitle,
+        sub.testTitle,
+        sub.title,
+        sub.dbTitle,
+        sub.db_title,
+        sub.testName,
+        sub.name,
+        meta?.fullTitle,
+        meta?.testTitle,
+        meta?.testName,
+        raw.fullTitle,
+        raw.testTitle,
+        raw.title,
+        raw.dbTitle,
+        raw.db_title,
+        raw.testName
+      ].filter(v => typeof v === 'string' && v.trim() !== '');
+      for (const title of titleCandidates) {
+        const key = normalizeBookTitleKey(title);
+        if (!key) continue;
+        if (titleStartsWithAnyKey(key, activeTitleKeys)) return false;
+        if (titleStartsWithAnyKey(key, deletedTitleKeys)) return true;
+      }
+
+      return false;
+    };
+
+    const isDeletedBookError = (err) => {
+      if (!err) return false;
+      const bookIds = [err.bookId, err.book_id, err.parentBookId].filter(Boolean);
+      if (bookIds.some(id => matchesLookupId(deletedBookIds, id))) return true;
+      const titleKeys = [err.bookTitle, err.testTitle, err.title]
+        .map(normalizeBookTitleKey)
+        .filter(Boolean);
+      if (titleKeys.some(key => activeTitleKeys.has(key))) return false;
+      return titleKeys.some(key => titleStartsWithAnyKey(key, deletedTitleKeys));
+    };
+
+    const filterSubmissions = (list = []) =>
+      Array.isArray(list) ? list.filter(sub => !isSubmissionDeletedByBook(sub)) : [];
+
+    const filterHomeworks = (list = []) =>
+      Array.isArray(list) ? list.filter(hw => !isHomeworkDeletedByBook(hw)) : [];
+
+    const filterBooks = (list = []) =>
+      Array.isArray(list)
+        ? list.filter(b => {
+            if (!b || b.isDeleted || b.deleted || b.deleted_at) return false;
+            if (matchesLookupId(deletedBookIds, b.id)) return false;
+            const titleKey = normalizeBookTitleKey(b.title);
+            if (!hasActiveBookCatalog && titleKey && deletedTitleKeys.has(titleKey)) return false;
+            return true;
+          })
+        : [];
+
+    const filterBookTests = (list = []) =>
+      Array.isArray(list)
+        ? list.filter(bt => {
+            if (!bt || bt.isDeleted || bt.deleted || bt.deleted_at) return false;
+            const bookId = bt.bookId || bt.book_id;
+            if (bookId && matchesLookupId(deletedBookIds, bookId)) return false;
+            return true;
+          })
+        : [];
+
+    return {
+      hasActiveBookCatalog,
+      activeTitleKeys,
+      deletedTitleKeys,
+      deletedBookIds,
+      explicitDeletedHomeworkIds,
+      isSubmissionDeletedByBook,
+      isHomeworkDeletedByBook,
+      isDeletedBookError,
+      isDeletedBookText,
+      filterSubmissions,
+      filterHomeworks,
+      filterBooks,
+      filterBookTests
+    };
+  }
+
+  /**
    * Returns all unified submissions for a student across all sources, deduplicated and sorted by date.
    */
   export function getAllUnifiedStudentSubmissions({
@@ -1160,9 +1642,14 @@ export function normalizeUnifiedSubmission(rawSub, { books = [], bookTests = [],
     homeworks = [],
     books = [],
     bookTests = [],
-    mockExams = []
+    mockExams = [],
+    excludeDeletedBooks = true
   }) {
     if (!studentId && !targetStudent) return [];
+
+    const bookFilter = excludeDeletedBooks
+      ? buildDeletedBookFilter({ submissions, homeworks, books, bookTests })
+      : null;
 
     const studentIdStr = String(studentId || targetStudent?.id || '').trim();
     const studentUuidStr = toUUID(studentIdStr);
@@ -1231,6 +1718,7 @@ export function normalizeUnifiedSubmission(rawSub, { books = [], bookTests = [],
     (submissions || []).filter(isMatchStudent).forEach(sub => {
       if (!sub || isDeletedItem(sub)) return;
       if (sub.status === 'in_progress' || sub.status === 'draft') return;
+      if (bookFilter && bookFilter.isSubmissionDeletedByBook(sub)) return;
 
       const normalized = normalizeUnifiedSubmission(sub, { books, bookTests, homeworks });
       if (normalized && !isDeletedItem(normalized)) {
@@ -1275,7 +1763,16 @@ export function normalizeUnifiedSubmission(rawSub, { books = [], bookTests = [],
 
         if (isAlreadyIn || isSigMatch || isScoreSigMatch) return;
 
-        const normalized = normalizeUnifiedSubmission({ ...hs, hwId: hw.id, title: hs.title || hw.title, testTitle: hs.testTitle || hw.title }, { books, bookTests, homeworks });
+        const candidateSub = {
+          ...hs,
+          hwId: hw.id,
+          homeworkId: hw.id,
+          title: hs.title || hw.title,
+          testTitle: hs.testTitle || hw.title
+        };
+        if (bookFilter && bookFilter.isSubmissionDeletedByBook(candidateSub)) return;
+
+        const normalized = normalizeUnifiedSubmission({ ...candidateSub }, { books, bookTests, homeworks });
         if (normalized && !isDeletedItem(normalized)) {
           registerTestKeys(hs, normalized);
           results.push(normalized);

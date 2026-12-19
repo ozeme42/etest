@@ -805,6 +805,7 @@ export async function dbGetSubmissions(studentId) {
         subject: resolvedSubject || s.subject,
         subjectName: resolvedSubject || s.subject,
         title: resolvedTitle || s.title,
+        dbTitle: s.title || null,
         testTitle: resolvedTitle || s.title,
         testName: resolvedTestName,
         bookTitle: meta?.bookTitle || s.book_title || null,
