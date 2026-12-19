@@ -23,6 +23,7 @@ import HomeGoalsCard from './components/HomeGoalsCard';
 import StudentAreasGrid from './components/StudentAreasGrid';
 import { AddGoalModal } from '../goals/components/AddGoalModal';
 import './StudentHomePage.css';
+import './components/tabs/StudentHomeTabs.css';
 
 const GamificationModal = lazy(() => import('../../components/gamification/GamificationModal'));
 const BooksTabPanel = lazy(() => import('./components/tabs/BooksTabPanel'));
