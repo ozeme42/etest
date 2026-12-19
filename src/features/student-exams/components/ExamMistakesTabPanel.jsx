@@ -61,7 +61,7 @@ export function ExamMistakesTabPanel({
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="spg-reason-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {Object.values(reasonDefs).map((r) => {
           const pct = totalClassified > 0 ? Math.round((r.count / totalClassified) * 100) : 0;
           return (

@@ -69,7 +69,7 @@ export default function StatCard({
             }
           : undefined
       }
-      className={`rounded-[22px] sm:rounded-[24px] border bg-gradient-to-br to-[var(--color-surface)] p-3.5 sm:p-4 shadow-sm backdrop-blur-xl ${styles.card} ${
+      className={`v2-stat-card rounded-[22px] sm:rounded-[24px] border bg-gradient-to-br to-[var(--color-surface)] p-3.5 sm:p-4 shadow-sm backdrop-blur-xl ${styles.card} ${
         onClick ? 'cursor-pointer transition duration-200 hover:-translate-y-0.5 hover:shadow-md' : ''
       }`}
     >

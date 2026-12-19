@@ -197,7 +197,7 @@ export function AllResultsTabPanel({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="spg-date-range">
             <input
               type="date"
               value={startDate}

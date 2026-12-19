@@ -16,7 +16,8 @@ export default function PageHeader({
   backTo = '/student-v2',
   backLabel = 'Ana Sayfa',
   onBack = null,
-  actions = null
+  actions = null,
+  embeddedVariant = 'default'
 }) {
   const navigate = useNavigate();
   const isEmbedded = useIsEmbeddedHub();
@@ -31,6 +32,29 @@ export default function PageHeader({
 
   if (isEmbedded) {
     if (!actions) return null;
+    if (embeddedVariant === 'progress') {
+      const iconTone = iconGradient.includes('rose')
+        ? ' is-rose'
+        : iconGradient.includes('emerald')
+        ? ' is-emerald'
+        : '';
+      return (
+        <div className="spg-subhead">
+          <div className="spg-subhead-top">
+            {icon && (
+              <span className={`spg-subhead-ico${iconTone}`} aria-hidden="true">
+                {renderV2Icon(icon, 16)}
+              </span>
+            )}
+            <div className="spg-subhead-copy">
+              <h2>{title}</h2>
+              {subtitle && <p>{subtitle}</p>}
+            </div>
+          </div>
+          <div className="spg-action-strip">{actions}</div>
+        </div>
+      );
+    }
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[18px] border border-[var(--color-border)] bg-[var(--color-surface)]/85 px-4 py-2.5 shadow-2xs backdrop-blur-lg">
         <div className="flex min-w-0 items-center gap-2">

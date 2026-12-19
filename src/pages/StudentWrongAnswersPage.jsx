@@ -22,13 +22,14 @@ import {
   ViewErrorModal,
   PrintBookletModal
 } from '../features/wrong-answers/components/WrongAnswerModals';
+import '../features/student-hubs/StudentProgressHub.css';
 
 const TABS = [
-  { id: 'remedial', label: 'Telafi Testlerim', icon: Scissors, tone: 'text-rose-500' },
-  { id: 'submissions', label: 'Test Yanlışlarım', icon: AlertCircle, tone: 'text-amber-500' },
-  { id: 'leitner', label: 'Aralıklı Tekrar', icon: Sparkles, tone: 'text-indigo-500' },
-  { id: 'notebook', label: 'Hata Defterim', icon: Camera, tone: 'text-fuchsia-500' },
-  { id: 'analytics', label: 'Hata Analizi', icon: BarChart3, tone: 'text-emerald-500' }
+  { id: 'remedial', label: 'Telafi Testlerim', shortLabel: 'Telafi', icon: Scissors, tone: 'text-rose-500' },
+  { id: 'submissions', label: 'Test Yanlışlarım', shortLabel: 'Testler', icon: AlertCircle, tone: 'text-amber-500' },
+  { id: 'leitner', label: 'Aralıklı Tekrar', shortLabel: 'Tekrar', icon: Sparkles, tone: 'text-indigo-500' },
+  { id: 'notebook', label: 'Hata Defterim', shortLabel: 'Defter', icon: Camera, tone: 'text-fuchsia-500' },
+  { id: 'analytics', label: 'Hata Analizi', shortLabel: 'Analiz', icon: BarChart3, tone: 'text-emerald-500' }
 ];
 
 export default function StudentWrongAnswersPage() {
@@ -134,8 +135,9 @@ export default function StudentWrongAnswersPage() {
 
   return (
     <PageShell>
-      <div className="flex flex-col gap-5">
+      <div className="spg spg-page">
         <PageHeader
+          embeddedVariant="progress"
           title="Hatalarım, Boşlarım & Telafi"
           subtitle={`${activeStudent?.name || 'Öğrenci'} · Yanlışlarını kırp, aralıklı tekrarla pekiştir`}
           icon="🎯"
@@ -171,8 +173,8 @@ export default function StudentWrongAnswersPage() {
 
         {/* Teacher Student Picker */}
         {isTeacher && studentMembers.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 px-4 py-2.5 shadow-2xs backdrop-blur-xl">
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--color-text-muted)]">
+          <div className="spg-picker">
+            <span className="spg-picker-label">
               <GraduationCap size={15} className="text-indigo-500" /> Öğrenci Seçimi:
             </span>
             <select
@@ -194,13 +196,13 @@ export default function StudentWrongAnswersPage() {
 
         {/* Toast */}
         {programToast && (
-          <div className="px-4 py-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-extrabold">
+          <div className="spg-toast bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 font-extrabold">
             {programToast}
           </div>
         )}
 
         {/* 4 Summary KPI StatCards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="spg-kpi-grid">
           <StatCard
             label="Telafi Testleri"
             value={remedialTests.length}
@@ -232,7 +234,7 @@ export default function StudentWrongAnswersPage() {
         </div>
 
         {/* 5-Tab Bar */}
-        <div className="flex items-center gap-1.5 overflow-x-auto rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-1.5 shadow-sm backdrop-blur-xl sm:p-2">
+        <div className="spg-tabs" role="tablist" aria-label="Hata ve telafi bölümleri">
           {TABS.map((t) => {
             const Icon = t.icon;
             const isActive = activeMainTab === t.id;
@@ -240,15 +242,14 @@ export default function StudentWrongAnswersPage() {
               <button
                 key={t.id}
                 type="button"
+                role="tab"
+                aria-selected={isActive}
                 onClick={() => setActiveMainTab(t.id)}
-                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap cursor-pointer shrink-0 sm:flex-1 transition-all ${
-                  isActive
-                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/25'
-                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]'
-                }`}
+                className={`spg-tab${isActive ? ' is-active' : ''}`}
               >
-                <Icon size={15} className={isActive ? 'text-white' : t.tone} />
-                <span>{t.label}</span>
+                <Icon aria-hidden="true" className={isActive ? '' : t.tone} />
+                <span className="spg-tab-short">{t.shortLabel}</span>
+                <span className="spg-tab-full">{t.label}</span>
               </button>
             );
           })}

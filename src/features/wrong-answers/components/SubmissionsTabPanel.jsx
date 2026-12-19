@@ -54,26 +54,22 @@ export function SubmissionsTabPanel({
     <div className="flex flex-col gap-4">
       {/* Unreviewed vs Reviewed Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] p-1 rounded-2xl flex items-center gap-1">
+        <div className="spg-tabs" role="tablist" aria-label="Kontrol durumu">
           <button
             type="button"
+            role="tab"
+            aria-selected={reviewFilter === 'unreviewed'}
             onClick={() => setReviewFilter('unreviewed')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer transition-all ${
-              reviewFilter === 'unreviewed'
-                ? 'bg-gradient-to-r from-rose-500 to-orange-500 text-white shadow-sm'
-                : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-            }`}
+            className={`spg-tab${reviewFilter === 'unreviewed' ? ' is-active' : ''}`}
           >
             ⏳ Kontrol Edilmeyenler ({unreviewedCount})
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={reviewFilter === 'reviewed'}
             onClick={() => setReviewFilter('reviewed')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer transition-all ${
-              reviewFilter === 'reviewed'
-                ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-sm'
-                : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-            }`}
+            className={`spg-tab${reviewFilter === 'reviewed' ? ' is-active' : ''}`}
           >
             ✅ Kontrol Edilenler ({reviewedCount})
           </button>

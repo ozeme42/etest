@@ -35,7 +35,7 @@ export function ExamsListTabPanel({
   return (
     <div className="flex flex-col gap-5">
       {/* Top 4 KPI StatCards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="spg-kpi-grid">
         <StatCard
           label="Toplam Deneme"
           value={overallStats.total}

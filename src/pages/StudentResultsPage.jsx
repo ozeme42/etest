@@ -10,6 +10,7 @@ import { OverviewTabPanel } from '../features/student-results/components/Overvie
 import { SubjectsTabPanel } from '../features/student-results/components/SubjectsTabPanel';
 import { TrendTabPanel } from '../features/student-results/components/TrendTabPanel';
 import { AllResultsTabPanel } from '../features/student-results/components/AllResultsTabPanel';
+import '../features/student-hubs/StudentProgressHub.css';
 
 export default function StudentResultsPage({ studentId: propStudentId, onBack, embedded = false }) {
   const results = useStudentResults({ propStudentId, onBack });
@@ -83,8 +84,9 @@ export default function StudentResultsPage({ studentId: propStudentId, onBack, e
   } = results;
 
   const content = (
-    <div className="flex flex-col gap-5">
+    <div className="spg spg-page">
       <PageHeader
+        embeddedVariant="progress"
         title={
           selectedStudent
             ? `${selectedStudent.name} — Gelişim & Karne`
@@ -141,8 +143,8 @@ export default function StudentResultsPage({ studentId: propStudentId, onBack, e
 
       {/* Teacher/Admin Student Selector */}
       {!isStudentRole && studentMembers.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 px-4 py-2.5 shadow-2xs backdrop-blur-xl">
-          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--color-text-muted)]">
+        <div className="spg-picker">
+          <span className="spg-picker-label">
             <GraduationCap size={15} className="text-indigo-500" /> Seçili Öğrenci:
           </span>
           <select
@@ -160,7 +162,7 @@ export default function StudentResultsPage({ studentId: propStudentId, onBack, e
       )}
 
       {/* 5-Tab Bar */}
-      <div className="flex items-center gap-1.5 overflow-x-auto rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)]/92 p-1.5 shadow-sm backdrop-blur-xl sm:p-2">
+      <div className="spg-tabs" role="tablist" aria-label="Sonuç görünümleri">
         {TAB_DEFS.map((t) => {
           const Icon = t.icon;
           const isActive = activeTab === t.key;
@@ -168,16 +170,14 @@ export default function StudentResultsPage({ studentId: propStudentId, onBack, e
             <button
               key={t.key}
               type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => setActiveTab(t.key)}
-              className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap cursor-pointer shrink-0 transition-all sm:flex-1 ${
-                isActive
-                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/25'
-                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]'
-              }`}
+              className={`spg-tab${isActive ? ' is-active' : ''}`}
             >
-              <Icon size={15} />
-              <span className="sm:hidden">{t.shortLabel}</span>
-              <span className="hidden sm:inline">{t.label}</span>
+              <Icon aria-hidden="true" />
+              <span className="spg-tab-short">{t.shortLabel}</span>
+              <span className="spg-tab-full">{t.label}</span>
             </button>
           );
         })}

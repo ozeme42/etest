@@ -33,7 +33,7 @@ export function AnalyticsTabPanel({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+      <div className="spg-kpi-grid is-three">
         <StatCard
           label="En Sık Hata Nedeni"
           value={topReason ? topReason.key : 'Henüz Yok'}
@@ -91,7 +91,18 @@ export function AnalyticsTabPanel({
                       />
                     ))}
                   </Pie>
-                  <RechartsTooltip />
+                  <RechartsTooltip
+                    contentStyle={{
+                      background: 'var(--color-surface)',
+                      border: '1px solid var(--color-border)',
+                      borderRadius: 12,
+                      boxShadow: '0 14px 28px -16px rgba(15, 23, 42, 0.55)',
+                      fontSize: '0.7rem',
+                      fontWeight: 700
+                    }}
+                    labelStyle={{ color: 'var(--color-text)', fontWeight: 900 }}
+                    itemStyle={{ color: 'var(--color-text)', fontWeight: 800 }}
+                  />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -121,7 +132,18 @@ export function AnalyticsTabPanel({
                     axisLine={false}
                     tickLine={false}
                   />
-                  <RechartsTooltip />
+                  <RechartsTooltip
+                    contentStyle={{
+                      background: 'var(--color-surface)',
+                      border: '1px solid var(--color-border)',
+                      borderRadius: 12,
+                      boxShadow: '0 14px 28px -16px rgba(15, 23, 42, 0.55)',
+                      fontSize: '0.7rem',
+                      fontWeight: 700
+                    }}
+                    labelStyle={{ color: 'var(--color-text)', fontWeight: 900 }}
+                    itemStyle={{ color: 'var(--color-text)', fontWeight: 800 }}
+                  />
                   <Bar dataKey="count" name="Hata Sayısı" radius={[8, 8, 0, 0]}>
                     {chartData.map((entry, idx) => (
                       <Cell key={idx} fill={entry.color} />
@@ -152,7 +174,7 @@ export function AnalyticsTabPanel({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <div className="spg-reason-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {sortedReasons.map((r) => (
             <div
               key={r.key}

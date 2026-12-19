@@ -38,7 +38,7 @@ export function OverviewTabPanel({
   return (
     <div className="flex flex-col gap-5">
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="spg-kpi-grid">
         <StatCard
           label="Toplam Sınav / Test"
           value={overallStats.total}
