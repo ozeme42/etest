@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity,
+  AlertCircle,
   AlertTriangle,
   ArrowDownRight,
   ArrowRight,
@@ -10,14 +11,18 @@ import {
   BarChart3,
   BookOpen,
   CalendarRange,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
   Clock,
   Flame,
   GraduationCap,
+  Layers,
   Lightbulb,
   Minus,
+  Repeat2,
+  RotateCcw,
   Sparkles,
   Target,
   Timer,
@@ -72,7 +77,18 @@ function DeltaBadge({ delta, kind = 'count', unit = '' }) {
   );
 }
 
-function KpiCard({ tone, icon: Icon, label, value, suffix, delta, deltaKind, deltaUnit, previousText }) {
+function KpiCard({
+  tone,
+  icon: Icon,
+  label,
+  value,
+  suffix,
+  delta,
+  deltaKind,
+  deltaUnit,
+  previousText,
+  hideDelta = false
+}) {
   return (
     <article className={`spg-dev-kpi is-${tone}`}>
       <div className="spg-dev-kpi-head">
@@ -86,7 +102,7 @@ function KpiCard({ tone, icon: Icon, label, value, suffix, delta, deltaKind, del
         {suffix ? <em>{suffix}</em> : null}
       </div>
       <div className="spg-dev-kpi-foot">
-        <DeltaBadge delta={delta} kind={deltaKind} unit={deltaUnit} />
+        {!hideDelta ? <DeltaBadge delta={delta} kind={deltaKind} unit={deltaUnit} /> : null}
         {previousText ? <span className="spg-dev-kpi-prev">{previousText}</span> : null}
       </div>
     </article>
@@ -107,6 +123,8 @@ function dimensionValueText(dim) {
       return dim.value != null ? `${dim.value} net` : '—';
     case 'rhythm':
       return `${dim.value}/${dim.target} gün`;
+    case 'persistence':
+      return dim.target > 0 ? `${dim.value}/${dim.target} doğru` : '—';
     default:
       return dim.value != null ? String(dim.value) : '—';
   }
@@ -150,12 +168,16 @@ export default function DevelopmentOverview() {
   const {
     selectedStudent,
     developmentReport,
-    buildDevelopmentReportForWeek
-  } = useStudentHomeData();
+    buildDevelopmentReportForWeek,
+    topicMastery,
+    mistakeInsights
+  } = useStudentHomeData({ includeUnifiedSubmissions: true });
   const [weekOffset, setWeekOffset] = useState(0);
+  const [showAllTopics, setShowAllTopics] = useState(false);
 
   useEffect(() => {
     setWeekOffset(0);
+    setShowAllTopics(false);
   }, [selectedStudent?.id]);
 
   const report = useMemo(() => {
@@ -179,6 +201,31 @@ export default function DevelopmentOverview() {
 
   const goPrevWeek = () => setWeekOffset((w) => Math.min(MAX_WEEK_OFFSET, w + 1));
   const goNextWeek = () => setWeekOffset((w) => Math.max(0, w - 1));
+
+  const topics = topicMastery?.topics || [];
+  const topicSummary = topicMastery?.summary || {
+    total: 0,
+    mastered: 0,
+    developing: 0,
+    weak: 0,
+    starting: 0,
+    needsReview: 0
+  };
+  const visibleTopics = showAllTopics ? topics : topics.slice(0, 6);
+  const insights = mistakeInsights || {
+    reasons: [],
+    totalTagged: 0,
+    topReason: null,
+    repeatWarnings: [],
+    repeatWindowDays: 10,
+    leitner: { tracked: 0, mastered: 0, verified: 0, dueCount: 0 },
+    notebook: { total: 0, resolved: 0, open: 0 }
+  };
+  const hasMistakeData =
+    insights.reasons.length > 0 ||
+    insights.repeatWarnings.length > 0 ||
+    insights.leitner.tracked > 0 ||
+    insights.notebook.total > 0;
 
   return (
     <div className="spg-dev">
@@ -310,6 +357,26 @@ export default function DevelopmentOverview() {
             deltaUnit="sayfa"
             previousText={`Önceki: ${previous.readingPages}`}
           />
+          <KpiCard
+            tone="lime"
+            icon={RotateCcw}
+            label="Çözülen hata"
+            value={metrics.mistakesFixed ?? 0}
+            suffix="tekrar"
+            delta={differences.mistakesFixed}
+            deltaKind="count"
+            deltaUnit="doğru"
+            previousText={`Önceki: ${previous.mistakesFixed ?? 0}`}
+          />
+          <KpiCard
+            tone="rose"
+            icon={Repeat2}
+            label="Tekrarlanan hata"
+            value={metrics.mistakesRepeated ?? 0}
+            suffix="yanlış"
+            hideDelta
+            previousText={`Önceki: ${previous.mistakesRepeated ?? 0}`}
+          />
         </div>
 
         {!hasAnyWeeklyData && (
@@ -345,10 +412,10 @@ export default function DevelopmentOverview() {
             </span>
             <div>
               <h3>Gelişim Pusulası</h3>
-              <p>Haftanı 5 boyutta değerlendir</p>
+              <p>Haftanı {dimensions.length} boyutta değerlendir</p>
             </div>
           </div>
-          <span className="spg-dev-card-pill">5 boyut</span>
+          <span className="spg-dev-card-pill">{dimensions.length} boyut</span>
         </div>
 
         <div className="spg-dev-dims">
@@ -524,6 +591,232 @@ export default function DevelopmentOverview() {
                 );
               })}
             </div>
+          )}
+        </section>
+      </div>
+
+      <div className="spg-dev-grid">
+        {/* ---------- Hata Analizi ---------- */}
+        <section className="spg-dev-card" aria-label="Hata analizi">
+          <div className="spg-dev-card-head">
+            <div className="spg-dev-card-title">
+              <span className="spg-dev-card-ico is-rose" aria-hidden="true">
+                <AlertCircle />
+              </span>
+              <div>
+                <h3>Hata Analizi</h3>
+                <p>Yanlışlarının nedeni, tekrarı ve çözümü</p>
+              </div>
+            </div>
+            <span className="spg-dev-card-pill">
+              {insights.totalTagged > 0 ? `${insights.totalTagged} işaretli` : 'veri yok'}
+            </span>
+          </div>
+
+          {!hasMistakeData ? (
+            <div className="spg-dev-inline-empty">
+              <span aria-hidden="true">
+                <AlertCircle />
+              </span>
+              <p>
+                Test çözümünde yanlışlarına neden etiketi seç ya da Hata Defteri’ne soru ekle;
+                burada hata nedenlerin ve tekrar uyarıların görünecek.
+              </p>
+            </div>
+          ) : (
+            <>
+              {insights.reasons.length > 0 && (
+                <div className="spg-dev-reasons">
+                  <div className="spg-dev-reason-summary">
+                    <span>En sık hata nedeni</span>
+                    <strong>{insights.topReason?.label}</strong>
+                    <em>%{insights.topReason?.pct}</em>
+                  </div>
+                  <div className="spg-dev-reason-list">
+                    {insights.reasons.map((reason) => (
+                      <div key={reason.key} className={`spg-dev-reason is-${reason.tone}`}>
+                        <div className="spg-dev-reason-top">
+                          <span className="spg-dev-reason-label">{reason.label}</span>
+                          <span className="spg-dev-reason-count">
+                            {reason.count} soru · %{reason.pct}
+                          </span>
+                        </div>
+                        <div
+                          className="spg-progress spg-dev-reason-bar"
+                          role="progressbar"
+                          aria-valuenow={reason.pct}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-label={`${reason.label} oranı`}
+                        >
+                          <span style={{ width: `${Math.max(4, reason.pct)}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {insights.repeatWarnings.length > 0 && (
+                <div className="spg-dev-repeats">
+                  <div className="spg-dev-repeats-head">
+                    <AlertTriangle aria-hidden="true" />
+                    <span>Son {insights.repeatWindowDays} günde tekrar eden hatalar</span>
+                  </div>
+                  <div className="spg-dev-repeat-list">
+                    {insights.repeatWarnings.slice(0, 3).map((w) => (
+                      <div key={w.key} className="spg-dev-repeat">
+                        <div>
+                          <strong>{w.title}</strong>
+                          <span>
+                            Son {insights.repeatWindowDays} günde {w.wrongCount} yanlış
+                            {w.testCount > 1 ? ` · ${w.testCount} test` : ''}
+                          </span>
+                        </div>
+                        <em>{w.wrongCount}×</em>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {insights.leitner.tracked > 0 && (
+                <div className="spg-dev-leitner">
+                  <div className="spg-dev-leitner-item">
+                    <RotateCcw aria-hidden="true" />
+                    <div>
+                      <strong>{insights.leitner.verified}</strong>
+                      <span>tekrar doğru çözüldü</span>
+                    </div>
+                  </div>
+                  <div className="spg-dev-leitner-item">
+                    <CheckCircle2 aria-hidden="true" />
+                    <div>
+                      <strong>{insights.leitner.mastered}</strong>
+                      <span>ustalığa ulaştı</span>
+                    </div>
+                  </div>
+                  <div className="spg-dev-leitner-item is-warn">
+                    <Clock aria-hidden="true" />
+                    <div>
+                      <strong>{insights.leitner.dueCount}</strong>
+                      <span>tekrar zamanı</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="spg-dev-card-foot">
+                <button
+                  type="button"
+                  onClick={() => navigate('/wrong-answers')}
+                  className="spg-dev-mini-btn is-rose"
+                >
+                  <span>Hata Defteri’ni aç</span>
+                  <ArrowRight aria-hidden="true" />
+                </button>
+              </div>
+            </>
+          )}
+        </section>
+
+        {/* ---------- Konu Ustalık Haritası ---------- */}
+        <section className="spg-dev-card" aria-label="Konu ustalık haritası">
+          <div className="spg-dev-card-head">
+            <div className="spg-dev-card-title">
+              <span className="spg-dev-card-ico is-indigo" aria-hidden="true">
+                <Layers />
+              </span>
+              <div>
+                <h3>Konu Ustalık Haritası</h3>
+                <p>Konu bazlı doğruluk, son çalışma ve tekrar zamanı</p>
+              </div>
+            </div>
+            {topicSummary.total > 0 && (
+              <span className="spg-dev-card-pill">{topicSummary.total} konu</span>
+            )}
+          </div>
+
+          {topics.length === 0 ? (
+            <div className="spg-dev-inline-empty">
+              <span aria-hidden="true">
+                <Layers />
+              </span>
+              <p>
+                Konu bilgisi olan bir test çözünce konuların ustalık seviyesi burada listelenir.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="spg-dev-mastery-legend">
+                <span className="is-weak">
+                  Zayıf <b>{topicSummary.weak}</b>
+                </span>
+                <span className="is-developing">
+                  Gelişiyor <b>{topicSummary.developing}</b>
+                </span>
+                <span className="is-starting">
+                  Başlangıç <b>{topicSummary.starting}</b>
+                </span>
+                <span className="is-mastered">
+                  Ustalık <b>{topicSummary.mastered}</b>
+                </span>
+                <span className="is-review">
+                  Tekrar zamanı <b>{topicSummary.needsReview}</b>
+                </span>
+              </div>
+
+              <div className="spg-dev-topics">
+                {visibleTopics.map((t) => (
+                  <article key={t.key} className={`spg-dev-topic is-${t.tone}`}>
+                    <div className="spg-dev-topic-top">
+                      <div className="spg-dev-topic-id">
+                        <span className="spg-dev-topic-subj">{t.subject}</span>
+                        <strong>{t.topic}</strong>
+                      </div>
+                      <span className={`spg-dev-topic-level is-${t.tone}`}>{t.levelLabel}</span>
+                    </div>
+                    <div className="spg-dev-topic-meta">
+                      <span>
+                        {t.solved} soru · Son: {t.lastStudiedLabel}
+                      </span>
+                      {t.needsReview ? <em className="is-review">Tekrar zamanı</em> : null}
+                    </div>
+                    {t.accuracyPct != null ? (
+                      <div className="spg-dev-topic-bar-row">
+                        <div
+                          className="spg-progress spg-dev-topic-bar"
+                          role="progressbar"
+                          aria-valuenow={t.accuracyPct}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-label={`${t.topic} doğruluk oranı`}
+                        >
+                          <span style={{ width: `${t.accuracyPct}%` }} />
+                        </div>
+                        <strong className="spg-dev-topic-acc">%{t.accuracyPct}</strong>
+                      </div>
+                    ) : (
+                      <p className="spg-dev-topic-hint">
+                        {t.remainingForEval} soru daha çözünce doğruluk yüzdesi anlamlı olacak.
+                      </p>
+                    )}
+                  </article>
+                ))}
+              </div>
+
+              {topics.length > 6 && (
+                <div className="spg-dev-card-foot">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllTopics((v) => !v)}
+                    className="spg-dev-ghost-btn"
+                  >
+                    {showAllTopics ? 'Daha az göster' : `Tümünü göster (${topics.length})`}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </section>
       </div>

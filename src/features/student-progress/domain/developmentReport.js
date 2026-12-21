@@ -95,6 +95,8 @@ function createAccumulator() {
     examWrong: 0,
     examBlank: 0,
     readingPages: 0,
+    mistakesFixed: 0,
+    mistakesRepeated: 0,
     activeDays: new Set(),
     dayMap: new Map(),
     subjects: new Map()
@@ -254,6 +256,18 @@ function buildRecommendations({ data, targets, isCurrentWeek, elapsedDays }) {
     });
   }
 
+  // 1b. Tekrar eden hatalar: tekrar çözümde yine yanlış yapılan sorular
+  if ((data.mistakesRepeated || 0) >= 2) {
+    recs.push({
+      id: 'repeat-mistakes',
+      tone: 'rose',
+      title: 'Tekrar eden hataları kapat',
+      text: `Bu hafta tekrar çalışmalarında ${data.mistakesRepeated} soruyu yine yanlış yaptın. Yanlışlarını hata nedenine göre ayır, aynı konudan kısa bir tekrar seti çöz.`,
+      actionLabel: 'Hata defteri',
+      actionPath: '/wrong-answers'
+    });
+  }
+
   // 2. Genel doğruluk düşükse hata defteri
   if (accuracyPct != null && accuracyPct < 70 && acc.correct + acc.wrong >= 10) {
     recs.push({
@@ -373,6 +387,7 @@ export function buildWeeklyDevelopmentReport({
   readingLogs = [],
   goalTrackingData = null,
   planStats = null,
+  leitnerEvents = [],
   weekOffset = 0,
   today = new Date()
 } = {}) {
@@ -518,6 +533,18 @@ export function buildWeeklyDevelopmentReport({
     getDayBucket(acc, ymd).readingPages += pages;
   });
 
+  // Aralıklı tekrar (Leitner) doğrulamaları: haftaya göre çözülen / tekrarlanan hata
+  (leitnerEvents || []).forEach((ev) => {
+    if (!ev) return;
+    const ymd = ev.ymd || (ev.date ? getTurkeyYMD(ev.date) : null);
+    if (!ymd) return;
+    const acc = targetAcc(ymd);
+    if (!acc) return;
+    if (ev.isCorrect) acc.mistakesFixed += 1;
+    else acc.mistakesRepeated += 1;
+    acc.activeDays.add(ymd);
+  });
+
   const summarize = (acc) => {
     const answered = acc.correct + acc.wrong;
     const accuracyPct = answered > 0 ? Math.round((acc.correct / answered) * 100) : null;
@@ -538,6 +565,8 @@ export function buildWeeklyDevelopmentReport({
       examNetAvg: acc.examCount > 0 ? round1(acc.examNetTotal / acc.examCount) : null,
       examAccuracyPct,
       readingPages: acc.readingPages,
+      mistakesFixed: acc.mistakesFixed,
+      mistakesRepeated: acc.mistakesRepeated,
       _acc: acc
     };
   };
@@ -569,7 +598,9 @@ export function buildWeeklyDevelopmentReport({
     activeDays: numericDelta(currentSummary.activeDays, prevSummary.activeDays),
     accuracyPct: pointDelta(currentSummary.accuracyPct, prevSummary.accuracyPct),
     examNetAvg: numericDelta(currentSummary.examNetAvg, prevSummary.examNetAvg),
-    readingPages: numericDelta(currentSummary.readingPages, prevSummary.readingPages)
+    readingPages: numericDelta(currentSummary.readingPages, prevSummary.readingPages),
+    mistakesFixed: numericDelta(currentSummary.mistakesFixed, prevSummary.mistakesFixed),
+    mistakesRepeated: numericDelta(currentSummary.mistakesRepeated, prevSummary.mistakesRepeated)
   };
 
   // Hedefler: görsel haftalık/günlük hedeflerden türet, yoksa önerilen varsayılan.
@@ -757,6 +788,26 @@ export function buildWeeklyDevelopmentReport({
       tone: 'amber'
     },
     {
+      key: 'persistence',
+      label: 'Kalıcılık',
+      score:
+        currentSummary.mistakesFixed + currentSummary.mistakesRepeated > 0
+          ? clampScore(
+              (currentSummary.mistakesFixed /
+                (currentSummary.mistakesFixed + currentSummary.mistakesRepeated)) *
+                100
+            )
+          : null,
+      value: currentSummary.mistakesFixed,
+      target: currentSummary.mistakesFixed + currentSummary.mistakesRepeated,
+      unit: 'hata',
+      caption:
+        currentSummary.mistakesFixed + currentSummary.mistakesRepeated > 0
+          ? `${currentSummary.mistakesFixed} hata tekrar doğru çözüldü`
+          : 'Bu hafta tekrar çözümü yok',
+      tone: 'rose'
+    },
+    {
       key: 'rhythm',
       label: 'Düzen & Hedef',
       score: rhythmScore,
@@ -778,10 +829,18 @@ export function buildWeeklyDevelopmentReport({
     currentSummary.studyMinutes > 0 ||
     currentSummary.sessionCount > 0 ||
     currentSummary.examCount > 0 ||
-    currentSummary.readingPages > 0;
+    currentSummary.readingPages > 0 ||
+    currentSummary.mistakesFixed > 0 ||
+    currentSummary.mistakesRepeated > 0;
 
   const recommendations = buildRecommendations({
-    data: { acc: current, accuracyPct: currentSummary.accuracyPct, hasActivity },
+    data: {
+      acc: current,
+      accuracyPct: currentSummary.accuracyPct,
+      hasActivity,
+      mistakesFixed: currentSummary.mistakesFixed,
+      mistakesRepeated: currentSummary.mistakesRepeated
+    },
     targets,
     isCurrentWeek,
     elapsedDays
@@ -816,6 +875,8 @@ export function buildWeeklyDevelopmentReport({
       examNetAvg: currentSummary.examNetAvg,
       examAccuracyPct: currentSummary.examAccuracyPct,
       readingPages: currentSummary.readingPages,
+      mistakesFixed: currentSummary.mistakesFixed,
+      mistakesRepeated: currentSummary.mistakesRepeated,
       goalPct,
       planPct
     },
@@ -826,7 +887,9 @@ export function buildWeeklyDevelopmentReport({
       accuracyPct: prevSummary.accuracyPct,
       examCount: prevSummary.examCount,
       examNetAvg: prevSummary.examNetAvg,
-      readingPages: prevSummary.readingPages
+      readingPages: prevSummary.readingPages,
+      mistakesFixed: prevSummary.mistakesFixed,
+      mistakesRepeated: prevSummary.mistakesRepeated
     },
     differences,
     targets,

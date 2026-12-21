@@ -18,8 +18,11 @@ import { useWorkspace } from '../../../context/WorkspaceContext';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { toUUID } from '../../../services/supabaseService';
 import { computeStudentGamificationData } from '../../../services/gamificationService';
+import { getLeitnerData } from '../../../services/spacedRepetitionService';
 import { computeStudyTimeStats } from '../../../utils/studySessionStats';
 import { buildWeeklyDevelopmentReport } from '../../student-progress/domain/developmentReport';
+import { buildTopicMastery } from '../../student-progress/domain/topicMastery';
+import { buildMistakeInsights, extractLeitnerEvents } from '../../student-progress/domain/mistakeInsights';
 import { getAllUnifiedStudentSubmissions } from '../../../services/unifiedResultAdapter';
 import { computeStudentAnalyticsData, isExamBook } from '../../../utils/testResolver';
 import { detectStudentGradeLevel } from '../../../utils/dersligPoolHelpers';
@@ -43,7 +46,8 @@ import {
  * Orchestration hook for StudentHomePage (v2).
  * Combines domain selectors, weekly schedule state, and lazy tab data into one clean UI contract.
  */
-export function useStudentHomeData() {
+export function useStudentHomeData(options = {}) {
+  const { includeUnifiedSubmissions = false } = options || {};
   const navigate = useNavigate();
   const { isDark } = useTheme();
   const { getRoadmapsForStudent } = useRoadmaps();
@@ -359,6 +363,62 @@ export function useStudentHomeData() {
     });
   }, [studentId, weeklySchedule.coachingProfile, goals, solvedQuestionsStats, studentGamification]);
 
+  const studentLeitnerData = useMemo(
+    () => (studentId ? getLeitnerData(studentId) : {}),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [studentId, submissions]
+  );
+
+  const leitnerEvents = useMemo(
+    () => extractLeitnerEvents(studentLeitnerData),
+    [studentLeitnerData]
+  );
+
+  const unifiedStudentSubmissions = useMemo(() => {
+    if (!selectedStudent?.id) return [];
+    if (!includeUnifiedSubmissions && activeTab !== 'analytics') return [];
+    return getAllUnifiedStudentSubmissions({
+      studentId: selectedStudent.id,
+      targetStudent: selectedStudent,
+      submissions,
+      homeworks,
+      books,
+      bookTests,
+      mockExams: studentMockExams
+    });
+  }, [
+    includeUnifiedSubmissions,
+    activeTab,
+    selectedStudent,
+    submissions,
+    homeworks,
+    books,
+    bookTests,
+    studentMockExams
+  ]);
+
+  const topicMastery = useMemo(() => {
+    if (!selectedStudent?.id) return null;
+    return buildTopicMastery({
+      submissions: unifiedStudentSubmissions,
+      studentId: selectedStudent.id
+    });
+  }, [selectedStudent, unifiedStudentSubmissions]);
+
+  const mistakeInsights = useMemo(() => {
+    if (!selectedStudent?.id) return null;
+    return buildMistakeInsights({
+      submissions: unifiedStudentSubmissions,
+      errors: weeklySchedule.coachingProfile?.errors || [],
+      leitnerData: studentLeitnerData
+    });
+  }, [
+    selectedStudent,
+    unifiedStudentSubmissions,
+    weeklySchedule.coachingProfile,
+    studentLeitnerData
+  ]);
+
   const developmentReport = useMemo(() => {
     if (!selectedStudent) return null;
     return buildWeeklyDevelopmentReport({
@@ -369,6 +429,7 @@ export function useStudentHomeData() {
       readingLogs: studentReadingLogs,
       goalTrackingData,
       planStats,
+      leitnerEvents,
       weekOffset: 0
     });
   }, [
@@ -378,7 +439,8 @@ export function useStudentHomeData() {
     studentStudySessions,
     studentReadingLogs,
     goalTrackingData,
-    planStats
+    planStats,
+    leitnerEvents
   ]);
 
   const buildDevelopmentReportForWeek = useCallback(
@@ -392,6 +454,7 @@ export function useStudentHomeData() {
         readingLogs: studentReadingLogs,
         goalTrackingData,
         planStats,
+        leitnerEvents,
         weekOffset
       });
     },
@@ -402,7 +465,8 @@ export function useStudentHomeData() {
       studentStudySessions,
       studentReadingLogs,
       goalTrackingData,
-      planStats
+      planStats,
+      leitnerEvents
     ]
   );
 
@@ -423,16 +487,9 @@ export function useStudentHomeData() {
   }, [activeTab, resolvedAnalytics]);
 
   const recentSolvedTests = useMemo(() => {
-    if (activeTab !== 'analytics' || !selectedStudent?.id) return [];
-    return getAllUnifiedStudentSubmissions({
-      studentId: selectedStudent.id,
-      targetStudent: selectedStudent,
-      submissions,
-      homeworks,
-      books,
-      bookTests
-    });
-  }, [activeTab, selectedStudent, submissions, homeworks, books, bookTests]);
+    if (!selectedStudent?.id) return [];
+    return unifiedStudentSubmissions;
+  }, [selectedStudent, unifiedStudentSubmissions]);
 
   const handleQuickLogReading = useCallback(
     (book, pagesToAdd) => {
@@ -678,6 +735,9 @@ export function useStudentHomeData() {
     studyTimeStats,
     developmentReport,
     buildDevelopmentReportForWeek,
+    topicMastery,
+    mistakeInsights,
+    leitnerEvents,
     studentStudySessions,
     onQuickLogReading: handleQuickLogReading,
     studentGoalsCount,
