@@ -1,5 +1,12 @@
 import React from 'react';
-import { Sparkles, Trash2 } from 'lucide-react';
+import {
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  Lightbulb,
+  Sparkles,
+  Trash2
+} from 'lucide-react';
 import { DAYS } from '../../utils/programHelpers';
 
 export default function SetupStep4Schedule({
@@ -19,152 +26,215 @@ export default function SetupStep4Schedule({
   onRemoveDraftItem
 }) {
   const totalDraftTasks = draftWeekly.reduce((acc, d) => acc + (d.items?.length || 0), 0);
+  const activeDayCount = draftWeekly.filter((d) => (d.items || []).length > 0).length;
 
   return (
-    <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-bold text-[var(--color-text)]">4. Otomatik haftalık çalışma programım</h2>
-          <p className="text-xs text-[var(--color-text-muted)]">
-            Seçtiğin dersler, konular ve soru bankalarından dengeli haftalık plan hazırlandı ({totalDraftTasks} görev)
+    <div className="ssu-section">
+      <div className="ssu-intro">
+        <span className="ssu-intro-ico is-amber" aria-hidden="true">
+          <CalendarDays size={20} />
+        </span>
+        <div className="ssu-intro-body">
+          <span className="ssu-optional">İsteğe bağlı</span>
+          <h2>İstersen haftalık çalışma planını otomatik oluşturabilirsin</h2>
+          <p>
+            Günlerini ve günlük görev sayını seçmen yeterli; derslerin, konuların ve kitapların
+            kullanılarak dengeli bir plan hazırlanır. İstersen görevleri tek tek kaldırabilir veya
+            planı hiç kaydetmeden devam edebilirsin.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onRegenerate}
-          className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20"
-        >
-          <Sparkles className="w-4 h-4" />
-          Planı yeniden dağıt
-        </button>
       </div>
 
       {scheduleFeedback && (
-        <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2 text-xs font-medium text-indigo-700 dark:text-indigo-300">
-          {scheduleFeedback}
+        <div className="ssu-feedback is-indigo" role="status">
+          <CheckCircle2 size={15} aria-hidden="true" />
+          <span>{scheduleFeedback}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-3.5">
-        <div>
-          <span className="block text-[11px] font-medium text-[var(--color-text-muted)] mb-1.5">Çalışma günlerin</span>
-          <div className="flex flex-wrap gap-1.5">
+      <section className="ssu-card" aria-label="Plan tercihleri">
+        <div className="ssu-card-head">
+          <div>
+            <h3 className="ssu-card-title">
+              <CalendarDays size={16} aria-hidden="true" />
+              Plan tercihlerin
+            </h3>
+            <p className="ssu-card-sub">
+              Sana en uygun günleri ve saatleri seçebilirsin; sonradan değiştirmek de mümkün.
+            </p>
+          </div>
+          <button type="button" onClick={onRegenerate} className="ssu-btn is-indigo is-sm">
+            <Sparkles size={14} aria-hidden="true" />
+            Planı yeniden dağıt
+          </button>
+        </div>
+
+        <div className="ssu-sched-field">
+          <span className="ssu-field-label">Hangi günler çalışmak istersin?</span>
+          <div className="ssu-day-grid" role="group" aria-label="Çalışma günleri">
             {DAYS.map((d) => {
               const active = selectedDays.includes(d.key);
               return (
                 <button
                   key={d.key}
                   type="button"
+                  title={d.long}
+                  aria-pressed={active}
                   onClick={() =>
                     setSelectedDays((prev) =>
                       prev.includes(d.key) ? prev.filter((k) => k !== d.key) : [...prev, d.key]
                     )
                   }
-                  aria-pressed={active}
-                  className={`min-h-[38px] px-2.5 rounded-lg text-xs font-semibold border ${
-                    active
-                      ? 'border-indigo-600 bg-indigo-600 text-white'
-                      : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]'
-                  }`}
+                  className={`ssu-day-btn${active ? ' is-on' : ''}`}
                 >
                   {d.key}
                 </button>
               );
             })}
           </div>
+          <span className="ssu-field-hint">
+            Birden fazla gün seçebilir veya seçili günlerden istediğini kaldırabilirsin.
+          </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className="block text-[11px] font-medium text-[var(--color-text-muted)] mb-1">
-              Günlük ders/görev
-            </label>
+        <div className="ssu-form-grid is-schedule">
+          <div className="ssu-field">
+            <label className="ssu-label" htmlFor="ssu-tasks-per-day">Günlük ders / görev</label>
             <select
+              id="ssu-tasks-per-day"
               value={tasksPerDay}
               onChange={(e) => setTasksPerDay(Number(e.target.value))}
-              className="w-full min-h-[44px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 text-sm text-[var(--color-text)]"
+              className="ssu-select"
             >
               <option value={1}>1 görev / gün</option>
               <option value={2}>2 görev / gün</option>
               <option value={3}>3 görev / gün</option>
               <option value={4}>4 görev / gün</option>
             </select>
+            <span className="ssu-field-hint">Her görev ortalama 30–35 dakika sürer.</span>
           </div>
-          <div>
-            <label className="block text-[11px] font-medium text-[var(--color-text-muted)] mb-1">
-              Başlama saati
-            </label>
-            <input
-              type="time"
-              value={studyStartHour}
-              onChange={(e) => setStudyStartHour(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 text-sm text-[var(--color-text)]"
-            />
+          <div className="ssu-field">
+            <label className="ssu-label" htmlFor="ssu-start-hour">Başlama saati</label>
+            <div className="ssu-time-wrap">
+              <Clock size={15} aria-hidden="true" />
+              <input
+                id="ssu-start-hour"
+                type="time"
+                value={studyStartHour}
+                onChange={(e) => setStudyStartHour(e.target.value)}
+                className="ssu-input"
+              />
+            </div>
+            <span className="ssu-field-hint">Görevler bu saatten itibaren sırayla yerleşir.</span>
           </div>
         </div>
 
-        <div className="flex flex-col justify-center gap-2 text-xs text-[var(--color-text)]">
-          <label className="inline-flex items-center gap-2 cursor-pointer">
+        <div className="ssu-toggle-rows">
+          <label className="ssu-toggle-row">
             <input
               type="checkbox"
               checked={includeReadingDaily}
               onChange={(e) => setIncludeReadingDaily(e.target.checked)}
-              className="w-4 h-4 rounded text-indigo-600"
             />
-            Günlük 20 dk kitap okuma ekle
+            <span>
+              <strong>Günlük 20 dk kitap okuma ekle</strong>
+              <span className="ssu-toggle-hint">İstersen kapatabilirsin; okuma görevi plana eklenmez.</span>
+            </span>
           </label>
-          <label className="inline-flex items-center gap-2 cursor-pointer">
+          <label className="ssu-toggle-row">
             <input
               type="checkbox"
               checked={replaceExistingSchedule}
               onChange={(e) => setReplaceExistingSchedule(e.target.checked)}
-              className="w-4 h-4 rounded text-indigo-600"
             />
-            Mevcut programın yerine kaydet
+            <span>
+              <strong>Mevcut programın yerine kaydet</strong>
+              <span className="ssu-toggle-hint">
+                İşaretli değilse yeni görevler mevcut programına eklenir.
+              </span>
+            </span>
           </label>
         </div>
-      </div>
+      </section>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-        {draftWeekly
-          .filter((d) => (d.items || []).length > 0)
-          .map((d) => {
-            const dayLabel = DAYS.find((x) => x.key === d.day)?.long || d.day;
-            return (
-              <div
-                key={d.day}
-                className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/40 overflow-hidden"
-              >
-                <div className="px-3.5 py-2 border-b border-[var(--color-border)] bg-[var(--color-surface)] flex items-center justify-between">
-                  <span className="text-xs font-bold text-[var(--color-text)]">{dayLabel}</span>
-                  <span className="text-[11px] text-[var(--color-text-muted)]">{d.items.length} görev</span>
-                </div>
-                <div className="divide-y divide-[var(--color-border)]">
-                  {d.items.map((item) => (
-                    <div key={item.id} className="flex items-start justify-between gap-2 px-3 py-2">
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[var(--color-text)] break-words">
-                          {item.title}
-                        </div>
-                        <div className="text-[11px] text-[var(--color-text-muted)]">
-                          {item.startTime}–{item.endTime} · {item.subject}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onRemoveDraftItem(d.day, item.id)}
-                        aria-label={`${item.title} görevini sil`}
-                        className="min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-lg text-[var(--color-text-muted)] hover:text-rose-500 shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+      <section className="ssu-card" aria-label="Haftalık plan önizlemesi">
+        <div className="ssu-card-head">
+          <div>
+            <h3 className="ssu-card-title">
+              <CalendarDays size={16} aria-hidden="true" />
+              Haftalık plan önizlemen
+            </h3>
+            <p className="ssu-card-sub">
+              {totalDraftTasks > 0
+                ? `${activeDayCount} güne dağıtılmış ${totalDraftTasks} görev hazır. Beğenmediğin görevi kaldırabilirsin.`
+                : 'Henüz plan oluşturulmadı; “Planı yeniden dağıt” ile kolayca oluşturabilirsin.'}
+            </p>
+          </div>
+          {totalDraftTasks > 0 && (
+            <span className="ssu-pill is-neutral">{totalDraftTasks} görev</span>
+          )}
+        </div>
+
+        {totalDraftTasks === 0 ? (
+          <div className="ssu-empty">
+            <div className="ssu-empty-title">Planın şu an boş görünüyor</div>
+            <p>
+              Günlerini seçtikten sonra “Planı yeniden dağıt” düğmesine dokunabilir ya da bu bölümü
+              tamamen atlayabilirsin.
+            </p>
+            <button type="button" onClick={onRegenerate} className="ssu-btn is-indigo is-sm">
+              <Sparkles size={14} aria-hidden="true" />
+              Planı oluştur
+            </button>
+          </div>
+        ) : (
+          <div className="ssu-plan-grid">
+            {draftWeekly
+              .filter((d) => (d.items || []).length > 0)
+              .map((d) => {
+                const dayLabel = DAYS.find((x) => x.key === d.day)?.long || d.day;
+                return (
+                  <div key={d.day} className="ssu-daycard">
+                    <div className="ssu-daycard-head">
+                      <span className="ssu-daycard-title">{dayLabel}</span>
+                      <span className="ssu-daycard-count">{d.items.length} görev</span>
                     </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-      </div>
+                    <div className="ssu-daycard-items">
+                      {d.items.map((item) => (
+                        <div key={item.id} className={`ssu-plan-item is-${item.type || 'other'}`}>
+                          <span className="ssu-plan-dot" aria-hidden="true" />
+                          <div className="ssu-plan-info">
+                            <div className="ssu-plan-title">{item.title}</div>
+                            <div className="ssu-plan-meta">
+                              {item.startTime}–{item.endTime} · {item.subject}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onRemoveDraftItem(d.day, item.id)}
+                            aria-label={`${item.title} görevini kaldır`}
+                            className="ssu-iconbtn is-danger is-sm"
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        )}
+
+        <p className="ssu-helper-line">
+          <Lightbulb size={14} aria-hidden="true" />
+          <span>
+            Günleri veya görev sayısını değiştirdikten sonra “Planı yeniden dağıt” diyebilirsin.
+            Beğendiğin planı sayfanın altındaki “Programı kaydet ve ana sayfaya git” düğmesiyle
+            kaydedebilirsin.
+          </span>
+        </p>
+      </section>
     </div>
   );
 }

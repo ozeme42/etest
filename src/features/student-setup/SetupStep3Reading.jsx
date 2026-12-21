@@ -1,11 +1,20 @@
 import React, { useState } from 'react';
-import { ListPlus, Plus } from 'lucide-react';
+import {
+  ArrowUpRight,
+  BookHeart,
+  BookMarked,
+  CheckCircle2,
+  Lightbulb,
+  ListPlus,
+  Plus
+} from 'lucide-react';
 
 export default function SetupStep3Reading({
   readingBooks,
   readingFeedback,
   onAddSingleBook,
-  onBulkAddBooks
+  onBulkAddBooks,
+  onOpenReadingPage
 }) {
   const [readTitle, setReadTitle] = useState('');
   const [readAuthor, setReadAuthor] = useState('');
@@ -14,137 +23,230 @@ export default function SetupStep3Reading({
   const [bulkReadingText, setBulkReadingText] = useState('');
 
   return (
-    <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-bold text-[var(--color-text)]">3. Okuma kitaplarını ekle</h2>
-          <p className="text-xs text-[var(--color-text-muted)]">
-            İstersen çalışma programına her gün otomatik 20 dakikalık okuma görevi eklenir
+    <div className="ssu-section">
+      <div className="ssu-intro">
+        <span className="ssu-intro-ico is-emerald" aria-hidden="true">
+          <BookHeart size={20} />
+        </span>
+        <div className="ssu-intro-body">
+          <span className="ssu-optional">İsteğe bağlı</span>
+          <h2>Okuma kitaplarını ekleyip okumaya başlayabilirsin</h2>
+          <p>
+            İstersen okuduğun ya da okumak istediğin bir kitabı ekleyebilirsin. Okuma sayfasında
+            kaldığın sayfayı kaydedebilir, günlük okuma planını oluşturup serini koruyabilirsin.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowBulkReading((v) => !v)}
-          aria-expanded={showBulkReading}
-          className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--color-text-secondary)]"
-        >
-          <ListPlus className="w-4 h-4" />
-          Toplu okuma listesi yapıştır
-        </button>
       </div>
 
       {readingFeedback && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-          {readingFeedback}
+        <div className="ssu-feedback" role="status">
+          <CheckCircle2 size={15} aria-hidden="true" />
+          <span>{readingFeedback}</span>
         </div>
       )}
 
-      {showBulkReading && (
-        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 space-y-2">
-          <p className="text-xs text-[var(--color-text-secondary)]">
-            Her satıra <strong>Kitap Adı | Yazar | Sayfa Sayısı</strong> yaz:
-          </p>
-          <textarea
-            rows={4}
-            value={bulkReadingText}
-            onChange={(e) => setBulkReadingText(e.target.value)}
-            placeholder={'Küçük Prens | Antoine de Saint-Exupery | 112\nŞeker Portakalı | Jose Mauro de Vasconcelos | 200'}
-            className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-base sm:text-sm text-[var(--color-text)]"
-          />
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={async () => {
-                if (!bulkReadingText.trim()) return;
-                await onBulkAddBooks(bulkReadingText);
-                setBulkReadingText('');
-                setShowBulkReading(false);
-              }}
-              className="min-h-[44px] rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
-            >
-              Kitapları ekle
-            </button>
+      <section className="ssu-card" aria-label="Okuma kitabı ekle">
+        <div className="ssu-card-head">
+          <div>
+            <h3 className="ssu-card-title">
+              <Plus size={16} aria-hidden="true" />
+              Bir kitap ekleyebilirsin
+            </h3>
+            <p className="ssu-card-sub">
+              Kitabın adını, yazarını ve sayfa sayısını yazman yeterli; istersen birden fazla kitabı
+              toplu da yapıştırabilirsin.
+            </p>
           </div>
-        </div>
-      )}
-
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!readTitle.trim()) return;
-          await onAddSingleBook({ title: readTitle.trim(), author: readAuthor.trim(), totalPages: readPages });
-          setReadTitle('');
-          setReadAuthor('');
-        }}
-        className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
-      >
-        <div className="sm:col-span-5">
-          <label className="block text-[11px] font-medium text-[var(--color-text-muted)] mb-1">Kitap adı</label>
-          <input
-            type="text"
-            value={readTitle}
-            onChange={(e) => setReadTitle(e.target.value)}
-            placeholder="Örn: Küçük Prens"
-            className="w-full min-h-[44px] rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-base sm:text-sm text-[var(--color-text)]"
-          />
-        </div>
-        <div className="sm:col-span-4">
-          <label className="block text-[11px] font-medium text-[var(--color-text-muted)] mb-1">Yazar</label>
-          <input
-            type="text"
-            value={readAuthor}
-            onChange={(e) => setReadAuthor(e.target.value)}
-            placeholder="Yazar adı"
-            className="w-full min-h-[44px] rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-base sm:text-sm text-[var(--color-text)]"
-          />
-        </div>
-        <div className="sm:col-span-1">
-          <label className="block text-[11px] font-medium text-[var(--color-text-muted)] mb-1">Sayfa</label>
-          <input
-            type="number"
-            min="10"
-            value={readPages}
-            onChange={(e) => setReadPages(Number(e.target.value))}
-            className="w-full min-h-[44px] rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-2 text-center text-base sm:text-sm text-[var(--color-text)]"
-          />
-        </div>
-        <div className="sm:col-span-2">
           <button
-            type="submit"
-            className="w-full min-h-[44px] inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
+            type="button"
+            onClick={() => setShowBulkReading((v) => !v)}
+            aria-expanded={showBulkReading}
+            className={`ssu-btn is-sm${showBulkReading ? ' is-indigo' : ' is-ghost'}`}
           >
-            <Plus className="w-4 h-4" />
-            Ekle
+            <ListPlus size={14} aria-hidden="true" />
+            Toplu yapıştır
           </button>
         </div>
-      </form>
 
-      <div>
-        <h3 className="text-xs font-bold text-[var(--color-text-secondary)] mb-2">
-          Okuma kitaplığın ({readingBooks.length})
-        </h3>
-        {readingBooks.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[var(--color-border)] p-4 text-center text-xs text-[var(--color-text-muted)]">
-            Henüz okuma kitabı eklenmedi.
-          </div>
-        ) : (
-          <div className="divide-y divide-[var(--color-border)] rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/40">
-            {readingBooks.map((rb) => (
-              <div key={rb.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5">
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-[var(--color-text)] truncate">{rb.title}</div>
-                  <div className="text-xs text-[var(--color-text-muted)] truncate">
-                    {rb.author} · {rb.totalPages || 0} sayfa
-                  </div>
-                </div>
-                <span className="rounded-full bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-300 shrink-0">
-                  {rb.status === 'reading' ? 'Şu an okunuyor' : rb.status === 'completed' ? 'Bitti' : 'Sırada'}
-                </span>
-              </div>
-            ))}
+        {showBulkReading && (
+          <div className="ssu-bulk is-emerald">
+            <p className="ssu-bulk-title">
+              <Lightbulb size={14} aria-hidden="true" />
+              Her satıra <strong>Kitap Adı | Yazar | Sayfa Sayısı</strong> yazabilirsin:
+            </p>
+            <div className="ssu-sample">
+              {'Küçük Prens | Antoine de Saint-Exupery | 112\nŞeker Portakalı | Jose Mauro de Vasconcelos | 200'}
+            </div>
+            <textarea
+              rows={4}
+              value={bulkReadingText}
+              onChange={(e) => setBulkReadingText(e.target.value)}
+              placeholder={'Küçük Prens | Antoine de Saint-Exupery | 112\nŞeker Portakalı | Jose Mauro de Vasconcelos | 200'}
+              aria-label="Toplu okuma kitabı listesi"
+              className="ssu-textarea"
+            />
+            <div className="ssu-bulk-foot">
+              <button
+                type="button"
+                onClick={() => setShowBulkReading(false)}
+                className="ssu-btn is-ghost is-sm"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                disabled={!bulkReadingText.trim()}
+                onClick={async () => {
+                  if (!bulkReadingText.trim()) return;
+                  await onBulkAddBooks(bulkReadingText);
+                  setBulkReadingText('');
+                  setShowBulkReading(false);
+                }}
+                className="ssu-btn is-emerald is-sm"
+              >
+                <ListPlus size={14} aria-hidden="true" />
+                Kitapları ekle
+              </button>
+            </div>
           </div>
         )}
-      </div>
+
+        <form
+          className="ssu-read-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!readTitle.trim()) return;
+            await onAddSingleBook({ title: readTitle.trim(), author: readAuthor.trim(), totalPages: readPages });
+            setReadTitle('');
+            setReadAuthor('');
+          }}
+        >
+          <div className="ssu-read-grid">
+            <div className="ssu-field">
+              <label className="ssu-label" htmlFor="ssu-read-title">Kitap adı</label>
+              <input
+                id="ssu-read-title"
+                type="text"
+                value={readTitle}
+                onChange={(e) => setReadTitle(e.target.value)}
+                placeholder="Örn: Küçük Prens"
+                className="ssu-input"
+              />
+            </div>
+            <div className="ssu-field">
+              <label className="ssu-label" htmlFor="ssu-read-author">Yazar</label>
+              <input
+                id="ssu-read-author"
+                type="text"
+                value={readAuthor}
+                onChange={(e) => setReadAuthor(e.target.value)}
+                placeholder="Yazar adı"
+                className="ssu-input"
+              />
+            </div>
+            <div className="ssu-field is-pages">
+              <label className="ssu-label" htmlFor="ssu-read-pages">Sayfa</label>
+              <input
+                id="ssu-read-pages"
+                type="number"
+                min="10"
+                value={readPages}
+                onChange={(e) => setReadPages(Number(e.target.value))}
+                className="ssu-input is-center"
+              />
+            </div>
+          </div>
+          <div className="ssu-read-actions">
+            <button type="submit" className="ssu-btn is-emerald is-block-mobile">
+              <Plus size={15} aria-hidden="true" />
+              Kitabı ekle
+            </button>
+          </div>
+        </form>
+
+        <p className="ssu-helper-line">
+          <Lightbulb size={14} aria-hidden="true" />
+          <span>
+            İlk eklediğin kitap otomatik olarak “Şu an okunuyor” durumuna geçer; sonra eklediklerin
+            sıraya alınır.
+          </span>
+        </p>
+      </section>
+
+      <section className="ssu-card" aria-label="Okuma kitaplığı">
+        <div className="ssu-card-head">
+          <div>
+            <h3 className="ssu-card-title">
+              <BookMarked size={16} aria-hidden="true" />
+              Okuma kitaplığın ({readingBooks.length})
+            </h3>
+            <p className="ssu-card-sub">
+              Eklediğin kitapları burada görürsün; okuma sayfasında sayfa sayfa ilerleyebilirsin.
+            </p>
+          </div>
+          {onOpenReadingPage && (
+            <button type="button" onClick={onOpenReadingPage} className="ssu-linkbtn">
+              Okuma sayfam
+              <ArrowUpRight size={13} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        {readingBooks.length === 0 ? (
+          <div className="ssu-empty">
+            <div className="ssu-empty-title">Okuma listen henüz boş</div>
+            <p>
+              İstersen yukarıdan bir kitap ekleyebilir veya bu işi sonraya bırakabilirsin. Kitaplarını
+              eklediğinde burada görünür ve okuma sayfasından takip edebilirsin.
+            </p>
+          </div>
+        ) : (
+          <div className="ssu-list">
+            {readingBooks.map((rb) => {
+              const totalPages = Number(rb.totalPages) || 0;
+              const currentPage = Number(rb.currentPage) || 0;
+              const pct = rb.status === 'completed'
+                ? 100
+                : totalPages > 0
+                  ? Math.min(100, Math.round((currentPage / totalPages) * 100))
+                  : 0;
+              const statusLabel = rb.status === 'reading'
+                ? 'Şu an okunuyor'
+                : rb.status === 'completed'
+                  ? 'Bitti'
+                  : 'Sırada';
+              const statusClass = rb.status === 'reading'
+                ? 'is-reading'
+                : rb.status === 'completed'
+                  ? 'is-done'
+                  : 'is-todo';
+              return (
+                <div key={rb.id} className="ssu-list-row is-reading">
+                  <span className="ssu-row-ico is-emerald" aria-hidden="true">
+                    <BookMarked size={16} />
+                  </span>
+                  <div className="ssu-row-body">
+                    <div className="ssu-row-title-line">
+                      <div className="ssu-row-title">{rb.title}</div>
+                      <span className={`ssu-pill ${statusClass}`}>{statusLabel}</span>
+                    </div>
+                    <div className="ssu-row-sub">
+                      {rb.author || 'Bilinmeyen Yazar'} · {totalPages} sayfa
+                      {rb.status === 'reading' ? ` · ${currentPage}. sayfada` : ''}
+                    </div>
+                    <div className="ssu-progress-row">
+                      <div className="ssu-bar is-emerald" aria-hidden="true">
+                        <span style={{ width: `${pct}%` }} />
+                      </div>
+                      <span className="ssu-progress-pct is-emerald">%{pct}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

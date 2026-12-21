@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { ListPlus, Plus, Check, Layers, Camera } from 'lucide-react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  Camera,
+  Check,
+  Layers,
+  Lightbulb,
+  ListPlus,
+  Plus
+} from 'lucide-react';
 
 export default function SetupStep2Books({
   topicPoolDraft,
@@ -10,7 +19,8 @@ export default function SetupStep2Books({
   onQuickCreateSelectedBooks,
   onBulkPasteBooks,
   onOpenAddBookModal,
-  onOpenPhotoBookModal
+  onOpenPhotoBookModal,
+  onOpenBooksPage
 }) {
   const [quickBookPublisher, setQuickBookPublisher] = useState('Kendi Kaynağım');
   const [quickTestsPerBook, setQuickTestsPerBook] = useState(20);
@@ -24,91 +34,143 @@ export default function SetupStep2Books({
       ? topicPoolDraft.map((s) => s.name)
       : ['Türkçe', 'Matematik', 'Fen Bilimleri', 'Sosyal Bilgiler', 'İngilizce', 'Din Kültürü'];
 
+  const openPhotoMode = onOpenPhotoBookModal || onOpenAddBookModal;
+
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-bold text-[var(--color-text)]">2. Kendi soru bankalarını toplu ekle</h2>
-            <p className="text-xs text-[var(--color-text-muted)]">
-              Derslerini işaretle, tüm seçili dersler için tek tıkla kendi soru bankalarını oluştur
-            </p>
+    <div className="ssu-section">
+      <div className="ssu-intro">
+        <span className="ssu-intro-ico is-sky" aria-hidden="true">
+          <BookOpen size={20} />
+        </span>
+        <div className="ssu-intro-body">
+          <span className="ssu-optional">İsteğe bağlı</span>
+          <h2>Soru bankalarını en kolay sana uyan yolla ekleyebilirsin</h2>
+          <p>
+            İstersen kamerayla içindekiler sayfasını çekebilir, kitabı kendin tanımlayabilir, birden fazla
+            kitabı metinden yapıştırabilir ya da derslerini seçip tek tıkla oluşturabilirsin. Hiçbirini
+            yapmak zorunda değilsin.
+          </p>
+        </div>
+      </div>
+
+      {bookFeedback && (
+        <div className="ssu-feedback" role="status">
+          <Check size={15} aria-hidden="true" />
+          <span>{bookFeedback}</span>
+        </div>
+      )}
+
+      <div className="ssu-methods" role="group" aria-label="Kitap ekleme yöntemleri">
+        <button
+          type="button"
+          onClick={openPhotoMode}
+          className="ssu-method is-featured"
+        >
+          <span className="ssu-method-ico" aria-hidden="true">
+            <Camera size={18} />
+          </span>
+          <span className="ssu-method-body">
+            <strong>Fotoğrafla ekle</strong>
+            <span>İçindekiler veya çözüm sayfasını çekebilirsin.</span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenAddBookModal}
+          className="ssu-method is-sky"
+        >
+          <span className="ssu-method-ico" aria-hidden="true">
+            <Plus size={18} />
+          </span>
+          <span className="ssu-method-body">
+            <strong>Kendim ekleyeyim</strong>
+            <span>Çok dersli kitabı adım adım tanımlayabilirsin.</span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowBulkBox((v) => !v)}
+          aria-expanded={showBulkBox}
+          className={`ssu-method${showBulkBox ? ' is-open' : ''}`}
+        >
+          <span className="ssu-method-ico" aria-hidden="true">
+            <ListPlus size={18} />
+          </span>
+          <span className="ssu-method-body">
+            <strong>Metinden yapıştırayım</strong>
+            <span>Birden fazla kitabı satır satır ekleyebilirsin.</span>
+          </span>
+        </button>
+      </div>
+
+      {showBulkBox && (
+        <div className="ssu-bulk">
+          <p className="ssu-bulk-title">
+            <Lightbulb size={14} aria-hidden="true" />
+            Her satıra şu sırayla yazabilirsin:{' '}
+            <strong>Kitap Adı | Yayın | Dersler | Test Sayısı | Soru/Test</strong>
+          </p>
+          <div className="ssu-sample">
+            {'5. Sınıf Bumerang Türkçe | Günay | Türkçe | 24 | 10\n5. Sınıf Fen Soru Bankası | Hiper | Fen Bilimleri | 20 | 12'}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <textarea
+            rows={4}
+            value={bulkBooksText}
+            onChange={(e) => setBulkBooksText(e.target.value)}
+            placeholder={'5. Sınıf Bumerang Türkçe | Günay | Türkçe | 24 | 10\n5. Sınıf Fen Soru Bankası | Hiper | Fen Bilimleri | 20 | 12'}
+            aria-label="Toplu kitap listesi"
+            className="ssu-textarea"
+          />
+          <div className="ssu-bulk-foot">
             <button
               type="button"
-              onClick={() => setShowBulkBox((v) => !v)}
-              aria-expanded={showBulkBox}
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--color-text-secondary)]"
+              onClick={() => setShowBulkBox(false)}
+              className="ssu-btn is-ghost is-sm"
             >
-              <ListPlus className="w-4 h-4" />
-              Metinden toplu yapıştır
+              Vazgeç
             </button>
             <button
               type="button"
-              onClick={onOpenPhotoBookModal || onOpenAddBookModal}
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95"
+              disabled={isCreating || !bulkBooksText.trim()}
+              onClick={async () => {
+                if (!bulkBooksText.trim() || isCreating) return;
+                setIsCreating(true);
+                try {
+                  await onBulkPasteBooks(bulkBooksText);
+                  setBulkBooksText('');
+                  setShowBulkBox(false);
+                } finally {
+                  setIsCreating(false);
+                }
+              }}
+              className="ssu-btn is-indigo is-sm"
             >
-              <Camera className="w-4 h-4" />
-              İçindekiler / Çözüm Fotosuyla Ekle
-            </button>
-            <button
-              type="button"
-              onClick={onOpenAddBookModal}
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-700"
-            >
-              <Plus className="w-4 h-4" />
-              Özel çoklu dersli kitap ekle
+              <Layers size={14} aria-hidden="true" />
+              Kitapları oluştur
             </button>
           </div>
         </div>
+      )}
 
-        {bookFeedback && (
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-            {bookFeedback}
-          </div>
-        )}
-
-        {showBulkBox && (
-          <div className="rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-3.5 space-y-2">
-            <p className="text-xs text-[var(--color-text-secondary)]">
-              Her satıra <strong>Kitap Adı | Yayın | Dersler | Test Sayısı | Soru/Test</strong> yaz:
+      <section className="ssu-card" aria-label="Hızlı toplu oluştur">
+        <div className="ssu-card-head">
+          <div>
+            <h3 className="ssu-card-title">
+              <Layers size={16} aria-hidden="true" />
+              Hızlıca toplu oluştur
+            </h3>
+            <p className="ssu-card-sub">
+              Derslerini işaretle; her biri için otomatik bir soru bankası hazırlansın. İstersen yayın
+              adını ve test sayısını da değiştirebilirsin.
             </p>
-            <textarea
-              rows={4}
-              value={bulkBooksText}
-              onChange={(e) => setBulkBooksText(e.target.value)}
-              placeholder={'5. Sınıf Bumerang Türkçe | Günay | Türkçe | 24 | 10\n5. Sınıf Fen Soru Bankası | Hiper | Fen Bilimleri | 20 | 12'}
-              className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-base sm:text-sm text-[var(--color-text)]"
-            />
-            <div className="flex justify-end">
-              <button
-                type="button"
-                disabled={isCreating}
-                onClick={async () => {
-                  if (!bulkBooksText.trim() || isCreating) return;
-                  setIsCreating(true);
-                  try {
-                    await onBulkPasteBooks(bulkBooksText);
-                    setBulkBooksText('');
-                    setShowBulkBox(false);
-                  } finally {
-                    setIsCreating(false);
-                  }
-                }}
-                className="min-h-[44px] rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white hover:bg-indigo-700"
-              >
-                Kitapları oluştur
-              </button>
-            </div>
           </div>
-        )}
+        </div>
 
-        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-3.5 space-y-3">
-          <div className="text-xs font-semibold text-[var(--color-text)]">
-            Hızlı toplu oluştur (Seçtiğin her ders için 1 soru bankası oluşturur)
-          </div>
-          <div className="flex flex-wrap gap-2">
+        <div className="ssu-quick-subjects">
+          <div className="ssu-field-label">Hangi dersler için oluşturmak istersin?</div>
+          <div className="ssu-quick-chips" role="group" aria-label="Ders seçimi">
             {availableSubjects.map((name) => {
               const picked = selectedBookSubjects.includes(name);
               return (
@@ -117,59 +179,55 @@ export default function SetupStep2Books({
                   type="button"
                   onClick={() => onToggleBookSubject(name)}
                   aria-pressed={picked}
-                  className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors ${
-                    picked
-                      ? 'border-indigo-600 bg-indigo-600 text-white'
-                      : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)]'
-                  }`}
+                  className={`ssu-chip${picked ? ' is-on' : ''}`}
                 >
-                  {picked && <Check className="w-3.5 h-3.5" />}
-                  {name}
+                  {picked && <Check size={13} aria-hidden="true" />}
+                  <span>{name}</span>
                 </button>
               );
             })}
           </div>
+        </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-            <div>
-              <label className="block text-[11px] font-medium text-[var(--color-text-muted)] mb-1">
-                Ortak yayın adı
-              </label>
-              <input
-                type="text"
-                value={quickBookPublisher}
-                onChange={(e) => setQuickBookPublisher(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-base sm:text-sm text-[var(--color-text)]"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-[var(--color-text-muted)] mb-1">
-                Kitap başı test
-              </label>
-              <input
-                type="number"
-                min="1"
-                max="150"
-                value={quickTestsPerBook}
-                onChange={(e) => setQuickTestsPerBook(Number(e.target.value))}
-                className="w-full min-h-[44px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-base sm:text-sm text-[var(--color-text)]"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-[var(--color-text-muted)] mb-1">
-                Test başı soru
-              </label>
-              <input
-                type="number"
-                min="1"
-                max="150"
-                value={quickQuestionsPerTest}
-                onChange={(e) => setQuickQuestionsPerTest(Number(e.target.value))}
-                className="w-full min-h-[44px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-base sm:text-sm text-[var(--color-text)]"
-              />
-            </div>
+        <div className="ssu-form-grid is-books">
+          <div className="ssu-field">
+            <label className="ssu-label" htmlFor="ssu-quick-publisher">Ortak yayın adı</label>
+            <input
+              id="ssu-quick-publisher"
+              type="text"
+              value={quickBookPublisher}
+              onChange={(e) => setQuickBookPublisher(e.target.value)}
+              className="ssu-input"
+            />
+            <span className="ssu-field-hint">İstersen kendi kaynağın olarak bırakabilirsin.</span>
           </div>
+          <div className="ssu-field">
+            <label className="ssu-label" htmlFor="ssu-quick-tests">Kitap başı test</label>
+            <input
+              id="ssu-quick-tests"
+              type="number"
+              min="1"
+              max="150"
+              value={quickTestsPerBook}
+              onChange={(e) => setQuickTestsPerBook(Number(e.target.value))}
+              className="ssu-input"
+            />
+          </div>
+          <div className="ssu-field">
+            <label className="ssu-label" htmlFor="ssu-quick-questions">Test başı soru</label>
+            <input
+              id="ssu-quick-questions"
+              type="number"
+              min="1"
+              max="150"
+              value={quickQuestionsPerTest}
+              onChange={(e) => setQuickQuestionsPerTest(Number(e.target.value))}
+              className="ssu-input"
+            />
+          </div>
+        </div>
 
+        <div className="ssu-quick-foot">
           <button
             type="button"
             disabled={selectedBookSubjects.length === 0 || isCreating}
@@ -186,40 +244,75 @@ export default function SetupStep2Books({
                 setIsCreating(false);
               }
             }}
-            className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm disabled:opacity-50"
+            className="ssu-btn is-sky is-block-mobile"
           >
-            <Layers className="w-4 h-4" />
-            {isCreating ? 'Kitaplar oluşturuluyor...' : `Seçili ${selectedBookSubjects.length} ders için soru bankası oluştur`}
+            <Layers size={15} aria-hidden="true" />
+            {isCreating
+              ? 'Kitaplar oluşturuluyor...'
+              : selectedBookSubjects.length > 0
+                ? `Seçili ${selectedBookSubjects.length} ders için soru bankası oluştur`
+                : 'Önce bir ders seçebilirsin'}
           </button>
+          <span className="ssu-quick-hint">
+            İstersen bu bölümü sonraya bırakıp kitaplarını daha sonra da ekleyebilirsin.
+          </span>
         </div>
+      </section>
 
-        <div>
-          <h3 className="text-xs font-bold text-[var(--color-text-secondary)] mb-2">
-            Kitaplığındaki soru bankaları ({displayedBooks.length})
-          </h3>
-          {displayedBooks.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[var(--color-border)] p-4 text-center text-xs text-[var(--color-text-muted)]">
-              Henüz soru bankan yok. Yukarıdan hızlıca oluşturabilir veya bu adımı şimdilik geçebilirsin.
-            </div>
-          ) : (
-            <div className="divide-y divide-[var(--color-border)] rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/40">
-              {displayedBooks.map((b) => (
-                <div key={b.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5">
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[var(--color-text)] truncate">{b.title}</div>
-                    <div className="text-xs text-[var(--color-text-muted)] truncate">
-                      {b.publisher || 'Kendi Kaynağım'} · {b.totalTests || 0} test
-                    </div>
-                  </div>
-                  <span className="rounded-full bg-sky-500/12 px-2.5 py-1 text-[11px] font-semibold text-sky-600 dark:text-sky-300 shrink-0">
-                    %{b.progressPct || 0}
-                  </span>
-                </div>
-              ))}
-            </div>
+      <section className="ssu-card" aria-label="Kitaplığındaki soru bankaları">
+        <div className="ssu-card-head">
+          <div>
+            <h3 className="ssu-card-title">
+              <BookOpen size={16} aria-hidden="true" />
+              Kitaplığındaki soru bankaları ({displayedBooks.length})
+            </h3>
+            <p className="ssu-card-sub">
+              Eklediğin kitaplar burada görünür; testlerini çözdükçe ilerlemen otomatik güncellenir.
+            </p>
+          </div>
+          {onOpenBooksPage && (
+            <button type="button" onClick={onOpenBooksPage} className="ssu-linkbtn">
+              Kitaplarım
+              <ArrowUpRight size={13} aria-hidden="true" />
+            </button>
           )}
         </div>
-      </div>
+
+        {displayedBooks.length === 0 ? (
+          <div className="ssu-empty">
+            <div className="ssu-empty-title">Henüz soru bankası eklemedin</div>
+            <p>
+              Soru bankalarını ekledikçe burada görünür ve Kitaplarım sayfasından ilerlemeni kolayca
+              takip edebilirsin. İstersen bu adımı sonraya bırakabilirsin.
+            </p>
+          </div>
+        ) : (
+          <div className="ssu-list">
+            {displayedBooks.map((b) => {
+              const pct = Math.min(100, Math.max(0, Number(b.progressPct) || 0));
+              return (
+                <div key={b.id} className="ssu-list-row">
+                  <span className="ssu-row-ico is-sky" aria-hidden="true">
+                    <BookOpen size={16} />
+                  </span>
+                  <div className="ssu-row-body">
+                    <div className="ssu-row-title">{b.title}</div>
+                    <div className="ssu-row-sub">
+                      {b.publisher || 'Kendi Kaynağım'} · {b.totalTests || 0} test
+                    </div>
+                    <div className="ssu-progress-row">
+                      <div className="ssu-bar is-sky" aria-hidden="true">
+                        <span style={{ width: `${pct}%` }} />
+                      </div>
+                      <span className="ssu-progress-pct">%{pct}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -1,5 +1,16 @@
 import React, { useState } from 'react';
-import { Sparkles, Plus, Trash2, ListPlus, CheckCircle2 } from 'lucide-react';
+import {
+  BookOpen,
+  Check,
+  CheckCircle2,
+  GraduationCap,
+  Lightbulb,
+  ListPlus,
+  PencilRuler,
+  Plus,
+  Sparkles,
+  Trash2
+} from 'lucide-react';
 
 export default function SetupStep1Subjects({
   gradeOptions,
@@ -25,25 +36,45 @@ export default function SetupStep1Subjects({
 
   const currentSubj = topicPoolDraft[selectedIdx] || topicPoolDraft[0] || null;
   const effectiveIdx = currentSubj ? topicPoolDraft.indexOf(currentSubj) : 0;
+  const totalTopics = topicPoolDraft.reduce((acc, s) => acc + (s.topics?.length || 0), 0);
+  const gradeLabel = activeGradeInfo?.gradeLabel || 'Sınıf';
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="ssu-section">
+      <div className="ssu-intro">
+        <span className="ssu-intro-ico is-indigo" aria-hidden="true">
+          <PencilRuler size={20} />
+        </span>
+        <div className="ssu-intro-body">
+          <span className="ssu-optional">İsteğe bağlı</span>
+          <h2>Sınıfını ve derslerini dilediğin gibi seçebilirsin</h2>
+          <p>
+            Sınıfını seçersen MEB dersleri ve konuları hazır önerilir. İstersen sadece birkaç ders ekleyebilir,
+            kendi özel dersini yazabilir ya da bu bölümü şimdilik boş bırakabilirsin.
+          </p>
+        </div>
+      </div>
+
+      <section className="ssu-card" aria-label="Sınıf seçimi">
+        <div className="ssu-card-head">
           <div>
-            <h2 className="text-base font-bold text-[var(--color-text)]">1. Sınıfını seç</h2>
-            <p className="text-xs text-[var(--color-text-muted)]">
-              Sınıf seçtiğinde ilgili MEB / okul derslerin ve konuların otomatik önerilir
+            <h3 className="ssu-card-title">
+              <GraduationCap size={16} aria-hidden="true" />
+              Sınıfın
+            </h3>
+            <p className="ssu-card-sub">
+              Sınıfını değiştirirsen önerilen MEB dersleri de buna göre güncellenir.
             </p>
           </div>
           {gradeSavedNotice && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
-              <CheckCircle2 className="w-3.5 h-3.5" />
+            <span className="ssu-note is-ok">
+              <CheckCircle2 size={13} aria-hidden="true" />
               {gradeSavedNotice}
             </span>
           )}
         </div>
-        <div className="flex flex-wrap gap-2">
+
+        <div className="ssu-grade-grid" role="group" aria-label="Sınıf seçenekleri">
           {gradeOptions.map((g) => {
             const isSelected =
               String(selectedGradeId) === String(g.id) || activeGradeInfo?.gradeLabel === g.name;
@@ -53,39 +84,39 @@ export default function SetupStep1Subjects({
                 type="button"
                 onClick={() => onSelectGrade(g)}
                 aria-pressed={isSelected}
-                className={`min-h-[44px] px-4 rounded-xl border text-sm font-semibold transition-all ${
-                  isSelected
-                    ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
-                    : 'border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] hover:border-indigo-500/40'
-                }`}
+                className={`ssu-grade${isSelected ? ' is-on' : ''}`}
               >
-                {g.name}
+                {isSelected && <Check size={14} aria-hidden="true" />}
+                <span>{g.name}</span>
               </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="ssu-card" aria-label="Dersler ve konular">
+        <div className="ssu-card-head">
           <div>
-            <h2 className="text-base font-bold text-[var(--color-text)]">Derslerin ve toplu konu ekleme</h2>
-            <p className="text-xs text-[var(--color-text-muted)]">
-              Şu an {topicPoolDraft.length} ders ·{' '}
-              {topicPoolDraft.reduce((a, s) => a + (s.topics?.length || 0), 0)} konu tanımlı
+            <h3 className="ssu-card-title">
+              <BookOpen size={16} aria-hidden="true" />
+              Derslerin &amp; konuların
+            </h3>
+            <p className="ssu-card-sub">
+              Şu an <strong>{topicPoolDraft.length} ders</strong> · <strong>{totalTopics} konu</strong> ekli.
+              MEB derslerini tek tıkla ekleyebilir veya kendi derslerini oluşturabilirsin.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="ssu-card-actions">
             <button
               type="button"
               onClick={() => {
                 setSelectedIdx(0);
                 onLoadGradeCurriculum();
               }}
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/12 border border-indigo-500/30 px-3.5 py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20"
+              className="ssu-btn is-indigo is-sm"
             >
-              <Sparkles className="w-4 h-4" />
-              {activeGradeInfo?.gradeLabel || 'Sınıf'} tüm MEB derslerini yükle
+              <Sparkles size={14} aria-hidden="true" />
+              {gradeLabel} MEB derslerini ekle
             </button>
             {topicPoolDraft.length > 0 && (
               <button
@@ -94,9 +125,9 @@ export default function SetupStep1Subjects({
                   setSelectedIdx(0);
                   onClearAllSubjects();
                 }}
-                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-600 dark:text-rose-300 hover:bg-rose-500/20"
+                className="ssu-btn is-danger is-sm"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 size={14} aria-hidden="true" />
                 Tümünü temizle
               </button>
             )}
@@ -104,11 +135,12 @@ export default function SetupStep1Subjects({
         </div>
 
         {gradeTree.length > 0 && (
-          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-3 space-y-2">
-            <div className="text-[11px] font-semibold text-[var(--color-text-muted)]">
-              İstersen {activeGradeInfo?.gradeLabel || 'sınıf'} müfredatından tek tek seçerek ekle:
+          <div className="ssu-suggest">
+            <div className="ssu-suggest-title">
+              <Sparkles size={13} aria-hidden="true" />
+              İstersen {gradeLabel} müfredatından tek tek ekleyebilirsin
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="ssu-suggest-chips">
               {gradeTree.map((gSubj) => {
                 const alreadyAdded = topicPoolDraft.some(
                   (p) => p.name.toLowerCase() === gSubj.name.toLowerCase()
@@ -120,14 +152,12 @@ export default function SetupStep1Subjects({
                     type="button"
                     disabled={alreadyAdded}
                     onClick={() => onLoadSingleGradeSubject(gSubj)}
-                    className={`min-h-[36px] inline-flex items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
-                      alreadyAdded
-                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 opacity-75 cursor-default'
-                        : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:border-indigo-500/50 hover:bg-indigo-500/5'
-                    }`}
+                    className={`ssu-schip${alreadyAdded ? ' is-added' : ''}`}
+                    title={alreadyAdded ? `${gSubj.name} zaten listende` : `${gSubj.name} dersini ekle`}
                   >
-                    <span>{alreadyAdded ? '✓' : '+'} {gSubj.name}</span>
-                    <span className="text-[10px] opacity-70">({tCount})</span>
+                    {alreadyAdded ? <Check size={13} aria-hidden="true" /> : <Plus size={13} aria-hidden="true" />}
+                    <span>{gSubj.name}</span>
+                    <span className="ssu-schip-count">{tCount}</span>
                   </button>
                 );
               })}
@@ -136,14 +166,16 @@ export default function SetupStep1Subjects({
         )}
 
         {poolFeedback && (
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-            {poolFeedback}
+          <div className="ssu-feedback" role="status">
+            <CheckCircle2 size={15} aria-hidden="true" />
+            <span>{poolFeedback}</span>
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-5 space-y-3">
+        <div className="ssu-split">
+          <div className="ssu-col">
             <form
+              className="ssu-addsubject"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!newSubjectName.trim()) return;
@@ -151,101 +183,116 @@ export default function SetupStep1Subjects({
                 setNewSubjectName('');
                 setSelectedIdx(topicPoolDraft.length);
               }}
-              className="flex gap-2"
             >
               <input
                 type="text"
                 value={newSubjectName}
                 onChange={(e) => setNewSubjectName(e.target.value)}
-                placeholder="Özel ders ekle (Örn: Görsel Sanatlar)"
-                className="flex-1 min-w-0 min-h-[44px] rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-base sm:text-sm text-[var(--color-text)] focus:border-indigo-500 focus:outline-none"
+                placeholder="Kendi dersini yaz (Örn: Görsel Sanatlar)"
+                aria-label="Yeni ders adı"
+                className="ssu-input"
               />
-              <button
-                type="submit"
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white hover:bg-indigo-700"
-              >
-                <Plus className="w-4 h-4" />
-                <span className="ml-1">Ekle</span>
+              <button type="submit" className="ssu-btn is-indigo is-sm ssu-addsubject-btn">
+                <Plus size={15} aria-hidden="true" />
+                <span>Ekle</span>
               </button>
             </form>
 
-            <div className="divide-y divide-[var(--color-border)] rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/40 max-h-[340px] overflow-y-auto">
+            <div className="ssu-list">
+              <div className="ssu-list-head">
+                <span>Derslerin</span>
+                <span>{topicPoolDraft.length} ders</span>
+              </div>
               {topicPoolDraft.length === 0 ? (
-                <div className="p-4 text-xs text-[var(--color-text-muted)] text-center">
-                  Henüz ders yok. Yukarıdan MEB derslerini yükle veya yeni ders ekle.
+                <div className="ssu-empty">
+                  <div className="ssu-empty-title">Henüz ders eklemedin</div>
+                  <p>
+                    İstersen yukarıdaki MEB derslerinden birine dokunup ekleyebilir ya da kendi dersini
+                    yazabilirsin. Bu bölümü sonraya da bırakabilirsin.
+                  </p>
                 </div>
               ) : (
-                topicPoolDraft.map((subj, idx) => {
-                  const active = effectiveIdx === idx;
-                  return (
-                    <div
-                      key={subj.id || subj.name}
-                      className={`flex items-center justify-between gap-2 px-3 py-2 transition-colors ${
-                        active ? 'bg-indigo-500/12' : 'hover:bg-[var(--color-surface-hover)]'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setSelectedIdx(idx)}
-                        className="flex-1 min-w-0 min-h-[44px] flex items-center justify-between gap-2 text-left"
+                <div className="ssu-subj-list">
+                  {topicPoolDraft.map((subj, idx) => {
+                    const active = effectiveIdx === idx;
+                    return (
+                      <div
+                        key={subj.id || subj.name}
+                        className={`ssu-subj-row${active ? ' is-active' : ''}`}
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: subj.color || '#6366f1' }}
-                          />
-                          <span className="text-sm font-semibold text-[var(--color-text)] truncate">
-                            {subj.name}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedIdx(idx)}
+                          className="ssu-subj-main"
+                          aria-pressed={active}
+                        >
+                          <span className="ssu-subj-left">
+                            <span
+                              className="ssu-dot"
+                              style={{ backgroundColor: subj.color || '#6366f1' }}
+                              aria-hidden="true"
+                            />
+                            <span className="ssu-subj-name">{subj.name}</span>
                           </span>
-                        </div>
-                        <span className="text-xs font-medium text-[var(--color-text-muted)] shrink-0">
-                          {subj.topics?.length || 0} konu
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedIdx(0);
-                          onRemoveSubject(idx);
-                        }}
-                        aria-label={`${subj.name} dersini kaldır`}
-                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[var(--color-text-muted)] hover:text-rose-500"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  );
-                })
+                          <span className="ssu-subj-count">{subj.topics?.length || 0} konu</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedIdx(0);
+                            onRemoveSubject(idx);
+                          }}
+                          aria-label={`${subj.name} dersini kaldır`}
+                          className="ssu-iconbtn is-danger"
+                        >
+                          <Trash2 size={15} aria-hidden="true" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
           </div>
 
-          <div className="lg:col-span-7 space-y-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/40 p-3.5">
+          <div className="ssu-col ssu-topic-panel">
             {currentSubj ? (
               <>
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-[var(--color-text)]">
+                <div className="ssu-topic-head">
+                  <h4>
+                    <span
+                      className="ssu-dot"
+                      style={{ backgroundColor: currentSubj.color || '#6366f1' }}
+                      aria-hidden="true"
+                    />
                     {currentSubj.name} · Konuları
-                  </h3>
-                  <span className="text-xs text-[var(--color-text-muted)]">
-                    Her satıra 1 konu yazıp toplu ekle
-                  </span>
+                  </h4>
+                  <span className="ssu-pill is-neutral">{(currentSubj.topics || []).length} konu</span>
                 </div>
 
-                <div className="space-y-2">
+                <p className="ssu-helper-line">
+                  <Lightbulb size={14} aria-hidden="true" />
+                  <span>
+                    Her satıra bir konu yazıp toplu ekleyebilirsin; istersen ünite ya da tema adı da verebilirsin.
+                  </span>
+                </p>
+
+                <div className="ssu-topic-form">
                   <input
                     type="text"
                     value={bulkUnitName}
                     onChange={(e) => setBulkUnitName(e.target.value)}
                     placeholder="İsteğe bağlı ünite/tema adı (Örn: 2. Ünite)"
-                    className="w-full min-h-[44px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-base sm:text-sm text-[var(--color-text)] focus:border-indigo-500 focus:outline-none"
+                    aria-label="Ünite veya tema adı"
+                    className="ssu-input"
                   />
                   <textarea
                     rows={3}
                     value={bulkTopicsText}
                     onChange={(e) => setBulkTopicsText(e.target.value)}
-                    placeholder={'Toplu konu yapıştır (her satır 1 konu):\nKesirlerle Toplama\nOndalık Gösterim\nYüzdeler'}
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-base sm:text-sm text-[var(--color-text)] focus:border-indigo-500 focus:outline-none"
+                    placeholder={'Toplu konu yapıştırabilirsin (her satır 1 konu):\nKesirlerle Toplama\nOndalık Gösterim\nYüzdeler'}
+                    aria-label="Konular"
+                    className="ssu-textarea"
                   />
                   <button
                     type="button"
@@ -254,50 +301,59 @@ export default function SetupStep1Subjects({
                       onBulkAddTopics(effectiveIdx, bulkTopicsText, bulkUnitName);
                       setBulkTopicsText('');
                     }}
-                    className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                    className="ssu-btn is-emerald is-sm is-block"
                   >
-                    <ListPlus className="w-4 h-4" />
+                    <ListPlus size={15} aria-hidden="true" />
                     Satırdaki konuları toplu ekle
                   </button>
                 </div>
 
-                <div className="max-h-[210px] overflow-y-auto divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
+                <div className="ssu-list">
+                  <div className="ssu-list-head">
+                    <span>Eklediğin konular</span>
+                    <span>{(currentSubj.topics || []).length} konu</span>
+                  </div>
                   {(currentSubj.topics || []).length === 0 ? (
-                    <div className="p-3 text-xs text-[var(--color-text-muted)]">
-                      Bu derse henüz konu eklenmemiş.
+                    <div className="ssu-empty is-sm">
+                      <p>
+                        Bu derse henüz konu eklenmemiş. İstersen yukarıdan tek tek veya toplu olarak
+                        ekleyebilirsin.
+                      </p>
                     </div>
                   ) : (
-                    currentSubj.topics.map((tp) => (
-                      <div key={tp.id || tp.name} className="flex items-center justify-between gap-2 px-3 py-2">
-                        <div className="min-w-0">
-                          <div className="text-xs font-medium text-[var(--color-text)] break-words">
-                            {tp.name}
+                    <div className="ssu-topic-list">
+                      {(currentSubj.topics || []).map((tp) => (
+                        <div key={tp.id || tp.name} className="ssu-topic-row">
+                          <div className="ssu-topic-info">
+                            <span className="ssu-topic-name">{tp.name}</span>
+                            {tp.unitName && <span className="ssu-topic-unit">{tp.unitName}</span>}
                           </div>
-                          {tp.unitName && (
-                            <div className="text-[11px] text-[var(--color-text-muted)] truncate">{tp.unitName}</div>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => onRemoveTopic(effectiveIdx, tp.id)}
+                            aria-label={`${tp.name} konusunu sil`}
+                            className="ssu-iconbtn is-danger is-sm"
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => onRemoveTopic(effectiveIdx, tp.id)}
-                          aria-label={`${tp.name} konusunu sil`}
-                          className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg text-[var(--color-text-muted)] hover:text-rose-500 shrink-0"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))
+                      ))}
+                    </div>
                   )}
                 </div>
               </>
             ) : (
-              <div className="py-10 text-center text-xs text-[var(--color-text-muted)]">
-                Konularını düzenlemek için soldan bir ders seç.
+              <div className="ssu-empty">
+                <div className="ssu-empty-title">Konuları düzenlemek için bir ders seçebilirsin</div>
+                <p>
+                  Soldan bir ders eklediğinde ya da seçtiğinde konularını burada kolayca
+                  düzenleyebilirsin.
+                </p>
               </div>
             )}
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
