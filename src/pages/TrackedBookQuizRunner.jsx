@@ -2302,7 +2302,7 @@ export default function TrackedBookQuizRunner() {
               
               {/* 1. SCORECARD HERO AFTER SUBMISSION */}
               {isSubmitted && results && (
-                <section className="tbq-result" aria-label="Test sonucu">
+                <section className={`tbq-result${results.isOpenEnded ? ' is-oe' : ''}`} aria-label="Test sonucu">
                   <div className="tbq-result-main">
                     <div className="tbq-result-head">
                       <span
@@ -2422,7 +2422,7 @@ export default function TrackedBookQuizRunner() {
                   <div className="tbq-form-head-main">
                     <span className={`tbq-form-dot${isOpenEnded ? ' is-violet' : ''}`} aria-hidden="true" />
                     <h3 className="tbq-form-title">
-                      {resolvedUnit ? `${resolvedUnit} › ${resolvedTest.name}` : resolvedTest.name} — {isOpenEnded ? '✍️ Açık Uçlu Yanıt Formu' : '📋 Optik Form'}
+                      {resolvedUnit ? `${resolvedUnit} › ${resolvedTest.name}` : resolvedTest.name} — {isOpenEnded ? (isSubmitted ? '🔍 Açık Uçlu Yanıt İncelemesi' : '✍️ Açık Uçlu Yanıt Formu') : '📋 Optik Form'}
                     </h3>
                   </div>
 
@@ -2442,8 +2442,8 @@ export default function TrackedBookQuizRunner() {
                     const minQ = startQuestionNumber || 1;
                     const maxQ = minQ + (questionCount || 1) - 1;
 
-                    const answeredQNumbers = allQNumbers.filter(qNo => Boolean(String(answers[qNo] || answers[String(qNo)] || '').trim()));
-                    const unansweredQNumbers = allQNumbers.filter(qNo => !Boolean(String(answers[qNo] || answers[String(qNo)] || '').trim()));
+                    const answeredQNumbers = allQNumbers.filter(qNo => String(answers[qNo] || answers[String(qNo)] || '').trim().length > 0);
+                    const unansweredQNumbers = allQNumbers.filter(qNo => String(answers[qNo] || answers[String(qNo)] || '').trim().length === 0);
 
                     const displayedQNumbers = oeQuestionFilter === 'answered'
                       ? answeredQNumbers
@@ -2451,174 +2451,97 @@ export default function TrackedBookQuizRunner() {
                       ? unansweredQNumbers
                       : allQNumbers;
 
+                    const nextEmptyQ = unansweredQNumbers.find(q => q >= (activeFocusedQ || 1)) || unansweredQNumbers[0];
+
                     return (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%', maxWidth: 980, margin: '0 auto' }}>
-                        {/* 🎯 ÜST PANEL: HIZLI FİLTRE VE SIRADAKİ BOŞ SORU */}
-                        <div style={{
-                          background: 'var(--color-surface)',
-                          border: '1.5px solid var(--color-border)',
-                          borderRadius: '1.25rem',
-                          padding: '1rem 1.25rem',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          flexWrap: 'wrap',
-                          gap: 12,
-                          boxShadow: '0 4px 14px rgba(0,0,0,0.03)'
-                        }}>
-                          {/* Filtre Sekmeleri */}
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                            <span style={{ fontSize: '0.92rem', fontWeight: 900, color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: 6, marginRight: 4 }}>
-                              <span>📌 Soru Numaraları:</span>
-                            </span>
+                      <div className="tbq-oe">
+                        {/* ── SORU MERKEZİ: FİLTRE + SIRADAKİ BOŞ ── */}
+                        <div className="tbq-oe-hub">
+                          <div className="tbq-oe-hub-head">
+                            <div className="tbq-oe-hub-title">
+                              <span className="tbq-oe-hub-ico" aria-hidden="true">
+                                {isSubmitted ? <Check size={15} /> : <Keyboard size={15} />}
+                              </span>
+                              <div>
+                                <strong>{isSubmitted ? 'Yanıt İncelemesi' : 'Soru Numaraları'}</strong>
+                                <span className="tbq-oe-hub-sub">
+                                  {isSubmitted
+                                    ? `${results?.correct ?? 0} doğru · ${results?.wrong ?? 0} yanlış · ${results?.blank ?? 0} boş`
+                                    : `${answeredQNumbers.length} yanıtlandı · ${unansweredQNumbers.length} boş`}
+                                </span>
+                              </div>
+                            </div>
 
-                            {/* Filtre: Tümü */}
-                            <button
-                              type="button"
-                              onClick={() => setOeQuestionFilter('all')}
-                              style={{
-                                padding: '0.35rem 0.85rem',
-                                borderRadius: 99,
-                                border: oeQuestionFilter === 'all' ? '2px solid #6366f1' : '1.5px solid var(--color-border)',
-                                background: oeQuestionFilter === 'all' ? '#6366f1' : 'var(--color-surface)',
-                                color: oeQuestionFilter === 'all' ? '#ffffff' : 'var(--color-text)',
-                                fontWeight: 900,
-                                fontSize: '0.8rem',
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 5,
-                                transition: 'all 0.15s ease'
-                              }}
-                            >
-                              <span>Tümü</span>
-                              <span style={{ opacity: 0.9 }}>({allQNumbers.length})</span>
-                            </button>
-
-                            {/* Filtre: Cevaplananlar */}
-                            <button
-                              type="button"
-                              onClick={() => setOeQuestionFilter('answered')}
-                              style={{
-                                padding: '0.35rem 0.85rem',
-                                borderRadius: 99,
-                                border: oeQuestionFilter === 'answered' ? '2px solid #059669' : '1.5px solid #86efac',
-                                background: oeQuestionFilter === 'answered' ? '#10b981' : (isDark ? 'rgba(16,185,129,0.15)' : '#dcfce7'),
-                                color: oeQuestionFilter === 'answered' ? '#ffffff' : (isDark ? '#86efac' : '#15803d'),
-                                fontWeight: 900,
-                                fontSize: '0.8rem',
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 5,
-                                transition: 'all 0.15s ease'
-                              }}
-                            >
-                              <span>✅ Cevaplananlar</span>
-                              <span style={{ opacity: 0.95 }}>({answeredQNumbers.length})</span>
-                            </button>
-
-                            {/* Filtre: Boş Kalanlar */}
-                            <button
-                              type="button"
-                              onClick={() => setOeQuestionFilter('unanswered')}
-                              style={{
-                                padding: '0.35rem 0.85rem',
-                                borderRadius: 99,
-                                border: oeQuestionFilter === 'unanswered' ? '2px solid #d97706' : '1.5px solid #fde68a',
-                                background: oeQuestionFilter === 'unanswered' ? '#f59e0b' : (isDark ? 'rgba(245,158,11,0.15)' : '#fef3c7'),
-                                color: oeQuestionFilter === 'unanswered' ? '#ffffff' : '#b45309',
-                                fontWeight: 900,
-                                fontSize: '0.8rem',
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 5,
-                                transition: 'all 0.15s ease'
-                              }}
-                            >
-                              <span>⚠️ Boş Kalanlar</span>
-                              <span style={{ opacity: 0.95 }}>({unansweredQNumbers.length})</span>
-                            </button>
+                            {unansweredQNumbers.length > 0 && !isSubmitted && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (oeQuestionFilter !== 'all') setOeQuestionFilter('all');
+                                  setActiveFocusedQ(nextEmptyQ);
+                                  setOeModalQ(nextEmptyQ);
+                                }}
+                                className="tbq-oe-next"
+                                title="Sıradaki henüz cevaplanmamış soruyu aç"
+                              >
+                                <span>⏭️ Sıradaki Boş</span>
+                                <b>{nextEmptyQ}. Soru</b>
+                              </button>
+                            )}
                           </div>
 
-                          {/* Sıradaki Boş Soruya Git Butonu */}
-                          {unansweredQNumbers.length > 0 && !isSubmitted && (
+                          <div className="tbq-oe-filters" role="tablist" aria-label="Soru filtresi">
                             <button
                               type="button"
-                              onClick={() => {
-                                if (oeQuestionFilter !== 'all') setOeQuestionFilter('all');
-                                const nextEmpty = unansweredQNumbers.find(q => q >= (activeFocusedQ || 1)) || unansweredQNumbers[0];
-                                setActiveFocusedQ(nextEmpty);
-                                setOeModalQ(nextEmpty);
-                              }}
-                              style={{
-                                padding: '0.45rem 1rem',
-                                borderRadius: 99,
-                                border: 'none',
-                                background: 'linear-gradient(135deg, #f59e0b, #d97706)',
-                                color: '#ffffff',
-                                fontWeight: 900,
-                                fontSize: '0.82rem',
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 6,
-                                boxShadow: '0 2px 10px rgba(245,158,11,0.3)',
-                                marginLeft: 'auto'
-                              }}
-                              title="Sıradaki henüz cevaplanmamış sorunun seçenek havuzunu aç"
+                              role="tab"
+                              aria-selected={oeQuestionFilter === 'all'}
+                              onClick={() => setOeQuestionFilter('all')}
+                              className={`tbq-oe-filter is-all${oeQuestionFilter === 'all' ? ' is-on' : ''}`}
                             >
-                              <span>⏭️ Sıradaki Boş Soru ({unansweredQNumbers.find(q => q >= (activeFocusedQ || 1)) || unansweredQNumbers[0]}. Soru)</span>
+                              <span>Tümü</span>
+                              <b>{allQNumbers.length}</b>
                             </button>
-                          )}
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={oeQuestionFilter === 'answered'}
+                              onClick={() => setOeQuestionFilter('answered')}
+                              className={`tbq-oe-filter is-answered${oeQuestionFilter === 'answered' ? ' is-on' : ''}`}
+                            >
+                              <span>Cevaplı</span>
+                              <b>{answeredQNumbers.length}</b>
+                            </button>
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={oeQuestionFilter === 'unanswered'}
+                              onClick={() => setOeQuestionFilter('unanswered')}
+                              className={`tbq-oe-filter is-unanswered${oeQuestionFilter === 'unanswered' ? ' is-on' : ''}`}
+                            >
+                              <span>Boş</span>
+                              <b>{unansweredQNumbers.length}</b>
+                            </button>
+                          </div>
                         </div>
 
                         {/* BOŞ FİLTRE DURUMU */}
                         {displayedQNumbers.length === 0 && (
-                          <div style={{
-                            padding: '2.5rem 1.5rem',
-                            textAlign: 'center',
-                            borderRadius: '1.25rem',
-                            background: 'var(--color-surface)',
-                            border: '1.5px dashed var(--color-border)',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: 12
-                          }}>
-                            <span style={{ fontSize: '2.5rem' }}>🎉</span>
-                            <span style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--color-text)' }}>
+                          <div className="tbq-oe-empty">
+                            <span className="tbq-oe-empty-ico" aria-hidden="true">🎉</span>
+                            <strong>
                               {oeQuestionFilter === 'unanswered' ? 'Harika! Tüm sorular cevaplandı, boş soru kalmadı.' : 'Gösterilecek soru bulunamadı.'}
-                            </span>
+                            </strong>
                             <button
                               type="button"
                               onClick={() => setOeQuestionFilter('all')}
-                              style={{
-                                padding: '0.5rem 1.25rem',
-                                borderRadius: 99,
-                                background: '#6366f1',
-                                color: '#fff',
-                                border: 'none',
-                                fontWeight: 900,
-                                fontSize: '0.85rem',
-                                cursor: 'pointer'
-                              }}
+                              className="tbq-oe-empty-btn"
                             >
                               Tüm Soruları Göster
                             </button>
                           </div>
                         )}
 
-                        {/* 🎯 BÜYÜK SORU NUMARALARI GRİDİ (ANA EKRAN) */}
-                        <div style={{
-                          display: 'grid',
-                          gridTemplateColumns: isMobile 
-                            ? 'repeat(auto-fill, minmax(82px, 1fr))' 
-                            : 'repeat(auto-fill, minmax(112px, 1fr))',
-                          gap: isMobile ? '0.75rem' : '1rem',
-                          width: '100%'
-                        }}>
+                        {/* ── SORU KARTLARI ── */}
+                        <div className={`tbq-oe-grid${isSubmitted ? ' is-review' : ''}`}>
                           {displayedQNumbers.map(qNo => {
                             const idx = qNo - minQ;
                             const ans = answers[qNo] || answers[String(qNo)] || '';
@@ -2627,13 +2550,13 @@ export default function TrackedBookQuizRunner() {
                             const isFlagged = Boolean(flagged && flagged[qNo]);
 
                             // Cevap anahtarı ve değerlendirme
-                            const answerKey = resolvedTest?.answerKey || 
-                              resolvedTest?.answer_key || 
-                              resolvedTest?.raw_data?.answerKey || 
-                              resolvedTest?.raw_data?.answer_key || 
+                            const answerKey = resolvedTest?.answerKey ||
+                              resolvedTest?.answer_key ||
+                              resolvedTest?.raw_data?.answerKey ||
+                              resolvedTest?.raw_data?.answer_key ||
                               resolvedTest?.correctAnswers ||
-                              resolvedBook?.answerKey || 
-                              resolvedBook?.answer_key || 
+                              resolvedBook?.answerKey ||
+                              resolvedBook?.answer_key ||
                               resolvedBook?.raw_data?.answerKey || {};
                             let rawCorrectKey = '';
                             if (Array.isArray(answerKey)) {
@@ -2648,11 +2571,19 @@ export default function TrackedBookQuizRunner() {
                             const isOeMatch = isSubmitted && hasKey && ans ? compareOpenEndedAnswers(ans, rawCorrectKey) : null;
                             const isOeCorrect = isOeMatch === true;
                             const isOeWrong = isOeMatch === false;
-                            const isOePending = isSubmitted && !hasKey && ans;
+                            const isOePending = isSubmitted && !hasKey && Boolean(ans);
 
                             // Seçilen havuz maddesi eşleşmesi ve harf etiketi
                             const matchedPoolItem = openEndedAnswerPool.find(p => p.text === String(ans || '').trim());
                             const poolLetter = matchedPoolItem?.label || (matchedPoolItem ? getOptionLetterLabel(openEndedAnswerPool.findIndex(p => p.text === matchedPoolItem.text)) : null);
+
+                            const cardStateClass = isSubmitted
+                              ? (isOeCorrect ? ' is-correct' : isOeWrong ? ' is-wrong' : (isFilled ? ' is-pending' : ' is-blank'))
+                              : `${isFilled ? ' is-filled' : ' is-empty'}${isFocused ? ' is-focused' : ''}${isFlagged ? ' is-flagged' : ''}`;
+
+                            const statusPillClass = isSubmitted
+                              ? (isOeCorrect ? 'is-good' : isOeWrong ? 'is-bad' : (isFilled ? 'is-pending' : 'is-blank'))
+                              : (isFilled ? 'is-good' : 'is-blank');
 
                             return (
                               <button
@@ -2662,148 +2593,61 @@ export default function TrackedBookQuizRunner() {
                                   setActiveFocusedQ(qNo);
                                   setOeModalQ(qNo);
                                 }}
-                                style={{
-                                  minHeight: isMobile ? 90 : 108,
-                                  borderRadius: '1.25rem',
-                                  padding: '0.75rem 0.6rem',
-                                  border: isSubmitted
-                                    ? (isOeCorrect ? '2.5px solid #10b981' : isOeWrong ? '2.5px solid #ef4444' : '2.5px solid #f59e0b')
-                                    : (isFilled 
-                                        ? '2.5px solid #10b981' 
-                                        : (isFocused ? '2.5px solid #6366f1' : '1.5px dashed var(--color-border)')),
-                                  background: isSubmitted
-                                    ? (isOeCorrect ? (isDark ? 'rgba(16,185,129,0.22)' : '#ecfdf5') 
-                                       : isOeWrong ? (isDark ? 'rgba(239,68,68,0.2)' : '#fef2f2') 
-                                       : (isDark ? 'rgba(245,158,11,0.2)' : '#fffbeb'))
-                                    : (isFilled
-                                        ? (isDark ? 'linear-gradient(135deg, rgba(16,185,129,0.25), rgba(5,150,105,0.18))' : 'linear-gradient(135deg, #ecfdf5, #d1fae5)')
-                                        : (isDark ? 'var(--color-surface)' : '#ffffff')),
-                                  boxShadow: isFilled 
-                                    ? '0 6px 16px rgba(16,185,129,0.2)' 
-                                    : '0 2px 8px rgba(0,0,0,0.04)',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  position: 'relative',
-                                  transition: 'all 0.18s cubic-bezier(0.4, 0, 0.2, 1)',
-                                  transform: isFocused ? 'scale(1.03)' : 'none',
-                                  userSelect: 'none'
-                                }}
-                                title={`${qNo}. Soru: ${isFilled ? `Cevaplandı: ${ans}` : 'Boş - Dokunarak Seçenek Seçin'}`}
+                                className={`tbq-oe-card${cardStateClass}`}
+                                title={`${qNo}. Soru: ${isFilled ? `Cevaplandı: ${ans}` : 'Boş - Dokunarak cevap seçin'}`}
                               >
-                                {/* ÜST DURUM ROZETİ & BAYRAK */}
-                                <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 0.15rem' }}>
-                                  {isFlagged ? (
-                                    <span style={{ fontSize: '0.8rem', lineHeight: 1 }} title="İşaretli Soru">🚩</span>
-                                  ) : <span />}
+                                <span className="tbq-oe-card-head">
+                                  <span className="tbq-oe-card-num">{qNo}</span>
+                                  <span className="tbq-oe-card-meta">
+                                    {isFlagged && (
+                                      <Flag size={12} className="tbq-oe-card-flag" fill="currentColor" aria-hidden="true" />
+                                    )}
+                                    {isSubmitted ? (
+                                      <span className={`tbq-oe-pill ${statusPillClass}`}>
+                                        {isOeCorrect ? '✓ Doğru' : isOeWrong ? '✗ Yanlış' : (isFilled ? '? Kontrol' : '○ Boş')}
+                                      </span>
+                                    ) : isFilled ? (
+                                      <span className="tbq-oe-pill is-good" title="Cevaplandı"><Check size={11} aria-hidden="true" /></span>
+                                    ) : (
+                                      <span className="tbq-oe-pill is-blank">Boş</span>
+                                    )}
+                                  </span>
+                                </span>
 
-                                  {isSubmitted ? (
-                                    <span style={{
-                                      fontSize: '0.72rem',
-                                      fontWeight: 900,
-                                      color: isOeCorrect ? '#15803d' : isOeWrong ? '#b91c1c' : '#b45309',
-                                      background: isOeCorrect ? '#dcfce7' : isOeWrong ? '#fee2e2' : '#fef3c7',
-                                      padding: '0.12rem 0.45rem',
-                                      borderRadius: 99,
-                                      border: `1px solid ${isOeCorrect ? '#86efac' : isOeWrong ? '#fca5a5' : '#fde68a'}`
-                                    }}>
-                                      {isOeCorrect ? '✓ Doğru' : isOeWrong ? '✗ Yanlış' : '? Kontrol'}
-                                    </span>
-                                  ) : isFilled ? (
-                                    <span style={{
-                                      width: 22,
-                                      height: 22,
-                                      borderRadius: '50%',
-                                      background: '#10b981',
-                                      color: '#ffffff',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                      fontSize: '0.8rem',
-                                      fontWeight: 900,
-                                      boxShadow: '0 2px 6px rgba(16,185,129,0.45)'
-                                    }}>
-                                      ✓
-                                    </span>
-                                  ) : (
-                                    <span style={{
-                                      fontSize: '0.68rem',
-                                      fontWeight: 800,
-                                      color: 'var(--color-text-muted)',
-                                      background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)',
-                                      padding: '0.12rem 0.4rem',
-                                      borderRadius: 6
-                                    }}>
-                                      BOŞ
-                                    </span>
-                                  )}
-                                </div>
-
-                                {/* ORTA: BÜYÜK SORU NUMARASI */}
-                                <div style={{
-                                  fontSize: isMobile ? '1.75rem' : '2.15rem',
-                                  fontWeight: 900,
-                                  lineHeight: 1,
-                                  margin: '0.25rem 0',
-                                  color: isSubmitted
-                                    ? (isOeCorrect ? '#15803d' : isOeWrong ? '#b91c1c' : '#b45309')
-                                    : (isFilled ? '#065f46' : 'var(--color-text)')
-                                }}>
-                                  {qNo}
-                                </div>
-
-                                {/* ALT: CEVAP METNİ ÖNİZLEMESİ VEYA DOKUN ÇAĞRISI */}
-                                <div style={{ width: '100%', textAlign: 'center' }}>
+                                <span className="tbq-oe-card-body">
                                   {isFilled ? (
-                                    <div style={{
-                                      maxWidth: '100%',
-                                      overflow: 'hidden',
-                                      textOverflow: 'ellipsis',
-                                      whiteSpace: 'nowrap',
-                                      fontSize: '0.78rem',
-                                      fontWeight: 900,
-                                      color: isDark ? '#86efac' : '#047857',
-                                      background: isDark ? 'rgba(16,185,129,0.3)' : '#ffffff',
-                                      border: '1.5px solid #a7f3d0',
-                                      padding: '0.2rem 0.45rem',
-                                      borderRadius: 7,
-                                      boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
-                                    }}>
-                                      {poolLetter ? `${poolLetter}: ` : ''}{ans}
-                                    </div>
+                                    <span className="tbq-oe-card-ans">
+                                      {poolLetter && <i aria-hidden="true">{poolLetter}</i>}
+                                      <span>{ans}</span>
+                                    </span>
+                                  ) : isSubmitted ? (
+                                    <span className="tbq-oe-card-empty">Yanıt verilmedi</span>
                                   ) : (
-                                    <span style={{
-                                      fontSize: '0.74rem',
-                                      fontWeight: 800,
-                                      color: '#6366f1',
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: 3
-                                    }}>
-                                      <span>Cevap Seç</span>
-                                      <span>👇</span>
+                                    <span className="tbq-oe-card-cta">
+                                      <span>Cevap seç</span>
+                                      <ChevronRight size={12} aria-hidden="true" />
                                     </span>
                                   )}
-                                </div>
+
+                                  {isSubmitted && !isOeCorrect && hasKey && (
+                                    <span className="tbq-oe-card-key">Doğru: {rawCorrectKey}</span>
+                                  )}
+                                  {isSubmitted && isFilled && isOePending && (
+                                    <span className="tbq-oe-card-key is-pending">Öğretmen kontrolünde</span>
+                                  )}
+                                </span>
                               </button>
                             );
                           })}
                         </div>
 
-                        {/* ALT BİLGİ ŞERİDİ */}
-                        <div style={{
-                          textAlign: 'center',
-                          padding: '0.5rem',
-                          fontSize: '0.84rem',
-                          fontWeight: 700,
-                          color: 'var(--color-text-muted)'
-                        }}>
-                          💡 Cevap girmek veya seçimi değiştirmek istediğiniz soru numarasına dokunun; seçenek havuzu penceresi açılır.
-                        </div>
+                        <p className="tbq-oe-hint">
+                          {isSubmitted
+                            ? '💡 Soru kartına dokunarak cevabınızı, doğru yanıtı ve AI çözümünü inceleyin.'
+                            : '💡 Cevap girmek veya değiştirmek için soru kartına dokunun; seçenek havuzu açılır.'}
+                        </p>
 
-                        {/* ─── AÇIK UÇLU CEVAP HAVUZU SEÇİM PENCERESİ (MODAL DİALOG) ─── */}
+                        {/* ── AÇIK UÇLU SORU CEVAP MODALI / BOTTOM SHEET ── */}
                         {oeModalQ !== null && (() => {
                           const modalIdx = oeModalQ - minQ;
                           const modalSelected = answers[oeModalQ] || answers[String(oeModalQ)] || '';
@@ -2812,13 +2656,13 @@ export default function TrackedBookQuizRunner() {
                           const modalNextQ = oeModalQ < maxQ ? oeModalQ + 1 : null;
 
                           // Modal içi değerlendirme
-                          const modalAnswerKey = resolvedTest?.answerKey || 
-                            resolvedTest?.answer_key || 
-                            resolvedTest?.raw_data?.answerKey || 
-                            resolvedTest?.raw_data?.answer_key || 
+                          const modalAnswerKey = resolvedTest?.answerKey ||
+                            resolvedTest?.answer_key ||
+                            resolvedTest?.raw_data?.answerKey ||
+                            resolvedTest?.raw_data?.answer_key ||
                             resolvedTest?.correctAnswers ||
-                            resolvedBook?.answerKey || 
-                            resolvedBook?.answer_key || 
+                            resolvedBook?.answerKey ||
+                            resolvedBook?.answer_key ||
                             resolvedBook?.raw_data?.answerKey || {};
                           let modalRawCorrectKey = '';
                           if (Array.isArray(modalAnswerKey)) {
@@ -2833,291 +2677,165 @@ export default function TrackedBookQuizRunner() {
                           const modalIsOeMatch = isSubmitted && modalHasKey && modalSelected ? compareOpenEndedAnswers(modalSelected, modalRawCorrectKey) : null;
                           const modalIsOeCorrect = modalIsOeMatch === true;
                           const modalIsOeWrong = modalIsOeMatch === false;
-                          const modalIsOePending = isSubmitted && !modalHasKey && modalSelected;
+                          const modalIsOePending = isSubmitted && !modalHasKey && modalIsFilled;
+
+                          const modalEvalState = modalIsOeCorrect
+                            ? 'is-correct'
+                            : modalIsOeWrong
+                            ? 'is-wrong'
+                            : modalIsOePending
+                            ? 'is-pending'
+                            : 'is-blank';
+                          const modalEvalTitle = modalIsOeCorrect
+                            ? 'Tebrikler! Doğru Cevap'
+                            : modalIsOeWrong
+                            ? 'Cevabınız Yanlış'
+                            : modalIsOePending
+                            ? 'Cevap Kontrol Bekliyor'
+                            : 'Bu Soru Boş Bırakıldı';
+                          const modalEvalDesc = modalIsOeCorrect
+                            ? 'Cevabınız doğru yanıtla eşleşiyor.'
+                            : modalIsOeWrong
+                            ? 'Doğru yanıtı inceleyip hatanızı kaydedin.'
+                            : modalIsOePending
+                            ? 'Bu soru için cevap anahtarı bulunmuyor.'
+                            : 'Bu soruyu boş bıraktınız.';
+                          const modalStatusClass = isSubmitted
+                            ? (modalIsOeCorrect ? 'is-good' : modalIsOeWrong ? 'is-bad' : (modalIsOePending ? 'is-pending' : 'is-blank'))
+                            : (modalIsFilled ? 'is-good' : 'is-blank');
+                          const modalStatusLabel = isSubmitted
+                            ? (modalIsOeCorrect ? '✓ Doğru' : modalIsOeWrong ? '✗ Yanlış' : (modalIsOePending ? '? Kontrol' : '○ Boş'))
+                            : (modalIsFilled ? '✓ Cevaplandı' : 'Boş');
 
                           return (
                             <div
-                              style={{
-                                position: 'fixed',
-                                inset: 0,
-                                zIndex: 999999,
-                                background: 'rgba(0, 0, 0, 0.72)',
-                                backdropFilter: 'blur(10px)',
-                                display: 'flex',
-                                alignItems: isMobile ? 'flex-end' : 'center',
-                                justifyContent: 'center',
-                                padding: isMobile ? '0' : '1.5rem',
-                                animation: 'fadeIn 0.2s ease-out'
-                              }}
+                              className="tbq-oe-modal"
                               onClick={() => setOeModalQ(null)}
                             >
                               <div
-                                style={{
-                                  width: '100%',
-                                  maxWidth: 880,
-                                  maxHeight: isMobile ? '92vh' : '88vh',
-                                  background: 'var(--color-surface)',
-                                  borderRadius: isMobile ? '1.5rem 1.5rem 0 0' : '1.75rem',
-                                  border: '2px solid var(--color-border)',
-                                  boxShadow: '0 25px 60px -15px rgba(0,0,0,0.5)',
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  overflow: 'hidden'
-                                }}
+                                className="tbq-oe-sheet"
+                                role="dialog"
+                                aria-modal="true"
+                                aria-label={`${oeModalQ}. soru cevap ekranı`}
                                 onClick={(e) => e.stopPropagation()}
                               >
-                                {/* MODAL BAŞLIĞI */}
-                                <div style={{
-                                  padding: '1.2rem 1.5rem',
-                                  borderBottom: '1.5px solid var(--color-border)',
-                                  background: isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  flexWrap: 'wrap',
-                                  gap: 12
-                                }}>
-                                  {/* Sol: Soru No ve Rozet */}
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                                    <div style={{
-                                      width: 44,
-                                      height: 44,
-                                      borderRadius: '0.85rem',
-                                      background: isSubmitted
-                                        ? (modalIsOeCorrect ? '#10b981' : modalIsOeWrong ? '#ef4444' : '#f59e0b')
-                                        : (modalIsFilled ? 'linear-gradient(135deg, #10b981, #059669)' : '#6366f1'),
-                                      color: '#ffffff',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                      fontWeight: 900,
-                                      fontSize: '1.2rem',
-                                      boxShadow: '0 3px 10px rgba(0,0,0,0.15)'
-                                    }}>
-                                      {oeModalQ}
-                                    </div>
+                                <div className="tbq-oe-grab" aria-hidden="true" />
 
-                                    <div>
-                                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                        <span style={{ fontWeight: 900, fontSize: '1.2rem', color: 'var(--color-text)' }}>
-                                          {oeModalQ}. Soru {isSubmitted ? 'Sonucu' : 'Cevap Seçimi'}
-                                        </span>
-                                        {isSubmitted ? (
-                                          <span style={{
-                                            fontSize: '0.76rem',
-                                            fontWeight: 900,
-                                            color: modalIsOeCorrect ? '#15803d' : modalIsOeWrong ? '#b91c1c' : '#b45309',
-                                            background: modalIsOeCorrect ? '#dcfce7' : modalIsOeWrong ? '#fee2e2' : '#fef3c7',
-                                            border: `1.5px solid ${modalIsOeCorrect ? '#86efac' : modalIsOeWrong ? '#fca5a5' : '#fde68a'}`,
-                                            padding: '0.15rem 0.6rem',
-                                            borderRadius: 99
-                                          }}>
-                                            {modalIsOeCorrect ? '✓ Doğru' : modalIsOeWrong ? '✗ Yanlış' : '? Kontrol'}
-                                          </span>
-                                        ) : modalIsFilled ? (
-                                          <span style={{
-                                            fontSize: '0.74rem',
-                                            fontWeight: 900,
-                                            color: '#15803d',
-                                            background: '#dcfce7',
-                                            border: '1.5px solid #86efac',
-                                            padding: '0.15rem 0.6rem',
-                                            borderRadius: 99
-                                          }}>
-                                            ✓ Cevaplandı
-                                          </span>
-                                        ) : (
-                                          <span style={{
-                                            fontSize: '0.74rem',
-                                            fontWeight: 900,
-                                            color: '#b45309',
-                                            background: '#fef3c7',
-                                            border: '1.5px solid #fde68a',
-                                            padding: '0.15rem 0.6rem',
-                                            borderRadius: 99
-                                          }}>
-                                            ⚠️ Boş
-                                          </span>
-                                        )}
+                                {/* MODAL BAŞLIĞI */}
+                                <header className="tbq-oe-sheet-head">
+                                  <div className="tbq-oe-sheet-id">
+                                    <span className="tbq-oe-qbadge" aria-hidden="true">{oeModalQ}</span>
+                                    <div className="tbq-oe-sheet-titles">
+                                      <div className="tbq-oe-sheet-title-row">
+                                        <h3>{oeModalQ}. Soru {isSubmitted ? 'Sonucu' : ''}</h3>
+                                        <span className={`tbq-oe-pill ${modalStatusClass}`}>{modalStatusLabel}</span>
                                       </div>
-                                      <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>
-                                        {isSubmitted ? 'Cevabınızı ve doğru yanıtı inceleyin' : 'Aşağıdaki havuzdan dokunarak seçin veya kendi cevabınızı yazın'}
-                                      </span>
+                                      <p>
+                                        {isSubmitted ? 'Cevabınızı ve doğru yanıtı inceleyin' : 'Havuzdan seçin veya kendi cevabınızı yazın'}
+                                      </p>
                                     </div>
                                   </div>
 
-                                  {/* Sağ: Bayrak, Soru Değiştirme ve Kapat Butonu */}
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                    {!isSubmitted && (
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleFlag(oeModalQ)}
-                                        style={{
-                                          padding: '0.45rem 0.75rem',
-                                          borderRadius: '0.65rem',
-                                          border: '1.5px solid var(--color-border)',
-                                          background: flagged[oeModalQ] ? '#fef3c7' : 'var(--color-surface)',
-                                          color: flagged[oeModalQ] ? '#b45309' : 'var(--color-text)',
-                                          fontWeight: 800,
-                                          fontSize: '0.78rem',
-                                          cursor: 'pointer',
-                                          display: 'flex',
-                                          alignItems: 'center',
-                                          gap: 4
-                                        }}
-                                        title={flagged[oeModalQ] ? 'İşareti Kaldır' : 'Soruyu İşaretle'}
-                                      >
-                                        <Flag size={15} color={flagged[oeModalQ] ? '#d97706' : '#94a3b8'} fill={flagged[oeModalQ] ? '#d97706' : 'none'} />
-                                        <span>{flagged[oeModalQ] ? 'İşaretli' : 'İşaretle'}</span>
-                                      </button>
-                                    )}
+                                  <button
+                                    type="button"
+                                    onClick={() => setOeModalQ(null)}
+                                    className="tbq-oe-x"
+                                    title="Kapat"
+                                    aria-label="Kapat"
+                                  >
+                                    <XIcon size={17} aria-hidden="true" />
+                                  </button>
+                                </header>
 
-                                    {/* Önceki Soru */}
-                                    {modalPrevQ && (
-                                      <button
-                                        type="button"
-                                        onClick={() => setOeModalQ(modalPrevQ)}
-                                        style={{
-                                          padding: '0.45rem 0.8rem',
-                                          borderRadius: '0.65rem',
-                                          border: '1.5px solid var(--color-border)',
-                                          background: 'var(--color-surface)',
-                                          color: 'var(--color-text)',
-                                          fontWeight: 800,
-                                          fontSize: '0.78rem',
-                                          cursor: 'pointer',
-                                          display: 'flex',
-                                          alignItems: 'center',
-                                          gap: 4
-                                        }}
-                                        title="Önceki soruya geç"
-                                      >
-                                        <ChevronLeft size={16} />
-                                        <span>Önceki ({modalPrevQ})</span>
-                                      </button>
-                                    )}
-
-                                    {/* Sonraki Soru */}
-                                    {modalNextQ && (
-                                      <button
-                                        type="button"
-                                        onClick={() => setOeModalQ(modalNextQ)}
-                                        style={{
-                                          padding: '0.45rem 0.8rem',
-                                          borderRadius: '0.65rem',
-                                          border: '1.5px solid var(--color-border)',
-                                          background: 'var(--color-surface)',
-                                          color: 'var(--color-text)',
-                                          fontWeight: 800,
-                                          fontSize: '0.78rem',
-                                          cursor: 'pointer',
-                                          display: 'flex',
-                                          alignItems: 'center',
-                                          gap: 4
-                                        }}
-                                        title="Sonraki soruya geç"
-                                      >
-                                        <span>Sonraki ({modalNextQ})</span>
-                                        <ChevronRight size={16} />
-                                      </button>
-                                    )}
-
-                                    {/* Kapat Butonu */}
+                                {/* SORULAR ARASI GEZİNME + BAYRAK */}
+                                <div className="tbq-oe-sheet-nav">
+                                  {isSubmitted ? (
+                                    <span className="tbq-oe-sheet-nav-info">
+                                      Soru {Math.max(1, oeModalQ - minQ + 1)} / {questionCount || 1}
+                                    </span>
+                                  ) : (
                                     <button
                                       type="button"
-                                      onClick={() => setOeModalQ(null)}
-                                      style={{
-                                        width: 36,
-                                        height: 36,
-                                        borderRadius: '50%',
-                                        border: '1.5px solid var(--color-border)',
-                                        background: 'var(--color-surface-hover)',
-                                        color: 'var(--color-text)',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        cursor: 'pointer',
-                                        fontSize: '1rem',
-                                        fontWeight: 900
-                                      }}
-                                      title="Kapat"
+                                      onClick={() => toggleFlag(oeModalQ)}
+                                      className={`tbq-oe-flagbtn${flagged[oeModalQ] ? ' is-on' : ''}`}
+                                      title={flagged[oeModalQ] ? 'İşareti Kaldır' : 'Soruyu İşaretle'}
+                                      aria-pressed={Boolean(flagged[oeModalQ])}
                                     >
-                                      ✕
+                                      <Flag size={13} fill={flagged[oeModalQ] ? 'currentColor' : 'none'} aria-hidden="true" />
+                                      <span>{flagged[oeModalQ] ? 'İşaretli' : 'İşaretle'}</span>
+                                    </button>
+                                  )}
+
+                                  <div className="tbq-oe-sheet-nav-btns">
+                                    <button
+                                      type="button"
+                                      onClick={() => modalPrevQ && setOeModalQ(modalPrevQ)}
+                                      disabled={!modalPrevQ}
+                                      className="tbq-oe-navbtn"
+                                      title="Önceki soru"
+                                    >
+                                      <ChevronLeft size={15} aria-hidden="true" />
+                                      <span>Önceki</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => modalNextQ && setOeModalQ(modalNextQ)}
+                                      disabled={!modalNextQ}
+                                      className="tbq-oe-navbtn"
+                                      title="Sonraki soru"
+                                    >
+                                      <span>Sonraki</span>
+                                      <ChevronRight size={15} aria-hidden="true" />
                                     </button>
                                   </div>
                                 </div>
 
                                 {/* MODAL İÇERİĞİ */}
-                                <div style={{
-                                  padding: isMobile ? '1.1rem 1.25rem' : '1.5rem 1.8rem',
-                                  overflowY: 'auto',
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  gap: '1.4rem'
-                                }}>
-                                  {/* GÖNDERİM SONRASI CEVAP DEĞERLENDİRMESİ VE AI ÇÖZÜM */}
+                                <div className="tbq-oe-sheet-body">
                                   {isSubmitted ? (
-                                    <div style={{
-                                      padding: '1rem 1.25rem',
-                                      borderRadius: '1rem',
-                                      background: modalIsOeCorrect ? '#f0fdf4' : (modalIsOeWrong ? '#fef2f2' : '#fffbeb'),
-                                      border: `2px solid ${modalIsOeCorrect ? '#86efac' : (modalIsOeWrong ? '#fca5a5' : '#fde68a')}`,
-                                      display: 'flex',
-                                      flexDirection: 'column',
-                                      gap: '0.85rem'
-                                    }}>
-                                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                          <span style={{ fontSize: '1.4rem' }}>{modalIsOeCorrect ? '✅' : (modalIsOeWrong ? '❌' : '⚠️')}</span>
-                                          <div>
-                                            <div style={{
-                                              fontWeight: 900,
-                                              fontSize: '1.05rem',
-                                              color: modalIsOeCorrect ? '#15803d' : (modalIsOeWrong ? '#b91c1c' : '#b45309')
-                                            }}>
-                                              {modalIsOeCorrect ? 'Tebrikler! Doğru Cevap' : (modalIsOeWrong ? 'Cevabınız Yanlış' : 'Cevap Kontrol Bekliyor')}
-                                            </div>
-                                            <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--color-text)', marginTop: 3 }}>
-                                              Sizin Cevabınız: <span style={{ fontWeight: 900 }}>{modalSelected || '(Boş)'}</span>
-                                            </div>
-                                            {modalHasKey && (
-                                              <div style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--color-text)', marginTop: 2 }}>
-                                                Doğru Yanıt: <span style={{ color: '#15803d', fontWeight: 900 }}>{modalRawCorrectKey}</span>
-                                              </div>
-                                            )}
-                                          </div>
+                                    <div className={`tbq-oe-eval ${modalEvalState}`}>
+                                      <div className="tbq-oe-eval-head">
+                                        <span className="tbq-oe-eval-ico" aria-hidden="true">
+                                          {modalIsOeCorrect
+                                            ? <Check size={18} />
+                                            : modalIsOeWrong
+                                            ? <XIcon size={18} />
+                                            : <HelpCircle size={18} />}
+                                        </span>
+                                        <div className="tbq-oe-eval-titles">
+                                          <strong>{modalEvalTitle}</strong>
+                                          <span>{modalEvalDesc}</span>
                                         </div>
-
-                                        {/* AI Çözüm Butonu */}
-                                        <button
-                                          type="button"
-                                          onClick={() => handleSolveAi(oeModalQ)}
-                                          style={{
-                                            padding: '0.5rem 1rem',
-                                            fontSize: '0.85rem',
-                                            fontWeight: 900,
-                                            borderRadius: 8,
-                                            border: '1.5px solid #a855f7',
-                                            background: 'linear-gradient(135deg, rgba(168,85,247,0.15), rgba(124,58,237,0.1))',
-                                            color: '#7c3aed',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: 6
-                                          }}
-                                        >
-                                          <Sparkles size={16} color="#a855f7" />
-                                          <span>✨ AI Çözüm & Kırp</span>
-                                        </button>
                                       </div>
 
-                                      {/* Hata Sebebi Seçimi */}
-                                      {(modalIsOeWrong || !modalSelected) && (
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', paddingTop: 8, borderTop: '1px dashed #cbd5e1' }}>
-                                          <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#64748b' }}>
-                                            {modalIsOeWrong ? 'Yanlış Sebebi:' : 'Boş Sebebi:'}
+                                      <div className="tbq-oe-eval-answers">
+                                        <div className="tbq-oe-eval-ans is-user">
+                                          <span>Sizin cevabınız</span>
+                                          <strong>{modalSelected || '— Boş —'}</strong>
+                                        </div>
+                                        {modalHasKey && (
+                                          <div className="tbq-oe-eval-ans is-key">
+                                            <span>Doğru yanıt</span>
+                                            <strong>{modalRawCorrectKey}</strong>
+                                          </div>
+                                        )}
+                                      </div>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSolveAi(oeModalQ)}
+                                        className="tbq-oe-ai"
+                                      >
+                                        <Sparkles size={15} aria-hidden="true" />
+                                        <span>AI Çözüm & Kırp</span>
+                                      </button>
+
+                                      {(modalIsOeWrong || !modalIsFilled) && (
+                                        <div className="tbq-oe-reasons">
+                                          <span className="tbq-oe-reasons-label">
+                                            {modalIsOeWrong ? 'Yanlış sebebi:' : 'Boş sebebi:'}
                                           </span>
-                                          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                                          <div className="tbq-oe-reasons-list">
                                             {MISTAKE_REASON_OPTIONS.map(r => {
                                               const isSel = Boolean(mistakeReasons && mistakeReasons[oeModalQ] && mistakeReasons[oeModalQ] === r.label);
                                               return (
@@ -3125,16 +2843,13 @@ export default function TrackedBookQuizRunner() {
                                                   key={r.label}
                                                   type="button"
                                                   onClick={() => handleSetMistakeReason(oeModalQ, r.label)}
+                                                  className="tbq-oe-reason"
                                                   style={{
-                                                    padding: '0.25rem 0.65rem',
-                                                    fontSize: '0.74rem',
-                                                    fontWeight: 800,
-                                                    borderRadius: 6,
-                                                    border: `1.5px solid ${isSel ? r.color : r.border}`,
+                                                    borderColor: isSel ? r.color : r.border,
                                                     background: isSel ? r.color : r.bg,
-                                                    color: isSel ? '#ffffff' : r.color,
-                                                    cursor: 'pointer'
+                                                    color: isSel ? '#ffffff' : r.color
                                                   }}
+                                                  aria-pressed={isSel}
                                                 >
                                                   {r.label}
                                                 </button>
@@ -3145,75 +2860,35 @@ export default function TrackedBookQuizRunner() {
                                       )}
                                     </div>
                                   ) : (
-                                    /* DURUM ŞERİDİ */
-                                    <div style={{
-                                      padding: '0.85rem 1.2rem',
-                                      borderRadius: '1rem',
-                                      background: modalIsFilled 
-                                        ? (isDark ? 'rgba(16,185,129,0.18)' : '#ecfdf5')
-                                        : (isDark ? 'rgba(245,158,11,0.15)' : '#fffbeb'),
-                                      border: `1.5px solid ${modalIsFilled ? '#86efac' : '#fde68a'}`,
-                                      color: modalIsFilled ? (isDark ? '#86efac' : '#065f46') : '#92400e',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'space-between',
-                                      flexWrap: 'wrap',
-                                      gap: 10
-                                    }}>
-                                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                        <span style={{ fontSize: '1.3rem' }}>{modalIsFilled ? '✅' : '⚠️'}</span>
-                                        <div>
-                                          <div style={{ fontWeight: 900, fontSize: '0.96rem' }}>
-                                            {modalIsFilled ? `Mevcut Seçim: "${modalSelected}"` : 'Bu soru için henüz bir seçenek seçilmedi!'}
-                                          </div>
-                                          <div style={{ fontSize: '0.78rem', opacity: 0.9 }}>
-                                            {modalIsFilled 
-                                              ? 'Aşağıdan başka bir seçeneğe dokunarak değiştirebilir veya boş bırakabilirsiniz.'
-                                              : 'Aşağıdaki seçenek havuzundan bir seçeneğe dokunun veya kendi cevabınızı yazın.'}
-                                          </div>
-                                        </div>
+                                    <div className={`tbq-oe-current${modalIsFilled ? ' is-filled' : ''}`}>
+                                      <span className="tbq-oe-current-ico" aria-hidden="true">
+                                        {modalIsFilled ? <Check size={15} /> : <HelpCircle size={15} />}
+                                      </span>
+                                      <div className="tbq-oe-current-txt">
+                                        <strong>
+                                          {modalIsFilled ? `Seçili cevap: ${modalSelected}` : 'Henüz bir cevap seçilmedi'}
+                                        </strong>
+                                        <span>
+                                          {modalIsFilled
+                                            ? 'Değiştirmek için başka bir seçeneğe dokunun veya yeni bir cevap yazın.'
+                                            : 'Aşağıdaki havuzdan bir seçeneğe dokunun veya kendi cevabınızı yazın.'}
+                                        </span>
                                       </div>
-
-                                      {modalIsFilled && (
-                                        <button
-                                          type="button"
-                                          onClick={() => handleOpenEndedChange(oeModalQ, '')}
-                                          style={{
-                                            padding: '0.35rem 0.8rem',
-                                            borderRadius: 99,
-                                            border: '1.5px solid #fca5a5',
-                                            background: '#fee2e2',
-                                            color: '#b91c1c',
-                                            fontSize: '0.78rem',
-                                            fontWeight: 900,
-                                            cursor: 'pointer'
-                                          }}
-                                        >
-                                          ✕ Boş Bırak
-                                        </button>
-                                      )}
                                     </div>
                                   )}
 
-                                  {/* 1. BÜYÜK SEÇENEKLER HAVUZU (VARSA) */}
+                                  {/* SEÇENEK HAVUZU */}
                                   {openEndedAnswerPool.length > 0 && (
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-                                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
-                                        <span style={{ fontSize: '1rem', fontWeight: 900, color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: 8 }}>
-                                          <Target size={20} color="#7c3aed" />
-                                          <span>Seçenekler Havuzu (Dokunarak Seçin):</span>
+                                    <div className="tbq-oe-pool">
+                                      <div className="tbq-oe-pool-head">
+                                        <span className="tbq-oe-pool-title">
+                                          <Target size={15} aria-hidden="true" />
+                                          <span>Seçenek Havuzu</span>
                                         </span>
-                                        <span style={{ fontSize: '0.74rem', color: '#6366f1', fontWeight: 800 }}>
-                                          💡 Bir seçeneğe dokunduğunuzda bu soruya atanır
-                                        </span>
+                                        <span className="tbq-oe-pool-sub">{openEndedAnswerPool.length} seçenek</span>
                                       </div>
 
-                                      {/* BÜYÜK RENKLİ SEÇENEK BUTONLARI GRİDİ */}
-                                      <div style={{
-                                        display: 'grid',
-                                        gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(260px, 1fr))',
-                                        gap: '0.85rem'
-                                      }}>
+                                      <div className="tbq-oe-pool-list">
                                         {openEndedAnswerPool.map((p, pIdx) => {
                                           const isSelected = String(modalSelected || '').trim() === p.text;
                                           const otherQMatch = Object.entries(answers)
@@ -3221,9 +2896,6 @@ export default function TrackedBookQuizRunner() {
                                             .map(([k]) => k);
                                           const isAssignedOther = otherQMatch.length > 0;
                                           const theme = p.colorTheme || OE_POOL_PALETTES[pIdx % OE_POOL_PALETTES.length];
-
-                                          const badgeBgColor = theme.badgeBg;
-                                          const badgeTextColor = '#ffffff';
 
                                           return (
                                             <button
@@ -3237,94 +2909,25 @@ export default function TrackedBookQuizRunner() {
                                                   handleOpenEndedChange(oeModalQ, p.text);
                                                 }
                                               }}
+                                              className={`tbq-oe-opt${isSelected ? ' is-selected' : ''}${isAssignedOther && !isSelected ? ' is-used' : ''}`}
                                               style={{
-                                                padding: '1rem 1.15rem',
-                                                borderRadius: '1.15rem',
-                                                border: isSelected 
-                                                  ? `2.5px solid ${theme.badgeBg}`
-                                                  : (isDark ? `1.5px solid ${theme.darkBorder}` : `1.5px solid ${theme.border}`),
-                                                background: isSelected 
-                                                  ? (isDark ? theme.darkBorder : theme.badgeBg)
-                                                  : (isDark ? theme.darkBg : theme.bg),
-                                                color: isSelected 
-                                                  ? '#ffffff'
-                                                  : (isDark ? theme.darkText : theme.text),
-                                                cursor: (isSubmitted || isTeacherReviewing) ? 'default' : 'pointer',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'space-between',
-                                                gap: '0.85rem',
-                                                textAlign: 'left',
-                                                transition: 'all 0.16s ease',
-                                                boxShadow: isSelected 
-                                                  ? `0 6px 18px ${theme.badgeBg}40` 
-                                                  : '0 2px 6px rgba(0,0,0,0.03)',
-                                                transform: isSelected ? 'scale(1.02)' : 'none',
-                                                opacity: isAssignedOther && !isSelected ? 0.68 : 1
+                                                '--oe-opt-bg': isDark ? theme.darkBg : theme.bg,
+                                                '--oe-opt-border': isDark ? theme.darkBorder : theme.border,
+                                                '--oe-opt-text': isDark ? theme.darkText : theme.text,
+                                                '--oe-opt-accent': theme.badgeBg
                                               }}
                                             >
-                                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0 }}>
-                                                {/* Harf Rozeti */}
-                                                <div style={{
-                                                  width: 38,
-                                                  height: 38,
-                                                  borderRadius: '0.75rem',
-                                                  background: isSelected ? '#ffffff' : badgeBgColor,
-                                                  color: isSelected ? theme.badgeBg : badgeTextColor,
-                                                  display: 'flex',
-                                                  alignItems: 'center',
-                                                  justifyContent: 'center',
-                                                  fontWeight: 900,
-                                                  fontSize: '0.95rem',
-                                                  flexShrink: 0,
-                                                  boxShadow: '0 2px 5px rgba(0,0,0,0.12)'
-                                                }}>
-                                                  {p.label || getOptionLetterLabel(pIdx)}
-                                                </div>
-
-                                                {/* Seçenek Metni */}
-                                                <span style={{
-                                                  fontSize: '1rem',
-                                                  fontWeight: 800,
-                                                  lineHeight: 1.3,
-                                                  wordBreak: 'break-word'
-                                                }}>
-                                                  {p.text}
-                                                </span>
-                                              </div>
-
-                                              {/* Sağ Durum Simgesi */}
-                                              <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4 }}>
-                                                {isSelected ? (
-                                                  <span style={{
-                                                    width: 24,
-                                                    height: 24,
-                                                    borderRadius: '50%',
-                                                    background: '#ffffff',
-                                                    color: theme.badgeBg,
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'center',
-                                                    fontWeight: 900,
-                                                    fontSize: '0.85rem',
-                                                    boxShadow: '0 2px 6px rgba(0,0,0,0.2)'
-                                                  }}>
-                                                    ✓
-                                                  </span>
-                                                ) : isAssignedOther ? (
-                                                  <span style={{
-                                                    fontSize: '0.7rem',
-                                                    fontWeight: 800,
-                                                    color: isDark ? theme.darkText : theme.text,
-                                                    background: isDark ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.7)',
-                                                    padding: '0.15rem 0.5rem',
-                                                    borderRadius: 6,
-                                                    border: `1px solid ${isDark ? theme.darkBorder : theme.border}`
-                                                  }}>
-                                                    {otherQMatch.map(q => `${q}.S`).join(',')}
-                                                  </span>
-                                                ) : null}
-                                              </div>
+                                              <span className="tbq-oe-opt-letter">
+                                                {p.label || getOptionLetterLabel(pIdx)}
+                                              </span>
+                                              <span className="tbq-oe-opt-text">{p.text}</span>
+                                              <span className="tbq-oe-opt-state">
+                                                {isSelected
+                                                  ? <Check size={15} aria-hidden="true" />
+                                                  : isAssignedOther
+                                                  ? <em>{otherQMatch.map(q => `${q}.S`).join(',')}</em>
+                                                  : null}
+                                              </span>
                                             </button>
                                           );
                                         })}
@@ -3332,16 +2935,18 @@ export default function TrackedBookQuizRunner() {
                                     </div>
                                   )}
 
-                                  {/* 2. KENDİ CEVABINIZI YAZMA ALANI */}
+                                  {/* KENDİ CEVABINI YAZMA ALANI */}
                                   {!isSubmitted && (
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                                      <label style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                                        <Keyboard size={18} color="#2563eb" />
-                                        <span>{openEndedAnswerPool.length > 0 ? 'Veya Kendi Cevabınızı Yazın:' : 'Cevabınızı Yazın:'}</span>
+                                    <div className="tbq-oe-write">
+                                      <label className="tbq-oe-write-label" htmlFor={`oe-modal-input-${oeModalQ}`}>
+                                        <Keyboard size={15} aria-hidden="true" />
+                                        <span>{openEndedAnswerPool.length > 0 ? 'Veya kendi cevabınızı yazın' : 'Cevabınızı yazın'}</span>
                                       </label>
 
-                                      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: '100%' }}>
+                                      <div className={`tbq-oe-input-wrap${modalSelected ? ' has-clear' : ''}`}>
                                         <input
+                                          id={`oe-modal-input-${oeModalQ}`}
+                                          className="tbq-oe-input"
                                           type="text"
                                           inputMode="text"
                                           autoCapitalize="sentences"
@@ -3357,42 +2962,16 @@ export default function TrackedBookQuizRunner() {
                                           }}
                                           onChange={e => handleOpenEndedChange(oeModalQ, e.target.value)}
                                           placeholder={openEndedAnswerPool.length > 0 ? 'Farklı bir cevap girmek isterseniz buraya yazın...' : 'Cevabınızı yazın (sayı veya metin)...'}
-                                          style={{
-                                            width: '100%',
-                                            background: 'var(--color-surface)',
-                                            border: '2px solid var(--color-border-input)',
-                                            borderRadius: '0.9rem',
-                                            padding: '0.95rem 1.2rem',
-                                            paddingRight: modalSelected ? '2.5rem' : '1.2rem',
-                                            color: 'var(--color-text)',
-                                            fontSize: '1.1rem',
-                                            fontWeight: 700,
-                                            fontFamily: 'inherit',
-                                            boxSizing: 'border-box',
-                                            outline: 'none'
-                                          }}
                                         />
                                         {modalSelected && (
                                           <button
                                             type="button"
                                             onClick={() => handleOpenEndedChange(oeModalQ, '')}
-                                            style={{
-                                              position: 'absolute',
-                                              right: 12,
-                                              background: 'var(--color-surface-hover)',
-                                              border: 'none',
-                                              borderRadius: '50%',
-                                              width: 28,
-                                              height: 28,
-                                              display: 'flex',
-                                              alignItems: 'center',
-                                              justifyContent: 'center',
-                                              cursor: 'pointer',
-                                              color: 'var(--color-text-muted)'
-                                            }}
+                                            className="tbq-oe-input-clear"
                                             title="Cevabı Temizle"
+                                            aria-label="Cevabı Temizle"
                                           >
-                                            <XIcon size={15} />
+                                            <XIcon size={14} aria-hidden="true" />
                                           </button>
                                         )}
                                       </div>
@@ -3400,87 +2979,45 @@ export default function TrackedBookQuizRunner() {
                                   )}
                                 </div>
 
-                                {/* MODAL ALT ÇUBUĞU (KAYDET & KAPAT BUTONLARI) */}
-                                <div style={{
-                                  padding: '1rem 1.5rem',
-                                  borderTop: '1.5px solid var(--color-border)',
-                                  background: isDark ? 'rgba(255,255,255,0.02)' : '#f8fafc',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  flexWrap: 'wrap',
-                                  gap: 10
-                                }}>
-                                  <div>
-                                    {modalIsFilled && !isSubmitted && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleOpenEndedChange(oeModalQ, '')}
-                                        style={{
-                                          padding: '0.55rem 0.95rem',
-                                          borderRadius: '0.75rem',
-                                          border: '1.5px solid #fca5a5',
-                                          background: '#fee2e2',
-                                          color: '#b91c1c',
-                                          fontWeight: 800,
-                                          fontSize: '0.82rem',
-                                          cursor: 'pointer'
-                                        }}
-                                      >
-                                        ✕ Boş Bırak
-                                      </button>
-                                    )}
-                                  </div>
+                                {/* MODAL ALT ÇUBUĞU */}
+                                <footer className="tbq-oe-sheet-foot">
+                                  {modalIsFilled && !isSubmitted ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenEndedChange(oeModalQ, '')}
+                                      className="tbq-oe-foot-clear"
+                                      title="Cevabı Boş Bırak"
+                                      aria-label="Cevabı Boş Bırak"
+                                    >
+                                      <XIcon size={14} aria-hidden="true" />
+                                      <span>Boş Bırak</span>
+                                    </button>
+                                  ) : (
+                                    <span className="tbq-oe-foot-spacer" />
+                                  )}
 
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                    {/* KAYDET VE KAPAT */}
+                                  <div className="tbq-oe-foot-main">
                                     <button
                                       type="button"
                                       onClick={() => setOeModalQ(null)}
-                                      style={{
-                                        padding: '0.65rem 1.35rem',
-                                        borderRadius: '0.85rem',
-                                        border: 'none',
-                                        background: 'linear-gradient(135deg, #10b981, #059669)',
-                                        color: '#ffffff',
-                                        fontWeight: 900,
-                                        fontSize: '0.92rem',
-                                        cursor: 'pointer',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: 6,
-                                        boxShadow: '0 3px 12px rgba(16,185,129,0.35)'
-                                      }}
+                                      className="tbq-oe-foot-save"
                                     >
-                                      <span>💾 Kaydet ve Kapat</span>
+                                      <Check size={15} aria-hidden="true" />
+                                      <span>{isSubmitted ? 'Kapat' : 'Kaydet'}</span>
                                     </button>
 
-                                    {/* SIRADAKİNE GEÇ */}
                                     {modalNextQ && (
                                       <button
                                         type="button"
                                         onClick={() => setOeModalQ(modalNextQ)}
-                                        style={{
-                                          padding: '0.65rem 1.25rem',
-                                          borderRadius: '0.85rem',
-                                          border: 'none',
-                                          background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-                                          color: '#ffffff',
-                                          fontWeight: 900,
-                                          fontSize: '0.92rem',
-                                          cursor: 'pointer',
-                                          display: 'flex',
-                                          alignItems: 'center',
-                                          gap: 6,
-                                          boxShadow: '0 3px 12px rgba(99,102,241,0.35)'
-                                        }}
+                                        className="tbq-oe-foot-next"
                                       >
-                                        <span>Sonraki Soru ({modalNextQ})</span>
-                                        <ChevronRight size={18} />
+                                        <span>Sonraki</span>
+                                        <ChevronRight size={15} aria-hidden="true" />
                                       </button>
                                     )}
                                   </div>
-                                </div>
+                                </footer>
                               </div>
                             </div>
                           );
@@ -4405,169 +3942,6 @@ export default function TrackedBookQuizRunner() {
         </div>
       )}
 
-      {/* ── MOBILE OPEN-ENDED FLOATING KEYBOARD ACCESSORY BAR ── */}
-      {isMobile && isOpenEnded && activeFocusedQ !== null && !isSubmitted && (
-        <div style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          zIndex: 99999,
-          background: 'var(--color-surface)',
-          borderTop: '2px solid var(--color-border)',
-          boxShadow: '0 -8px 24px rgba(0,0,0,0.18)',
-          padding: '0.6rem 0.85rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.5rem',
-          backdropFilter: 'blur(12px)',
-          animation: 'slideUp 0.15s ease-out'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <button
-              type="button"
-              onMouseDown={e => e.preventDefault()}
-              onClick={() => goToPrevQuestion(activeFocusedQ)}
-              disabled={activeFocusedQ <= (startQuestionNumber || 1)}
-              style={{
-                padding: '0.5rem 0.75rem',
-                borderRadius: '0.65rem',
-                border: '1.5px solid var(--color-border-input)',
-                background: 'var(--color-surface-hover)',
-                color: activeFocusedQ <= (startQuestionNumber || 1) ? 'var(--color-text-muted)' : 'var(--color-text)',
-                fontSize: '0.78rem',
-                fontWeight: 800,
-                cursor: activeFocusedQ <= (startQuestionNumber || 1) ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
-                opacity: activeFocusedQ <= (startQuestionNumber || 1) ? 0.5 : 1
-              }}
-            >
-              <ChevronLeft size={16} />
-              <span>Geri</span>
-            </button>
-
-            <div style={{
-              padding: '0.4rem 0.75rem',
-              borderRadius: '0.65rem',
-              background: answers[activeFocusedQ] ? (isDark ? 'rgba(22,163,74,0.25)' : '#dcfce7') : (isDark ? 'rgba(245,158,11,0.2)' : '#fef3c7'),
-              border: `1.5px solid ${answers[activeFocusedQ] ? '#86efac' : '#fde68a'}`,
-              color: answers[activeFocusedQ] ? (isDark ? '#86efac' : '#15803d') : '#b45309',
-              fontWeight: 900,
-              fontSize: '0.8rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 5
-            }}>
-              <span>Soru {activeFocusedQ} ({Math.max(1, activeFocusedQ - (startQuestionNumber || 1) + 1)}/{questionCount || 20})</span>
-              <span>{answers[activeFocusedQ] ? '✓ Cevaplandı' : '⚠️ Boş'}</span>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <button
-              type="button"
-              onMouseDown={e => e.preventDefault()}
-              onClick={() => toggleFlag(activeFocusedQ)}
-              style={{
-                padding: '0.5rem 0.65rem',
-                borderRadius: '0.65rem',
-                border: `1.5px solid ${flagged[activeFocusedQ] ? '#f59e0b' : 'var(--color-border-input)'}`,
-                background: flagged[activeFocusedQ] ? 'rgba(245,158,11,0.15)' : 'var(--color-surface-hover)',
-                color: flagged[activeFocusedQ] ? '#d97706' : 'var(--color-text-muted)',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-              title="Soruyu İşaretle"
-            >
-              <Flag size={15} fill={flagged[activeFocusedQ] ? '#d97706' : 'none'} />
-            </button>
-
-            {answers[activeFocusedQ] && (
-              <button
-                type="button"
-                onMouseDown={e => e.preventDefault()}
-                onClick={() => handleOpenEndedChange(activeFocusedQ, '')}
-                style={{
-                  padding: '0.5rem 0.65rem',
-                  borderRadius: '0.65rem',
-                  border: '1.5px solid #fecaca',
-                  background: '#fef2f2',
-                  color: '#dc2626',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
-                title="Cevabı Temizle"
-              >
-                <XIcon size={15} />
-              </button>
-            )}
-
-            {openEndedAnswerPool.length > 0 && (
-              <button
-                type="button"
-                onMouseDown={e => e.preventDefault()}
-                onClick={() => setIsMobilePoolDrawerOpen(true)}
-                style={{
-                  padding: '0.5rem 0.75rem',
-                  borderRadius: '0.65rem',
-                  border: '1.5px solid #a78bfa',
-                  background: 'linear-gradient(135deg, #7c3aed, #6366f1)',
-                  color: 'white',
-                  fontWeight: 900,
-                  fontSize: '0.78rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  boxShadow: '0 2px 8px rgba(124,58,237,0.3)'
-                }}
-                title="Cevap Havuzunu Aç"
-              >
-                <Target size={14} />
-                <span>Havuz ({openEndedAnswerPool.length})</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onMouseDown={e => e.preventDefault()}
-              onClick={() => goToNextQuestion(activeFocusedQ)}
-              style={{
-                padding: '0.5rem 1rem',
-                borderRadius: '0.65rem',
-                border: 'none',
-                background: 'linear-gradient(135deg,#4f46e5,#6366f1)',
-                color: 'white',
-                fontSize: '0.82rem',
-                fontWeight: 900,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                boxShadow: '0 4px 12px rgba(99,102,241,0.3)'
-              }}
-            >
-              {(() => {
-                const isLastFocusedQ = activeFocusedQ >= ((startQuestionNumber || 1) + (questionCount || 20) - 1);
-                return (
-                  <>
-                    <span>{isLastFocusedQ ? 'Bitti ✓' : 'Sonraki'}</span>
-                    {!isLastFocusedQ && <ChevronRight size={16} />}
-                  </>
-                );
-              })()}
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* ── MOBILE ANSWER POOL BOTTOM SHEET / DRAWER ── */}
       {isMobile && isMobilePoolDrawerOpen && !isSubmitted && openEndedAnswerPool.length > 0 && (
         <div
@@ -4870,15 +4244,17 @@ export default function TrackedBookQuizRunner() {
           </button>
 
           {/* Optik / Cevap Formu Göster / Gizle Button */}
-          <button
-            type="button"
-            onClick={() => setShowOptikForm(!showOptikForm)}
-            className={`tbq-bar-btn${showOptikForm ? ' is-indigo' : ''}`}
-            aria-pressed={showOptikForm}
-          >
-            {showOptikForm ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
-            <span>{showOptikForm ? (isOpenEnded ? 'Cevapları Gizle' : 'Optik Gizle') : (isOpenEnded ? 'Cevapları Göster' : 'Optik Göster')}</span>
-          </button>
+          {(hasPdf || !isOpenEnded) && (
+            <button
+              type="button"
+              onClick={() => setShowOptikForm(!showOptikForm)}
+              className={`tbq-bar-btn${showOptikForm ? ' is-indigo' : ''}`}
+              aria-pressed={showOptikForm}
+            >
+              {showOptikForm ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+              <span>{showOptikForm ? (isOpenEnded ? 'Formu Gizle' : 'Optik Gizle') : (isOpenEnded ? 'Formu Göster' : 'Optik Göster')}</span>
+            </button>
+          )}
 
           {/* Big Green Bitir Button */}
           <button
