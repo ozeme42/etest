@@ -95,17 +95,10 @@ export default function CommandPalette() {
     if (isStudent) {
       return [
         { id: 'qs-home', title: 'Ana Sayfa', url: '/student-v2', icon: Sparkles, tone: 'from-indigo-500 to-violet-600' },
-        { id: 'qs-setup', title: 'Kurulum ve Ayarlarım', url: '/student/setup', icon: Wand2, tone: 'from-violet-500 to-purple-600' },
-        { id: 'qs-dersler', title: 'Dersler ve Konular', url: '/student/dersler', icon: GraduationCap, tone: 'from-indigo-500 to-sky-600' },
-        { id: 'qs-gelisim', title: 'Gelişimim ve Sonuçlar', url: '/student/gelisim', icon: BarChart2, tone: 'from-emerald-500 to-teal-600' },
-        { id: 'qs-study', title: 'Çalışma Odası', url: '/study-room', icon: Headphones, tone: 'from-fuchsia-500 to-rose-500' },
-        ...(assignedRoadmapCount > 0 ? [{ id: 'qs-konu', title: 'Konu Yol Haritam', url: '/student/konu-takibi', icon: GraduationCap, tone: 'from-emerald-500 to-teal-600' }] : []),
-        { id: 'qs-meb', title: 'Okul Takvimi (MEB)', url: '/student/meb-curriculum', icon: Calendar, tone: 'from-violet-500 to-indigo-600' },
-        ...(isCoachedStudent ? [{ id: 'qs-hw', title: 'Ödevlerim', url: '/student/homeworks', icon: BookMarked, tone: 'from-rose-500 to-orange-500' }] : []),
-        { id: 'qs-books', title: 'Kitaplarım', url: '/student/books', icon: BookOpen, tone: 'from-sky-400 to-blue-600' },
-        { id: 'qs-adim', title: 'Adım Planım', url: '/student/roadmap', icon: Compass, tone: 'from-violet-500 to-purple-600' },
-        { id: 'qs-wrong', title: 'Hatalarım & Boşlarım', url: '/wrong-answers', icon: AlertTriangle, tone: 'from-amber-500 to-rose-500' },
-        { id: 'qs-theme', title: isDark ? 'Açık Tema' : 'Koyu Tema', action: toggleTheme, icon: isDark ? Sun : Moon, tone: 'from-slate-600 to-slate-800' }
+        { id: 'qs-goals', title: 'Hedefler', url: '/student/goals', icon: Target, tone: 'from-emerald-500 to-teal-600' },
+        { id: 'qs-plan', title: 'Planım', url: '/my-program', icon: Calendar, tone: 'from-indigo-500 to-sky-600' },
+        { id: 'qs-books', title: 'Kitaplar', url: '/student/books', icon: BookOpen, tone: 'from-sky-400 to-blue-600' },
+        { id: 'qs-gelisim', title: 'Gelişim', url: '/student/gelisim', icon: BarChart2, tone: 'from-rose-500 to-pink-600' }
       ];
     }
 
@@ -131,7 +124,7 @@ export default function CommandPalette() {
     return [
       { id: 'qg-theme', title: isDark ? 'Açık Tema' : 'Koyu Tema', action: toggleTheme, icon: isDark ? Sun : Moon, tone: 'from-indigo-500 to-violet-600' }
     ];
-  }, [isStudent, isTeacherOrAdmin, currentUser?.role, isDark, toggleTheme, assignedRoadmapCount, isCoachedStudent]);
+  }, [isStudent, isTeacherOrAdmin, currentUser?.role, isDark, toggleTheme]);
 
   const searchableItems = useMemo(() => {
     const items = [];
@@ -164,7 +157,7 @@ export default function CommandPalette() {
         { id: 'p-res', title: 'Sonuçlarım & Karnem', category: 'Sayfalar', url: '/student-results', icon: Award },
         { id: 'p-wrong', title: 'Hatalarım & Boşlarım', category: 'Sayfalar', url: '/wrong-answers', icon: AlertTriangle },
         { id: 'p-prog', title: 'Çalışma Planım', category: 'Sayfalar', url: '/my-program', icon: Calendar },
-        { id: 'p-goals', title: 'Hedefler & Rutinler', category: 'Sayfalar', url: '/goals', icon: Target },
+        { id: 'p-goals', title: 'Hedefler & Rutinler', category: 'Sayfalar', url: '/student/goals', icon: Target },
         { id: 'p-road', title: 'Adım Planım', category: 'Sayfalar', url: '/student/roadmap', icon: Compass },
         ...(isCoachedStudent ? [{ id: 'p-coach', title: 'Koçluk Dosyam', category: 'Sayfalar', url: '/my-coaching', icon: Target }] : [])
       );

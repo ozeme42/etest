@@ -4,15 +4,11 @@ import {
   Home,
   BookOpen,
   BookMarked,
-  Calendar,
-  Target,
   Award,
   BarChart2,
   ClipboardCheck,
   Database,
-  Headphones,
   Search,
-  Sparkles,
   Sun,
   Moon,
   ShieldCheck,
@@ -26,14 +22,14 @@ import {
   X,
   Layers,
   WifiOff,
-  Wand2,
-  GraduationCap,
+  UserRound,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useNavBadges } from '../hooks/useNavBadges';
 import { triggerHapticFeedback } from '../services/nativeMobileService';
 import { isDeviceOnline } from '../services/offlineSyncService';
+import { STUDENT_MAIN_NAV } from '../config/studentNav';
 import './MobileBottomNav.css';
 
 // Preload chunk as soon as finger touches the tab for near-instant transitions
@@ -48,6 +44,7 @@ const PAGE_PRELOADS = {
   '/my-program': () => import('../pages/StudentProgramPage'),
   '/student-results': () => import('../pages/StudentResultsPage'),
   '/goals': () => import('../pages/GoalsAndSchedulePage'),
+  '/student/goals': () => import('../pages/GoalsAndSchedulePage'),
   '/study-room': () => import('../pages/StudyRoomPage'),
   '/student/summaries': () => import('../pages/StudentSummaryPage'),
   '/student/reading': () => import('../pages/ReadingTrackerPage'),
@@ -81,10 +78,13 @@ export default function MobileBottomNav() {
   const navigate = useNavigate();
   const { currentUser, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent, assignedRoadmapCount } = useNavBadges();
+  const { pendingApprovalsCount } = useNavBadges();
 
   const [isHubOpen, setIsHubOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() => isDeviceOnline());
+
+  const role = currentUser?.role || 'student';
+  const isStudent = role === 'student';
 
   useEffect(() => {
     setIsHubOpen(false);
@@ -102,7 +102,9 @@ export default function MobileBottomNav() {
         setIsHubOpen(false);
       }
     };
-    const onOpenHub = () => setIsHubOpen(true);
+    const onOpenHub = () => {
+      if (!isStudent) setIsHubOpen(true);
+    };
 
     window.addEventListener('native_back_press', onNativeBack);
     window.addEventListener('open_mobile_hub', onOpenHub);
@@ -113,18 +115,11 @@ export default function MobileBottomNav() {
       window.removeEventListener('native_back_press', onNativeBack);
       window.removeEventListener('open_mobile_hub', onOpenHub);
     };
-  }, [isHubOpen]);
+  }, [isHubOpen, isStudent]);
 
-  const role = currentUser?.role || 'student';
-
+  // Öğrenci navigasyonu 5 ana alandan oluşur; koçluk/ödev rozetleri ana sekmelere eklenmez.
   const studentTabs = useMemo(
-    () => [
-      { label: 'Ana Sayfa', path: '/student-v2', icon: Home },
-      { label: 'Hedefler', path: '/goals', icon: Target },
-      { label: 'Tümü', path: '__hub__', icon: LayoutGrid },
-      { label: 'Kitaplar', path: '/student/books', icon: BookOpen },
-      { label: 'Planım', path: '/my-program', icon: Calendar },
-    ],
+    () => STUDENT_MAIN_NAV.map((item) => ({ ...item, badge: 0 })),
     []
   );
 
@@ -139,48 +134,10 @@ export default function MobileBottomNav() {
     [role, pendingApprovalsCount]
   );
 
-  const tabs = role === 'student' ? studentTabs : teacherTabs;
+  const tabs = isStudent ? studentTabs : teacherTabs;
 
   const featureSections = useMemo(() => {
-    if (role === 'student') {
-      return [
-        {
-          title: 'Bugün & Odak',
-          items: [
-            { label: 'Ana Sayfa', path: '/student-v2', icon: Sparkles, grad: 'from-violet-500 to-fuchsia-500' },
-            { label: 'Çalışma Planım', path: '/my-program', icon: Calendar, grad: 'from-indigo-500 to-violet-600' },
-            { label: 'Hedeflerim', path: '/goals', icon: Target, grad: 'from-emerald-400 to-teal-600' },
-            { label: 'Çalışma Odası', path: '/study-room', icon: Headphones, grad: 'from-fuchsia-500 to-rose-500' },
-          ],
-        },
-        {
-          title: 'Dersler & Kitaplar',
-          items: [
-            ...(assignedRoadmapCount > 0
-              ? [{ label: 'Konu Yol Haritam', path: '/student/konu-takibi', icon: GraduationCap, grad: 'from-emerald-500 to-teal-600', badge: assignedRoadmapCount }]
-              : []),
-            { label: 'MEB Konu Takibi', path: '/student/meb-curriculum', icon: Calendar, grad: 'from-violet-500 to-indigo-600' },
-            { label: 'Dersler & Özetler', path: '/student/dersler', icon: BookOpen, grad: 'from-indigo-500 to-sky-600' },
-            { label: 'Kitaplarım', path: '/student/books', icon: BookOpen, grad: 'from-sky-400 to-blue-600' },
-            ...(isCoachedStudent
-              ? [{ label: 'Ödevlerim', path: '/student/homeworks', icon: BookMarked, grad: 'from-rose-500 to-pink-600', badge: studentOverdueBadgeCount }]
-              : []),
-            { label: 'PDF Kırpıcı', path: '/pdf-slicer', icon: Scissors, grad: 'from-cyan-500 to-sky-600' },
-          ],
-        },
-        {
-          title: 'Gelişim & Ayarlar',
-          items: [
-            { label: 'Gelişimim', path: '/student/gelisim', icon: BarChart2, grad: 'from-emerald-500 to-green-600' },
-            { label: 'Kurulum & Ayarlar', path: '/student/setup', icon: Wand2, grad: 'from-violet-500 to-purple-600' },
-            ...(isCoachedStudent
-              ? [{ label: 'Koçluk Dosyam', path: '/my-coaching', icon: ShieldCheck, grad: 'from-teal-500 to-emerald-600' }]
-              : []),
-          ],
-        },
-      ];
-    }
-
+    if (isStudent) return [];
     return [
       {
         title: 'Birleşik Yönetim Merkezleri',
@@ -216,14 +173,14 @@ export default function MobileBottomNav() {
         items: [
           { label: 'Tüm Sonuçlar', path: '/student-results', icon: Award, grad: 'from-emerald-500 to-green-600' },
           { label: 'İstatistik', path: '/statistics', icon: BarChart2, grad: 'from-indigo-500 to-violet-600' },
-          { label: 'Öğrenci Kokpiti', path: '/student-v2', icon: Sparkles, grad: 'from-purple-500 to-fuchsia-600' },
+          { label: 'Öğrenci Kokpiti', path: '/student-v2', icon: UserRound, grad: 'from-purple-500 to-fuchsia-600' },
           ...(role === 'admin'
             ? [{ label: 'Admin Kontrolü', path: '/admin', icon: Settings, grad: 'from-rose-500 to-red-600' }]
             : []),
         ],
       },
     ];
-  }, [role, studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent, assignedRoadmapCount]);
+  }, [isStudent, role, pendingApprovalsCount]);
 
   if (!currentUser) return null;
 
@@ -231,6 +188,7 @@ export default function MobileBottomNav() {
     if (tabPath === '__hub__') return isHubOpen;
     const current = location.pathname;
     if (tabPath === '/student-v2') return current === '/student-v2' || current === '/student' || current === '/';
+    if (tabPath === '/student/goals') return current === '/student/goals' || current === '/goals';
     if (tabPath === '/admin') return current === '/admin';
     if (tabPath === '/teacher') return current === '/teacher';
     if (tabPath === '/my-program') return current === '/my-program' || current === '/student/program';
@@ -284,8 +242,8 @@ export default function MobileBottomNav() {
 
   return (
     <>
-      {/* ── ALL-FEATURES MOBILE HUB BOTTOM SHEET ── */}
-      {isHubOpen && (
+      {/* ── ALL-FEATURES MOBILE HUB BOTTOM SHEET (öğretmen / yönetici) ── */}
+      {!isStudent && isHubOpen && (
         <div
           className="mobile-hub-backdrop fixed inset-0 z-[9998] flex flex-col justify-end bg-slate-950/60 backdrop-blur-sm animate-fade-in"
           onClick={() => setIsHubOpen(false)}
@@ -323,7 +281,7 @@ export default function MobileBottomNav() {
                     )}
                   </div>
                   <div className="text-[11px] font-semibold text-[var(--color-text-muted)]">
-                    {role === 'student' ? 'Öğrenci Hesabı' : role === 'teacher' ? 'Öğretmen Portalı' : 'Yönetici Paneli'}
+                    {role === 'teacher' ? 'Öğretmen Portalı' : 'Yönetici Paneli'}
                   </div>
                 </div>
               </div>
@@ -396,11 +354,6 @@ export default function MobileBottomNav() {
                               {item.badge}
                             </span>
                           )}
-                          {item.pill && (
-                            <span className="absolute top-1.5 right-1.5 rounded-full bg-indigo-500/15 px-1.5 py-0.5 text-[8px] font-black text-indigo-500 dark:text-indigo-300">
-                              {item.pill}
-                            </span>
-                          )}
                           <div className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm ${item.grad}`}>
                             <Icon size={18} strokeWidth={2.2} />
                           </div>
@@ -420,7 +373,7 @@ export default function MobileBottomNav() {
 
       {/* ── FLOATING GLASS MOBILE DOCK ── */}
       <nav
-        className="mobile-bottom-nav mbn-dock"
+        className={`mobile-bottom-nav mbn-dock ${isStudent ? 'is-student' : ''}`}
         aria-label="Mobil ana menü"
       >
         {tabs.map((tab) => {
@@ -429,11 +382,11 @@ export default function MobileBottomNav() {
           const isActive = isTabActive(tab.path);
           return (
             <button
-              key={tab.path}
+              key={tab.id || tab.path}
               type="button"
               onPointerDown={() => !isHub && preloadRoute(tab.path)}
               onClick={() => handleTabClick(tab.path)}
-              className={`mbn-item ${isHub ? 'is-hub' : ''} ${isActive ? 'is-active' : ''}`}
+              className={`mbn-item ${isHub ? 'is-hub' : ''} ${isActive ? 'is-active' : ''} ${isStudent ? 'is-student-tab' : ''}`}
               aria-label={tab.label}
               aria-current={isActive && !isHub ? 'page' : undefined}
               aria-expanded={isHub ? isHubOpen : undefined}

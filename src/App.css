@@ -454,6 +454,66 @@ html.ssp-in-fullscreen .sidebar {
   --nav-border: rgba(6, 182, 212, 0.28);
 }
 
+.tready-nav-link[data-tone="indigo"] {
+  --nav-accent: #4f46e5;
+  --nav-soft: rgba(99, 102, 241, 0.11);
+  --nav-border: rgba(99, 102, 241, 0.28);
+}
+
+/* Secondary tools disclosure — keeps primary navigation at 5 areas */
+.tready-more {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.tready-more-summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  justify-content: flex-start;
+}
+
+.tready-more-summary::-webkit-details-marker {
+  display: none;
+}
+
+.tready-more-summary::marker {
+  content: '';
+}
+
+.tready-more-summary span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tready-more-summary svg {
+  margin-left: auto;
+  flex-shrink: 0;
+  opacity: 0.65;
+  transition: transform 0.18s ease;
+}
+
+.tready-more[open] > .tready-more-summary svg {
+  transform: rotate(180deg);
+}
+
+.tready-more-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 2px;
+}
+
+.sidebar.collapsed .tready-more-summary {
+  display: none;
+}
+
+.sidebar.collapsed .tready-more-list {
+  padding-top: 0;
+}
+
 .tready-nav-link:hover {
   background: var(--nav-soft);
   color: var(--sidebar-text);
@@ -488,6 +548,7 @@ html.ssp-in-fullscreen .sidebar {
 .dark .tready-nav-link[data-tone="rose"] .tready-nav-icon { color: #fda4af; }
 .dark .tready-nav-link[data-tone="fuchsia"] .tready-nav-icon { color: #f0abfc; }
 .dark .tready-nav-link[data-tone="cyan"] .tready-nav-icon { color: #67e8f9; }
+.dark .tready-nav-link[data-tone="indigo"] .tready-nav-icon { color: #a5b4fc; }
 
 .tready-nav-link.active .tready-nav-icon {
   background: var(--nav-accent);

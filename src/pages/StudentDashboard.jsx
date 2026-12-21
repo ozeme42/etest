@@ -3347,7 +3347,7 @@ export default function StudentDashboard() {
       navigate(`/student/study-plan/${id}`);
     }
   }, [navigate]);
-  const handleNavigateGoals = useCallback(() => navigate('/goals'), [navigate]);
+  const handleNavigateGoals = useCallback(() => navigate('/student/goals'), [navigate]);
   const handleOpenManualModal = useCallback(() => setIsManualTestModalOpen(true), []);
   const handleNavigateResults = useCallback(() => navigate('/student/results'), [navigate]);
   const handleReviewRecentTest = useCallback((test) => {
@@ -3909,7 +3909,7 @@ export default function StudentDashboard() {
             { label: 'Kitaplarım', icon: '📚', to: '/student/books', color: '#0284c7' },
             { label: 'Kitap okuma', icon: '📖', to: '/student/reading', color: '#ec4899' },
             { label: 'Haftalık program', icon: '📅', to: '/my-program', color: '#6366f1' },
-            { label: 'Hedeflerim', icon: '🎯', to: '/goals', color: '#f59e0b' },
+            { label: 'Hedeflerim', icon: '🎯', to: '/student/goals', color: '#f59e0b' },
             { label: 'Sonuçlarım', icon: '📊', to: '/student/results', color: '#10b981' },
             { label: 'Yanlış defterim', icon: '⚠️', to: '/student/wrong-answers', color: '#f97316' }
           ].map((sc) => (

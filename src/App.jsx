@@ -3,11 +3,11 @@ import { Routes, Route, NavLink, Link, useLocation, useNavigate, Navigate } from
 import { initNativeApp } from './services/nativeMobileService';
 import MobileBottomNav from './components/MobileBottomNav';
 import ErrorBoundary from './components/ErrorBoundary';
-import { 
-  GraduationCap, Users, Settings, Menu, X, BookOpen, 
-  Target, BarChart2, ClipboardCheck, Database, BookMarked, Map, AlertCircle, LogIn, LogOut, ListTree, Award, AlertTriangle, Calendar,
-  PanelLeftClose, PanelLeftOpen, Headphones, Search, Sparkles, Sun, Moon, Clock3, ShieldCheck, Scissors,
-  Compass, Rocket, Flame, ChevronRight, LayoutGrid, ChevronDown, FileText, WifiOff, Wand2
+import {
+  GraduationCap, Settings, Menu, X,
+  BarChart2, Database, LogIn, LogOut, Award,
+  PanelLeftClose, PanelLeftOpen, Search, Sparkles, Sun, Moon, ShieldCheck, Scissors,
+  Compass, Rocket, ChevronRight, LayoutGrid, ChevronDown, WifiOff
 } from 'lucide-react';
 import ToastContainer from './components/ui/Toast';
 import CommandPalette from './components/CommandPalette';
@@ -17,6 +17,7 @@ import { useNavBadges } from './hooks/useNavBadges';
 import { useRoadmaps } from './context/RoadmapContext';
 import { isDeviceOnline } from './services/offlineSyncService';
 import { detectStudentGradeLevel } from './utils/dersligPoolHelpers';
+import { STUDENT_MAIN_NAV, getStudentSecondaryNav } from './config/studentNav';
 
 import Landing from './pages/Landing';
 
@@ -223,7 +224,7 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
   const [isOnline, setIsOnline] = useState(() => isDeviceOnline());
   const { currentUser, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent, assignedRoadmapCount } = useNavBadges();
+  const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent } = useNavBadges();
   const studentGradeLevel = detectStudentGradeLevel(currentUser);
   const { getRoadmapsForStudent } = useRoadmaps();
   const studentRoadmapCount = currentUser?.role === 'student' ? getRoadmapsForStudent(currentUser).length : 0;
@@ -411,160 +412,65 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
         )}
 
         <div className="tready-nav-container custom-scrollbar">
-          {currentUser?.role === 'student' && (
-            <>
-              <div className="tready-section-title">Bugün ve odak</div>
-              <NavLink
-                to="/student-v2"
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Ana sayfa"
-                data-tone="violet"
-              >
-                <div className="tready-nav-icon"><Sparkles size={16} aria-hidden="true" /></div>
-                <span className="tready-nav-label">Ana sayfa</span>
-              </NavLink>
-
-              <NavLink
-                to="/my-program"
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Çalışma planım"
-                data-tone="indigo"
-              >
-                <div className="tready-nav-icon"><Calendar size={16} aria-hidden="true" /></div>
-                <span className="tready-nav-label">Çalışma planım</span>
-              </NavLink>
-
-              <NavLink
-                to="/goals"
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Hedefler ve rutinler"
-                data-tone="emerald"
-              >
-                <div className="tready-nav-icon"><Target size={16} aria-hidden="true" /></div>
-                <span className="tready-nav-label">Hedefler ve rutinler</span>
-              </NavLink>
-
-              <NavLink
-                to="/study-room"
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Çalışma odası"
-                data-tone="fuchsia"
-              >
-                <div className="tready-nav-icon"><Headphones size={16} aria-hidden="true" /></div>
-                <span className="tready-nav-label">Çalışma odası</span>
-              </NavLink>
-
-              <div className="tready-section-title">Dersler ve kitaplar</div>
-
-              {studentRoadmapCount > 0 && (
+          {currentUser?.role === 'student' && (() => {
+            const secondaryNav = getStudentSecondaryNav({
+              assignedRoadmapCount: studentRoadmapCount,
+              isCoachedStudent
+            });
+            const renderStudentLink = (item, badgeOverride = null) => {
+              const Icon = item.icon;
+              const badge =
+                badgeOverride != null
+                  ? badgeOverride
+                  : item.badgeKey === 'overdue'
+                    ? studentOverdueBadgeCount
+                    : item.badge || 0;
+              return (
                 <NavLink
-                  to="/student/konu-takibi"
+                  key={item.id}
+                  to={item.path}
                   className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                   onClick={closeSidebar}
-                  data-tooltip="Konu yol haritam"
-                  data-tone="emerald"
+                  data-tooltip={item.label}
+                  data-tone={item.tone}
                 >
-                  <div className="tready-nav-icon"><GraduationCap size={16} aria-hidden="true" /></div>
-                  <span className="tready-nav-label">Konu yol haritam</span>
-                  <span className="ml-auto rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-300">
-                    {studentRoadmapCount}
-                  </span>
-                </NavLink>
-              )}
-
-              <NavLink
-                to="/student/meb-curriculum"
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="MEB konu takibi"
-                data-tone="indigo"
-              >
-                <div className="tready-nav-icon"><Calendar size={16} aria-hidden="true" /></div>
-                <span className="tready-nav-label">MEB konu takibi</span>
-              </NavLink>
-
-              <NavLink
-                to="/student/dersler"
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Dersler ve konular"
-                data-tone="indigo"
-              >
-                <div className="tready-nav-icon"><GraduationCap size={16} aria-hidden="true" /></div>
-                <span className="tready-nav-label">Dersler ve konular</span>
-              </NavLink>
-
-              <NavLink
-                to="/student/books"
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Kitaplarım"
-                data-tone="sky"
-              >
-                <div className="tready-nav-icon"><BookOpen size={16} aria-hidden="true" /></div>
-                <span className="tready-nav-label">Kitaplarım</span>
-              </NavLink>
-
-              {isCoachedStudent && (
-                <NavLink
-                  to="/student/homeworks"
-                  className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                  onClick={closeSidebar}
-                  data-tooltip="Ödevlerim"
-                  data-tone="rose"
-                >
-                  <div className="tready-nav-icon"><BookMarked size={16} aria-hidden="true" /></div>
-                  <span className="tready-nav-label">Ödevlerim</span>
-                  {studentOverdueBadgeCount > 0 && (
-                    <span className="ml-auto rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                      {studentOverdueBadgeCount}
+                  <div className="tready-nav-icon"><Icon size={16} aria-hidden="true" /></div>
+                  <span className="tready-nav-label">{item.label}</span>
+                  {badge > 0 && (
+                    <span
+                      className={`ml-auto rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                        item.badgeKey === 'overdue'
+                          ? 'bg-rose-500 text-white'
+                          : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                      }`}
+                    >
+                      {badge}
                     </span>
                   )}
                 </NavLink>
-              )}
+              );
+            };
+            return (
+              <>
+                <div className="tready-section-title">Ana alanlar</div>
+                {STUDENT_MAIN_NAV.map((item) => renderStudentLink(item))}
 
-              <div className="tready-section-title">Gelişim ve ayarlar</div>
-
-              <NavLink
-                to="/student/gelisim"
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Gelişimim ve sonuçlar"
-                data-tone="emerald"
-              >
-                <div className="tready-nav-icon"><BarChart2 size={16} aria-hidden="true" /></div>
-                <span className="tready-nav-label">Gelişimim ve sonuçlar</span>
-              </NavLink>
-
-              <NavLink
-                to="/student/setup"
-                className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                onClick={closeSidebar}
-                data-tooltip="Kurulum ve ayarlarım"
-                data-tone="violet"
-              >
-                <div className="tready-nav-icon"><Wand2 size={16} aria-hidden="true" /></div>
-                <span className="tready-nav-label">Kurulum ve ayarlarım</span>
-              </NavLink>
-
-              {isCoachedStudent && (
-                <NavLink
-                  to="/my-coaching"
-                  className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
-                  onClick={closeSidebar}
-                  data-tooltip="Koçluk dosyam"
-                  data-tone="emerald"
-                >
-                  <div className="tready-nav-icon"><ShieldCheck size={16} aria-hidden="true" /></div>
-                  <span className="tready-nav-label">Koçluk dosyam</span>
-                </NavLink>
-              )}
-            </>
-          )}
+                {isMobile || !isCollapsed ? (
+                  <details className="tready-more">
+                    <summary className="tready-section-title tready-more-summary">
+                      <span>Diğer araçlar</span>
+                      <ChevronDown size={14} aria-hidden="true" />
+                    </summary>
+                    <div className="tready-more-list">
+                      {secondaryNav.map((item) => renderStudentLink(item))}
+                    </div>
+                  </details>
+                ) : (
+                  secondaryNav.map((item) => renderStudentLink(item))
+                )}
+              </>
+            );
+          })()}
 
           {(currentUser?.role === 'teacher' || currentUser?.role === 'admin') && (
             <>
