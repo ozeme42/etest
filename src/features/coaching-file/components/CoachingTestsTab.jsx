@@ -1,8 +1,6 @@
 import React, { useMemo } from 'react';
 import { ChevronDown, ChevronUp, Search } from 'lucide-react';
-import StatCard from '../../../components/v2/StatCard';
-import EmptyState from '../../../components/v2/EmptyState';
-import { CoachingCard, inputCls } from './CoachingPrimitives';
+import { CoachingCard, CoachingEmpty, CoachingStat, inputCls } from './CoachingPrimitives';
 
 export default function CoachingTestsTab({
   studentTests,
@@ -64,46 +62,45 @@ export default function CoachingTestsTab({
   const totalNet = filteredTests.reduce((s, t) => s + t.net, 0).toFixed(1);
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard label="Tamamlanan Test" value={filteredTests.length} icon="📝" tone="indigo" />
-        <StatCard label="Toplam Soru" value={totalQ} icon="✏️" tone="sky" />
-        <StatCard label="Başarı Oranı" value={`%${avgPct}`} icon="🎯" tone="emerald" />
-        <StatCard label="Toplam Net" value={totalNet} icon="⭐" tone="amber" />
+    <div className="mcf-stack">
+      <div className="mcf-stat-grid is-4">
+        <CoachingStat label="Tamamlanan Test" value={filteredTests.length} icon="📝" tone="indigo" />
+        <CoachingStat label="Toplam Soru" value={totalQ} icon="✏️" tone="sky" />
+        <CoachingStat label="Başarı Oranı" value={`%${avgPct}`} icon="🎯" tone="emerald" />
+        <CoachingStat label="Toplam Net" value={totalNet} icon="⭐" tone="amber" />
       </div>
 
       <CoachingCard emoji="🔍" title="Test Arşivi & Filtreleme">
-        <div className="flex flex-wrap items-center gap-3 mb-3">
-          <div className="relative flex-1 min-w-[200px]">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <div className="mcf-test-filters">
+          <div className="mcf-search-box">
+            <Search size={15} aria-hidden="true" />
             <input
-              className={`${inputCls} pl-9`}
+              className={`${inputCls} mcf-search-input`}
               value={hwSearchQuery}
               onChange={(e) => setHwSearchQuery(e.target.value)}
               placeholder="Konu, test adı veya tarih ara..."
+              aria-label="Testlerde ara"
             />
           </div>
-          <div className="flex rounded-xl border border-slate-200 dark:border-slate-700 p-1 bg-slate-50 dark:bg-slate-800">
+
+          <div className="mcf-segment is-compact" role="group" aria-label="Gruplama ölçütü">
             <button
               type="button"
               onClick={() => setHwGroupByMode('subject')}
-              className={`px-3 py-1 rounded-lg text-xs font-black cursor-pointer ${
-                hwGroupByMode === 'subject' ? 'bg-indigo-600 text-white' : 'text-slate-600 dark:text-slate-300'
-              }`}
+              className={`mcf-segment-btn ${hwGroupByMode === 'subject' ? 'is-active' : ''}`}
             >
               Derslere Göre
             </button>
             <button
               type="button"
               onClick={() => setHwGroupByMode('date')}
-              className={`px-3 py-1 rounded-lg text-xs font-black cursor-pointer ${
-                hwGroupByMode === 'date' ? 'bg-indigo-600 text-white' : 'text-slate-600 dark:text-slate-300'
-              }`}
+              className={`mcf-segment-btn ${hwGroupByMode === 'date' ? 'is-active' : ''}`}
             >
               Tarihe Göre
             </button>
           </div>
-          <div className="flex rounded-xl border border-slate-200 dark:border-slate-700 p-1 bg-slate-50 dark:bg-slate-800">
+
+          <div className="mcf-segment is-compact is-violet" role="group" aria-label="Tarih filtresi">
             {[
               { id: 'all', label: 'Tümü' },
               { id: 'week', label: 'Son 7 Gün' },
@@ -113,9 +110,7 @@ export default function CoachingTestsTab({
                 key={df.id}
                 type="button"
                 onClick={() => setHwDateFilter(df.id)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-black cursor-pointer ${
-                  hwDateFilter === df.id ? 'bg-violet-600 text-white' : 'text-slate-600 dark:text-slate-300'
-                }`}
+                className={`mcf-segment-btn ${hwDateFilter === df.id ? 'is-active' : ''}`}
               >
                 {df.label}
               </button>
@@ -123,17 +118,14 @@ export default function CoachingTestsTab({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 mb-4">
+        <div className="mcf-chip-wrap mcf-subject-filters">
           {uniqueSubjects.map((subj) => (
             <button
               key={subj}
               type="button"
               onClick={() => setHwSubjectFilter(subj)}
-              className={`px-3 py-1 rounded-full text-xs font-extrabold cursor-pointer ${
-                hwSubjectFilter === subj
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-              }`}
+              aria-pressed={hwSubjectFilter === subj}
+              className={`mcf-chip is-small ${hwSubjectFilter === subj ? 'is-active' : ''}`}
             >
               {subj}
             </button>
@@ -141,55 +133,45 @@ export default function CoachingTestsTab({
         </div>
 
         {grouped.length > 0 ? (
-          <div className="space-y-2.5">
+          <div className="mcf-test-groups">
             {grouped.map((grp) => {
               const isOpen = expandedHwGroup === grp.groupName || grouped.length === 1;
               return (
-                <div
-                  key={grp.groupName}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 overflow-hidden"
-                >
+                <div key={grp.groupName} className={`mcf-test-group ${isOpen ? 'is-open' : ''}`}>
                   <button
                     type="button"
                     onClick={() => setExpandedHwGroup(isOpen ? null : grp.groupName)}
-                    className="w-full flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-left cursor-pointer hover:bg-slate-100/70 dark:hover:bg-slate-800"
+                    aria-expanded={isOpen}
+                    className="mcf-test-group-head"
                   >
-                    <div>
-                      <span className="font-black text-sm text-slate-800 dark:text-slate-100">{grp.groupName}</span>
-                      <span className="ml-2 text-xs font-bold text-slate-500 dark:text-slate-400">
-                        ({grp.items.length} Test • {grp.totalQ} Soru)
+                    <div className="mcf-test-group-copy">
+                      <strong>{grp.groupName}</strong>
+                      <span>
+                        {grp.items.length} Test • {grp.totalQ} Soru
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs font-black">
-                        %{grp.avgRate}
-                      </span>
+                    <div className="mcf-test-group-side">
+                      <span className="mcf-badge is-emerald">%{grp.avgRate}</span>
                       {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                     </div>
                   </button>
 
                   {isOpen && (
-                    <div className="border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
+                    <div className="mcf-test-group-body">
                       {grp.items.map((t) => (
-                        <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs">
-                          <div>
-                            <div className="font-extrabold text-slate-800 dark:text-slate-100">
-                              {t.homeworkTitle || t.topic || t.subject}
-                            </div>
-                            <div className="text-slate-500 dark:text-slate-400 font-semibold">
+                        <div key={t.id} className="mcf-test-row">
+                          <div className="mcf-test-row-main">
+                            <strong>{t.homeworkTitle || t.topic || t.subject}</strong>
+                            <span>
                               {t.subject} • {t.dateStr}
-                            </div>
+                            </span>
                           </div>
-                          <div className="flex items-center gap-2 font-black">
-                            <span className="text-emerald-600">{t.correct}D</span>
-                            <span className="text-rose-500">{t.wrong}Y</span>
-                            <span className="text-slate-400">{t.empty}B</span>
-                            <span className="px-2 py-0.5 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
-                              {t.net} Net
-                            </span>
-                            <span className="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                              %{t.rate}
-                            </span>
+                          <div className="mcf-test-row-stats">
+                            <span className="is-emerald">{t.correct}D</span>
+                            <span className="is-rose">{t.wrong}Y</span>
+                            <span className="is-slate">{t.empty}B</span>
+                            <span className="mcf-badge is-indigo">{t.net} Net</span>
+                            <span className="mcf-badge is-emerald">%{t.rate}</span>
                           </div>
                         </div>
                       ))}
@@ -200,7 +182,7 @@ export default function CoachingTestsTab({
             })}
           </div>
         ) : (
-          <EmptyState
+          <CoachingEmpty
             icon="📝"
             title="Bu filtreye uygun test bulunamadı"
             description="Arama metnini veya ders/tarih filtrelerini temizleyerek tüm testlerini görebilirsin."

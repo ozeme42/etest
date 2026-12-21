@@ -47,77 +47,76 @@ export default function CoachingSummaryTab({
   const recentLogs = (dailyLogs || []).slice(0, 4);
 
   return (
-    <div className="space-y-5">
+    <div className="mcf-stack">
       {/* Long-Term Target Hero Card */}
-      <div className="rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 p-5 sm:p-6 text-white shadow-lg shadow-indigo-500/20">
-        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center">
-              <Target size={22} />
-            </div>
-            <div>
-              <span className="text-[11px] font-black uppercase tracking-wider text-indigo-100">
-                UZUN VADELİ HEDEF PUSULASI
-              </span>
-              <h2 className="text-xl sm:text-2xl font-black tracking-tight">
-                {goals.examGoalType || 'LGS 2026'} {goals.targetSchool ? `• ${goals.targetSchool}` : ''}
+      <section className="mcf-target-hero">
+        <div className="mcf-target-top">
+          <div className="mcf-target-title-wrap">
+            <span className="mcf-target-ico" aria-hidden="true">
+              <Target size={19} />
+            </span>
+            <div className="mcf-target-copy">
+              <span className="mcf-target-eyebrow">UZUN VADELİ HEDEF PUSULASI</span>
+              <h2>
+                {goals.examGoalType || 'LGS 2026'}
+                {goals.targetSchool ? ` • ${goals.targetSchool}` : ''}
               </h2>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setIsEditingLongTermGoal((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-extrabold backdrop-blur transition-colors cursor-pointer"
+            className="mcf-target-edit-btn"
           >
-            <Edit3 size={14} />
+            <Edit3 size={13} aria-hidden="true" />
             {isEditingLongTermGoal ? 'Kapat' : 'Hedefi Düzenle'}
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="rounded-xl bg-white/15 backdrop-blur px-3.5 py-2.5">
-            <div className="text-[11px] font-bold text-indigo-100">Hedef Okul</div>
-            <div className="text-sm font-black truncate">{goals.targetSchool || 'Belirlenmedi'}</div>
+        <div className="mcf-target-grid">
+          <div className="mcf-target-item">
+            <span>Hedef Okul</span>
+            <strong>{goals.targetSchool || 'Belirlenmedi'}</strong>
           </div>
-          <div className="rounded-xl bg-white/15 backdrop-blur px-3.5 py-2.5">
-            <div className="text-[11px] font-bold text-indigo-100">Hedef Puan</div>
-            <div className="text-sm font-black">{goals.targetScore || '—'}</div>
+          <div className="mcf-target-item">
+            <span>Hedef Puan</span>
+            <strong>{goals.targetScore || '—'}</strong>
           </div>
-          <div className="rounded-xl bg-white/15 backdrop-blur px-3.5 py-2.5">
-            <div className="text-[11px] font-bold text-indigo-100">Hedef Net</div>
-            <div className="text-sm font-black">{goals.targetNet || '—'}</div>
+          <div className="mcf-target-item">
+            <span>Hedef Net</span>
+            <strong>{goals.targetNet || '—'}</strong>
           </div>
-          <div className="rounded-xl bg-white/15 backdrop-blur px-3.5 py-2.5">
-            <div className="text-[11px] font-bold text-indigo-100">Sınıf / Dönem</div>
-            <div className="text-sm font-black truncate">
+          <div className="mcf-target-item">
+            <span>Sınıf / Dönem</span>
+            <strong>
               {goals.gradeClass || '8. Sınıf'} • {goals.gradeTerm || '2025-2026'}
-            </div>
+            </strong>
           </div>
         </div>
 
         {isEditingLongTermGoal && (
-          <div className="mt-4 pt-4 border-t border-white/20 grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white/10 rounded-2xl p-4">
-            <div>
-              <label className="block text-[11px] font-extrabold text-indigo-100 mb-1">Sınav / Amaç</label>
-              <input
-                className={inputCls}
-                value={goals.examGoalType || ''}
-                onChange={(e) => setGoals((p) => ({ ...p, examGoalType: e.target.value }))}
-                placeholder="LGS 2026 / YKS"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-extrabold text-indigo-100 mb-1">Hedef Okul / Bölüm</label>
-              <input
-                className={inputCls}
-                value={goals.targetSchool || ''}
-                onChange={(e) => setGoals((p) => ({ ...p, targetSchool: e.target.value }))}
-                placeholder="Fen Lisesi..."
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-[11px] font-extrabold text-indigo-100 mb-1">Hedef Puan</label>
+          <div className="mcf-target-edit">
+            <div className="mcf-fields">
+              <div className="mcf-field">
+                <label className="mcf-label">Sınav / Amaç</label>
+                <input
+                  className={inputCls}
+                  value={goals.examGoalType || ''}
+                  onChange={(e) => setGoals((p) => ({ ...p, examGoalType: e.target.value }))}
+                  placeholder="LGS 2026 / YKS"
+                />
+              </div>
+              <div className="mcf-field">
+                <label className="mcf-label">Hedef Okul / Bölüm</label>
+                <input
+                  className={inputCls}
+                  value={goals.targetSchool || ''}
+                  onChange={(e) => setGoals((p) => ({ ...p, targetSchool: e.target.value }))}
+                  placeholder="Fen Lisesi..."
+                />
+              </div>
+              <div className="mcf-field">
+                <label className="mcf-label">Hedef Puan</label>
                 <input
                   className={inputCls}
                   value={goals.targetScore || ''}
@@ -125,8 +124,8 @@ export default function CoachingSummaryTab({
                   placeholder="480"
                 />
               </div>
-              <div>
-                <label className="block text-[11px] font-extrabold text-indigo-100 mb-1">Hedef Net</label>
+              <div className="mcf-field">
+                <label className="mcf-label">Hedef Net</label>
                 <input
                   className={inputCls}
                   value={goals.targetNet || ''}
@@ -135,21 +134,21 @@ export default function CoachingSummaryTab({
                 />
               </div>
             </div>
-            <div className="sm:col-span-3 flex justify-end">
+            <div className="mcf-target-edit-actions">
               <button
                 type="button"
                 onClick={() => {
                   onSave();
                   setIsEditingLongTermGoal(false);
                 }}
-                className="px-4 py-2 rounded-xl bg-white text-indigo-700 font-black text-xs hover:bg-indigo-50 transition-colors cursor-pointer"
+                className="mcf-target-save"
               >
                 Hedefi Kaydet
               </button>
             </div>
           </div>
         )}
-      </div>
+      </section>
 
       {/* Question & Test Performance Card */}
       <CoachingCard
@@ -157,105 +156,146 @@ export default function CoachingSummaryTab({
         title="Soru & Test Çözme Performansım"
         subtitle="Canlı platform testleri, denemeler ve günlük çalışma verilerinin özeti"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="mcf-mini-actions">
             <button
               type="button"
               onClick={() => onNavigateTab('soruanaliz')}
-              className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 text-xs font-extrabold hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors cursor-pointer"
+              className="mcf-mini-btn is-indigo"
             >
               Soru Analizi
             </button>
             <button
               type="button"
               onClick={() => onNavigateTab('testlerim')}
-              className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 text-xs font-extrabold hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors cursor-pointer"
+              className="mcf-mini-btn is-emerald"
             >
               Testlerim
             </button>
           </div>
         }
       >
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-          <div className="rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/60 p-3">
-            <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Toplam Çözülen</div>
-            <div className="text-xl font-black text-indigo-600 dark:text-indigo-400">{totalSolvedQuestions} Soru</div>
+        <div className="mcf-mini-stats">
+          <div className="mcf-mini-stat is-indigo">
+            <span>Toplam Çözülen</span>
+            <strong>{totalSolvedQuestions} Soru</strong>
           </div>
-          <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/60 p-3">
-            <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Genel Başarı</div>
-            <div className="text-xl font-black text-emerald-600 dark:text-emerald-400">%{successRate}</div>
+          <div className="mcf-mini-stat is-emerald">
+            <span>Genel Başarı</span>
+            <strong>%{successRate}</strong>
           </div>
-          <div className="rounded-xl bg-sky-50/70 dark:bg-sky-950/40 border border-sky-100 dark:border-sky-900/60 p-3">
-            <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Tamamlanan Test</div>
-            <div className="text-xl font-black text-sky-600 dark:text-sky-400">{studentTests.length} Test</div>
+          <div className="mcf-mini-stat is-sky">
+            <span>Tamamlanan Test</span>
+            <strong>{studentTests.length} Test</strong>
           </div>
-          <div className="rounded-xl bg-amber-50/70 dark:bg-amber-950/40 border border-amber-100 dark:border-amber-900/60 p-3">
-            <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Deneme Sayısı</div>
-            <div className="text-xl font-black text-amber-600 dark:text-amber-400">{(mockExams || []).length} Deneme</div>
+          <div className="mcf-mini-stat is-amber">
+            <span>Deneme Sayısı</span>
+            <strong>{(mockExams || []).length} Deneme</strong>
           </div>
         </div>
 
         {topSubjects.length > 0 ? (
-          <div className="space-y-2.5">
+          <div className="mcf-subject-list">
             {topSubjects.map((subj) => (
-              <div key={subj.name} className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3">
-                <div className="flex items-center justify-between text-xs font-extrabold mb-1">
-                  <span className="text-slate-700 dark:text-slate-200">{subj.name}</span>
-                  <span className="text-indigo-600 dark:text-indigo-400">
+              <div key={subj.name} className="mcf-subject-row">
+                <div className="mcf-subject-head">
+                  <span className="mcf-subject-name">{subj.name}</span>
+                  <span className="mcf-subject-meta">
                     %{subj.avg || subj.score || 0} • {subj.total || 0} Soru
                   </span>
                 </div>
                 <CoachingProgress
                   value={subj.avg || subj.score || 0}
                   max={100}
-                  barColor="bg-gradient-to-r from-indigo-500 to-violet-500"
+                  barColor="is-indigo"
                 />
               </div>
             ))}
           </div>
         ) : (
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Henüz ders bazlı test çözümü görünmüyor. İlk testini çözdüğünde ders başarı çubukların burada canlanacak!
+          <p className="mcf-empty-note">
+            Henüz ders bazlı test çözümü görünmüyor. İlk testini çözdüğünde ders başarı çubukların burada
+            canlanacak!
           </p>
         )}
       </CoachingCard>
 
       {/* 4 Goal Progress Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
-          <div className="text-xs font-extrabold text-violet-600 dark:text-violet-400 mb-1">📅 Aylık Hedefler</div>
-          <div className="text-lg font-black text-slate-800 dark:text-slate-100">
+      <div className="mcf-goal-cards">
+        <div className="mcf-goal-card is-violet">
+          <div className="mcf-goal-card-head">
+            <span className="mcf-goal-ico" aria-hidden="true">
+              📅
+            </span>
+            <span>Aylık Hedefler</span>
+          </div>
+          <strong className="mcf-goal-value">
             {monthlyDone} / {monthlyTotal} Tamam
-          </div>
-          <CoachingProgress value={monthlyDone} max={Math.max(1, monthlyTotal)} barColor="bg-violet-500" label="İlerleme" />
+          </strong>
+          <CoachingProgress
+            value={monthlyDone}
+            max={Math.max(1, monthlyTotal)}
+            barColor="is-violet"
+            label="İlerleme"
+          />
         </div>
 
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
-          <div className="text-xs font-extrabold text-sky-600 dark:text-sky-400 mb-1">🗓️ Haftalık Program</div>
-          <div className="text-lg font-black text-slate-800 dark:text-slate-100">
+        <div className="mcf-goal-card is-sky">
+          <div className="mcf-goal-card-head">
+            <span className="mcf-goal-ico" aria-hidden="true">
+              🗓️
+            </span>
+            <span>Haftalık Program</span>
+          </div>
+          <strong className="mcf-goal-value">
             {weeklyDoneTasks} / {weeklyTotalTasks} Görev
-          </div>
-          <CoachingProgress value={weeklyDoneTasks} max={Math.max(1, weeklyTotalTasks)} barColor="bg-sky-500" label="Haftalık" />
+          </strong>
+          <CoachingProgress
+            value={weeklyDoneTasks}
+            max={Math.max(1, weeklyTotalTasks)}
+            barColor="is-sky"
+            label="Haftalık"
+          />
         </div>
 
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
-          <div className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 mb-1">⚡ Günlük Rutinler</div>
-          <div className="text-lg font-black text-slate-800 dark:text-slate-100">
+        <div className="mcf-goal-card is-emerald">
+          <div className="mcf-goal-card-head">
+            <span className="mcf-goal-ico" aria-hidden="true">
+              ⚡
+            </span>
+            <span>Günlük Rutinler</span>
+          </div>
+          <strong className="mcf-goal-value">
             {dailyDone} / {dailyTotal} Rutin
-          </div>
-          <CoachingProgress value={dailyDone} max={Math.max(1, dailyTotal)} barColor="bg-emerald-500" label="Bugün" />
+          </strong>
+          <CoachingProgress
+            value={dailyDone}
+            max={Math.max(1, dailyTotal)}
+            barColor="is-emerald"
+            label="Bugün"
+          />
         </div>
 
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
-          <div className="text-xs font-extrabold text-amber-600 dark:text-amber-400 mb-1">📚 Konu Tamamlama</div>
-          <div className="text-lg font-black text-slate-800 dark:text-slate-100">
-            {topicsDone} / {topicsTotal} Konu
+        <div className="mcf-goal-card is-amber">
+          <div className="mcf-goal-card-head">
+            <span className="mcf-goal-ico" aria-hidden="true">
+              📚
+            </span>
+            <span>Konu Tamamlama</span>
           </div>
-          <CoachingProgress value={topicsDone} max={Math.max(1, topicsTotal)} barColor="bg-amber-500" label="Müfredat" />
+          <strong className="mcf-goal-value">
+            {topicsDone} / {topicsTotal} Konu
+          </strong>
+          <CoachingProgress
+            value={topicsDone}
+            max={Math.max(1, topicsTotal)}
+            barColor="is-amber"
+            label="Müfredat"
+          />
         </div>
       </div>
 
       {/* Bottom 2-column summary: Recent Logs & Latest Exam */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="mcf-two-col">
         <CoachingCard
           emoji="⏱️"
           title="Son Çalışma Kayıtların"
@@ -263,36 +303,31 @@ export default function CoachingSummaryTab({
             <button
               type="button"
               onClick={() => onNavigateTab('calisma')}
-              className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+              className="mcf-link-btn"
             >
               Tümünü Gör →
             </button>
           }
         >
           {recentLogs.length > 0 ? (
-            <div className="space-y-2">
+            <div className="mcf-log-mini-list">
               {recentLogs.map((log) => (
-                <div
-                  key={log.id}
-                  className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2.5 text-xs"
-                >
-                  <div>
-                    <div className="font-extrabold text-slate-800 dark:text-slate-100">
+                <div key={log.id} className="mcf-log-mini">
+                  <div className="mcf-log-mini-main">
+                    <strong>
                       {log.subject} • {log.activity}
-                    </div>
-                    <div className="text-slate-500 dark:text-slate-400 font-semibold">
-                      {formatCleanDate(log.date)}
-                    </div>
+                    </strong>
+                    <span>{formatCleanDate(log.date)}</span>
                   </div>
-                  <div className="text-right font-black text-indigo-600 dark:text-indigo-400">
-                    <div>{log.durationHours || 0} sa</div>
-                    <div className="text-emerald-600 dark:text-emerald-400">{log.questions || 0} soru</div>
+                  <div className="mcf-log-mini-right">
+                    <strong>{log.durationHours || 0} sa</strong>
+                    <span>{log.questions || 0} soru</span>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <p className="mcf-empty-note">
               Henüz çalışma kaydı girilmedi. Çalışmalarım sekmesinden hızlıca ekleyebilirsin.
             </p>
           )}
@@ -305,40 +340,31 @@ export default function CoachingSummaryTab({
             <button
               type="button"
               onClick={() => onNavigateTab('denemeler')}
-              className="text-xs font-extrabold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
+              className="mcf-link-btn is-amber"
             >
               Deneme Grafiği →
             </button>
           }
         >
           {latestExam ? (
-            <div className="rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 p-4">
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <div className="font-black text-slate-800 dark:text-slate-100 text-sm">
-                  {latestExam.title || 'Deneme Sınavı'}
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-amber-500 text-white text-xs font-black">
-                  {latestExam.totalNet ?? 0} Net
-                </span>
+            <div className="mcf-exam-brief">
+              <div className="mcf-exam-brief-top">
+                <strong>{latestExam.title || 'Deneme Sınavı'}</strong>
+                <span className="mcf-pill is-amber">{latestExam.totalNet ?? 0} Net</span>
               </div>
-              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-3">
-                {formatCleanDate(latestExam.examDate || latestExam.createdAt)} • {latestExam.examType || 'Deneme'}
-              </div>
-              <div className="grid grid-cols-3 gap-2 text-center text-xs font-black">
-                <div className="rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 py-1.5">
-                  {latestExam.totalCorrect || 0} Doğru
-                </div>
-                <div className="rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-300 py-1.5">
-                  {latestExam.totalWrong || 0} Yanlış
-                </div>
-                <div className="rounded-lg bg-slate-500/15 text-slate-700 dark:text-slate-300 py-1.5">
-                  {latestExam.totalEmpty || 0} Boş
-                </div>
+              <p className="mcf-muted-line">
+                {formatCleanDate(latestExam.examDate || latestExam.createdAt)} •{' '}
+                {latestExam.examType || 'Deneme'}
+              </p>
+              <div className="mcf-exam-brief-stats">
+                <span className="is-green">{latestExam.totalCorrect || 0} Doğru</span>
+                <span className="is-rose">{latestExam.totalWrong || 0} Yanlış</span>
+                <span className="is-slate">{latestExam.totalEmpty || 0} Boş</span>
               </div>
             </div>
           ) : (
-            <div className="flex items-center gap-3 text-xs font-semibold text-slate-500 dark:text-slate-400">
-              <BarChart3 size={20} className="text-amber-500 shrink-0" />
+            <div className="mcf-empty-inline">
+              <BarChart3 size={18} aria-hidden="true" />
               <span>Henüz deneme kaydın yok. Deneme Sonuçlarım sekmesinden sonuç girebilirsin.</span>
             </div>
           )}

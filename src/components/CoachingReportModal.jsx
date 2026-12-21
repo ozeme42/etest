@@ -4,6 +4,7 @@ import {
   BookOpen, FileText, Sparkles
 } from 'lucide-react';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import './CoachingReportModal.css';
 
 export default function CoachingReportModal({
   isOpen,
@@ -191,7 +192,7 @@ export default function CoachingReportModal({
 
   return (
     <div
-      className="fixed inset-0 z-[99999] bg-slate-950/75 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4"
+      className="mcf-report-overlay"
       onClick={onClose}
     >
       
@@ -230,55 +231,56 @@ export default function CoachingReportModal({
       `}</style>
 
       <div
-        className="w-full sm:max-w-[880px] max-h-[92vh] rounded-t-3xl sm:rounded-3xl bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] flex flex-col shadow-2xl overflow-hidden"
+        className="mcf-report-panel"
         onClick={e => e.stopPropagation()}
       >
         {/* Modal Top Header (Actions) */}
-        <div className="no-print px-4 py-3 sm:px-6 sm:py-4 bg-[var(--color-surface-hover)] border-b border-[var(--color-border)] flex items-center justify-between flex-wrap gap-2.5 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/25 shrink-0">
-              <FileText size={19} />
+        <div className="mcf-report-head no-print">
+          <div className="mcf-report-head-main">
+            <div className="mcf-report-head-ico">
+              <FileText size={18} />
             </div>
-            <div className="min-w-0">
-              <h3 className="m-0 text-sm sm:text-base font-black text-[var(--color-text)] truncate">
+            <div className="mcf-report-head-copy">
+              <h3>
                 Haftalık Koçluk &amp; Veli Karnesi
               </h3>
-              <p className="m-0 text-[11px] sm:text-xs text-[var(--color-text-muted)] font-medium truncate">
+              <p>
                 Öğrencinin çözdüğü tüm test ve denemelerin resmi karne dökümü
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="mcf-report-actions">
             <button
               type="button"
               onClick={handleShareWhatsApp}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#25D366] text-white font-black text-xs shadow-sm cursor-pointer hover:brightness-105 transition whitespace-nowrap"
+              className="mcf-report-btn is-wa"
             >
-              <Share2 size={14} /> WhatsApp
+              <Share2 size={13} /> WhatsApp
             </button>
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-black text-xs shadow-sm shadow-indigo-500/25 cursor-pointer hover:brightness-105 transition whitespace-nowrap"
+              className="mcf-report-btn is-print"
             >
-              <Printer size={14} /> {isMobile ? 'Yazdır' : 'Yazdır / PDF İndir'}
+              <Printer size={13} /> {isMobile ? 'Yazdır' : 'Yazdır / PDF İndir'}
             </button>
             <button
               type="button"
               onClick={onClose}
               aria-label="Kapat"
-              className="w-8 h-8 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] flex items-center justify-center cursor-pointer transition shrink-0"
+              className="mcf-report-close"
             >
-              <X size={16} />
+              <X size={15} />
             </button>
           </div>
         </div>
 
         {/* Printable Document Body */}
-        <div style={{ padding: isMobile ? '0.6rem' : '1.25rem', overflowY: 'auto', flex: 1, background: '#f1f5f9', boxSizing: 'border-box' }}>
+        <div className="mcf-report-scroll">
           <div 
             id="printable-coaching-report"
+            className="mcf-report-paper"
             ref={reportRef}
             style={{
               background: '#ffffff',

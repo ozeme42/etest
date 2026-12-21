@@ -23,28 +23,34 @@ export function ManualMockExamModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-2xl">
-        <div className="flex items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-100 dark:border-slate-800">
-          <div>
-            <h3 className="text-lg font-black text-slate-800 dark:text-slate-100">📊 Fiziksel Deneme Sonucu Ekle</h3>
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Kitapçık üzerinden çözdüğün denemenin D/Y/B değerlerini gir, netlerin otomatik hesaplansın.
+    <div className="mcf-modal-backdrop" role="presentation">
+      <div
+        className="mcf-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="mcf-mock-modal-title"
+      >
+        <div className="mcf-modal-head">
+          <div className="mcf-modal-copy">
+            <h3 id="mcf-mock-modal-title">📊 Fiziksel Deneme Sonucu Ekle</h3>
+            <p>
+              Kitapçık üzerinden çözdüğün denemenin D/Y/B değerlerini gir, netlerin otomatik
+              hesaplansın.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Kapat"
-            className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="mcf-icon-btn is-sm"
           >
-            <X size={18} />
+            <X size={17} />
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2">
+        <form onSubmit={onSubmit} className="mcf-modal-form">
+          <div className="mcf-form-grid is-3">
+            <div className="mcf-field mcf-span-2">
               <label className={labelCls}>Deneme Adı / Yayın</label>
               <input
                 required
@@ -54,7 +60,7 @@ export function ManualMockExamModal({
                 placeholder="Örn: Özdebir LGS Türkiye Geneli 3"
               />
             </div>
-            <div>
+            <div className="mcf-field">
               <label className={labelCls}>Tarih</label>
               <input
                 type="date"
@@ -65,76 +71,62 @@ export function ManualMockExamModal({
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="grid grid-cols-12 gap-2 text-[11px] font-black uppercase text-slate-400 px-2">
-              <div className="col-span-5">Ders</div>
-              <div className="col-span-2 text-center text-emerald-500">Doğru</div>
-              <div className="col-span-2 text-center text-rose-500">Yanlış</div>
-              <div className="col-span-2 text-center">Boş</div>
-              <div className="col-span-1 text-right">Net</div>
+          <div className="mcf-mock-table">
+            <div className="mcf-mock-row is-head" aria-hidden="true">
+              <div>Ders</div>
+              <div>Doğru</div>
+              <div>Yanlış</div>
+              <div>Boş</div>
+              <div>Net</div>
             </div>
 
             {MOCK_SUBJECTS.map((subj) => {
               const vals = manualMock.subjects?.[subj] || { d: '', y: '', b: '' };
               const net = (Number(vals.d || 0) - Number(vals.y || 0) / 3).toFixed(2);
               return (
-                <div
-                  key={subj}
-                  className="grid grid-cols-12 items-center gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 px-2.5 py-2"
-                >
-                  <div className="col-span-5 text-xs font-extrabold text-slate-700 dark:text-slate-200 truncate">
-                    {subj}
-                  </div>
-                  <div className="col-span-2">
-                    <input
-                      type="number"
-                      min="0"
-                      placeholder="0"
-                      value={vals.d}
-                      onChange={(e) => updateManualMockSubject(subj, 'd', e.target.value)}
-                      className="w-full text-center px-1.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-black text-emerald-600"
-                    />
-                  </div>
-                  <div className="col-span-2">
-                    <input
-                      type="number"
-                      min="0"
-                      placeholder="0"
-                      value={vals.y}
-                      onChange={(e) => updateManualMockSubject(subj, 'y', e.target.value)}
-                      className="w-full text-center px-1.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-black text-rose-500"
-                    />
-                  </div>
-                  <div className="col-span-2">
-                    <input
-                      type="number"
-                      min="0"
-                      placeholder="0"
-                      value={vals.b}
-                      onChange={(e) => updateManualMockSubject(subj, 'b', e.target.value)}
-                      className="w-full text-center px-1.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-500"
-                    />
-                  </div>
-                  <div className="col-span-1 text-right text-xs font-black text-indigo-600 dark:text-indigo-400">
-                    {net}
-                  </div>
+                <div key={subj} className="mcf-mock-row">
+                  <div className="mcf-mock-subject">{subj}</div>
+                  <input
+                    type="number"
+                    min="0"
+                    inputMode="numeric"
+                    placeholder="0"
+                    aria-label={`${subj} doğru`}
+                    value={vals.d}
+                    onChange={(e) => updateManualMockSubject(subj, 'd', e.target.value)}
+                    className="mcf-mock-input is-emerald"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    inputMode="numeric"
+                    placeholder="0"
+                    aria-label={`${subj} yanlış`}
+                    value={vals.y}
+                    onChange={(e) => updateManualMockSubject(subj, 'y', e.target.value)}
+                    className="mcf-mock-input is-rose"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    inputMode="numeric"
+                    placeholder="0"
+                    aria-label={`${subj} boş`}
+                    value={vals.b}
+                    onChange={(e) => updateManualMockSubject(subj, 'b', e.target.value)}
+                    className="mcf-mock-input is-slate"
+                  />
+                  <div className="mcf-mock-net">{net}</div>
                 </div>
               );
             })}
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-black cursor-pointer"
-            >
+          <div className="mcf-modal-actions">
+            <button type="button" onClick={onClose} className="mcf-btn is-soft">
               Vazgeç
             </button>
-            <button
-              type="submit"
-              className="px-5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-black shadow-md shadow-indigo-500/20 cursor-pointer"
-            >
+            <button type="submit" className="mcf-btn is-primary">
               Deneme Sonucunu Kaydet
             </button>
           </div>
@@ -150,35 +142,42 @@ export function HabitMonthlyModal({ habit, onClose, onToggleDate }) {
   const history = habit.history || {};
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-2xl">
-        <div className="flex items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <span className="text-2xl">{habit.emoji || '📚'}</span>
-            <div>
-              <h3 className="text-base font-black text-slate-800 dark:text-slate-100">{habit.name}</h3>
-              <p className="text-xs font-bold text-indigo-600 dark:text-indigo-400 capitalize">{monthName}</p>
+    <div className="mcf-modal-backdrop" role="presentation">
+      <div
+        className="mcf-modal is-sm"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="mcf-habit-modal-title"
+      >
+        <div className="mcf-modal-head">
+          <div className="mcf-modal-title-row">
+            <span className="mcf-habit-emoji" aria-hidden="true">
+              {habit.emoji || '📚'}
+            </span>
+            <div className="mcf-modal-copy">
+              <h3 id="mcf-habit-modal-title">{habit.name}</h3>
+              <p className="mcf-habit-month">{monthName}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Kapat"
-            className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="mcf-icon-btn is-sm"
           >
-            <X size={18} />
+            <X size={17} />
           </button>
         </div>
 
-        <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-black text-slate-400 mb-2">
+        <div className="mcf-cal-weekdays" aria-hidden="true">
           {['Pzt', 'Sal', 'Çrş', 'Prş', 'Cum', 'Cts', 'Paz'].map((d) => (
             <div key={d}>{d}</div>
           ))}
         </div>
 
-        <div className="grid grid-cols-7 gap-1.5">
+        <div className="mcf-cal-grid">
           {Array.from({ length: offset }).map((_, i) => (
-            <div key={`empty_${i}`} />
+            <div key={`empty_${i}`} className="mcf-cal-empty" />
           ))}
           {dates.map(({ dayNum, dateStr }) => {
             const done = Boolean(history[dateStr]);
@@ -187,11 +186,9 @@ export function HabitMonthlyModal({ habit, onClose, onToggleDate }) {
                 key={dateStr}
                 type="button"
                 onClick={() => onToggleDate(habit.id, dateStr)}
-                className={`h-9 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                  done
-                    ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/25'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/50'
-                }`}
+                aria-pressed={done}
+                aria-label={`${dateStr} tarihini işaretle`}
+                className={`mcf-cal-day ${done ? 'is-done' : ''}`}
               >
                 {dayNum}
               </button>

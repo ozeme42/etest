@@ -1,0 +1,312 @@
+/* =========================================================
+   Coaching Report Modal (shared: /my-coaching + student pages)
+   Compact premium mobile shell. Print iframe styles are isolated
+   inside the component and stay untouched.
+   ========================================================= */
+
+.mcf-report-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  background: rgba(2, 6, 23, 0.74);
+  backdrop-filter: blur(7px);
+}
+
+.mcf-report-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 880px;
+  max-height: 92vh;
+  overflow: hidden;
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 22px 22px 0 0;
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #0f172a);
+  box-shadow: 0 -18px 50px -22px rgba(0, 0, 0, 0.55);
+  font-family: 'Inter', 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.mcf-report-panel *,
+.mcf-report-panel *::before,
+.mcf-report-panel *::after {
+  box-sizing: border-box;
+}
+
+.mcf-report-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-shrink: 0;
+  padding: 0.58rem 0.65rem;
+  border-bottom: 1px solid var(--color-border, #e2e8f0);
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--color-surface, #ffffff) 88%, var(--color-bg, #f8fafc)),
+      var(--color-surface, #ffffff)
+    );
+}
+
+.mcf-report-head-main {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  flex: 1 1 170px;
+}
+
+.mcf-report-head-ico {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  color: #ffffff;
+  box-shadow: 0 8px 16px -10px rgba(79, 70, 229, 0.95);
+}
+
+.mcf-report-head-copy {
+  min-width: 0;
+}
+
+.mcf-report-head-copy h3 {
+  margin: 0;
+  color: var(--color-text, #0f172a);
+  font-size: 0.78rem;
+  font-weight: 900;
+  line-height: 1.22;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mcf-report-head-copy p {
+  margin: 0.1rem 0 0;
+  overflow: hidden;
+  color: var(--color-text-muted, #64748b);
+  font-size: 0.54rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mcf-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.28rem;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.mcf-report-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.26rem;
+  min-height: 32px;
+  padding: 0.34rem 0.56rem;
+  border: 0;
+  border-radius: 10px;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.58rem;
+  font-weight: 850;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.mcf-report-btn:hover {
+  filter: brightness(1.06);
+}
+
+.mcf-report-btn:active {
+  transform: scale(0.96);
+}
+
+.mcf-report-btn.is-wa {
+  background: #25d366;
+  box-shadow: 0 6px 12px -9px rgba(37, 211, 102, 0.95);
+}
+
+.mcf-report-btn.is-print {
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  box-shadow: 0 6px 12px -9px rgba(79, 70, 229, 0.95);
+}
+
+.mcf-report-close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 999px;
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text-muted, #64748b);
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.mcf-report-close:hover {
+  color: var(--color-text, #0f172a);
+  background: var(--color-surface-hover, #f1f5f9);
+}
+
+.mcf-report-close:active {
+  transform: scale(0.94);
+}
+
+.mcf-report-scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.52rem;
+  overflow: auto;
+  background: var(--color-bg, #f8fafc);
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.mcf-report-paper {
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+
+.mcf-report-paper table {
+  max-width: 100%;
+}
+
+.mcf-report-paper img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Preview-only tightening on compact screens. Does not affect print iframe. */
+@media (max-width: 639px) {
+  .mcf-report-head {
+    padding: 0.52rem 0.55rem;
+    gap: 0.38rem;
+  }
+
+  .mcf-report-head-ico {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+  }
+
+  .mcf-report-head-copy h3 {
+    font-size: 0.72rem;
+  }
+
+  .mcf-report-head-copy p {
+    font-size: 0.5rem;
+  }
+
+  .mcf-report-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .mcf-report-btn {
+    min-height: 30px;
+    padding: 0.3rem 0.52rem;
+    font-size: 0.55rem;
+  }
+
+  .mcf-report-scroll {
+    padding: 0.4rem;
+  }
+
+  .mcf-report-paper {
+    padding: 0.7rem 0.55rem !important;
+    border-radius: 0.7rem !important;
+    box-shadow: 0 2px 12px -4px rgba(0, 0, 0, 0.12) !important;
+  }
+
+  .mcf-report-paper > div:first-child {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .mcf-report-paper > div:first-child h1 {
+    font-size: 1rem !important;
+    line-height: 1.2;
+  }
+
+  .mcf-report-paper table {
+    table-layout: fixed;
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: 9px !important;
+  }
+
+  .mcf-report-paper th,
+  .mcf-report-paper td {
+    width: auto !important;
+    min-width: 0 !important;
+    padding: 3px 3px !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .mcf-report-paper h3 {
+    font-size: 0.74rem !important;
+    line-height: 1.3;
+  }
+}
+
+@media (min-width: 640px) {
+  .mcf-report-overlay {
+    align-items: center;
+    padding: 0.85rem;
+  }
+
+  .mcf-report-panel {
+    border-radius: 24px;
+  }
+
+  .mcf-report-head {
+    padding: 0.65rem 0.85rem;
+  }
+
+  .mcf-report-head-ico {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+  }
+
+  .mcf-report-head-copy h3 {
+    font-size: 0.88rem;
+  }
+
+  .mcf-report-head-copy p {
+    font-size: 0.6rem;
+  }
+
+  .mcf-report-btn {
+    min-height: 34px;
+    padding: 0.38rem 0.66rem;
+    font-size: 0.62rem;
+  }
+
+  .mcf-report-scroll {
+    padding: 0.85rem;
+  }
+}

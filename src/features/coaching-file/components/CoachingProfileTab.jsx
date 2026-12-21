@@ -15,15 +15,16 @@ export default function CoachingProfileTab({
     : [];
 
   return (
-    <div className="space-y-4">
+    <div className="mcf-stack">
       <CoachingTip>
-        Kişisel bilgilerin ve öğrenme profilin, koçunla sana özel strateji ve çalışma programı oluştururken temel alınır.
+        Kişisel bilgilerin ve öğrenme profilin, koçunla sana özel strateji ve çalışma programı oluştururken
+        temel alınır.
       </CoachingTip>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="mcf-two-col">
         <CoachingCard emoji="🎓" title="Temel Öğrenci & Okul Bilgileri">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
+          <div className="mcf-fields">
+            <div className="mcf-field">
               <label className={labelCls}>Ad Soyad</label>
               <input
                 className={inputCls}
@@ -32,7 +33,7 @@ export default function CoachingProfileTab({
                 placeholder="Öğrenci adı soyadı"
               />
             </div>
-            <div>
+            <div className="mcf-field">
               <label className={labelCls}>Sınıf Düzeyi</label>
               <input
                 className={inputCls}
@@ -41,7 +42,7 @@ export default function CoachingProfileTab({
                 placeholder="Örn: 8. Sınıf"
               />
             </div>
-            <div className="sm:col-span-2">
+            <div className="mcf-field is-wide">
               <label className={labelCls}>Okul Adı</label>
               <input
                 className={inputCls}
@@ -50,7 +51,7 @@ export default function CoachingProfileTab({
                 placeholder="Okuduğun okul"
               />
             </div>
-            <div>
+            <div className="mcf-field">
               <label className={labelCls}>Hedef Sınav</label>
               <select
                 className={inputCls}
@@ -63,7 +64,7 @@ export default function CoachingProfileTab({
                 <option value="Okul Başarısı">Okul Başarısı</option>
               </select>
             </div>
-            <div>
+            <div className="mcf-field">
               <label className={labelCls}>Hedef Lise / Üniversite</label>
               <input
                 className={inputCls}
@@ -76,8 +77,8 @@ export default function CoachingProfileTab({
         </CoachingCard>
 
         <CoachingCard emoji="📞" title="İletişim & Veli Bilgileri">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="sm:col-span-2">
+          <div className="mcf-fields">
+            <div className="mcf-field is-wide">
               <label className={labelCls}>Veli Adı Soyadı</label>
               <input
                 className={inputCls}
@@ -86,7 +87,7 @@ export default function CoachingProfileTab({
                 placeholder="Anne / Baba adı"
               />
             </div>
-            <div>
+            <div className="mcf-field">
               <label className={labelCls}>Veli Telefonu (WhatsApp Raporu için)</label>
               <input
                 className={inputCls}
@@ -95,7 +96,7 @@ export default function CoachingProfileTab({
                 placeholder="05XX XXX XX XX"
               />
             </div>
-            <div>
+            <div className="mcf-field">
               <label className={labelCls}>Öğrenci Telefonu</label>
               <input
                 className={inputCls}
@@ -104,7 +105,7 @@ export default function CoachingProfileTab({
                 placeholder="05XX XXX XX XX"
               />
             </div>
-            <div>
+            <div className="mcf-field">
               <label className={labelCls}>Günlük Çalışma Kapasitesi</label>
               <input
                 className={inputCls}
@@ -113,7 +114,7 @@ export default function CoachingProfileTab({
                 placeholder="Örn: 3 Saat / 120 Soru"
               />
             </div>
-            <div>
+            <div className="mcf-field">
               <label className={labelCls}>Uyku Düzeni</label>
               <input
                 className={inputCls}
@@ -127,8 +128,8 @@ export default function CoachingProfileTab({
       </div>
 
       <CoachingCard emoji="🧠" title="Öğrenme Stili & Çalışma Profili">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-4">
-          <div>
+        <div className="mcf-fields is-three">
+          <div className="mcf-field">
             <label className={labelCls}>Öğrenme Stili</label>
             <select
               className={inputCls}
@@ -136,13 +137,15 @@ export default function CoachingProfileTab({
               onChange={(e) => updatePersonalInfo('studyStyle', e.target.value)}
             >
               <option value="">Seçiniz</option>
-              <option value="Görsel (Okuyarak & Şema Çizerek)">Görsel (Okuyarak & Şema Çizerek)</option>
-              <option value="İşitsel (Dinleyerek & Anlatarak)">İşitsel (Dinleyerek & Anlatarak)</option>
-              <option value="Kinestetik (Uygulama & Bol Soru Çözerek)">Kinestetik (Uygulama & Bol Soru Çözerek)</option>
+              <option value="Görsel (Okuyarak & Şema Çizerek)">Görsel (Okuyarak &amp; Şema Çizerek)</option>
+              <option value="İşitsel (Dinleyerek & Anlatarak)">İşitsel (Dinleyerek &amp; Anlatarak)</option>
+              <option value="Kinestetik (Uygulama & Bol Soru Çözerek)">
+                Kinestetik (Uygulama &amp; Bol Soru Çözerek)
+              </option>
               <option value="Karma Stil">Karma Stil</option>
             </select>
           </div>
-          <div>
+          <div className="mcf-field">
             <label className={labelCls}>En Güçlü Derslerim</label>
             <input
               className={inputCls}
@@ -151,7 +154,7 @@ export default function CoachingProfileTab({
               placeholder="Örn: Matematik, Fen Bilimleri"
             />
           </div>
-          <div>
+          <div className="mcf-field">
             <label className={labelCls}>Gelişime Açık Derslerim</label>
             <input
               className={inputCls}
@@ -162,21 +165,18 @@ export default function CoachingProfileTab({
           </div>
         </div>
 
-        <div>
+        <div className="mcf-chip-block">
           <label className={labelCls}>Çalışırken Zorlandığım Alanlar (Çoklu Seçim)</label>
-          <div className="flex flex-wrap gap-2 mt-1">
+          <div className="mcf-chip-wrap">
             {CHALLENGE_OPTIONS.map((ch) => {
               const active = selectedChallenges.includes(ch);
               return (
                 <button
                   key={ch}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => toggleStudyChallenge(ch)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-extrabold border transition-all cursor-pointer ${
-                    active
-                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                      : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
-                  }`}
+                  className={`mcf-chip ${active ? 'is-active' : ''}`}
                 >
                   {active ? '✓ ' : ''}
                   {ch}
@@ -190,19 +190,19 @@ export default function CoachingProfileTab({
       <CoachingCard emoji="📝" title="Koç Öğretmen Değerlendirme & Özel Notlar">
         <textarea
           rows={4}
-          className={inputCls}
+          className={`${inputCls} mcf-textarea`}
           value={personalInfo.coachNotes || ''}
           onChange={(e) => updatePersonalInfo('coachNotes', e.target.value)}
           placeholder="Koç öğretmen notları, haftalık geri bildirimler ve özel uyarılar..."
         />
-        <div className="mt-4 flex justify-end">
+        <div className="mcf-form-actions">
           <button
             type="button"
             disabled={isSaving}
             onClick={onSave}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-sm font-black shadow-md shadow-indigo-500/20 hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-60"
+            className="mcf-btn is-primary"
           >
-            <Save size={16} />
+            <Save size={15} aria-hidden="true" />
             {isSaving ? 'Kaydediliyor...' : 'Profili Kaydet'}
           </button>
         </div>

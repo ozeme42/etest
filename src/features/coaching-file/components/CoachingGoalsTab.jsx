@@ -1,21 +1,21 @@
 import React from 'react';
 import { Plus, RotateCcw, Target, Trash2 } from 'lucide-react';
-import StatCard from '../../../components/v2/StatCard';
 import { SUBJECTS } from '../domain/coachingSelectors';
 import {
   CoachingCard,
   CoachingCheckItem,
   CoachingProgress,
+  CoachingStat,
   CoachingTip,
   inputCls,
   labelCls,
 } from './CoachingPrimitives';
 
 const PERIOD_STYLES = {
-  Günlük: { badge: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', bar: 'bg-emerald-500' },
-  Haftalık: { badge: 'bg-sky-500/15 text-sky-700 dark:text-sky-300', bar: 'bg-sky-500' },
-  Aylık: { badge: 'bg-violet-500/15 text-violet-700 dark:text-violet-300', bar: 'bg-violet-500' },
-  Özel: { badge: 'bg-amber-500/15 text-amber-700 dark:text-amber-300', bar: 'bg-amber-500' },
+  Günlük: { badge: 'is-emerald', bar: 'is-emerald' },
+  Haftalık: { badge: 'is-sky', bar: 'is-sky' },
+  Aylık: { badge: 'is-violet', bar: 'is-violet' },
+  Özel: { badge: 'is-amber', bar: 'is-amber' },
 };
 
 export default function CoachingGoalsTab({
@@ -51,39 +51,39 @@ export default function CoachingGoalsTab({
   const counterGoals = goals.counterGoals || [];
 
   const checklistSections = [
-    { key: 'daily', title: 'Günlük Rutinler', emoji: '⚡', items: daily, typeLabel: 'Günlük' },
-    { key: 'weekly', title: 'Haftalık Görevler', emoji: '🗓️', items: weekly, typeLabel: 'Haftalık' },
-    { key: 'monthly', title: 'Aylık Büyük Hedefler', emoji: '📅', items: monthly, typeLabel: 'Aylık' },
-    { key: 'custom', title: 'Özel Hedefler', emoji: '✨', items: custom, typeLabel: 'Özel' },
+    { key: 'daily', title: 'Günlük Rutinler', emoji: '⚡', items: daily, typeLabel: 'günlük' },
+    { key: 'weekly', title: 'Haftalık Görevler', emoji: '🗓️', items: weekly, typeLabel: 'haftalık' },
+    { key: 'monthly', title: 'Aylık Büyük Hedefler', emoji: '📅', items: monthly, typeLabel: 'aylık' },
+    { key: 'custom', title: 'Özel Hedefler', emoji: '✨', items: custom, typeLabel: 'özel' },
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="mcf-stack">
       <CoachingTip>
-        Günlük eklediğin ilerlemeler (Soru/Saat/Sayfa) otomatik olarak aynı dersin Haftalık ve Aylık sayaçlarına da işlenir.
+        Günlük eklediğin ilerlemeler (Soru/Saat/Sayfa) otomatik olarak aynı dersin Haftalık ve Aylık
+        sayaçlarına da işlenir.
       </CoachingTip>
 
-      {/* 4 Summary KPI StatCards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard
+      <div className="mcf-stat-grid is-4">
+        <CoachingStat
           label="Günlük Rutinler"
           value={`${daily.filter((i) => i.done).length}/${daily.length}`}
           icon="⚡"
           tone="emerald"
         />
-        <StatCard
+        <CoachingStat
           label="Haftalık Görevler"
           value={`${weekly.filter((i) => i.done).length}/${weekly.length}`}
           icon="🗓️"
           tone="sky"
         />
-        <StatCard
+        <CoachingStat
           label="Aylık Hedefler"
           value={`${monthly.filter((i) => i.done).length}/${monthly.length}`}
           icon="📅"
           tone="violet"
         />
-        <StatCard
+        <CoachingStat
           label="Sayısal Sayaçlar"
           value={counterGoals.length}
           subtext="Aktif canlı sayaç"
@@ -92,35 +92,26 @@ export default function CoachingGoalsTab({
         />
       </div>
 
-      {/* Unified Goal Creator */}
       <CoachingCard emoji="➕" title="Yeni Hedef veya Sayaç Ekle">
-        <div className="flex flex-wrap gap-2 mb-4">
+        <div className="mcf-segment mcf-goal-kind" role="group" aria-label="Hedef türü">
           <button
             type="button"
             onClick={() => setAddKind('gorev')}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
-              addKind === 'gorev'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-            }`}
+            className={`mcf-segment-btn ${addKind === 'gorev' ? 'is-active' : ''}`}
           >
-            ✅ Tikli Görev / Alışkanlık Hedefi
+            ✅ Tikli Görev / Alışkanlık
           </button>
           <button
             type="button"
             onClick={() => setAddKind('sayisal')}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
-              addKind === 'sayisal'
-                ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-sm'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-            }`}
+            className={`mcf-segment-btn is-violet ${addKind === 'sayisal' ? 'is-active' : ''}`}
           >
-            🔢 Sayısal Sayaç Hedefi (Soru / Saat / Sayfa)
+            🔢 Sayısal Sayaç (Soru / Saat / Sayfa)
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-3">
-          <div>
+        <div className="mcf-form-grid is-4">
+          <div className="mcf-field">
             <label className={labelCls}>Periyot</label>
             <select
               className={inputCls}
@@ -135,8 +126,8 @@ export default function CoachingGoalsTab({
           </div>
 
           {addKind === 'gorev' ? (
-            <div className="sm:col-span-3 flex items-end gap-2">
-              <div className="flex-1">
+            <div className="mcf-field mcf-span-3 mcf-inline-form">
+              <div className="mcf-grow">
                 <label className={labelCls}>Görev Başlığı</label>
                 <input
                   className={inputCls}
@@ -146,17 +137,13 @@ export default function CoachingGoalsTab({
                   placeholder="Örn: Her akşam 30 dk paragraf çöz..."
                 />
               </div>
-              <button
-                type="button"
-                onClick={handleAddGoalItem}
-                className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-              >
-                <Plus size={15} /> Ekle
+              <button type="button" onClick={handleAddGoalItem} className="mcf-btn is-primary">
+                <Plus size={15} aria-hidden="true" /> Ekle
               </button>
             </div>
           ) : (
             <>
-              <div>
+              <div className="mcf-field">
                 <label className={labelCls}>Ders</label>
                 <select
                   className={inputCls}
@@ -171,7 +158,7 @@ export default function CoachingGoalsTab({
                   ))}
                 </select>
               </div>
-              <div>
+              <div className="mcf-field">
                 <label className={labelCls}>Birim</label>
                 <select
                   className={inputCls}
@@ -184,7 +171,7 @@ export default function CoachingGoalsTab({
                   <option value="Test">Test</option>
                 </select>
               </div>
-              <div>
+              <div className="mcf-field">
                 <label className={labelCls}>Hedef Miktar</label>
                 <input
                   type="number"
@@ -194,8 +181,8 @@ export default function CoachingGoalsTab({
                   onChange={(e) => setNewCounterTarget(e.target.value)}
                 />
               </div>
-              <div className="sm:col-span-4 flex items-end gap-2">
-                <div className="flex-1">
+              <div className="mcf-field mcf-span-4 mcf-inline-form">
+                <div className="mcf-grow">
                   <label className={labelCls}>Sayaç Başlığı (İsteğe Bağlı)</label>
                   <input
                     className={inputCls}
@@ -207,9 +194,9 @@ export default function CoachingGoalsTab({
                 <button
                   type="button"
                   onClick={handleAddCounterGoal}
-                  className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-black text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="mcf-btn is-violet"
                 >
-                  <Target size={15} /> Sayaç Oluştur
+                  <Target size={15} aria-hidden="true" /> Sayaç Oluştur
                 </button>
               </div>
             </>
@@ -217,41 +204,35 @@ export default function CoachingGoalsTab({
         </div>
       </CoachingCard>
 
-      {/* Numeric Counter Goals */}
       {counterGoals.length > 0 && (
         <CoachingCard emoji="🔢" title="Canlı Sayısal Sayaçların">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div className="mcf-grid-2">
             {counterGoals.map((cg) => {
               const style = PERIOD_STYLES[cg.type] || PERIOD_STYLES.Özel;
               const customVal = groupDeltaInputs[cg.id] ?? '';
               const isDone = Number(cg.current || 0) >= Number(cg.target || 1);
+              const steps =
+                cg.unit === 'Saat' ? [0.5, 1, 2] : cg.unit === 'Test' ? [1, 2, 5] : [10, 20, 50];
               return (
                 <div
                   key={cg.id}
-                  className={`rounded-2xl border p-4 transition-all ${
-                    isDone
-                      ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/30'
-                      : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50'
-                  }`}
+                  className={`mcf-counter-card ${isDone ? 'is-done' : ''}`}
                 >
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${style.badge}`}>
-                          {cg.type}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-extrabold">
-                          {cg.subject || 'Genel'}
-                        </span>
+                  <div className="mcf-counter-head">
+                    <div className="mcf-counter-copy">
+                      <div className="mcf-chip-row">
+                        <span className={`mcf-badge ${style.badge}`}>{cg.type}</span>
+                        <span className="mcf-badge is-slate">{cg.subject || 'Genel'}</span>
                       </div>
-                      <h4 className="font-black text-sm text-slate-800 dark:text-slate-100">{cg.title}</h4>
+                      <h4>{cg.title}</h4>
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="mcf-icon-actions">
                       <button
                         type="button"
                         onClick={() => handleResetSingleCounterGoal(cg.id)}
                         title="Sıfırla"
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 cursor-pointer"
+                        aria-label="Sayacı sıfırla"
+                        className="mcf-icon-btn is-xs"
                       >
                         <RotateCcw size={14} />
                       </button>
@@ -259,42 +240,50 @@ export default function CoachingGoalsTab({
                         type="button"
                         onClick={() => handleDeleteCounterGoal(cg.id)}
                         title="Sil"
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                        aria-label="Sayacı sil"
+                        className="mcf-icon-btn is-xs is-danger"
                       >
                         <Trash2 size={14} />
                       </button>
                     </div>
                   </div>
 
-                  <div className="flex items-baseline justify-between mb-1">
-                    <span className="text-lg font-black text-indigo-600 dark:text-indigo-400">
-                      {cg.current || 0} / {cg.target} {cg.unit}
-                    </span>
-                    {isDone && <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">🎉 Hedef Tamam!</span>}
+                  <div className="mcf-counter-value-row">
+                    <strong>
+                      {cg.current || 0} <span>/ {cg.target} {cg.unit}</span>
+                    </strong>
+                    {isDone && <span className="mcf-counter-done">🎉 Hedef Tamam!</span>}
                   </div>
 
-                  <CoachingProgress value={cg.current || 0} max={cg.target || 1} barColor={style.bar} />
+                  <CoachingProgress
+                    value={cg.current || 0}
+                    max={cg.target || 1}
+                    barColor={style.bar}
+                  />
 
-                  <div className="flex flex-wrap items-center gap-1.5 mt-3">
-                    {(cg.unit === 'Saat' ? [0.5, 1, 2] : cg.unit === 'Test' ? [1, 2, 5] : [10, 20, 50]).map((step) => (
+                  <div className="mcf-counter-actions">
+                    {steps.map((step) => (
                       <button
                         key={step}
                         type="button"
                         onClick={() => handleGroupProgressSubmit(cg.unit, step, cg.type, cg.subject)}
-                        className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-black text-indigo-600 dark:text-indigo-400 hover:border-indigo-400 cursor-pointer"
+                        className="mcf-step-btn"
                       >
                         +{step}
                       </button>
                     ))}
-                    <div className="flex items-center gap-1 ml-auto">
+                    <div className="mcf-counter-custom">
                       <input
                         type="number"
                         min="0.5"
                         step="0.5"
                         value={customVal}
-                        onChange={(e) => setGroupDeltaInputs((p) => ({ ...p, [cg.id]: e.target.value }))}
+                        onChange={(e) =>
+                          setGroupDeltaInputs((p) => ({ ...p, [cg.id]: e.target.value }))
+                        }
                         placeholder="+"
-                        className="w-16 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100"
+                        aria-label="Eklenecek miktar"
+                        className="mcf-input mcf-delta-input"
                       />
                       <button
                         type="button"
@@ -302,7 +291,7 @@ export default function CoachingGoalsTab({
                           handleGroupProgressSubmit(cg.unit, customVal, cg.type, cg.subject);
                           setGroupDeltaInputs((p) => ({ ...p, [cg.id]: '' }));
                         }}
-                        className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-black cursor-pointer"
+                        className="mcf-btn is-primary is-xs"
                       >
                         Ekle
                       </button>
@@ -315,12 +304,11 @@ export default function CoachingGoalsTab({
         </CoachingCard>
       )}
 
-      {/* Checklist Sections */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="mcf-grid-2">
         {checklistSections.map((sec) => (
           <CoachingCard key={sec.key} emoji={sec.emoji} title={sec.title}>
             {sec.items.length > 0 ? (
-              <div>
+              <div className="mcf-checklist">
                 {sec.items.map((item) => (
                   <CoachingCheckItem
                     key={item.id}
@@ -332,8 +320,8 @@ export default function CoachingGoalsTab({
                 ))}
               </div>
             ) : (
-              <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 py-3">
-                Henüz {sec.typeLabel.toLowerCase()} görev eklenmemiş. Yukarıdaki formdan hızlıca oluşturabilirsin.
+              <p className="mcf-empty-note">
+                Henüz {sec.typeLabel} görev eklenmemiş. Yukarıdaki formdan hızlıca oluşturabilirsin.
               </p>
             )}
           </CoachingCard>
