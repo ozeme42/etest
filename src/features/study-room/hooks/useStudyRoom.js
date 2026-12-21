@@ -8,6 +8,7 @@ import { useHomework } from '../../../context/HomeworkContext';
 import { useEvaluation } from '../../../context/EvaluationContext';
 import { useCoaching } from '../../../context/CoachingContext';
 import { useTheme } from '../../../context/ThemeContext';
+import { useStudySession } from '../../../context/StudySessionContext';
 import { toUUID } from '../../../services/supabaseService';
 import { buildSolvedIndex } from '../../../components/ProgramCenter';
 import { createCompositeTestKey } from '../../../utils/testResolver';
@@ -44,6 +45,7 @@ export function useStudyRoom() {
   const { submissions = [], addSubmission } = useEvaluation() || {};
   const { coachingProfiles = {}, getCoachingProfileForStudent, saveCoachingProfile } =
     useCoaching() || {};
+  const { addStudySession } = useStudySession() || {};
 
   const coachingProfile = useMemo(() => {
     if (!currentUser?.id) return {};
@@ -351,6 +353,11 @@ export function useStudyRoom() {
   const [sessionElapsedSeconds, setSessionElapsedSeconds] = useState(0);
   const timerRef = useRef(null);
   const stopwatchRef = useRef(null);
+  const runIdRef = useRef(0);
+  const runBaseElapsedRef = useRef(0);
+  const lastLoggedRunRef = useRef(null);
+  const sessionElapsedRef = useRef(0);
+  sessionElapsedRef.current = sessionElapsedSeconds;
 
   const [soundVolumes, setSoundVolumes] = useState({
     rain: 0,
@@ -448,6 +455,49 @@ export function useStudyRoom() {
     });
   }, []);
 
+  const logCompletedStudySegment = useCallback(
+    ({ source, elapsedSeconds, questionsSolved = 0 }) => {
+      if (typeof addStudySession !== 'function') return;
+      if (focusSegment === 'break') return;
+      const runId = runIdRef.current;
+      if (lastLoggedRunRef.current === runId) return;
+      const secs = Math.max(0, Math.round(Number(elapsedSeconds) || 0));
+      if (secs < 10) return;
+      lastLoggedRunRef.current = runId;
+
+      const title =
+        selectedTask?.testName ||
+        selectedTask?.title ||
+        selectedTask?.name ||
+        `${selectedSubject || 'Genel'} Çalışması`;
+      const topic = selectedTask?.unit || selectedTask?.topic || selectedTask?.unitName || '';
+
+      Promise.resolve(
+        addStudySession({
+          studentId: currentUser?.id || 'guest',
+          date: new Date().toISOString(),
+          durationSeconds: secs,
+          durationMinutes: Math.max(1, Math.round(secs / 60)),
+          subject: selectedSubject || 'Genel',
+          topic: typeof topic === 'string' ? topic : '',
+          title: typeof title === 'string' ? title : '',
+          source,
+          questionsSolved: Math.max(0, Math.round(Number(questionsSolved) || 0)),
+          taskId:
+            selectedTask?.id ||
+            selectedTask?.testId ||
+            selectedTask?.bookTestId ||
+            selectedTask?.hwId ||
+            null,
+          completed: true
+        })
+      ).catch((err) => {
+        console.warn('[useStudyRoom] study session save failed:', err?.message || err);
+      });
+    },
+    [addStudySession, focusSegment, selectedSubject, selectedTask, currentUser?.id]
+  );
+
   const handleCompleteSession = useCallback(() => {
     ambientAudio.playChime();
     try {
@@ -455,10 +505,19 @@ export function useStudyRoom() {
     } catch {
       // Ignore
     }
-    const elapsedSec =
+    const rawElapsedSec =
       sessionElapsedSeconds > 0 ? sessionElapsedSeconds : Math.max(0, activeBudgetMinutes * 60 - timeLeft);
-    if (activeStudyMode === 'question' && currentProgressCount > 0) {
-      recordSubjectStudy(selectedSubject, currentProgressCount, elapsedSec);
+    const elapsedSec = Math.max(0, rawElapsedSec - runBaseElapsedRef.current);
+    const isBreakSegment = focusSegment === 'break';
+    if (!isBreakSegment) {
+      if (activeStudyMode === 'question' && currentProgressCount > 0) {
+        recordSubjectStudy(selectedSubject, currentProgressCount, elapsedSec);
+      }
+      logCompletedStudySegment({
+        source: activeStudyMode === 'question' ? 'question' : activeStudyMode || 'pomodoro',
+        elapsedSeconds: elapsedSec,
+        questionsSolved: activeStudyMode === 'question' ? currentProgressCount : 0
+      });
     }
 
     const newTree = {
@@ -487,6 +546,8 @@ export function useStudyRoom() {
     recordSubjectStudy,
     currentTree,
     selectedTask,
+    focusSegment,
+    logCompletedStudySegment,
   ]);
 
   const handleIncrementProgress = useCallback(() => {
@@ -511,6 +572,8 @@ export function useStudyRoom() {
   const handleSelectTask = useCallback(
     (task) => {
       if (!task) return;
+      runIdRef.current += 1;
+      runBaseElapsedRef.current = 0;
       setSelectedTask(task);
       setShowHomeworkPickerModal(false);
 
@@ -950,7 +1013,16 @@ export function useStudyRoom() {
         );
       }
 
-      recordSubjectStudy(selectedSubject, Object.keys(opticalAnswers).length, sessionElapsedSeconds);
+      const opticalElapsedSec = Math.max(
+        0,
+        sessionElapsedSeconds - runBaseElapsedRef.current
+      );
+      logCompletedStudySegment({
+        source: 'optical_quiz',
+        elapsedSeconds: opticalElapsedSec,
+        questionsSolved: Object.keys(opticalAnswers).length
+      });
+      recordSubjectStudy(selectedSubject, Object.keys(opticalAnswers).length, opticalElapsedSec);
       handleClearOpticalAnswers();
       setIsRunning(false);
       try {
@@ -981,6 +1053,7 @@ export function useStudyRoom() {
     coachingProfile,
     saveCoachingProfile,
     recordSubjectStudy,
+    logCompletedStudySegment,
     handleClearOpticalAnswers,
   ]);
 
@@ -1064,6 +1137,8 @@ export function useStudyRoom() {
 
   const handleSelectFocusSegment = useCallback(
     (seg) => {
+      runIdRef.current += 1;
+      runBaseElapsedRef.current = 0;
       setFocusSegment(seg);
       setIsRunning(false);
       setSessionElapsedSeconds(0);
@@ -1076,6 +1151,8 @@ export function useStudyRoom() {
   const handleChangeStudyMode = useCallback(
     (mode) => {
       if (!mode) return;
+      runIdRef.current += 1;
+      runBaseElapsedRef.current = 0;
       setActiveStudyMode(mode);
       localStorage.setItem('study_master_mode', mode);
       setIsRunning(false);
@@ -1090,6 +1167,27 @@ export function useStudyRoom() {
     },
     [focusMinutes, breakMinutes, focusSegment, targetGoalCount, minutesPerQuestion]
   );
+
+  const handleToggleTimer = useCallback(() => {
+    if (!isRunning) {
+      if (lastLoggedRunRef.current === runIdRef.current) {
+        runIdRef.current += 1;
+        runBaseElapsedRef.current = sessionElapsedRef.current;
+      }
+      setIsRunning(true);
+      return;
+    }
+    setIsRunning(false);
+  }, [isRunning]);
+
+  const handleResetTimer = useCallback(() => {
+    runIdRef.current += 1;
+    runBaseElapsedRef.current = 0;
+    setIsRunning(false);
+    setSessionElapsedSeconds(0);
+    setStopwatchSeconds(0);
+    setTimeLeft(Math.max(1, activeBudgetMinutes) * 60);
+  }, [activeBudgetMinutes]);
 
   const toggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
@@ -1229,12 +1327,7 @@ export function useStudyRoom() {
     handleVolumeChange,
     handleSelectFocusSegment,
     handleChangeStudyMode,
-    handleToggleTimer: () => setIsRunning((r) => !r),
-    handleResetTimer: () => {
-      setIsRunning(false);
-      setSessionElapsedSeconds(0);
-      setStopwatchSeconds(0);
-      setTimeLeft(Math.max(1, activeBudgetMinutes) * 60);
-    },
+    handleToggleTimer,
+    handleResetTimer,
   };
 }

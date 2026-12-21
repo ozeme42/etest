@@ -4087,3 +4087,104 @@ export async function dbSaveStudyRoadmaps(roadmaps = []) {
     return false;
   }
 }
+
+// ==========================================
+// ÇALIŞMA OTURUMLARI (STUDY SESSIONS)
+// ==========================================
+export async function dbGetStudySessions(studentId) {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    let query = supabase
+      .from('study_sessions')
+      .select('*')
+      .order('session_date', { ascending: false })
+      .limit(1000);
+
+    if (studentId) {
+      const sUuid = toUUID(studentId);
+      if (sUuid && sUuid !== String(studentId)) {
+        query = query.or(`student_id.eq.${studentId},student_id.eq.${sUuid}`);
+      } else {
+        query = query.eq('student_id', studentId);
+      }
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data || []).map((row) => ({
+      id: String(row.id),
+      studentId: row.student_id,
+      date: row.session_date || row.created_at,
+      durationSeconds: Number(row.duration_seconds) || 0,
+      durationMinutes: Number(row.duration_minutes) || 0,
+      subject: row.subject || 'Genel',
+      topic: row.topic || '',
+      title: row.title || row.raw_data?.title || '',
+      source: row.source || 'pomodoro',
+      questionsSolved: Number(row.questions_solved) || 0,
+      completed: row.completed !== false,
+      taskId: row.raw_data?.taskId || null,
+      createdAt: row.created_at || row.session_date
+    }));
+  } catch (err) {
+    // Tablo henüz oluşturulmadıysa uygulama localStorage ile çalışmaya devam eder.
+    console.warn('[Supabase] dbGetStudySessions error:', err.message);
+    return null;
+  }
+}
+
+export async function dbAddStudySession(session) {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    const rawId =
+      session.id ||
+      `ss_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const safeId = toUUID(rawId);
+    const safeStudentId = toUUID(session.studentId) || String(session.studentId || 'guest');
+    const sessionDate = session.date || new Date().toISOString();
+    const payload = {
+      id: safeId,
+      student_id: safeStudentId,
+      session_date: sessionDate,
+      duration_seconds: Math.max(0, Math.round(Number(session.durationSeconds) || 0)),
+      duration_minutes: Math.max(1, Math.round(Number(session.durationMinutes) || 0)),
+      subject: session.subject || 'Genel',
+      topic: session.topic || '',
+      title: session.title || '',
+      source: session.source || 'pomodoro',
+      questions_solved: Math.max(0, Math.round(Number(session.questionsSolved) || 0)),
+      completed: session.completed !== false,
+      raw_data: {
+        taskId: session.taskId || null
+      }
+    };
+    const { data, error } = await supabase
+      .from('study_sessions')
+      .upsert([payload], { onConflict: 'id' })
+      .select()
+      .single();
+    if (error) throw error;
+    return {
+      ...session,
+      id: String(data.id),
+      studentId: data.student_id,
+      date: data.session_date || sessionDate
+    };
+  } catch (err) {
+    console.warn('[Supabase] dbAddStudySession error:', err.message);
+    return null;
+  }
+}
+
+export async function dbDeleteStudySession(sessionId) {
+  if (!isSupabaseConfigured()) return false;
+  try {
+    const safeId = toUUID(sessionId) || String(sessionId);
+    const { error } = await supabase.from('study_sessions').delete().eq('id', safeId);
+    if (error) throw error;
+    return true;
+  } catch (err) {
+    console.warn('[Supabase] dbDeleteStudySession error:', err.message);
+    return false;
+  }
+}

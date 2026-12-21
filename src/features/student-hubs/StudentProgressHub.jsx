@@ -1,7 +1,8 @@
 import React, { lazy, Suspense } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Award, TrendingUp, AlertCircle, BarChart3, ArrowLeft } from 'lucide-react';
+import { Award, TrendingUp, AlertCircle, BarChart3, ArrowLeft, Sparkles } from 'lucide-react';
 import { PageShell, EmbeddedHubProvider } from '../../components/v2';
+import DevelopmentOverview from '../student-progress/components/DevelopmentOverview';
 import './StudentProgressHub.css';
 
 const StudentResultsPage = lazy(() => import('../../pages/StudentResultsPage'));
@@ -9,6 +10,7 @@ const StudentExamsPage = lazy(() => import('../../pages/StudentExamsPage'));
 const StudentWrongAnswersPage = lazy(() => import('../../pages/StudentWrongAnswersPage'));
 
 const TABS = [
+  { id: 'ozet', label: 'Gelişim Özeti', shortLabel: 'Özet', icon: Sparkles },
   { id: 'sonuclar', label: 'Test Sonuçlarım', shortLabel: 'Sonuçlar', icon: Award },
   { id: 'denemeler', label: 'Denemelerim', shortLabel: 'Denemeler', icon: TrendingUp },
   { id: 'hatalar', label: 'Hatalarım & Boşlarım', shortLabel: 'Hatalar', icon: AlertCircle }
@@ -22,7 +24,7 @@ export default function StudentProgressHub() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
-  const activeTab = TABS.some((t) => t.id === requestedTab) ? requestedTab : 'sonuclar';
+  const activeTab = TABS.some((t) => t.id === requestedTab) ? requestedTab : 'ozet';
 
   const setActiveTab = (tabId) => {
     const next = new URLSearchParams(searchParams);
@@ -47,8 +49,8 @@ export default function StudentProgressHub() {
             <BarChart3 size={18} />
           </span>
           <div className="spg-hero-copy">
-            <h1>Gelişimim ve Sonuçlarım</h1>
-            <p>Çözdüğün testler, deneme karnelerin ve telafi etmen gereken sorular tek yerde</p>
+            <h1>Gelişim Merkezi</h1>
+            <p>Haftalık karnen, ders gelişimin, test sonuçların ve hataların tek yerde</p>
           </div>
         </header>
 
@@ -75,6 +77,7 @@ export default function StudentProgressHub() {
         </div>
 
         <EmbeddedHubProvider>
+          {activeTab === 'ozet' && <DevelopmentOverview />}
           {activeTab === 'sonuclar' && (
             <Suspense fallback={<HubFallback label="Test sonuçları yükleniyor..." />}>
               <StudentResultsPage />

@@ -11,12 +11,15 @@ import { useReading } from '../../../context/ReadingContext';
 import { useGoal } from '../../../context/GoalContext';
 import { useSchedule } from '../../../context/ScheduleContext';
 import { useStudyPlan } from '../../../context/StudyPlanContext';
+import { useStudySession } from '../../../context/StudySessionContext';
 import { useRoadmaps } from '../../../context/RoadmapContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { useWorkspace } from '../../../context/WorkspaceContext';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { toUUID } from '../../../services/supabaseService';
 import { computeStudentGamificationData } from '../../../services/gamificationService';
+import { computeStudyTimeStats } from '../../../utils/studySessionStats';
+import { buildWeeklyDevelopmentReport } from '../../student-progress/domain/developmentReport';
 import { getAllUnifiedStudentSubmissions } from '../../../services/unifiedResultAdapter';
 import { computeStudentAnalyticsData, isExamBook } from '../../../utils/testResolver';
 import { detectStudentGradeLevel } from '../../../utils/dersligPoolHelpers';
@@ -64,11 +67,13 @@ export function useStudentHomeData() {
     books: readingBooks = [],
     activeBook: activeReadingBook = null,
     stats: readingStats = {},
+    logs: readingLogs = [],
     logReading
   } = useReading() || {};
   const { goals = [], addGoal, updateGoal, deleteGoal, updateGoalProgress } = useGoal() || {};
   const { deleteSchedule, refreshSchedules } = useSchedule() || {};
   const { studyAssignments = [], studyPlans = [] } = useStudyPlan() || {};
+  const { sessions: allStudySessions = [], refreshStudySessions } = useStudySession() || {};
 
   const [activeTab, setActiveTabState] = useState(() => {
     try {
@@ -124,14 +129,16 @@ export function useStudentHomeData() {
     refreshTrackedBooks,
     syncFromSupabase,
     refreshCoaching,
-    refreshSchedules
+    refreshSchedules,
+    refreshStudySessions
   });
   syncFnsRef.current = {
     refreshHomeworks,
     refreshTrackedBooks,
     syncFromSupabase,
     refreshCoaching,
-    refreshSchedules
+    refreshSchedules,
+    refreshStudySessions
   };
 
   // Deferred background sync once on mount for instant initial render
@@ -143,6 +150,7 @@ export function useStudentHomeData() {
       fns.syncFromSupabase?.(false, false);
       fns.refreshCoaching?.(false);
       fns.refreshSchedules?.(false);
+      fns.refreshStudySessions?.(false);
     }, 1800);
     return () => clearTimeout(timer);
   }, []);
@@ -153,9 +161,10 @@ export function useStudentHomeData() {
       refreshTrackedBooks?.(true),
       syncFromSupabase?.(true, true),
       refreshCoaching?.(true),
-      refreshSchedules?.(true)
+      refreshSchedules?.(true),
+      refreshStudySessions?.(true)
     ]);
-  }, [refreshHomeworks, refreshTrackedBooks, syncFromSupabase, refreshCoaching, refreshSchedules]);
+  }, [refreshHomeworks, refreshTrackedBooks, syncFromSupabase, refreshCoaching, refreshSchedules, refreshStudySessions]);
 
   const studentId = selectedStudent?.id;
   const isCoachedStudent = Boolean(studentId && isStudentCoached?.(studentId));
@@ -170,6 +179,51 @@ export function useStudentHomeData() {
     () => (studentId ? getMockExamsForStudent?.(studentId) || [] : []),
     [studentId, getMockExamsForStudent]
   );
+
+  const studentStudySessions = useMemo(() => {
+    if (!studentId) return [];
+    const targetId = String(studentId);
+    const targetUuid = toUUID(targetId);
+    return (allStudySessions || [])
+      .filter((session) => {
+        if (!session) return false;
+        const sid = String(session.studentId || session.student_id || session.userId || '');
+        if (!sid) return false;
+        return sid === targetId || sid === targetUuid || toUUID(sid) === targetUuid;
+      })
+      .map((session) =>
+        String(session.studentId || '') === targetId ? session : { ...session, studentId: targetId }
+      );
+  }, [allStudySessions, studentId]);
+
+  const studentReadingLogs = useMemo(() => {
+    const list = readingLogs || [];
+    if (!studentId) return list;
+    const targetId = String(studentId);
+    const targetUuid = toUUID(targetId);
+    return list.filter((log) => {
+      if (!log) return false;
+      const sid = String(log.studentId || log.student_id || '');
+      if (!sid) return true;
+      return sid === targetId || sid === targetUuid || toUUID(sid) === targetUuid;
+    });
+  }, [readingLogs, studentId]);
+
+  const studyTimeStats = useMemo(
+    () => computeStudyTimeStats(studentStudySessions),
+    [studentStudySessions]
+  );
+
+  const planStats = useMemo(() => {
+    const map = weeklySchedule.fullProcessedWeekMap || {};
+    let total = 0;
+    let completed = 0;
+    Object.values(map).forEach((day) => {
+      total += Number(day?.totalCount) || 0;
+      completed += Number(day?.completedCount) || 0;
+    });
+    return total > 0 ? { total, completed } : null;
+  }, [weeklySchedule.fullProcessedWeekMap]);
 
   const resolvedAnalytics = useMemo(() => {
     if (!selectedStudent) return { generalTrialExams: [], otherHomeworkSubmissions: [] };
@@ -193,11 +247,11 @@ export function useStudentHomeData() {
       books,
       bookTests,
       mockExams: studentMockExams,
-      studySessions: [],
+      studySessions: studentStudySessions,
       coachingProfile: weeklySchedule.coachingProfile,
       resolvedAnalytics
     });
-  }, [selectedStudent, studentSubmissions, homeworks, books, bookTests, studentMockExams, weeklySchedule.coachingProfile, resolvedAnalytics]);
+  }, [selectedStudent, studentSubmissions, homeworks, books, bookTests, studentMockExams, studentStudySessions, weeklySchedule.coachingProfile, resolvedAnalytics]);
 
   const todaySchedule = useMemo(
     () => weeklySchedule.fullProcessedWeekMap?.[weeklySchedule.todayDayKey] || { totalCount: 0, completedCount: 0, items: [] },
@@ -304,6 +358,53 @@ export function useStudentHomeData() {
       }
     });
   }, [studentId, weeklySchedule.coachingProfile, goals, solvedQuestionsStats, studentGamification]);
+
+  const developmentReport = useMemo(() => {
+    if (!selectedStudent) return null;
+    return buildWeeklyDevelopmentReport({
+      studentId: selectedStudent.id,
+      submissions: studentSubmissions,
+      mockExams: studentMockExams,
+      studySessions: studentStudySessions,
+      readingLogs: studentReadingLogs,
+      goalTrackingData,
+      planStats,
+      weekOffset: 0
+    });
+  }, [
+    selectedStudent,
+    studentSubmissions,
+    studentMockExams,
+    studentStudySessions,
+    studentReadingLogs,
+    goalTrackingData,
+    planStats
+  ]);
+
+  const buildDevelopmentReportForWeek = useCallback(
+    (weekOffset = 0) => {
+      if (!selectedStudent) return null;
+      return buildWeeklyDevelopmentReport({
+        studentId: selectedStudent.id,
+        submissions: studentSubmissions,
+        mockExams: studentMockExams,
+        studySessions: studentStudySessions,
+        readingLogs: studentReadingLogs,
+        goalTrackingData,
+        planStats,
+        weekOffset
+      });
+    },
+    [
+      selectedStudent,
+      studentSubmissions,
+      studentMockExams,
+      studentStudySessions,
+      studentReadingLogs,
+      goalTrackingData,
+      planStats
+    ]
+  );
 
   const last7DaysChart = useMemo(() => {
     if (activeTab !== 'analytics') return [];
@@ -574,6 +675,10 @@ export function useStudentHomeData() {
     readingBooksCount: (readingBooks || []).length,
     activeReadingBook,
     readingStats,
+    studyTimeStats,
+    developmentReport,
+    buildDevelopmentReportForWeek,
+    studentStudySessions,
     onQuickLogReading: handleQuickLogReading,
     studentGoalsCount,
     goalTrackingData,
@@ -616,6 +721,8 @@ export function useStudentHomeData() {
       subjectPerformance,
       goalTrackingData,
       recentSolvedTests,
+      studyTimeStats,
+      weeklyReport: developmentReport,
       onReviewRecentTest: handleReviewRecentTest,
       onUpdateGoalProgress: updateGoalProgress,
       onDeleteGoal: handleDeleteGoal
@@ -627,7 +734,7 @@ export function useStudentHomeData() {
       books,
       bookTests,
       mockExams: studentMockExams,
-      studySessions: [],
+      studySessions: studentStudySessions,
       coachingProfile: weeklySchedule.coachingProfile,
       users
     },

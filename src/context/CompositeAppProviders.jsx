@@ -16,6 +16,7 @@ import { ScheduleProvider } from './ScheduleContext.jsx';
 import { CoachingProvider } from './CoachingContext.jsx';
 import { ScaleProvider } from './ScaleContext.jsx';
 import { ReadingProvider } from './ReadingContext.jsx';
+import { StudySessionProvider } from './StudySessionContext.jsx';
 
 const providers = [
   ThemeProvider,
@@ -34,7 +35,8 @@ const providers = [
   ScheduleProvider,
   CoachingProvider,
   ScaleProvider,
-  ReadingProvider
+  ReadingProvider,
+  StudySessionProvider
 ];
 
 /**

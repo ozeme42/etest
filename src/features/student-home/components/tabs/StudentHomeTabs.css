@@ -2583,3 +2583,154 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Sade Arena ve Analiz: 3 özet kart + Gelişim Merkezi CTA ---------- */
+.sht-kpi-grid.is-three {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sht-kpi-grid.is-three > .sht-kpi.is-wide {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 640px) {
+  .sht-kpi-grid.is-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.62rem;
+  }
+
+  .sht-kpi-grid.is-three > .sht-kpi.is-wide {
+    grid-column: auto;
+  }
+}
+
+.sht-gm-cta {
+  position: relative;
+  overflow: hidden;
+  gap: 0.62rem;
+  border-color: color-mix(in srgb, #6366f1 26%, var(--sht-border));
+  background:
+    radial-gradient(280px 150px at 100% -30%, rgba(139, 92, 246, 0.16), transparent 70%),
+    radial-gradient(220px 140px at -10% 120%, rgba(16, 185, 129, 0.12), transparent 70%),
+    var(--sht-card);
+}
+
+.sht-gm-cta-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.sht-gm-cta-ico {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: #ffffff;
+  box-shadow: 0 10px 18px -12px rgba(99, 102, 241, 0.95);
+}
+
+.sht-gm-cta-ico svg {
+  width: 19px;
+  height: 19px;
+}
+
+.sht-gm-cta-copy {
+  min-width: 0;
+}
+
+.sht-gm-cta-copy h3 {
+  font-size: 0.86rem;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--sht-text);
+  overflow-wrap: anywhere;
+}
+
+.sht-gm-cta-copy p {
+  margin-top: 0.16rem;
+  font-size: 0.6rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--sht-muted);
+  overflow-wrap: anywhere;
+}
+
+.sht-gm-cta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+  min-width: 0;
+}
+
+.sht-gm-cta-chips span {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.16rem 0.5rem;
+  border: 1px solid var(--sht-border);
+  border-radius: 999px;
+  background: var(--sht-soft);
+  color: var(--sht-muted);
+  font-size: 0.54rem;
+  font-weight: 800;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.sht-gm-cta-chips span:first-child {
+  border-color: rgba(99, 102, 241, 0.26);
+  background: rgba(99, 102, 241, 0.11);
+  color: #4338ca;
+}
+
+.dark .sht-gm-cta-chips span:first-child,
+[data-theme="dark"] .sht-gm-cta-chips span:first-child {
+  color: #c7d2fe;
+}
+
+.sht-gm-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  align-self: stretch;
+  min-height: 42px;
+  padding: 0 0.9rem;
+  border: 0;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.2;
+  cursor: pointer;
+  box-shadow: 0 12px 22px -14px rgba(79, 70, 229, 0.95);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.sht-gm-cta-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.sht-gm-cta-btn:hover {
+  filter: brightness(1.06);
+}
+
+.sht-gm-cta-btn:active {
+  transform: scale(0.98);
+}
+
+@media (min-width: 640px) {
+  .sht-gm-cta-btn {
+    align-self: flex-start;
+    min-width: 160px;
+  }
+}
