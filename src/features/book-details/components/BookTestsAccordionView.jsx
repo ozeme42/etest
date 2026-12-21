@@ -12,9 +12,9 @@ import {
   Edit,
   RotateCcw,
   AlertCircle,
-  Compass
+  Compass,
+  X
 } from 'lucide-react';
-import { EmptyState } from '../../../components/v2';
 
 function TestRow({
   test,
@@ -30,77 +30,46 @@ function TestRow({
   onOpenEditTest,
   onResetTestResult
 }) {
-  return (
-    <div
-      className={`rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-        test.isCompleted
-          ? 'bg-emerald-500/5 border-emerald-500/30'
-          : test.isLocked
-          ? 'bg-[var(--color-surface-hover)] border-[var(--color-border)] opacity-75'
-          : 'bg-[var(--color-surface)] border-[var(--color-border)] hover:border-indigo-400/50'
-      }`}
-    >
-      <div className="flex items-center gap-3 min-w-0">
-        <div
-          className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs shrink-0 ${
-            test.isCompleted
-              ? 'bg-emerald-500 text-white'
-              : test.isLocked
-              ? 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
-              : 'bg-indigo-600 text-white'
-          }`}
-        >
-          {test.isCompleted ? (
-            <CheckCircle2 size={16} />
-          ) : test.isLocked ? (
-            <Lock size={14} />
-          ) : (
-            test.index
-          )}
-        </div>
+  const rowClass = test.isCompleted ? ' is-done' : test.isLocked ? ' is-locked' : '';
 
-        <div className="min-w-0">
-          <div className="text-sm font-extrabold text-[var(--color-text)] truncate">
-            {test.name}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[var(--color-text-muted)] mt-0.5">
-            <span>📝 {test.questionCount || 20} Soru</span>
-            {test.testDueDate && (
-              <span className="text-indigo-600 dark:text-indigo-400">📅 {test.testDueDate}</span>
-            )}
+  return (
+    <div className={`sbd-test${rowClass}`}>
+      <div className="sbd-test-main">
+        <span
+          className={`sbd-test-num${test.isCompleted ? ' is-done' : test.isLocked ? ' is-locked' : ''}`}
+          aria-hidden="true"
+        >
+          {test.isCompleted ? <CheckCircle2 size={15} /> : test.isLocked ? <Lock size={13} /> : test.index}
+        </span>
+
+        <div className="sbd-test-copy">
+          <div className="sbd-test-name">{test.name}</div>
+          <div className="sbd-test-meta">
+            <span className="sbd-test-meta-item">📝 {test.questionCount || 20} Soru</span>
+            {test.testDueDate && <span className="sbd-test-meta-item is-due">📅 {test.testDueDate}</span>}
             {test.bestSub && (
-              <span className="flex items-center gap-1">
-                <span className="text-emerald-600 dark:text-emerald-400">
-                  {test.bestSub.correctCount || 0}D
-                </span>
-                <span className="text-rose-600 dark:text-rose-400">
-                  {test.bestSub.wrongCount || 0}Y
-                </span>
-                <span>{test.bestSub.blankCount || 0}B</span>
+              <span className="sbd-scores">
+                <span className="is-d">{test.bestSub.correctCount || 0}D</span>
+                <span className="is-y">{test.bestSub.wrongCount || 0}Y</span>
+                <span className="is-b">{test.bestSub.blankCount || 0}B</span>
               </span>
             )}
           </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 flex-wrap justify-end">
+      <div className="sbd-test-actions">
         {test.isCompleted ? (
           <>
-            <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs font-extrabold">
-              %{test.bestScore ?? 0}
-            </span>
+            <span className="sbd-rate">%{test.bestScore ?? 0}</span>
             {mistakeItem && mistakeItem.wrongCount > 0 && onOpenMistakeModal && (
               <button
                 type="button"
                 onClick={() => onOpenMistakeModal(mistakeItem)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer border transition-colors ${
-                  mistakeItem.pendingCount > 0
-                    ? 'bg-amber-500/15 border-amber-500/35 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25'
-                    : 'bg-rose-500/10 border-rose-500/25 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20'
-                }`}
+                className={`sbd-btn ${mistakeItem.pendingCount > 0 ? 'is-warn' : 'is-rose'}`}
                 title="Yanlış nedenlerini etiketle"
               >
-                <AlertCircle size={12} />
+                <AlertCircle size={12} aria-hidden="true" />
                 {mistakeItem.pendingCount > 0
                   ? `${mistakeItem.pendingCount} Hata Etiketle`
                   : `${mistakeItem.wrongCount} Yanlış`}
@@ -109,52 +78,53 @@ function TestRow({
             <button
               type="button"
               onClick={() => onReviewTest(test)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-extrabold cursor-pointer"
+              className="sbd-btn is-indigo"
             >
-              <Eye size={12} /> İncele
+              <Eye size={12} aria-hidden="true" /> İncele
             </button>
             <button
               type="button"
               onClick={() => onOpenManualTest(test, subjectName, topicName)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text)] text-xs font-extrabold cursor-pointer"
+              className="sbd-btn is-ghost"
             >
-              <ClipboardList size={12} /> Manuel
+              <ClipboardList size={12} aria-hidden="true" /> Manuel
             </button>
             <button
               type="button"
               onClick={(e) => onResetTestResult(test, e)}
               title="Test Sonucunu Sıfırla"
-              className="p-1.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25 cursor-pointer"
+              aria-label="Test Sonucunu Sıfırla"
+              className="sbd-iconbtn is-rose"
             >
-              <RotateCcw size={12} />
+              <RotateCcw size={12} aria-hidden="true" />
             </button>
           </>
         ) : test.isLocked ? (
-          <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[var(--color-surface-hover)] text-[var(--color-text-muted)] text-xs font-extrabold">
-            <Lock size={12} /> Öğretmen Atamalı
+          <span className="sbd-locktag">
+            <Lock size={12} aria-hidden="true" /> Öğretmen Atamalı
           </span>
         ) : (
           <>
             <button
               type="button"
               onClick={() => onOpenManualTest(test, subjectName, topicName)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text)] text-xs font-extrabold cursor-pointer"
+              className="sbd-btn is-ghost"
             >
-              <ClipboardList size={12} /> Manuel Gir
+              <ClipboardList size={12} aria-hidden="true" /> Manuel Gir
             </button>
             <button
               type="button"
               onClick={() => onStartStudyRoom(test, subjectName, topicName)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-extrabold cursor-pointer"
+              className="sbd-btn is-amber"
             >
-              <Play size={12} fill="currentColor" /> Çalışma Odası
+              <Play size={12} fill="currentColor" aria-hidden="true" /> Çalışma Odası
             </button>
             <button
               type="button"
               onClick={() => onStartQuiz(test.id)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-extrabold cursor-pointer"
+              className="sbd-btn is-emerald"
             >
-              <PlayCircle size={13} /> Testi Başlat
+              <PlayCircle size={13} aria-hidden="true" /> Testi Başlat
             </button>
           </>
         )}
@@ -164,9 +134,10 @@ function TestRow({
             type="button"
             onClick={() => onOpenEditTest(test)}
             title="Test Ayarlarını Düzenle"
-            className="p-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text-muted)] hover:text-indigo-500 cursor-pointer"
+            aria-label="Test Ayarlarını Düzenle"
+            className="sbd-iconbtn"
           >
-            <Edit size={13} />
+            <Edit size={13} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -221,145 +192,135 @@ export function BookTestsAccordionView({
   });
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Search, Filter & Expand/Collapse Bar */}
-      <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-3 sm:p-4 flex flex-col gap-3 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-0">
-            <Search
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]"
-            />
-            <input
-              type="text"
-              placeholder="Test veya konu ara..."
-              value={testSearchQuery}
-              onChange={(e) => setTestSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-[var(--color-text)] text-xs sm:text-sm outline-none focus:border-indigo-500"
-            />
+    <div className="sbd-tests">
+      {/* ── Arama, filtre ve hızlı erişim ── */}
+      <div className="sbd-filter">
+        <div className="sbd-search">
+          <Search size={14} aria-hidden="true" />
+          <input
+            type="text"
+            placeholder="Test veya konu ara..."
+            value={testSearchQuery}
+            onChange={(e) => setTestSearchQuery(e.target.value)}
+            aria-label="Test veya konu ara"
+          />
+          {testSearchQuery && (
+            <button
+              type="button"
+              onClick={() => setTestSearchQuery('')}
+              className="sbd-search-clear"
+              title="Aramayı temizle"
+              aria-label="Aramayı temizle"
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <div className="sbd-filter-row">
+          <div className="sbd-status" role="tablist" aria-label="Test durumu">
+            {[
+              { id: 'all', label: 'Tümü' },
+              { id: 'pending', label: 'Bekleyen' },
+              { id: 'completed', label: 'Biten' }
+            ].map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                aria-selected={testStatusFilter === s.id}
+                onClick={() => setTestStatusFilter(s.id)}
+                className={`sbd-status-chip${testStatusFilter === s.id ? ' is-on' : ''}`}
+              >
+                {s.label}
+              </button>
+            ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl">
-              {[
-                { id: 'all', label: 'Tümü' },
-                { id: 'pending', label: 'Bekleyen' },
-                { id: 'completed', label: 'Biten' }
-              ].map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setTestStatusFilter(s.id)}
-                  className={`px-3 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${
-                    testStatusFilter === s.id
-                      ? 'bg-indigo-600 text-white'
-                      : 'text-[var(--color-text-muted)]'
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={onExpandAll}
-              className="px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-xs font-extrabold text-[var(--color-text)] cursor-pointer"
-            >
+          <div className="sbd-filter-tools">
+            <button type="button" onClick={onExpandAll} className="sbd-toolbtn">
               Tümünü Aç
             </button>
-            <button
-              type="button"
-              onClick={onCollapseAll}
-              className="px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-hover)] text-xs font-extrabold text-[var(--color-text)] cursor-pointer"
-            >
+            <button type="button" onClick={onCollapseAll} className="sbd-toolbtn">
               Daralt
             </button>
           </div>
         </div>
 
-        {/* Sticky Quick Topic / Fasikül Jump Strip */}
+        {/* Yapışkan hızlı konu / fasikül atlama şeridi */}
         {quickTopics.length >= 2 && onJumpToTopic && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-[var(--color-border)]">
-            <span className="inline-flex items-center gap-1 text-[11px] font-black text-[var(--color-text-muted)] shrink-0 pr-1">
-              <Compass size={12} className="text-indigo-500" /> Hızlı Git:
+          <div className="sbd-quick">
+            <span className="sbd-quick-label">
+              <Compass size={12} aria-hidden="true" /> Hızlı Git
             </span>
-            {quickTopics.map((qt) => {
-              const isDone = qt.total > 0 && qt.completed >= qt.total;
-              const isActive = qt.topicId ? Boolean(openTopics[qt.topicId]) : openSubjects[qt.subjId] !== false;
-              return (
-                <button
-                  key={`${qt.subjId}_${qt.topicId || 'direct'}`}
-                  type="button"
-                  onClick={() => onJumpToTopic(qt.subjId, qt.topicId)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-extrabold whitespace-nowrap cursor-pointer transition-all ${
-                    isActive
-                      ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
-                      : isDone
-                      ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-600 dark:text-emerald-400 hover:border-emerald-500/50'
-                      : 'bg-[var(--color-surface-hover)] border-[var(--color-border)] text-[var(--color-text)] hover:border-indigo-400'
-                  }`}
-                >
-                  <span className="max-w-[160px] truncate">{qt.label}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-[var(--color-surface)] text-[var(--color-text-muted)]'
-                  }`}>
-                    {qt.completed}/{qt.total}
-                  </span>
-                </button>
-              );
-            })}
+            <div className="sbd-quick-list">
+              {quickTopics.map((qt) => {
+                const isDone = qt.total > 0 && qt.completed >= qt.total;
+                const isActive = qt.topicId ? Boolean(openTopics[qt.topicId]) : openSubjects[qt.subjId] !== false;
+                return (
+                  <button
+                    key={`${qt.subjId}_${qt.topicId || 'direct'}`}
+                    type="button"
+                    onClick={() => onJumpToTopic(qt.subjId, qt.topicId)}
+                    className={`sbd-quick-chip${isActive ? ' is-on' : isDone ? ' is-done' : ''}`}
+                  >
+                    <span className="sbd-quick-name">{qt.label}</span>
+                    <span className="sbd-quick-count">
+                      {qt.completed}/{qt.total}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
 
-      {/* Hierarchy */}
+      {/* ── Ders / konu / test ağacı ── */}
       {filteredSubjectProgress.length === 0 ? (
-        <EmptyState
-          icon="📚"
-          title="Aranan Kriterde Test Bulunamadı"
-          description="Arama metnini veya durum filtresini temizleyerek tüm üniteleri görebilirsiniz."
-        />
+        <div className="sbd-empty">
+          <div className="sbd-empty-emoji" aria-hidden="true">📚</div>
+          <h3 className="sbd-empty-title">Aranan Kriterde Test Bulunamadı</h3>
+          <p className="sbd-empty-sub">
+            Arama metnini veya durum filtresini temizleyerek tüm üniteleri görebilirsiniz.
+          </p>
+        </div>
       ) : (
-        <div className="flex flex-col gap-3.5">
+        <div className="sbd-tree">
           {filteredSubjectProgress.map((subj) => {
             const isSubjOpen = openSubjects[subj.id] !== false;
             return (
               <div
                 key={subj.id}
                 id={`book-subj-${subj.id}`}
-                className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl overflow-hidden shadow-sm scroll-mt-4"
+                className={`sbd-subj${isSubjOpen ? ' is-open' : ''}`}
               >
                 <button
                   type="button"
                   onClick={() => onToggleSubject(subj.id)}
-                  className="w-full flex items-center justify-between gap-3 p-4 text-left hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer"
+                  className="sbd-subj-head"
+                  aria-expanded={isSubjOpen}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    {isSubjOpen ? (
-                      <ChevronDown size={18} className="text-indigo-500 shrink-0" />
-                    ) : (
-                      <ChevronRight size={18} className="text-[var(--color-text-muted)] shrink-0" />
-                    )}
-                    <div className="min-w-0">
-                      <h3 className="m-0 text-sm sm:text-base font-extrabold text-[var(--color-text)] truncate">
-                        {subj.name}
-                      </h3>
-                      <p className="m-0 text-xs font-bold text-[var(--color-text-muted)]">
-                        {subj.completedCount} / {subj.totalCount} Test Tamamlandı
-                      </p>
-                    </div>
-                  </div>
-                  <span className="px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/25 text-xs font-extrabold shrink-0">
-                    %{subj.pct}
+                  <span className="sbd-chev" aria-hidden="true">
+                    {isSubjOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                   </span>
+                  <span className="sbd-subj-copy">
+                    <span className="sbd-subj-name">{subj.name}</span>
+                    <span className="sbd-subj-sub">
+                      {subj.completedCount} / {subj.totalCount} test tamamlandı
+                    </span>
+                    <span className="sbd-subj-meter" aria-hidden="true">
+                      <span style={{ width: `${Math.min(100, Math.max(0, subj.pct || 0))}%` }} />
+                    </span>
+                  </span>
+                  <span className="sbd-subj-pct">%{subj.pct}</span>
                 </button>
 
                 {isSubjOpen && (
-                  <div className="p-4 pt-2 border-t border-[var(--color-border)] flex flex-col gap-3">
-                    {/* Direct subject tests */}
+                  <div className="sbd-subj-body">
+                    {/* Doğrudan derse bağlı testler */}
                     {(subj.directTests || []).length > 0 && (
-                      <div className="flex flex-col gap-2">
+                      <div className="sbd-testlist">
                         {subj.directTests.map((t) => (
                           <TestRow
                             key={t.id}
@@ -380,57 +341,51 @@ export function BookTestsAccordionView({
                       </div>
                     )}
 
-                    {/* Topic Accordions */}
+                    {/* Konu akordeonları */}
                     {(subj.topics || []).map((topic) => {
                       const isTopicOpen = Boolean(openTopics[topic.id]);
                       return (
                         <div
                           key={topic.id}
                           id={`book-topic-${topic.id}`}
-                          className="bg-[var(--color-surface-hover)] border border-[var(--color-border)] rounded-2xl overflow-hidden scroll-mt-4"
+                          className={`sbd-topic${isTopicOpen ? ' is-open' : ''}`}
                         >
                           <button
                             type="button"
                             onClick={() => onToggleTopic(topic.id)}
-                            className="w-full flex items-center justify-between gap-2 px-4 py-3 text-left cursor-pointer hover:bg-[var(--color-surface)]/50 transition-colors"
+                            className="sbd-topic-head"
+                            aria-expanded={isTopicOpen}
                           >
-                            <div className="flex items-center gap-2 min-w-0">
-                              {isTopicOpen ? (
-                                <ChevronDown size={15} className="text-indigo-500 shrink-0" />
-                              ) : (
-                                <ChevronRight
-                                  size={15}
-                                  className="text-[var(--color-text-muted)] shrink-0"
-                                />
-                              )}
-                              <span className="text-xs sm:text-sm font-extrabold text-[var(--color-text)] truncate">
-                                {topic.name}
-                              </span>
-                            </div>
-                            <span className="px-2 py-0.5 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] text-[11px] font-extrabold text-[var(--color-text)] shrink-0">
-                              {topic.completedCount} / {topic.totalCount}
+                            <span className="sbd-chev is-sm" aria-hidden="true">
+                              {isTopicOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                            </span>
+                            <span className="sbd-topic-name">{topic.name}</span>
+                            <span className="sbd-topic-count">
+                              {topic.completedCount}/{topic.totalCount}
                             </span>
                           </button>
 
                           {isTopicOpen && (
-                            <div className="p-3 pt-1 flex flex-col gap-2">
-                              {topic.tests.map((t) => (
-                                <TestRow
-                                  key={t.id}
-                                  test={t}
-                                  subjectName={subj.name}
-                                  topicName={topic.name}
-                                  mistakeItem={mistakesByTestMap[String(t.id)]}
-                                  onOpenMistakeModal={onOpenMistakeModal}
-                                  isTeacherViewing={isTeacherViewing}
-                                  onStartStudyRoom={onStartStudyRoom}
-                                  onStartQuiz={onStartQuiz}
-                                  onOpenManualTest={onOpenManualTest}
-                                  onReviewTest={onReviewTest}
-                                  onOpenEditTest={onOpenEditTest}
-                                  onResetTestResult={onResetTestResult}
-                                />
-                              ))}
+                            <div className="sbd-topic-body">
+                              <div className="sbd-testlist">
+                                {topic.tests.map((t) => (
+                                  <TestRow
+                                    key={t.id}
+                                    test={t}
+                                    subjectName={subj.name}
+                                    topicName={topic.name}
+                                    mistakeItem={mistakesByTestMap[String(t.id)]}
+                                    onOpenMistakeModal={onOpenMistakeModal}
+                                    isTeacherViewing={isTeacherViewing}
+                                    onStartStudyRoom={onStartStudyRoom}
+                                    onStartQuiz={onStartQuiz}
+                                    onOpenManualTest={onOpenManualTest}
+                                    onReviewTest={onReviewTest}
+                                    onOpenEditTest={onOpenEditTest}
+                                    onResetTestResult={onResetTestResult}
+                                  />
+                                ))}
+                              </div>
                             </div>
                           )}
                         </div>

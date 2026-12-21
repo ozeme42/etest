@@ -11,7 +11,6 @@ import {
   Legend
 } from 'recharts';
 import { BOOK_REASON_DEFS } from '../domain/bookDetailsSelectors';
-import { EmptyState } from '../../../components/v2';
 
 export function BookAnalyticsTabView({
   subjectProgress = [],
@@ -44,19 +43,24 @@ export function BookAnalyticsTabView({
           (tItem.wrongQuestions || []).some((wq) => wq.reason === reasonFilter)
         );
 
+  const chartTitle =
+    selectedChartSubject === 'all'
+      ? 'Ders Bazlı Başarı Dağılımı'
+      : currentChartTopicObj
+      ? `${currentChartTopicObj.name} — Testler`
+      : `${currentChartSubjectObj?.name || 'Ders'} — Konular`;
+
   return (
-    <div className="flex flex-col gap-5">
-      {/* Interactive 3-level Chart */}
-      <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col gap-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="m-0 text-sm sm:text-base font-extrabold text-[var(--color-text)] flex items-center gap-2">
-              <BarChart2 size={18} className="text-indigo-500" />
-              {selectedChartSubject === 'all'
-                ? 'Ders Bazlı Başarı Dağılımı'
-                : currentChartTopicObj
-                ? `${currentChartTopicObj.name} — Testler`
-                : `${currentChartSubjectObj?.name || 'Ders'} — Konular`}
+    <div className="sbd-analytics">
+      {/* ── Etkileşimli 3 seviyeli grafik ── */}
+      <section className="sbd-card">
+        <div className="sbd-chart-head">
+          <div className="sbd-chart-heading">
+            <h3 className="sbd-card-title">
+              <span className="sbd-card-ico is-indigo" aria-hidden="true">
+                <BarChart2 size={15} />
+              </span>
+              <span>{chartTitle}</span>
             </h3>
 
             {selectedChartSubject !== 'all' && (
@@ -66,52 +70,44 @@ export function BookAnalyticsTabView({
                   if (selectedChartTopic !== 'all') setSelectedChartTopic('all');
                   else setSelectedChartSubject('all');
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/25 text-xs font-extrabold cursor-pointer"
+                className="sbd-chipbtn is-indigo"
               >
-                <ChevronLeft size={13} /> Geri Dön
+                <ChevronLeft size={13} aria-hidden="true" /> Geri Dön
               </button>
             )}
           </div>
 
-          <div className="flex bg-[var(--color-surface-hover)] border border-[var(--color-border)] p-1 rounded-xl self-start">
+          <div className="sbd-segment" role="tablist" aria-label="Grafik ölçüsü">
             <button
               type="button"
+              role="tab"
+              aria-selected={bookChartMetric === 'grouped'}
               onClick={() => setBookChartMetric('grouped')}
-              className={`px-3 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${
-                bookChartMetric === 'grouped'
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-[var(--color-text-muted)]'
-              }`}
+              className={bookChartMetric === 'grouped' ? 'is-on' : ''}
             >
               D / Y / B
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={bookChartMetric === 'rate'}
               onClick={() => setBookChartMetric('rate')}
-              className={`px-3 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${
-                bookChartMetric === 'rate'
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-[var(--color-text-muted)]'
-              }`}
+              className={bookChartMetric === 'rate' ? 'is-on' : ''}
             >
               Başarı %
             </button>
           </div>
         </div>
 
-        {/* Quick subject filter chips */}
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+        {/* Ders / bölüm filtre çipleri */}
+        <div className="sbd-subjects" role="group" aria-label="Bölüm filtresi">
           <button
             type="button"
             onClick={() => {
               setSelectedChartSubject('all');
               setSelectedChartTopic('all');
             }}
-            className={`px-3 py-1 rounded-lg border text-xs font-extrabold whitespace-nowrap cursor-pointer ${
-              selectedChartSubject === 'all'
-                ? 'bg-indigo-600 border-indigo-600 text-white'
-                : 'bg-[var(--color-surface-hover)] border-[var(--color-border)] text-[var(--color-text-muted)]'
-            }`}
+            className={`sbd-subject-chip${selectedChartSubject === 'all' ? ' is-on' : ''}`}
           >
             Tüm Bölümler
           </button>
@@ -123,11 +119,7 @@ export function BookAnalyticsTabView({
                 setSelectedChartSubject(s.id);
                 setSelectedChartTopic('all');
               }}
-              className={`px-3 py-1 rounded-lg border text-xs font-extrabold whitespace-nowrap cursor-pointer ${
-                String(selectedChartSubject) === String(s.id)
-                  ? 'bg-indigo-600 border-indigo-600 text-white'
-                  : 'bg-[var(--color-surface-hover)] border-[var(--color-border)] text-[var(--color-text-muted)]'
-              }`}
+              className={`sbd-subject-chip${String(selectedChartSubject) === String(s.id) ? ' is-on' : ''}`}
             >
               {s.name}
             </button>
@@ -135,15 +127,13 @@ export function BookAnalyticsTabView({
         </div>
 
         {subjectChartData.length === 0 ? (
-          <div className="py-10 text-center text-sm font-bold text-[var(--color-text-muted)]">
-            Grafik için yeterli test verisi bulunmuyor.
-          </div>
+          <div className="sbd-chart-empty">Grafik için yeterli test verisi bulunmuyor.</div>
         ) : (
-          <div className="w-full h-72">
+          <div className="sbd-chart">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={subjectChartData}
-                margin={{ top: 10, right: 12, left: -18, bottom: 0 }}
+                margin={{ top: 10, right: 8, left: -22, bottom: 0 }}
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
@@ -152,12 +142,12 @@ export function BookAnalyticsTabView({
                 />
                 <XAxis
                   dataKey="name"
-                  tick={{ fill: 'var(--color-text-muted)', fontSize: 10.5, fontWeight: 700 }}
+                  tick={{ fill: 'var(--color-text-muted)', fontSize: 10, fontWeight: 700 }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fill: 'var(--color-text-muted)', fontSize: 10.5 }}
+                  tick={{ fill: 'var(--color-text-muted)', fontSize: 10 }}
                   axisLine={false}
                   tickLine={false}
                 />
@@ -171,7 +161,7 @@ export function BookAnalyticsTabView({
                     fontWeight: 700
                   }}
                 />
-                <Legend />
+                <Legend wrapperStyle={{ fontSize: '11px', fontWeight: 700 }} />
                 {bookChartMetric === 'grouped' ? (
                   <>
                     <Bar
@@ -202,22 +192,20 @@ export function BookAnalyticsTabView({
             </ResponsiveContainer>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Book Mistake Reasons Summary */}
-      <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--color-border)]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center">
-              <Zap size={18} />
-            </div>
-            <div>
-              <h3 className="m-0 text-sm sm:text-base font-extrabold text-[var(--color-text)]">
-                Kitap İçi Hata Sebepleri Teşhisi
-              </h3>
-              <p className="m-0 text-xs font-semibold text-[var(--color-text-muted)]">
+      {/* ── Kitap içi hata sebepleri teşhisi ── */}
+      <section className="sbd-card">
+        <div className="sbd-card-head">
+          <div className="sbd-card-heading">
+            <span className="sbd-card-ico is-amber" aria-hidden="true">
+              <Zap size={15} />
+            </span>
+            <div className="sbd-card-titles">
+              <h3>Kitap İçi Hata Sebepleri Teşhisi</h3>
+              <p>
                 Toplam {totalWrongInBook} yanlış · {totalClassified} etiketli · {unclassifiedCount}{' '}
-                bekleyen · Kartlara tıklayarak filtreleyebilirsiniz
+                bekleyen
               </p>
             </div>
           </div>
@@ -226,14 +214,18 @@ export function BookAnalyticsTabView({
             <button
               type="button"
               onClick={() => setReasonFilter('all')}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-500/12 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400 text-xs font-extrabold cursor-pointer"
+              className="sbd-chipbtn is-indigo is-clear"
+              title={`Filtre: ${reasonFilter} — Temizle`}
             >
-              <X size={13} /> Filtre: {reasonFilter} (Temizle)
+              <X size={12} aria-hidden="true" />
+              <span className="sbd-chipbtn-txt">Filtre: {reasonFilter} · Temizle</span>
             </button>
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <p className="sbd-card-hint">Kartlara dokunarak filtreleyebilirsiniz.</p>
+
+        <div className="sbd-reasons">
           {BOOK_REASON_DEFS.map((def) => {
             const count = reasonDefs[def.key]?.count || 0;
             const isSelected = reasonFilter === def.key;
@@ -242,73 +234,61 @@ export function BookAnalyticsTabView({
                 key={def.key}
                 type="button"
                 onClick={() => setReasonFilter((prev) => (prev === def.key ? 'all' : def.key))}
-                className={`text-left border rounded-xl p-3 flex flex-col gap-1 cursor-pointer transition-all ${
-                  isSelected
-                    ? 'bg-indigo-500/12 border-indigo-500 ring-2 ring-indigo-500/20'
-                    : 'bg-[var(--color-surface-hover)] border-[var(--color-border)] hover:border-indigo-400/50'
-                }`}
+                className={`sbd-reason${isSelected ? ' is-on' : ''}`}
+                style={{ '--sbd-reason-color': def.color }}
+                aria-pressed={isSelected}
+                title={def.label || def.key}
               >
-                <span className="text-[11px] font-extrabold text-[var(--color-text)] truncate">
-                  {def.key}
-                </span>
-                <span className="text-lg font-black" style={{ color: def.color }}>
-                  {count}
-                </span>
+                <span className="sbd-reason-name">{def.label || def.key}</span>
+                <span className="sbd-reason-val">{count}</span>
               </button>
             );
           })}
         </div>
 
         {filteredMistakeTests.length === 0 ? (
-          <EmptyState
-            icon="✨"
-            title={
-              reasonFilter !== 'all'
+          <div className="sbd-empty">
+            <div className="sbd-empty-emoji" aria-hidden="true">✨</div>
+            <h3 className="sbd-empty-title">
+              {reasonFilter !== 'all'
                 ? `"${reasonFilter}" Sebebine Ait Test Yok`
-                : 'Bu Kitapta Yanlış Kaydı Bulunmuyor'
-            }
-            description={
-              reasonFilter !== 'all'
+                : 'Bu Kitapta Yanlış Kaydı Bulunmuyor'}
+            </h3>
+            <p className="sbd-empty-sub">
+              {reasonFilter !== 'all'
                 ? 'Filtreyi temizleyerek diğer yanlış kayıtlarını görüntüleyebilirsiniz.'
-                : 'Çözdüğünüz testlerde yanlış çıktığında buradan soru bazlı hata nedeni etiketleyebilirsiniz.'
-            }
-          />
+                : 'Çözdüğünüz testlerde yanlış çıktığında buradan soru bazlı hata nedeni etiketleyebilirsiniz.'}
+            </p>
+          </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="sbd-mlist">
             {filteredMistakeTests.map((tItem) => (
-              <div
+              <button
                 key={tItem.testId}
+                type="button"
                 onClick={() => onOpenMistakeModal(tItem)}
-                className="bg-[var(--color-surface-hover)] border border-[var(--color-border)] hover:border-indigo-400/60 rounded-xl p-3.5 flex items-center justify-between gap-3 cursor-pointer transition-colors"
+                className="sbd-mtest"
               >
-                <div className="min-w-0">
-                  <div className="text-sm font-extrabold text-[var(--color-text)] truncate">
-                    {tItem.testName}
-                  </div>
-                  <div className="text-xs font-semibold text-[var(--color-text-muted)] truncate">
+                <span className="sbd-mtest-copy">
+                  <span className="sbd-mtest-name">{tItem.testName}</span>
+                  <span className="sbd-mtest-sub">
                     {tItem.subjectName}
                     {tItem.topicName ? ` › ${tItem.topicName}` : ''}
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0 text-xs font-extrabold">
-                  <span className="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-600 dark:text-rose-400">
-                    {tItem.wrongCount} Y
                   </span>
+                </span>
+                <span className="sbd-mtest-tags">
+                  <span className="sbd-tag is-rose">{tItem.wrongCount} Y</span>
                   {tItem.pendingCount > 0 ? (
-                    <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                      {tItem.pendingCount} Bekleyen
-                    </span>
+                    <span className="sbd-tag is-amber">{tItem.pendingCount} Bekleyen</span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                      Etiketli
-                    </span>
+                    <span className="sbd-tag is-emerald">Etiketli</span>
                   )}
-                </div>
-              </div>
+                </span>
+              </button>
             ))}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

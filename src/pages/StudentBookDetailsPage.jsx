@@ -18,7 +18,6 @@ import {
   Maximize2,
   X
 } from 'lucide-react';
-import { PageShell, PageHeader, StatCard } from '../components/v2';
 import ManualTestModal from '../components/ManualTestModal';
 import { useBookDetails } from '../features/book-details/hooks/useBookDetails';
 import { BookFocusQueueView } from '../features/book-details/components/BookFocusQueueView';
@@ -28,6 +27,7 @@ import {
   SingleTestEditModal,
   TestMistakeModal
 } from '../features/book-details/components/BookDetailsModals';
+import './StudentBookDetailsPage.css';
 
 const PdfViewerPanel = lazy(() => import('../components/PdfViewerPanel'));
 const PdfQuestionSlicerModal = lazy(() => import('../components/question-bank/PdfQuestionSlicerModal'));
@@ -135,109 +135,141 @@ export default function StudentBookDetailsPage() {
     }, 60);
   };
 
+  const backTo = isTeacherViewing ? '/books' : '/student/books';
+  const backLabel = isTeacherViewing ? 'Kitap Yönetimi' : 'Kitaplarım';
+
   if (!book) {
     if (isDataLoading) {
       return (
-        <PageShell>
-          <div className="py-20 text-center flex flex-col items-center gap-3">
-            <div className="w-10 h-10 rounded-full border-4 border-[var(--color-border)] border-t-indigo-600 animate-spin" />
-            <p className="text-sm font-bold text-[var(--color-text-muted)]">Kitap Yükleniyor...</p>
+        <div className="sbd-page">
+          <div className="sbd-shell">
+            <div className="sbd-state">
+              <div className="sbd-spin" aria-hidden="true" />
+              <p className="sbd-state-sub">Kitap Yükleniyor...</p>
+            </div>
           </div>
-        </PageShell>
+        </div>
       );
     }
     return (
-      <PageShell>
-        <div className="py-16 text-center flex flex-col items-center gap-4">
-          <div className="text-4xl">📚</div>
-          <h3 className="m-0 text-lg font-extrabold text-[var(--color-text)]">İçerik Bulunamadı</h3>
-          <p className="m-0 text-sm text-[var(--color-text-muted)] max-w-md">
-            Aradığınız kitap veya test haritası bulunamadı veya silinmiş olabilir.
-          </p>
-          <button
-            type="button"
-            onClick={() => navigate('/student/books')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-extrabold cursor-pointer"
-          >
-            <ArrowLeft size={16} /> Kitaplarıma Dön
-          </button>
+      <div className="sbd-page">
+        <div className="sbd-shell">
+          <div className="sbd-state">
+            <div className="sbd-state-emoji" aria-hidden="true">📚</div>
+            <h3 className="sbd-state-title">İçerik Bulunamadı</h3>
+            <p className="sbd-state-sub">
+              Aradığınız kitap veya test haritası bulunamadı ya da silinmiş olabilir.
+            </p>
+            <button type="button" onClick={() => navigate('/student/books')} className="sbd-state-btn">
+              <ArrowLeft size={15} aria-hidden="true" /> Kitaplarıma Dön
+            </button>
+          </div>
         </div>
-      </PageShell>
+      </div>
     );
   }
 
   if (!bookData.hasAccess && !isDataLoading && currentUser?.role === 'student' && !isTeacherViewing) {
     return (
-      <PageShell>
-        <div className="py-16 text-center flex flex-col items-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-rose-500/15 text-rose-500 flex items-center justify-center">
-            <Lock size={30} />
+      <div className="sbd-page">
+        <div className="sbd-shell">
+          <div className="sbd-state">
+            <div className="sbd-state-ico" aria-hidden="true">
+              <Lock size={26} />
+            </div>
+            <h3 className="sbd-state-title">Bu Kitap Size Atanmamıştır</h3>
+            <p className="sbd-state-sub">
+              Yalnızca size veya sınıfınıza tanımlanan kitapların testlerini çözebilirsiniz.
+            </p>
+            <button type="button" onClick={() => navigate('/student/books')} className="sbd-state-btn">
+              <ArrowLeft size={15} aria-hidden="true" /> Kitaplarıma Dön
+            </button>
           </div>
-          <h2 className="m-0 text-xl font-black text-[var(--color-text)]">
-            Bu Kitap Size Atanmamıştır
-          </h2>
-          <p className="m-0 text-sm text-[var(--color-text-muted)] max-w-md">
-            Yalnızca size veya sınıfınıza tanımlanan kitapların testlerini çözebilirsiniz.
-          </p>
-          <button
-            type="button"
-            onClick={() => navigate('/student/books')}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-extrabold cursor-pointer"
-          >
-            <ArrowLeft size={16} /> Kitaplarıma Dön
-          </button>
         </div>
-      </PageShell>
+      </div>
     );
   }
 
   return (
-    <PageShell>
-      <div className="flex flex-col gap-5">
-        <PageHeader
-          title={book.title}
-          subtitle={`${book.publisher || 'Yayın'} · ${totals.overallCompleted}/${totals.overallTotal} Test Tamamlandı`}
-          icon="📖"
-          iconGradient="from-indigo-500 via-violet-500 to-pink-500"
-          backTo={isTeacherViewing ? '/books' : '/student/books'}
-          backLabel={isTeacherViewing ? 'Kitap Yönetimi' : 'Kitaplarım'}
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
+    <div className="sbd-page">
+      <div className="sbd-shell">
+        {/* ── Kompakt üst bar ── */}
+        <header className="sbd-topbar">
+          <button type="button" onClick={() => navigate(backTo)} className="sbd-back">
+            <ArrowLeft size={15} aria-hidden="true" />
+            <span>{backLabel}</span>
+          </button>
+          <span className="sbd-topmeta">
+            <BookOpen size={13} aria-hidden="true" />
+            <span>{isTeacherViewing ? 'Öğretmen görünümü' : 'Kitap Detayı'}</span>
+          </span>
+        </header>
+
+        {/* ── Gradyan kitap hero'su ── */}
+        <section className="sbd-hero" aria-label="Kitap özeti">
+          <div className="sbd-hero-main">
+            <span className="sbd-hero-eyebrow">📖 Kitap Detayı</span>
+            <h1 className="sbd-hero-title">{book.title}</h1>
+            <p className="sbd-hero-sub">
+              {book.publisher || 'Yayın'} · {totals.overallCompleted}/{totals.overallTotal} test tamamlandı
+            </p>
+            <div className="sbd-hero-chips">
+              <span className="sbd-hero-chip">
+                <CheckCircle2 size={11} aria-hidden="true" /> {totals.overallCompleted}/{totals.overallTotal} test
+              </span>
+              <span className="sbd-hero-chip">🎯 %{totals.overallSuccessRate} başarı</span>
+              <span className="sbd-hero-chip">{totals.totalQ} soru</span>
+              {isFocusMode && <span className="sbd-hero-chip is-focus">🎯 Odak modu</span>}
+            </div>
+          </div>
+
+          <div className="sbd-hero-side">
+            <div className="sbd-hero-progress" title="Genel kitap ilerlemesi">
+              <span className="sbd-hero-progress-ico" aria-hidden="true">
+                <Target size={17} />
+              </span>
+              <strong>%{totals.overallPct}</strong>
+              <span>Tamamlanma</span>
+            </div>
+
+            <div className="sbd-hero-actions">
               <button
                 type="button"
                 onClick={handleToggleFocusMode}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold cursor-pointer border transition-all ${
-                  isFocusMode
-                    ? 'bg-emerald-600 border-emerald-500 text-white shadow-sm'
-                    : 'bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-text)]'
-                }`}
+                className={`sbd-hbtn is-focus${isFocusMode ? ' is-on' : ''}`}
+                aria-pressed={isFocusMode}
               >
-                <Target size={14} /> {isFocusMode ? 'Odak Modu: AÇIK' : 'Odak Modu'}
+                <Target size={13} aria-hidden="true" />
+                <span>{isFocusMode ? 'Odak: Açık' : 'Odak Modu'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsSlicerModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 text-white text-xs font-extrabold cursor-pointer shadow-sm"
+                className="sbd-hbtn"
               >
-                <Scissors size={14} /> PDF Soru Kırp
+                <Scissors size={13} aria-hidden="true" />
+                <span>PDF Kırp</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleOpenManualTest()}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-extrabold cursor-pointer shadow-sm"
+                className="sbd-hbtn"
               >
-                <ClipboardList size={14} /> Manuel Sonuç Gir
+                <ClipboardList size={13} aria-hidden="true" />
+                <span>Manuel Gir</span>
               </button>
 
               {book.pdfUrl && (
                 <button
                   type="button"
                   onClick={() => setShowBookPdf((v) => !v)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] text-xs font-extrabold cursor-pointer"
+                  className={`sbd-hbtn${showBookPdf ? ' is-on-soft' : ''}`}
+                  aria-pressed={showBookPdf}
                 >
-                  <FileText size={14} /> {showBookPdf ? 'PDF Gizle' : 'Kitap PDF'}
+                  <FileText size={13} aria-hidden="true" />
+                  <span>{showBookPdf ? 'PDF Gizle' : 'Kitap PDF'}</span>
                 </button>
               )}
 
@@ -245,130 +277,140 @@ export default function StudentBookDetailsPage() {
                 <button
                   type="button"
                   onClick={() => setIsBulkSettingsModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] text-xs font-extrabold cursor-pointer"
+                  className="sbd-hbtn"
                 >
-                  <Settings size={14} /> Toplu Ayarlar
+                  <Settings size={13} aria-hidden="true" />
+                  <span>Toplu Ayarlar</span>
                 </button>
               )}
             </div>
-          }
-        />
+          </div>
+        </section>
+
+        {/* ── 4 özet KPI kartı ── */}
+        <div className="sbd-stats">
+          <div className="sbd-stat">
+            <span className="sbd-stat-ico is-emerald" aria-hidden="true">
+              <CheckCircle2 size={16} />
+            </span>
+            <div className="sbd-stat-body">
+              <span className="sbd-stat-val">
+                {totals.overallCompleted}/{totals.overallTotal}
+              </span>
+              <span className="sbd-stat-label">Tamamlanan Test</span>
+              <span className="sbd-stat-sub">İlerleme %{totals.overallPct}</span>
+              <span className="sbd-stat-bar" aria-hidden="true">
+                <span style={{ width: `${Math.min(100, Math.max(0, totals.overallPct))}%` }} />
+              </span>
+            </div>
+          </div>
+
+          <div className="sbd-stat">
+            <span className="sbd-stat-ico is-indigo" aria-hidden="true">
+              <Award size={16} />
+            </span>
+            <div className="sbd-stat-body">
+              <span className="sbd-stat-val">%{totals.overallSuccessRate}</span>
+              <span className="sbd-stat-label">Genel Başarı</span>
+              <span className="sbd-stat-sub">
+                {totals.overallCorrect} D · {totals.overallWrong} Y · {totals.overallBlank} B
+              </span>
+            </div>
+          </div>
+
+          <div className="sbd-stat">
+            <span className="sbd-stat-ico is-sky" aria-hidden="true">
+              <BookOpen size={16} />
+            </span>
+            <div className="sbd-stat-body">
+              <span className="sbd-stat-val">{totals.totalQ}</span>
+              <span className="sbd-stat-label">Çözülen Soru</span>
+              <span className="sbd-stat-sub">Toplam değerlendirilen</span>
+            </div>
+          </div>
+
+          <div className="sbd-stat">
+            <span className="sbd-stat-ico is-amber" aria-hidden="true">
+              <Clock size={16} />
+            </span>
+            <div className="sbd-stat-body">
+              <span className="sbd-stat-val">
+                {bookData.remainingDays !== null ? `${bookData.remainingDays} Gün` : 'Süresiz'}
+              </span>
+              <span className="sbd-stat-label">Kalan Süre</span>
+              <span className="sbd-stat-sub">{bookData.targetDueDate ? 'Hedef teslim' : 'Esnek çalışma'}</span>
+            </div>
+          </div>
+        </div>
 
         {feedbackToast && (
-          <div className="px-4 py-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-extrabold">
-            {feedbackToast}
+          <div className="sbd-toast" role="status">
+            <CheckCircle2 size={15} aria-hidden="true" />
+            <span>{feedbackToast}</span>
           </div>
         )}
 
-        {/* 4 Summary KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <StatCard
-            label="Tamamlanan Test"
-            value={`${totals.overallCompleted}/${totals.overallTotal}`}
-            subtext={`İlerleme %${totals.overallPct}`}
-            icon={<CheckCircle2 size={18} />}
-            tone="emerald"
-            progressPct={totals.overallPct}
-          />
-          <StatCard
-            label="Genel Başarı"
-            value={`%${totals.overallSuccessRate}`}
-            subtext={`${totals.overallCorrect} D · ${totals.overallWrong} Y · ${totals.overallBlank} B`}
-            icon={<Award size={18} />}
-            tone="indigo"
-          />
-          <StatCard
-            label="Çözülen Soru"
-            value={totals.totalQ}
-            subtext="Toplam değerlendirilen"
-            icon={<BookOpen size={18} />}
-            tone="sky"
-          />
-          <StatCard
-            label="Kalan Süre"
-            value={bookData.remainingDays !== null ? `${bookData.remainingDays} Gün` : 'Süresiz'}
-            subtext={bookData.targetDueDate ? 'Hedef teslim' : 'Esnek çalışma'}
-            icon={<Clock size={18} />}
-            tone="amber"
-          />
-        </div>
-
-        {/* Optional Sticky Split Workspace when PDF is open */}
-        <div
-          className={
-            showBookPdf && book.pdfUrl && isPdfSplitView
-              ? 'grid grid-cols-1 xl:grid-cols-12 gap-5 items-start'
-              : 'flex flex-col gap-5'
-          }
-        >
+        {/* ── PDF + İçerik çalışma alanı ── */}
+        <div className={`sbd-work${showBookPdf && book.pdfUrl && isPdfSplitView ? ' is-split' : ''}`}>
           {showBookPdf && book.pdfUrl && (
-            <div
-              className={
-                isPdfSplitView
-                  ? 'xl:col-span-6 xl:sticky xl:top-4 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl overflow-hidden shadow-md'
-                  : 'bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl overflow-hidden shadow-sm'
-              }
-            >
-              <div className="px-4 py-2.5 border-b border-[var(--color-border)] bg-[var(--color-surface-hover)] flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--color-text)] truncate">
-                  <FileText size={14} className="text-indigo-500 shrink-0" />
-                  <span className="truncate">E-Kitap Çalışma Alanı</span>
+            <div className="sbd-pdf">
+              <div className="sbd-pdf-head">
+                <div className="sbd-pdf-title">
+                  <FileText size={14} aria-hidden="true" />
+                  <span>E-Kitap Çalışma Alanı</span>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="sbd-pdf-tools">
                   <button
                     type="button"
                     onClick={() => setIsPdfSplitView((v) => !v)}
-                    className="hidden xl:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[11px] font-extrabold text-[var(--color-text)] cursor-pointer hover:border-indigo-400"
+                    className="sbd-chipbtn sbd-split-toggle"
                     title={isPdfSplitView ? 'Tam Genişliğe Geç' : 'Yan Yana Bölünmüş Görünüme Geç'}
                   >
-                    {isPdfSplitView ? <Maximize2 size={12} /> : <Columns2 size={12} />}
-                    {isPdfSplitView ? 'Tam Genişlik' : 'Yan Yana'}
+                    {isPdfSplitView ? <Maximize2 size={12} aria-hidden="true" /> : <Columns2 size={12} aria-hidden="true" />}
+                    <span>{isPdfSplitView ? 'Tam Genişlik' : 'Yan Yana'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowBookPdf(false)}
-                    className="p-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-rose-500 cursor-pointer"
+                    className="sbd-iconbtn is-muted"
                     title="PDF Panelini Kapat"
+                    aria-label="PDF Panelini Kapat"
                   >
-                    <X size={13} />
+                    <X size={14} aria-hidden="true" />
                   </button>
                 </div>
               </div>
-              <Suspense fallback={<div className="p-8 text-center text-xs font-bold text-[var(--color-text-muted)]">PDF yükleniyor...</div>}>
+              <Suspense fallback={<div className="sbd-loading">PDF yükleniyor...</div>}>
                 <PdfViewerPanel pdfUrl={book.pdfUrl} title={book.title} defaultOpen={true} />
               </Suspense>
             </div>
           )}
 
-          <div className={showBookPdf && book.pdfUrl && isPdfSplitView ? 'xl:col-span-6 flex flex-col gap-5 min-w-0' : 'flex flex-col gap-5 min-w-0'}>
-            {/* Quick Continue / Next Up Card (Always available on Tests tab when not in Focus Mode) */}
+          <div className="sbd-main">
+            {/* ── Kaldığın Yer / Sıradaki Test kartı ── */}
             {activeBookTab === 'tests' && !isFocusMode && nextIncompleteTest && (
-              <div className="rounded-2xl border border-indigo-500/25 bg-gradient-to-r from-indigo-600/12 via-violet-600/10 to-fuchsia-600/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-sm">
-                <div className="flex items-start gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-                    <PlayCircle size={20} />
+              <section className="sbd-next" aria-label="Sıradaki test">
+                <div className="sbd-next-main">
+                  <div className="sbd-next-chips">
+                    <span className="sbd-next-chip is-solid">
+                      <PlayCircle size={11} aria-hidden="true" /> Kaldığın Yer · Sıradaki Test
+                    </span>
+                    <span className="sbd-next-chip">
+                      {nextIncompleteTest.subject?.name}
+                      {nextIncompleteTest.topic?.name ? ` › ${nextIncompleteTest.topic.name}` : ''}
+                    </span>
                   </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-600 text-white">
-                        Kaldığın Yer · Sıradaki Test
-                      </span>
-                      <span className="text-[11px] font-bold text-[var(--color-text-muted)] truncate">
-                        {nextIncompleteTest.subject?.name}
-                        {nextIncompleteTest.topic?.name ? ` › ${nextIncompleteTest.topic.name}` : ''}
-                      </span>
-                    </div>
-                    <h3 className="m-0 mt-1 text-sm sm:text-base font-black text-[var(--color-text)] truncate">
-                      {nextIncompleteTest.test?.name}
-                    </h3>
-                    <p className="m-0 text-[11px] font-bold text-[var(--color-text-muted)]">
-                      {nextIncompleteTest.test?.questionCount || 20} Soru · Kitapta kalan{' '}
-                      {Math.max(0, (totals.overallTotal || 0) - (totals.overallCompleted || 0))} test
-                    </p>
-                  </div>
+                  <h2 className="sbd-next-title">{nextIncompleteTest.test?.name}</h2>
+                  <p className="sbd-next-sub">
+                    <span>{nextIncompleteTest.test?.questionCount || 20} Soru</span>
+                    <span>·</span>
+                    <strong>
+                      Kitapta kalan {Math.max(0, (totals.overallTotal || 0) - (totals.overallCompleted || 0))} test
+                    </strong>
+                  </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                <div className="sbd-next-actions">
                   <button
                     type="button"
                     onClick={() =>
@@ -378,9 +420,9 @@ export default function StudentBookDetailsPage() {
                         nextIncompleteTest.topic?.name
                       )
                     }
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] text-xs font-extrabold cursor-pointer hover:border-indigo-400"
+                    className="sbd-next-btn is-glass"
                   >
-                    <ClipboardList size={13} /> Optik Gir
+                    <ClipboardList size={13} aria-hidden="true" /> Optik Gir
                   </button>
                   <button
                     type="button"
@@ -391,107 +433,112 @@ export default function StudentBookDetailsPage() {
                         nextIncompleteTest.topic?.name
                       )
                     }
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-amber-500 text-white text-xs font-extrabold cursor-pointer shadow-xs hover:brightness-105"
+                    className="sbd-next-btn is-amber"
                   >
-                    <Play size={12} fill="currentColor" /> Çalışma Odası
+                    <Play size={12} fill="currentColor" aria-hidden="true" /> Çalışma Odası
                   </button>
                   <button
                     type="button"
                     onClick={() => navigate(`/book-quiz/${nextIncompleteTest.test.id}?studentId=${studentId}`)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-extrabold cursor-pointer shadow-sm hover:brightness-105"
+                    className="sbd-next-btn is-primary"
                   >
-                    <PlayCircle size={14} /> Hemen Çöz
+                    <PlayCircle size={14} aria-hidden="true" /> Hemen Çöz
                   </button>
                 </div>
+              </section>
+            )}
+
+            {/* ── Yapışkan sekmeler ── */}
+            <nav className="sbd-tabs-wrap" aria-label="Kitap sekmeleri">
+              <div className="sbd-tabs" role="tablist" aria-label="Kitap görünümü">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeBookTab === 'tests'}
+                  onClick={() => setActiveBookTab('tests')}
+                  className={`sbd-tab${activeBookTab === 'tests' ? ' is-on' : ''}`}
+                >
+                  <BookOpen size={15} aria-hidden="true" />
+                  <span className="sbd-tab-label is-short">Testler</span>
+                  <span className="sbd-tab-label is-long">Testler &amp; Üniteler</span>
+                  <span className="sbd-tab-badge">%{totals.overallPct}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeBookTab === 'analytics'}
+                  onClick={() => setActiveBookTab('analytics')}
+                  className={`sbd-tab${activeBookTab === 'analytics' ? ' is-on' : ''}`}
+                >
+                  <BarChart2 size={15} aria-hidden="true" />
+                  <span className="sbd-tab-label is-short">Analiz</span>
+                  <span className="sbd-tab-label is-long">Analiz &amp; Hata Teşhisi</span>
+                </button>
               </div>
-            )}
+            </nav>
 
-            {/* 2-Tab Bar */}
-            <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 shadow-sm">
-              <button
-                type="button"
-                onClick={() => setActiveBookTab('tests')}
-                className={`inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer transition-all ${
-                  activeBookTab === 'tests'
-                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
-                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-                }`}
-              >
-                <BookOpen size={15} /> Testler &amp; Üniteler
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveBookTab('analytics')}
-                className={`inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer transition-all ${
-                  activeBookTab === 'analytics'
-                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
-                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
-                }`}
-              >
-                <BarChart2 size={15} /> Analiz &amp; Hata Teşhisi
-              </button>
-            </div>
-
-            {/* Tab Views */}
-            {activeBookTab === 'tests' ? (
-              isFocusMode ? (
-                <BookFocusQueueView
-                  focusTestFilter={focusTestFilter}
-                  setFocusTestFilter={setFocusTestFilter}
-                  pendingFocusCount={pendingFocusCount}
-                  completedFocusCount={completedFocusCount}
-                  allFocusedCount={allFocusedTests.length}
-                  filteredFocusedTests={filteredFocusedTests}
-                  nextIncompleteTest={nextIncompleteTest}
-                  studentId={studentId}
-                  onStartQuiz={(testId) => navigate(`/book-quiz/${testId}?studentId=${studentId}`)}
-                  onStartStudyRoom={handleStartInStudyRoom}
-                  onOpenManualTest={handleOpenManualTest}
-                  onReviewTest={handleReviewTest}
-                />
+            {/* ── Sekme içerikleri ── */}
+            <section key={activeBookTab} className="sbd-panel" aria-label="Kitap içeriği">
+              {activeBookTab === 'tests' ? (
+                isFocusMode ? (
+                  <BookFocusQueueView
+                    focusTestFilter={focusTestFilter}
+                    setFocusTestFilter={setFocusTestFilter}
+                    pendingFocusCount={pendingFocusCount}
+                    completedFocusCount={completedFocusCount}
+                    allFocusedCount={allFocusedTests.length}
+                    filteredFocusedTests={filteredFocusedTests}
+                    nextIncompleteTest={nextIncompleteTest}
+                    studentId={studentId}
+                    onStartQuiz={(testId) => navigate(`/book-quiz/${testId}?studentId=${studentId}`)}
+                    onStartStudyRoom={handleStartInStudyRoom}
+                    onOpenManualTest={handleOpenManualTest}
+                    onReviewTest={handleReviewTest}
+                  />
+                ) : (
+                  <BookTestsAccordionView
+                    filteredSubjectProgress={filteredSubjectProgress}
+                    testSearchQuery={testSearchQuery}
+                    setTestSearchQuery={setTestSearchQuery}
+                    testStatusFilter={testStatusFilter}
+                    setTestStatusFilter={setTestStatusFilter}
+                    openSubjects={openSubjects}
+                    openTopics={openTopics}
+                    onToggleSubject={toggleSubject}
+                    onToggleTopic={toggleTopic}
+                    onExpandAll={expandAllSubjects}
+                    onCollapseAll={collapseAllSubjects}
+                    onJumpToTopic={handleJumpToTopic}
+                    mistakesByTestMap={mistakesByTestMap}
+                    onOpenMistakeModal={setMistakeModalTest}
+                    isTeacherViewing={isTeacherViewing}
+                    onStartStudyRoom={handleStartInStudyRoom}
+                    onStartQuiz={(testId) => navigate(`/book-quiz/${testId}?studentId=${studentId}`)}
+                    onOpenManualTest={handleOpenManualTest}
+                    onReviewTest={handleReviewTest}
+                    onOpenEditTest={handleOpenEditTest}
+                    onResetTestResult={handleResetTestResult}
+                  />
+                )
               ) : (
-                <BookTestsAccordionView
-                  filteredSubjectProgress={filteredSubjectProgress}
-                  testSearchQuery={testSearchQuery}
-                  setTestSearchQuery={setTestSearchQuery}
-                  testStatusFilter={testStatusFilter}
-                  setTestStatusFilter={setTestStatusFilter}
-                  openSubjects={openSubjects}
-                  openTopics={openTopics}
-                  onToggleSubject={toggleSubject}
-                  onToggleTopic={toggleTopic}
-                  onExpandAll={expandAllSubjects}
-                  onCollapseAll={collapseAllSubjects}
-                  onJumpToTopic={handleJumpToTopic}
-                  mistakesByTestMap={mistakesByTestMap}
-                  onOpenMistakeModal={setMistakeModalTest}
-                  isTeacherViewing={isTeacherViewing}
-                  onStartStudyRoom={handleStartInStudyRoom}
-                  onStartQuiz={(testId) => navigate(`/book-quiz/${testId}?studentId=${studentId}`)}
-                  onOpenManualTest={handleOpenManualTest}
-                  onReviewTest={handleReviewTest}
-                  onOpenEditTest={handleOpenEditTest}
-                  onResetTestResult={handleResetTestResult}
-                />
-              )
-            ) : (
-              <Suspense fallback={<div className="py-12 text-center text-xs font-bold text-[var(--color-text-muted)]">Analiz yükleniyor...</div>}>
-                <BookAnalyticsTabView
-                  subjectProgress={subjectProgress}
-                  subjectChartData={subjectChartData}
-                  selectedChartSubject={selectedChartSubject}
-                  setSelectedChartSubject={setSelectedChartSubject}
-                  selectedChartTopic={selectedChartTopic}
-                  setSelectedChartTopic={setSelectedChartTopic}
-                  currentChartSubjectObj={currentChartSubjectObj}
-                  currentChartTopicObj={currentChartTopicObj}
-                  bookChartMetric={bookChartMetric}
-                  setBookChartMetric={setBookChartMetric}
-                  bookMistakeStats={bookMistakeStats}
-                  onOpenMistakeModal={setMistakeModalTest}
-                />
-              </Suspense>
-            )}
+                <Suspense fallback={<div className="sbd-loading">Analiz yükleniyor...</div>}>
+                  <BookAnalyticsTabView
+                    subjectProgress={subjectProgress}
+                    subjectChartData={subjectChartData}
+                    selectedChartSubject={selectedChartSubject}
+                    setSelectedChartSubject={setSelectedChartSubject}
+                    selectedChartTopic={selectedChartTopic}
+                    setSelectedChartTopic={setSelectedChartTopic}
+                    currentChartSubjectObj={currentChartSubjectObj}
+                    currentChartTopicObj={currentChartTopicObj}
+                    bookChartMetric={bookChartMetric}
+                    setBookChartMetric={setBookChartMetric}
+                    bookMistakeStats={bookMistakeStats}
+                    onOpenMistakeModal={setMistakeModalTest}
+                  />
+                </Suspense>
+              )}
+            </section>
           </div>
         </div>
       </div>
@@ -541,6 +588,6 @@ export default function StudentBookDetailsPage() {
           />
         </Suspense>
       )}
-    </PageShell>
+    </div>
   );
 }
