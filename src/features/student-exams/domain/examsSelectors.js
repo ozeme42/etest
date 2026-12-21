@@ -630,6 +630,155 @@ export function computeExamCharts(allExamsList = [], chartMetric = 'Toplam Net',
   return { examChartData, examSubjectChartData, trendData };
 }
 
+/**
+ * Deneme analizleri için hedef net, trend ve ders bazlı kayıp içgörüleri üretir.
+ * Veri yoksa güvenli boş sonuç döner; bileşenler bu durumu boş durum olarak gösterir.
+ */
+export function computeExamInsights({
+  allExamsList = [],
+  overallStats = null,
+  targetNet = null,
+  studentId
+} = {}) {
+  const safeTarget =
+    typeof targetNet === 'number' && Number.isFinite(targetNet) && targetNet > 0
+      ? targetNet
+      : null;
+
+  const completedExams = (allExamsList || [])
+    .filter((e) => e.isCompleted || e.d > 0 || e.y > 0)
+    .slice()
+    .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+
+  const subjects = (overallStats?.subjects || [])
+    .map((sub) => {
+      const totalQ = sub.totalQ || 0;
+      const d = sub.d || 0;
+      const y = sub.y || 0;
+      const b = sub.b || 0;
+      const count = sub.count || 0;
+      return {
+        ...sub,
+        d,
+        y,
+        b,
+        totalQ,
+        accuracy: totalQ > 0 ? Math.round((d / totalQ) * 100) : 0,
+        wrongPct: totalQ > 0 ? Math.round((y / totalQ) * 100) : 0,
+        blankPct: totalQ > 0 ? Math.round((b / totalQ) * 100) : 0,
+        avgNet: count > 0 ? parseFloat((sub.net / count).toFixed(1)) : 0,
+        avgWrong: count > 0 ? parseFloat((y / count).toFixed(1)) : 0,
+        avgBlank: count > 0 ? parseFloat((b / count).toFixed(1)) : 0,
+        avgLoss: count > 0 ? parseFloat(((y + b) / count).toFixed(1)) : 0
+      };
+    })
+    .filter((sub) => sub.totalQ > 0 || sub.d > 0 || sub.y > 0 || sub.b > 0)
+    .sort((a, b) => b.totalQ - a.totalQ);
+
+  if (completedExams.length === 0) {
+    return {
+      hasData: false,
+      completedCount: 0,
+      targetNet: safeTarget,
+      targetGap: null,
+      targetReached: false,
+      targetProgressPct: safeTarget ? 0 : null,
+      latestExam: null,
+      latestNet: null,
+      prevNet: null,
+      trendDelta: null,
+      trendDirection: 'flat',
+      recentDelta: null,
+      recentCount: 0,
+      subjects,
+      weakestSubject: null,
+      strongestSubject: null,
+      latestSubjectLoss: null,
+      latestBestSubject: null
+    };
+  }
+
+  const latestExam = completedExams[0];
+  const latestNet = parseFloat(latestExam.net || 0);
+  const prevExam = completedExams[1] || null;
+  const prevNet = prevExam ? parseFloat(prevExam.net || 0) : null;
+  const trendDelta = prevExam ? parseFloat((latestNet - prevNet).toFixed(2)) : null;
+
+  let targetGap = null;
+  let targetReached = false;
+  let targetProgressPct = null;
+  if (safeTarget != null) {
+    targetGap = parseFloat((latestNet - safeTarget).toFixed(2));
+    targetReached = targetGap >= 0;
+    targetProgressPct = Math.max(
+      0,
+      Math.min(100, Math.round((latestNet / safeTarget) * 100))
+    );
+  }
+
+  const weakestSubject =
+    subjects.length > 0
+      ? [...subjects].sort((a, b) => a.accuracy - b.accuracy || b.avgLoss - a.avgLoss)[0]
+      : null;
+  const strongestSubject =
+    subjects.length > 0 ? [...subjects].sort((a, b) => b.accuracy - a.accuracy)[0] : null;
+
+  const latestSubs = getExamSubjectScores(latestExam, studentId);
+  let latestSubjectLoss = null;
+  let latestBestSubject = null;
+  Object.values(latestSubs).forEach((sc) => {
+    if (!sc) return;
+    const totalQ = sc.totalQ || (sc.d || 0) + (sc.y || 0) + (sc.b || 0);
+    if (totalQ === 0 && !sc.d && !sc.y && !sc.b) return;
+    const d = sc.d || 0;
+    const y = sc.y || 0;
+    const b = sc.b || 0;
+    const row = {
+      name: sc.name,
+      d,
+      y,
+      b,
+      totalQ,
+      net: sc.net || 0,
+      lost: y + b,
+      accuracy: totalQ > 0 ? Math.round((d / totalQ) * 100) : 0
+    };
+    if (!latestSubjectLoss || row.lost > latestSubjectLoss.lost) latestSubjectLoss = row;
+    if (!latestBestSubject || row.accuracy > latestBestSubject.accuracy) {
+      latestBestSubject = row;
+    }
+  });
+
+  const recent = completedExams.slice(0, 3);
+  let recentDelta = null;
+  if (recent.length >= 2) {
+    const newestNet = parseFloat(recent[0].net || 0);
+    const oldestNet = parseFloat(recent[recent.length - 1].net || 0);
+    recentDelta = parseFloat((newestNet - oldestNet).toFixed(2));
+  }
+
+  return {
+    hasData: true,
+    completedCount: completedExams.length,
+    targetNet: safeTarget,
+    targetGap,
+    targetReached,
+    targetProgressPct,
+    latestExam,
+    latestNet,
+    prevNet,
+    trendDelta,
+    trendDirection: trendDelta == null ? 'flat' : trendDelta > 0 ? 'up' : trendDelta < 0 ? 'down' : 'flat',
+    recentDelta,
+    recentCount: recent.length,
+    subjects,
+    weakestSubject,
+    strongestSubject,
+    latestSubjectLoss,
+    latestBestSubject
+  };
+}
+
 export function computeExamMistakeStats({
   allExamsList = [],
   submissions = [],

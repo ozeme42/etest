@@ -27,6 +27,8 @@ export default function StudentExamsPage() {
     examChartData,
     examSubjectChartData,
     trendData,
+    targetNet,
+    examInsights,
     examMistakeStats,
     getExamSubjectScoresForStudent,
     activeMainTab,
@@ -172,6 +174,8 @@ export default function StudentExamsPage() {
                 examChartData={examChartData}
                 examSubjectChartData={examSubjectChartData}
                 trendData={trendData}
+                targetNet={targetNet}
+                examInsights={examInsights}
                 overallStats={overallStats}
                 examChartViewMode={examChartViewMode}
                 setExamChartViewMode={setExamChartViewMode}
@@ -179,6 +183,7 @@ export default function StudentExamsPage() {
                 setExamChartMetric={setExamChartMetric}
                 chartMetric={chartMetric}
                 setChartMetric={setChartMetric}
+                onSetTarget={() => navigate('/goals')}
               />
             )}
 

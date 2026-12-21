@@ -13,6 +13,7 @@ import {
   getExamSubjectScores,
   computeOverallExamStats,
   computeExamCharts,
+  computeExamInsights,
   computeExamMistakeStats
 } from '../domain/examsSelectors';
 import { buildDeletedBookFilter } from '../../../services/unifiedResultAdapter';
@@ -29,7 +30,13 @@ export function useStudentExams() {
     deleteTrackedBook
   } = useTrackedBooks();
   const { submissions = [], deleteSubmission } = useEvaluation();
-  const { mockExams = [], addMockExam, updateMockExam, deleteMockExam } = useCoaching();
+  const {
+    mockExams = [],
+    addMockExam,
+    updateMockExam,
+    deleteMockExam,
+    getCoachingProfileForStudent
+  } = useCoaching();
   const { data: curData } = useCurriculum();
 
   const studentId = currentUser?.id;
@@ -319,6 +326,28 @@ export function useStudentExams() {
     [allExamsList, chartMetric, studentId]
   );
 
+  const coachingProfile = useMemo(
+    () => (studentId && getCoachingProfileForStudent ? getCoachingProfileForStudent(studentId) : null),
+    [studentId, getCoachingProfileForStudent]
+  );
+
+  const targetNet = useMemo(() => {
+    const rawNet = coachingProfile?.targetNet ?? coachingProfile?.goals?.targetNet;
+    const parsed = Number(rawNet);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }, [coachingProfile]);
+
+  const examInsights = useMemo(
+    () =>
+      computeExamInsights({
+        allExamsList,
+        overallStats,
+        targetNet,
+        studentId
+      }),
+    [allExamsList, overallStats, targetNet, studentId]
+  );
+
   const displayedExams = useMemo(
     () =>
       allExamsList.filter((exam) => {
@@ -367,6 +396,8 @@ export function useStudentExams() {
     examChartData,
     examSubjectChartData,
     trendData,
+    targetNet,
+    examInsights,
     examMistakeStats,
     getExamSubjectScoresForStudent: (exam) => getExamSubjectScores(exam, studentId),
     activeMainTab,
