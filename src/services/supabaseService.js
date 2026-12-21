@@ -4097,7 +4097,7 @@ export async function dbGetStudySessions(studentId) {
     let query = supabase
       .from('study_sessions')
       .select('*')
-      .order('session_date', { ascending: false })
+      .order('created_at', { ascending: false })
       .limit(1000);
 
     if (studentId) {
@@ -4111,21 +4111,30 @@ export async function dbGetStudySessions(studentId) {
 
     const { data, error } = await query;
     if (error) throw error;
-    return (data || []).map((row) => ({
-      id: String(row.id),
-      studentId: row.student_id,
-      date: row.session_date || row.created_at,
-      durationSeconds: Number(row.duration_seconds) || 0,
-      durationMinutes: Number(row.duration_minutes) || 0,
-      subject: row.subject || 'Genel',
-      topic: row.topic || '',
-      title: row.title || row.raw_data?.title || '',
-      source: row.source || 'pomodoro',
-      questionsSolved: Number(row.questions_solved) || 0,
-      completed: row.completed !== false,
-      taskId: row.raw_data?.taskId || null,
-      createdAt: row.created_at || row.session_date
-    }));
+    return (data || []).map((row) => {
+      const durationSeconds = Number(row.duration_seconds) || 0;
+      const durationMinutes =
+        Number(row.duration_minutes) > 0
+          ? Number(row.duration_minutes)
+          : durationSeconds > 0
+            ? Math.max(1, Math.round(durationSeconds / 60))
+            : 0;
+      return {
+        id: String(row.id),
+        studentId: row.student_id,
+        date: row.session_date || row.created_at,
+        durationSeconds,
+        durationMinutes,
+        subject: row.subject || 'Genel',
+        topic: row.topic || '',
+        title: row.title || row.raw_data?.title || '',
+        source: row.source || row.mode || 'pomodoro',
+        questionsSolved: Number(row.questions_solved ?? row.completed_questions ?? 0) || 0,
+        completed: row.completed !== false,
+        taskId: row.task_id || row.raw_data?.taskId || null,
+        createdAt: row.created_at || row.session_date
+      };
+    });
   } catch (err) {
     // Tablo henüz oluşturulmadıysa uygulama localStorage ile çalışmaya devam eder.
     console.warn('[Supabase] dbGetStudySessions error:', err.message);
@@ -4142,20 +4151,28 @@ export async function dbAddStudySession(session) {
     const safeId = toUUID(rawId);
     const safeStudentId = toUUID(session.studentId) || String(session.studentId || 'guest');
     const sessionDate = session.date || new Date().toISOString();
+    const durationSeconds = Math.max(0, Math.round(Number(session.durationSeconds) || 0));
+    const questionsSolved = Math.max(0, Math.round(Number(session.questionsSolved) || 0));
+    const source = session.source || 'pomodoro';
+    const taskId = session.taskId || null;
+    // Yeni alanların yanı sıra eski study_sessions şemasındaki karşılıkları da yazılır.
     const payload = {
       id: safeId,
       student_id: safeStudentId,
       session_date: sessionDate,
-      duration_seconds: Math.max(0, Math.round(Number(session.durationSeconds) || 0)),
+      duration_seconds: durationSeconds,
       duration_minutes: Math.max(1, Math.round(Number(session.durationMinutes) || 0)),
       subject: session.subject || 'Genel',
       topic: session.topic || '',
       title: session.title || '',
-      source: session.source || 'pomodoro',
-      questions_solved: Math.max(0, Math.round(Number(session.questionsSolved) || 0)),
+      source,
+      questions_solved: questionsSolved,
       completed: session.completed !== false,
+      task_id: taskId,
+      mode: source,
+      completed_questions: questionsSolved,
       raw_data: {
-        taskId: session.taskId || null
+        taskId
       }
     };
     const { data, error } = await supabase
