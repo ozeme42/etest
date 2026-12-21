@@ -10,6 +10,7 @@ import {
   Compass, Rocket, ChevronRight, LayoutGrid, ChevronDown, WifiOff
 } from 'lucide-react';
 import ToastContainer from './components/ui/Toast';
+import StudyReminderWatcher from './components/StudyReminderWatcher';
 import CommandPalette from './components/CommandPalette';
 import { useTheme } from './context/ThemeContext';
 import { useMediaQuery } from './hooks/useMediaQuery';
@@ -847,6 +848,7 @@ function AppContent() {
       
       {shouldShowBottomNav && <MobileBottomNav />}
       <ToastContainer />
+      {currentUser?.role === 'student' && <StudyReminderWatcher />}
       <CommandPalette />
     </div>
   );

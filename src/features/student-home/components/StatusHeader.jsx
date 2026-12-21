@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import {
+  Bell,
   Calendar,
   ClipboardCheck,
   Flame,
   GraduationCap,
-  Plus,
   Search,
   Timer,
-  Trophy
+  Trophy,
+  Zap
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
@@ -33,8 +34,10 @@ export default function StatusHeader({
   status = {},
   onOpenGamification,
   onOpenAnalytics,
-  onOpenAddTask,
-  onOpenManualTest
+  onOpenQuickAdd,
+  onOpenManualTest,
+  onOpenReminder,
+  reminderEnabled = false
 }) {
   const navigate = useNavigate();
   const [quoteIdx, setQuoteIdx] = useState(0);
@@ -50,7 +53,7 @@ export default function StatusHeader({
   const streakDays = Number(status.streakDays || 0);
   const overallSuccessRate = Number(status.overallSuccessRate || 0);
   const activeQuote = DASHBOARD_QUOTES[quoteIdx % DASHBOARD_QUOTES.length];
-  const actionCount = 2 + (onOpenAddTask ? 1 : 0) + (onOpenManualTest ? 1 : 0);
+  const actionCount = 2 + (onOpenQuickAdd ? 1 : 0) + (onOpenManualTest ? 1 : 0);
 
   return (
     <section aria-label="Öğrenci karşılama ve durum özeti" className="sh-hero">
@@ -85,15 +88,33 @@ export default function StatusHeader({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))}
-          aria-label="Hızlı arama ve kısayolları aç"
-          title="Hızlı ara"
-          className="sh-hero-search"
-        >
-          <Search className="h-[17px] w-[17px]" aria-hidden="true" />
-        </button>
+        <div className="sh-hero-tools">
+          {onOpenReminder && (
+            <button
+              type="button"
+              onClick={onOpenReminder}
+              aria-label={
+                reminderEnabled
+                  ? 'Çalışma hatırlatıcısı açık, ayarları düzenle'
+                  : 'Çalışma hatırlatıcısını ayarla'
+              }
+              title="Çalışma hatırlatıcısı"
+              className="sh-hero-search sh-hero-bell"
+            >
+              <Bell className="h-[17px] w-[17px]" aria-hidden="true" />
+              {reminderEnabled && <span className="sh-hero-bell-dot" aria-hidden="true" />}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))}
+            aria-label="Hızlı arama ve kısayolları aç"
+            title="Hızlı ara"
+            className="sh-hero-search"
+          >
+            <Search className="h-[17px] w-[17px]" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       <button
@@ -171,10 +192,10 @@ export default function StatusHeader({
         className="sh-actions"
         style={{ gridTemplateColumns: `repeat(${actionCount}, minmax(0, 1fr))` }}
       >
-        {onOpenAddTask && (
-          <button type="button" onClick={onOpenAddTask} className="sh-action is-primary">
-            <Plus className="h-[17px] w-[17px]" strokeWidth={2.6} aria-hidden="true" />
-            <span className="sh-action-label">Görev ekle</span>
+        {onOpenQuickAdd && (
+          <button type="button" onClick={onOpenQuickAdd} className="sh-action is-primary">
+            <Zap className="h-[17px] w-[17px]" strokeWidth={2.6} aria-hidden="true" />
+            <span className="sh-action-label">Hızlı ekle</span>
           </button>
         )}
         {onOpenManualTest && (

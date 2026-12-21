@@ -320,6 +320,29 @@
   transform: scale(0.95);
 }
 
+.sh-hero-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.sh-hero-bell {
+  position: relative;
+}
+
+.sh-hero-bell-dot {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fbbf24;
+  border: 1.5px solid rgba(15, 23, 42, 0.45);
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.22);
+}
+
 .sh-xp-row {
   display: flex;
   align-items: center;

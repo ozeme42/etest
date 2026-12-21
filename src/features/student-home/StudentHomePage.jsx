@@ -21,6 +21,10 @@ import ContinueBooksCard from './components/ContinueBooksCard';
 import QuickStudyPulseCard from './components/QuickStudyPulseCard';
 import HomeGoalsCard from './components/HomeGoalsCard';
 import StudentAreasGrid from './components/StudentAreasGrid';
+import QuickAddSheet from './components/QuickAddSheet';
+import StudyReminderSheet from './components/StudyReminderSheet';
+import useStudyReminder from './hooks/useStudyReminder';
+import { syncTaskReminders } from '../../utils/taskReminders';
 import './StudentHomePage.css';
 import './components/tabs/StudentHomeTabs.css';
 
@@ -56,8 +60,11 @@ export default function StudentHomePage() {
   const [isAddTaskOpen, setIsAddTaskOpen] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
   const [addTaskModalType, setAddTaskModalType] = useState(null);
+  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [isReminderOpen, setIsReminderOpen] = useState(false);
   const [isGamificationOpen, setIsGamificationOpen] = useState(false);
   const [gamificationInitialTab, setGamificationInitialTab] = useState('xp_breakdown');
+  const reminder = useStudyReminder();
 
   const openAddTaskModal = (type = null) => {
     setEditingTask(null);
@@ -76,6 +83,28 @@ export default function StudentHomePage() {
     setIsAddTaskOpen(false);
     setEditingTask(null);
     setAddTaskModalType(null);
+  };
+
+  const openQuickAdd = () => {
+    setIsReminderOpen(false);
+    setIsQuickAddOpen(true);
+  };
+
+  const openReminderSettings = () => {
+    setIsQuickAddOpen(false);
+    setIsReminderOpen(true);
+  };
+
+  const handleQuickAddDetailed = (type) => {
+    setIsQuickAddOpen(false);
+    openAddTaskModal(type === 'rutin' ? 'rutin' : null);
+  };
+
+  const handleQuickAddTask = async (item, targetDayKey) => {
+    await data.weeklySchedule.handleAddScheduleTask(item, targetDayKey);
+    if (targetDayKey && data.weeklySchedule.setActiveDayKey) {
+      data.weeklySchedule.setActiveDayKey(targetDayKey);
+    }
   };
 
   // Deep link from /goals ("Rutin görevi ekle" / "Görevlerden yönet") opens the task flow
@@ -124,6 +153,11 @@ export default function StudentHomePage() {
 
   const { weeklySchedule, activeTab, setActiveTab } = data;
 
+  const todayTaskItems = data.todaySchedule?.items || data.weeklySchedule?.dayProgramInfo?.items;
+  useEffect(() => {
+    syncTaskReminders(todayTaskItems || []);
+  }, [todayTaskItems]);
+
   return (
     <SmartPullToRefresh onRefresh={data.handleRefresh}>
       <div className="student-home">
@@ -144,7 +178,9 @@ export default function StudentHomePage() {
             status={data.status}
             onOpenGamification={(tab) => openGamificationTab(tab || 'badges')}
             onOpenAnalytics={() => setActiveTab('analytics')}
-            onOpenAddTask={() => openAddTaskModal()}
+            onOpenQuickAdd={openQuickAdd}
+            onOpenReminder={openReminderSettings}
+            reminderEnabled={reminder.settings.enabled}
             onOpenManualTest={data.isCoachedStudent ? () => setIsManualTestOpen(true) : undefined}
           />
         </div>
@@ -287,6 +323,26 @@ export default function StudentHomePage() {
           <Suspense fallback={null}>
             <GamificationModal {...data.gamificationModalProps} initialTab={gamificationInitialTab} onClose={() => setIsGamificationOpen(false)} />
           </Suspense>
+        )}
+
+        {isQuickAddOpen && (
+          <QuickAddSheet
+            onClose={() => setIsQuickAddOpen(false)}
+            onAddTask={handleQuickAddTask}
+            onOpenDetailed={handleQuickAddDetailed}
+            defaultDayKey={weeklySchedule.todayDayKey || weeklySchedule.activeDayKey}
+            todayDayKey={weeklySchedule.todayDayKey || weeklySchedule.activeDayKey}
+            subjects={(weeklySchedule.topicPool || []).map((s) => s?.name).filter(Boolean)}
+          />
+        )}
+
+        {isReminderOpen && (
+          <StudyReminderSheet
+            settings={reminder.settings}
+            permission={reminder.permission}
+            onSave={reminder.saveReminder}
+            onClose={() => setIsReminderOpen(false)}
+          />
         )}
       </div>
     </SmartPullToRefresh>

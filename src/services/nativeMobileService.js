@@ -154,13 +154,15 @@ export async function triggerHapticFeedback(style = 'light') {
 /**
  * Schedules a daily study goal reminder notification on the phone.
  */
+export const STUDY_REMINDER_NOTIFICATION_ID = 101;
+
 export async function scheduleDailyStudyReminder(hour = 20, minute = 0) {
   try {
     if (!Capacitor.isNativePlatform()) return;
     await LocalNotifications.schedule({
       notifications: [
         {
-          id: 101,
+          id: STUDY_REMINDER_NOTIFICATION_ID,
           title: '📚 Günlük Çalışma Hatırlatıcısı',
           body: 'Bugünkü soru hedefine ulaşmak için hazırlan! Birkaç dakikalık çalışma başarın için harika bir adım.',
           schedule: {
@@ -174,5 +176,24 @@ export async function scheduleDailyStudyReminder(hour = 20, minute = 0) {
     });
   } catch (e) {
     console.warn('[NativeMobile] Notification schedule notice:', e?.message);
+  }
+}
+
+export function isNativeMobileApp() {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
+
+export async function cancelDailyStudyReminder() {
+  try {
+    if (!Capacitor.isNativePlatform()) return;
+    await LocalNotifications.cancel({
+      notifications: [{ id: STUDY_REMINDER_NOTIFICATION_ID }],
+    });
+  } catch (e) {
+    console.warn('[NativeMobile] Notification cancel notice:', e?.message);
   }
 }

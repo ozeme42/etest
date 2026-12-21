@@ -248,6 +248,12 @@ export default function TodayTaskList({
                         {item.questionCount > 0 && (
                           <span className="sh-task-time">{item.questionCount} soru</span>
                         )}
+                        {item.reminderTime && (
+                          <span className="sh-task-time">
+                            <Clock className="h-3 w-3" aria-hidden="true" />
+                            {item.reminderTime}
+                          </span>
+                        )}
                       </>
                     )}
                     {isDone && <span className="sh-task-done">Tamamlandı</span>}

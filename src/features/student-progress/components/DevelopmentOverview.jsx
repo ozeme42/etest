@@ -23,6 +23,7 @@ import {
   Minus,
   Repeat2,
   RotateCcw,
+  Share2,
   Sparkles,
   Target,
   Timer,
@@ -32,6 +33,7 @@ import { useStudentHomeData } from '../../student-home/hooks/useStudentHomeData'
 import { GOAL_TYPE_CONFIG } from '../../goals/domain/goalsSelectors';
 import { formatStudyMinutes } from '../../../utils/studySessionStats';
 import { getSubjectTheme } from '../../../config/subjectThemes';
+import ReportShareModal from './ReportShareModal';
 import './DevelopmentOverview.css';
 
 const MAX_WEEK_OFFSET = 12;
@@ -178,10 +180,12 @@ export default function DevelopmentOverview() {
   } = useStudentHomeData({ includeUnifiedSubmissions: true });
   const [weekOffset, setWeekOffset] = useState(0);
   const [showAllTopics, setShowAllTopics] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
 
   useEffect(() => {
     setWeekOffset(0);
     setShowAllTopics(false);
+    setIsShareOpen(false);
   }, [selectedStudent?.id]);
 
   const report = useMemo(() => {
@@ -262,27 +266,39 @@ export default function DevelopmentOverview() {
               </p>
             </div>
           </div>
-          <div className="spg-dev-weeknav" role="group" aria-label="Hafta gezinme">
+          <div className="spg-dev-report-actions">
             <button
               type="button"
-              onClick={goPrevWeek}
-              disabled={weekOffset >= MAX_WEEK_OFFSET}
-              className="spg-dev-weeknav-btn"
-              aria-label="Önceki hafta"
-              title="Önceki hafta"
+              onClick={() => setIsShareOpen(true)}
+              className="spg-dev-share-trigger"
+              aria-label="Haftalık gelişim karneni paylaş"
+              title="Karneni paylaş"
             >
-              <ChevronLeft aria-hidden="true" />
+              <Share2 aria-hidden="true" />
+              <span>Paylaş</span>
             </button>
-            <button
-              type="button"
-              onClick={goNextWeek}
-              disabled={weekOffset === 0}
-              className="spg-dev-weeknav-btn"
-              aria-label="Sonraki hafta"
-              title="Sonraki hafta"
-            >
-              <ChevronRight aria-hidden="true" />
-            </button>
+            <div className="spg-dev-weeknav" role="group" aria-label="Hafta gezinme">
+              <button
+                type="button"
+                onClick={goPrevWeek}
+                disabled={weekOffset >= MAX_WEEK_OFFSET}
+                className="spg-dev-weeknav-btn"
+                aria-label="Önceki hafta"
+                title="Önceki hafta"
+              >
+                <ChevronLeft aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={goNextWeek}
+                disabled={weekOffset === 0}
+                className="spg-dev-weeknav-btn"
+                aria-label="Sonraki hafta"
+                title="Sonraki hafta"
+              >
+                <ChevronRight aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1126,6 +1142,14 @@ export default function DevelopmentOverview() {
           </button>
         </div>
       </section>
+
+      {isShareOpen && (
+        <ReportShareModal
+          report={report}
+          studentName={selectedStudent?.name || ''}
+          onClose={() => setIsShareOpen(false)}
+        />
+      )}
     </div>
   );
 }
