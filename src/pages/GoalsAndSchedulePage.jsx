@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -12,7 +12,7 @@ import {
   Target,
   Timer
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useGoalsAndSchedule } from '../features/goals/hooks/useGoalsAndSchedule';
 import { WEEK_DAYS } from '../features/goals/domain/goalsSelectors';
 import { DailyHabitsCard } from '../features/goals/components/DailyHabitsCard';
@@ -20,6 +20,7 @@ import { WeeklyHabitsCard } from '../features/goals/components/WeeklyHabitsCard'
 import { MonthlyChecklistCard } from '../features/goals/components/MonthlyChecklistCard';
 import { NumericGoalsGrid } from '../features/goals/components/NumericGoalsGrid';
 import { AcademicTargetCard } from '../features/goals/components/AcademicTargetCard';
+import PlanAdherenceCard from '../features/goals/components/PlanAdherenceCard';
 import { AddGoalModal } from '../features/goals/components/AddGoalModal';
 import './GoalsAndSchedulePage.css';
 
@@ -47,6 +48,7 @@ const getTodayKey = () => {
  */
 export default function GoalsAndSchedulePage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const {
     currentUser,
     students,
@@ -58,6 +60,7 @@ export default function GoalsAndSchedulePage() {
     totals,
     studentGoals,
     filteredVisualGoals,
+    planAdherence,
     dailyHabitItems,
     weeklyHabitItems,
     monthlyItems,
@@ -91,6 +94,26 @@ export default function GoalsAndSchedulePage() {
   const todayLabel = new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
 
   const todayKey = useMemo(() => getTodayKey(), []);
+
+  // Ana sayfadaki kısayollardan gelen hedef ekleme / düzenleme isteklerini karşıla
+  useEffect(() => {
+    const state = location.state;
+    if (!state) return;
+    if (state.openNewGoal) {
+      openNewGoalModal(state.preset || null);
+      navigate(location.pathname, { replace: true, state: null });
+      return;
+    }
+    if (state.editGoalId) {
+      const targetGoal = (studentGoals || []).find(
+        (g) => String(g.id) === String(state.editGoalId)
+      );
+      if (!targetGoal) return;
+      openEditGoalModal(targetGoal);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state, location.pathname, navigate, studentGoals]);
 
   const routineSummary = useMemo(() => {
     let doneDays = 0;
@@ -195,7 +218,7 @@ export default function GoalsAndSchedulePage() {
             <h1 className="gp-hero-title">Hedeflerim ve rutinler</h1>
             <p className="gp-hero-sub">
               {selectedStudent?.name ? `${selectedStudent.name} · ` : ''}
-              Günlük seriler, soru hedefleri ve akademik planın tek ekranda
+              Günlük seriler, soru hedefleri ve haftalık planın tek ekranda
             </p>
             <div className="gp-hero-chips">
               <span className="gp-hero-chip">
@@ -268,6 +291,9 @@ export default function GoalsAndSchedulePage() {
             ))}
           </dl>
         </section>
+
+        {/* Haftalık plan uyumu */}
+        <PlanAdherenceCard planAdherence={planAdherence} onOpenPlan={goManageRoutines} />
 
         {/* Sekmeler */}
         <nav className="gp-tabs-wrap" aria-label="Hedefler sekmeleri">

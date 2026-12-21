@@ -21,7 +21,6 @@ import ContinueBooksCard from './components/ContinueBooksCard';
 import QuickStudyPulseCard from './components/QuickStudyPulseCard';
 import HomeGoalsCard from './components/HomeGoalsCard';
 import StudentAreasGrid from './components/StudentAreasGrid';
-import { AddGoalModal } from '../goals/components/AddGoalModal';
 import './StudentHomePage.css';
 import './components/tabs/StudentHomeTabs.css';
 
@@ -94,35 +93,6 @@ export default function StudentHomePage() {
     setIsGamificationOpen(true);
   };
   const [isManualTestOpen, setIsManualTestOpen] = useState(false);
-  const [isGoalModalOpen, setIsGoalModalOpen] = useState(false);
-  const [editingGoalId, setEditingGoalId] = useState(null);
-  const [goalForm, setGoalForm] = useState({ title: '', type: 'Soru', period: 'Günlük', target: 50 });
-
-  const handleOpenAddGoalModal = () => {
-    setEditingGoalId(null);
-    setGoalForm({ title: '', type: 'Soru', period: 'Günlük', target: 50 });
-    setIsGoalModalOpen(true);
-  };
-
-  const handleOpenEditGoalModal = (goal) => {
-    if (!goal) return;
-    setEditingGoalId(goal.id);
-    setGoalForm({
-      title: goal.title || '',
-      type: goal.type || 'Soru',
-      period: goal.period || 'Günlük',
-      target: Number(goal.target) || 1
-    });
-    setIsGoalModalOpen(true);
-  };
-
-  const handleSubmitGoalForm = (e) => {
-    e.preventDefault();
-    if (data.handleSaveGoal?.(goalForm, editingGoalId)) {
-      setIsGoalModalOpen(false);
-      setEditingGoalId(null);
-    }
-  };
 
   const hideStorageKey = `etest_hide_next_action_${data.selectedStudent?.id || 'default'}`;
   const [isNextActionHidden, setIsNextActionHidden] = useState(() => {
@@ -238,11 +208,7 @@ export default function StudentHomePage() {
                   />
                   <HomeGoalsCard
                     goalTrackingData={data.goalTrackingData}
-                    onAddGoal={handleOpenAddGoalModal}
-                    onEditGoal={handleOpenEditGoalModal}
-                    onDeleteGoal={data.handleDeleteGoal}
-                    onUpdateGoalProgress={data.handleUpdateGoalProgress}
-                    onQuickPresetGoal={(preset) => data.handleSaveGoal?.(preset, null)}
+                    planAdherence={data.planAdherence}
                   />
                   <ContinueBooksCard booksSummary={data.booksSummary} studentId={data.selectedStudent?.id} />
                   <QuickStudyPulseCard
@@ -288,8 +254,6 @@ export default function StudentHomePage() {
                   {...data.analyticsTabProps}
                   onOpenGamificationModal={() => openGamificationTab('badges')}
                   onOpenManualModal={data.isCoachedStudent ? () => setIsManualTestOpen(true) : undefined}
-                  onOpenAddGoal={handleOpenAddGoalModal}
-                  onEditGoal={handleOpenEditGoalModal}
                 />
               </Suspense>
             </div>
@@ -318,27 +282,6 @@ export default function StudentHomePage() {
             isDark={data.isDark}
           />
         )}
-
-        <AddGoalModal
-          open={isGoalModalOpen}
-          onClose={() => {
-            setIsGoalModalOpen(false);
-            setEditingGoalId(null);
-          }}
-          newGoal={goalForm}
-          setNewGoal={setGoalForm}
-          onSubmit={handleSubmitGoalForm}
-          onDelete={
-            editingGoalId
-              ? () => {
-                  data.handleDeleteGoal?.(editingGoalId);
-                  setIsGoalModalOpen(false);
-                  setEditingGoalId(null);
-                }
-              : null
-          }
-          isEdit={Boolean(editingGoalId)}
-        />
 
         {isGamificationOpen && (
           <Suspense fallback={null}>

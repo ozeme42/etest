@@ -6,7 +6,9 @@ import { useCoaching } from '../../../context/CoachingContext';
 import { useEvaluation } from '../../../context/EvaluationContext';
 import { useHomework } from '../../../context/HomeworkContext';
 import { useTrackedBooks } from '../../../context/TrackedBookContext';
+import { useStudentWeeklySchedule } from '../../dashboard/hooks/useStudentWeeklySchedule';
 import { computeStudentGamificationData } from '../../../services/gamificationService';
+import { buildPlanAdherence } from '../../student-progress/domain/planAdherence';
 import {
   DEFAULT_MONTHLY_GOALS,
   DEFAULT_WEEKLY_HABITS,
@@ -50,6 +52,12 @@ export function useGoalsAndSchedule() {
   const coachingProfile = useMemo(
     () => getCoachingProfileForStudent(selectedStudent?.id) || {},
     [selectedStudent?.id, getCoachingProfileForStudent]
+  );
+
+  const weeklySchedule = useStudentWeeklySchedule(selectedStudent?.id || null, selectedStudent || null);
+  const planAdherence = useMemo(
+    () => buildPlanAdherence(weeklySchedule.fullProcessedWeekMap),
+    [weeklySchedule.fullProcessedWeekMap]
   );
 
   const solvedQuestionsStats = useMemo(
@@ -357,9 +365,15 @@ export function useGoalsAndSchedule() {
     saveAllProfilesWithLists(monthlyItems, weeklyHabitItems, next);
   };
 
-  const openNewGoalModal = () => {
+  const openNewGoalModal = (preset) => {
+    const p = preset && typeof preset === 'object' && !preset.nativeEvent ? preset : null;
     setEditingGoalId(null);
-    setNewGoal({ title: '', type: 'Soru', period: 'Günlük', target: 50 });
+    setNewGoal({
+      title: p?.title ? String(p.title) : '',
+      type: p?.type || 'Soru',
+      period: p?.period || 'Günlük',
+      target: Number(p?.target) > 0 ? Number(p.target) : 50
+    });
     setShowGoalModal(true);
   };
 
@@ -414,6 +428,7 @@ export function useGoalsAndSchedule() {
     totals,
     studentGoals,
     filteredVisualGoals,
+    planAdherence,
     // Daily / Weekly / Monthly habits
     dailyHabitItems,
     weeklyHabitItems,

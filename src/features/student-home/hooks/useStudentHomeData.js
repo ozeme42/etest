@@ -23,6 +23,7 @@ import { computeStudyTimeStats } from '../../../utils/studySessionStats';
 import { buildWeeklyDevelopmentReport } from '../../student-progress/domain/developmentReport';
 import { buildTopicMastery } from '../../student-progress/domain/topicMastery';
 import { buildMistakeInsights, extractLeitnerEvents } from '../../student-progress/domain/mistakeInsights';
+import { buildPlanAdherence } from '../../student-progress/domain/planAdherence';
 import { getAllUnifiedStudentSubmissions } from '../../../services/unifiedResultAdapter';
 import { computeStudentAnalyticsData, isExamBook } from '../../../utils/testResolver';
 import { detectStudentGradeLevel } from '../../../utils/dersligPoolHelpers';
@@ -74,7 +75,7 @@ export function useStudentHomeData(options = {}) {
     logs: readingLogs = [],
     logReading
   } = useReading() || {};
-  const { goals = [], addGoal, updateGoal, deleteGoal, updateGoalProgress } = useGoal() || {};
+  const { goals = [] } = useGoal() || {};
   const { deleteSchedule, refreshSchedules } = useSchedule() || {};
   const { studyAssignments = [], studyPlans = [] } = useStudyPlan() || {};
   const { sessions: allStudySessions = [], refreshStudySessions } = useStudySession() || {};
@@ -218,16 +219,10 @@ export function useStudentHomeData(options = {}) {
     [studentStudySessions]
   );
 
-  const planStats = useMemo(() => {
-    const map = weeklySchedule.fullProcessedWeekMap || {};
-    let total = 0;
-    let completed = 0;
-    Object.values(map).forEach((day) => {
-      total += Number(day?.totalCount) || 0;
-      completed += Number(day?.completedCount) || 0;
-    });
-    return total > 0 ? { total, completed } : null;
-  }, [weeklySchedule.fullProcessedWeekMap]);
+  const planAdherence = useMemo(
+    () => buildPlanAdherence(weeklySchedule.fullProcessedWeekMap),
+    [weeklySchedule.fullProcessedWeekMap]
+  );
 
   const resolvedAnalytics = useMemo(() => {
     if (!selectedStudent) return { generalTrialExams: [], otherHomeworkSubmissions: [] };
@@ -428,7 +423,7 @@ export function useStudentHomeData(options = {}) {
       studySessions: studentStudySessions,
       readingLogs: studentReadingLogs,
       goalTrackingData,
-      planStats,
+      planStats: planAdherence,
       leitnerEvents,
       weekOffset: 0
     });
@@ -439,7 +434,7 @@ export function useStudentHomeData(options = {}) {
     studentStudySessions,
     studentReadingLogs,
     goalTrackingData,
-    planStats,
+    planAdherence,
     leitnerEvents
   ]);
 
@@ -453,7 +448,7 @@ export function useStudentHomeData(options = {}) {
         studySessions: studentStudySessions,
         readingLogs: studentReadingLogs,
         goalTrackingData,
-        planStats,
+        planStats: planAdherence,
         leitnerEvents,
         weekOffset
       });
@@ -465,7 +460,7 @@ export function useStudentHomeData(options = {}) {
       studentStudySessions,
       studentReadingLogs,
       goalTrackingData,
-      planStats,
+      planAdherence,
       leitnerEvents
     ]
   );
@@ -644,43 +639,9 @@ export function useStudentHomeData(options = {}) {
 
   const streakDays = studentGamification?.stats?.dailyStreak || studentGamification?.streakTierInfo?.streak || 0;
   const studentGoalsCount = useMemo(
-    () => (goals || []).filter((g) => !g.studentId || String(g.studentId) === String(studentId)).length,
-    [goals, studentId]
+    () => goalTrackingData?.visualGoals?.length || 0,
+    [goalTrackingData]
   );
-
-  const handleSaveGoal = (goalPayload, editingGoalId = null) => {
-    const cleanTitle = (goalPayload?.title || '').trim();
-    const cleanTarget = Number(goalPayload?.target) || 0;
-    if (!cleanTitle || cleanTarget <= 0) return false;
-
-    const cleanGoal = {
-      title: cleanTitle,
-      type: goalPayload.type || 'Soru',
-      period: goalPayload.period || 'Günlük',
-      target: cleanTarget
-    };
-
-    if (editingGoalId && updateGoal) {
-      updateGoal(editingGoalId, cleanGoal);
-      return true;
-    }
-
-    if (addGoal) {
-      addGoal({
-        ...cleanGoal,
-        studentId
-      });
-      return true;
-    }
-
-    return false;
-  };
-
-  const handleDeleteGoal = (goalId) => {
-    if (goalId && deleteGoal) {
-      deleteGoal(goalId);
-    }
-  };
 
   return {
     isDark,
@@ -735,6 +696,7 @@ export function useStudentHomeData(options = {}) {
     studyTimeStats,
     developmentReport,
     buildDevelopmentReportForWeek,
+    planAdherence,
     topicMastery,
     mistakeInsights,
     leitnerEvents,
@@ -742,9 +704,6 @@ export function useStudentHomeData(options = {}) {
     onQuickLogReading: handleQuickLogReading,
     studentGoalsCount,
     goalTrackingData,
-    handleSaveGoal,
-    handleDeleteGoal,
-    handleUpdateGoalProgress: updateGoalProgress,
     coachSummary: {
       hasNote: Boolean(coachingNote),
       noteText: typeof coachingNote === 'string' ? coachingNote : coachingNote?.note || '',
@@ -783,9 +742,7 @@ export function useStudentHomeData(options = {}) {
       recentSolvedTests,
       studyTimeStats,
       weeklyReport: developmentReport,
-      onReviewRecentTest: handleReviewRecentTest,
-      onUpdateGoalProgress: updateGoalProgress,
-      onDeleteGoal: handleDeleteGoal
+      onReviewRecentTest: handleReviewRecentTest
     },
     gamificationModalProps: {
       student: selectedStudent,

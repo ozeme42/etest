@@ -222,7 +222,7 @@ function buildRecommendations({ data, targets, isCurrentWeek, elapsedDays }) {
       title: 'Haftalık hedefini belirle',
       text: 'Soru veya çalışma süresi hedefi eklediğinde karne ilerlemeni hedefine göre ölçer ve yönlendirir.',
       actionLabel: 'Hedeflerim',
-      actionPath: '/goals'
+      actionPath: '/student/goals'
     });
     recs.push({
       id: 'first-test',
@@ -265,6 +265,27 @@ function buildRecommendations({ data, targets, isCurrentWeek, elapsedDays }) {
       text: `Bu hafta tekrar çalışmalarında ${data.mistakesRepeated} soruyu yine yanlış yaptın. Yanlışlarını hata nedenine göre ayır, aynı konudan kısa bir tekrar seti çöz.`,
       actionLabel: 'Hata defteri',
       actionPath: '/wrong-answers'
+    });
+  }
+
+  // 1c. Plan uyumu: geciken veya yarıda kalan haftalık plan görevleri
+  const plan = data.planAdherence;
+  if (
+    isCurrentWeek &&
+    plan &&
+    plan.hasPlan &&
+    (plan.overdue >= 2 || (plan.dueTotal >= 3 && (plan.duePct ?? 100) < 60))
+  ) {
+    recs.push({
+      id: 'plan-adherence',
+      tone: 'sky',
+      title: 'Planındaki eksik görevleri kapat',
+      text:
+        plan.overdue > 0
+          ? `Bu hafta planındaki ${plan.dueTotal} görevden ${plan.dueCompleted} tanesi tamamlandı; ${plan.overdue} görev gecikmede. Kalan ${plan.remaining} görevi öncelik sırasına koy.`
+          : `Bu hafta planındaki ${plan.dueTotal} görevin ${plan.dueCompleted} tanesi tamamlandı. Bugün kalan görevleri bitirerek plan uyumunu yükselt.`,
+      actionLabel: 'Planı aç',
+      actionPath: '/student-v2'
     });
   }
 
@@ -347,7 +368,7 @@ function buildRecommendations({ data, targets, isCurrentWeek, elapsedDays }) {
           bestSubject ? `; özellikle ${bestSubject.subject} dersinde iyi gidiyorsun` : ''
         }. Zorluk seviyesini kademeli artırarak ilerlemeyi sürdür.`,
         actionLabel: 'Hedeflerim',
-        actionPath: '/goals'
+        actionPath: '/student/goals'
       });
     } else {
       recs.push({
@@ -356,7 +377,7 @@ function buildRecommendations({ data, targets, isCurrentWeek, elapsedDays }) {
         title: 'Bir sonraki adımı planla',
         text: 'Bu haftanın verileri kaydedildi. Önümüzdeki hafta için soru ve süre hedefini güncelleyerek karşılaştırmayı takip et.',
         actionLabel: 'Hedeflerim',
-        actionPath: '/goals'
+        actionPath: '/student/goals'
       });
     }
   }
@@ -723,15 +744,34 @@ export function buildWeeklyDevelopmentReport({
     goalPct = Math.round(totalPct / measurableGoals.length);
   }
   let planPct = null;
+  let planAdherence = null;
   if (isCurrentWeek && planStats && Number(planStats.total) > 0) {
-    planPct = Math.round((Number(planStats.completed) / Number(planStats.total)) * 100);
+    const planTotal = Number(planStats.total) || 0;
+    const planCompleted = Number(planStats.completed) || 0;
+    const hasDueStats = planStats.dueTotal !== undefined && planStats.duePct !== undefined;
+    const rawPlanPct = hasDueStats
+      ? planStats.duePct
+      : Math.round((planCompleted / planTotal) * 100);
+    planPct = Math.max(0, Math.min(100, Math.round(rawPlanPct)));
+    planAdherence = hasDueStats
+      ? planStats
+      : {
+          total: planTotal,
+          completed: planCompleted,
+          pct: planPct,
+          remaining: Math.max(0, planTotal - planCompleted),
+          dueTotal: planTotal,
+          dueCompleted: planCompleted,
+          duePct: planPct,
+          overdue: Math.max(0, planTotal - planCompleted),
+          hasPlan: true
+        };
   }
 
   const clampScore = (n) => Math.max(0, Math.min(100, Math.round(n)));
   const activePct = Math.round((currentSummary.activeDays / elapsedDays) * 100);
   const rhythmParts = [clampScore(activePct)];
   if (goalPct != null) rhythmParts.push(clampScore(goalPct));
-  if (planPct != null) rhythmParts.push(clampScore(planPct));
   const rhythmScore = clampScore(rhythmParts.reduce((a, b) => a + b, 0) / rhythmParts.length);
 
   const dimensions = [
@@ -817,10 +857,25 @@ export function buildWeeklyDevelopmentReport({
       caption:
         goalPct != null
           ? `Aktif gün + hedef uyumu %${goalPct}`
-          : planPct != null
-            ? `Aktif gün + plan uyumu %${planPct}`
-            : `${currentSummary.activeDays}/${elapsedDays} aktif gün`,
+          : `${currentSummary.activeDays}/${elapsedDays} aktif gün`,
       tone: 'fuchsia'
+    },
+    {
+      key: 'plan',
+      label: 'Plan Uyumu',
+      score: planPct,
+      value: planAdherence?.dueCompleted ?? null,
+      target: planAdherence?.dueTotal ?? null,
+      unit: 'görev',
+      caption:
+        planPct == null
+          ? isCurrentWeek
+            ? 'Bu hafta plan görevi yok'
+            : 'Plan verisi yalnız bu hafta için'
+          : (planAdherence?.overdue || 0) > 0
+            ? `${planAdherence.overdue} görev gecikmede · ${planAdherence.dueCompleted}/${planAdherence.dueTotal} tamamlandı`
+            : `${planAdherence.dueCompleted}/${planAdherence.dueTotal} plan görevi tamamlandı`,
+      tone: 'violet'
     }
   ];
 
@@ -839,7 +894,8 @@ export function buildWeeklyDevelopmentReport({
       accuracyPct: currentSummary.accuracyPct,
       hasActivity,
       mistakesFixed: currentSummary.mistakesFixed,
-      mistakesRepeated: currentSummary.mistakesRepeated
+      mistakesRepeated: currentSummary.mistakesRepeated,
+      planAdherence
     },
     targets,
     isCurrentWeek,
@@ -893,6 +949,7 @@ export function buildWeeklyDevelopmentReport({
     },
     differences,
     targets,
+    planAdherence,
     daily,
     subjects,
     dimensions,

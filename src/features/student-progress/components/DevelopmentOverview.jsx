@@ -29,6 +29,7 @@ import {
   TrendingUp
 } from 'lucide-react';
 import { useStudentHomeData } from '../../student-home/hooks/useStudentHomeData';
+import { GOAL_TYPE_CONFIG } from '../../goals/domain/goalsSelectors';
 import { formatStudyMinutes } from '../../../utils/studySessionStats';
 import { getSubjectTheme } from '../../../config/subjectThemes';
 import './DevelopmentOverview.css';
@@ -125,6 +126,8 @@ function dimensionValueText(dim) {
       return `${dim.value}/${dim.target} gün`;
     case 'persistence':
       return dim.target > 0 ? `${dim.value}/${dim.target} doğru` : '—';
+    case 'plan':
+      return dim.value != null && dim.target != null ? `${dim.value}/${dim.target} görev` : '—';
     default:
       return dim.value != null ? String(dim.value) : '—';
   }
@@ -169,6 +172,7 @@ export default function DevelopmentOverview() {
     selectedStudent,
     developmentReport,
     buildDevelopmentReportForWeek,
+    goalTrackingData,
     topicMastery,
     mistakeInsights
   } = useStudentHomeData({ includeUnifiedSubmissions: true });
@@ -192,6 +196,20 @@ export default function DevelopmentOverview() {
   const { metrics, previous, differences, daily, subjects, dimensions, recommendations } = report;
   const elapsedDays = report.elapsedDays || 7;
   const hasAnyWeeklyData = report.hasData;
+
+  const planAdherence = report.planAdherence || null;
+  const planHasDue = Boolean(planAdherence && planAdherence.dueTotal > 0);
+  const planPct = planHasDue ? planAdherence.duePct : null;
+  const planStatusKey = planAdherence?.status?.key || 'none';
+  const planStatusLabel = report.isCurrentWeek
+    ? planAdherence?.status?.label || 'Plan yok'
+    : 'Arşiv haftası';
+  const planDays = planAdherence?.days || [];
+  const visualGoals = goalTrackingData?.visualGoals || [];
+  const coachingGoals = [
+    ...(goalTrackingData?.weekly || []),
+    ...(goalTrackingData?.daily || [])
+  ].slice(0, 2);
 
   const maxQuestions = Math.max(1, ...daily.map((d) => d.questions || 0));
   const maxMinutes = Math.max(1, ...daily.map((d) => d.studyMinutes || 0));
@@ -448,6 +466,197 @@ export default function DevelopmentOverview() {
               </div>
             );
           })}
+        </div>
+      </section>
+
+      {/* ---------- Hedefler & Plan Uyumu ---------- */}
+      <section className="spg-dev-card" aria-label="Hedefler ve plan uyumu">
+        <div className="spg-dev-card-head">
+          <div className="spg-dev-card-title">
+            <span className="spg-dev-card-ico is-violet" aria-hidden="true">
+              <Target />
+            </span>
+            <div>
+              <h3>Hedefler &amp; Plan Uyumu</h3>
+              <p>Haftalık hedeflerin ve plan görevlerinin durumu</p>
+            </div>
+          </div>
+          <span className="spg-dev-card-pill">
+            {planHasDue
+              ? `Plan %${planPct}`
+              : visualGoals.length > 0
+                ? `${visualGoals.length} hedef`
+                : 'veri yok'}
+          </span>
+        </div>
+
+        <div className="spg-dev-gp">
+          <div className={`spg-dev-plan is-${planStatusKey}`}>
+            <div className="spg-dev-plan-top">
+              <div className="spg-dev-plan-score-wrap">
+                <span className="spg-dev-eyebrow">Plan uyumu</span>
+                <strong className="spg-dev-plan-score">
+                  {planHasDue ? `%${planPct}` : '—'}
+                </strong>
+                <span className="spg-dev-plan-note">
+                  {!report.isCurrentWeek
+                    ? 'Plan verisi yalnız bu hafta için hesaplanır.'
+                    : planAdherence?.hasPlan
+                      ? planHasDue
+                        ? `Zamanı gelen ${planAdherence.dueTotal} görevden ${planAdherence.dueCompleted} tanesi tamamlandı.`
+                        : `Bu hafta ${planAdherence.total} görev planlandı.`
+                      : 'Bu hafta plan görevi yok. Planına görev ekleyince uyumun burada ölçülür.'}
+                </span>
+              </div>
+              <span className={`spg-dev-plan-status is-${planStatusKey}`}>{planStatusLabel}</span>
+            </div>
+
+            <div
+              className="spg-progress spg-dev-plan-bar"
+              role="progressbar"
+              aria-valuenow={planHasDue ? planPct : 0}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Haftalık plan uyumu"
+            >
+              <span style={{ width: `${planHasDue ? Math.max(0, Math.min(100, planPct)) : 0}%` }} />
+            </div>
+
+            {planHasDue && (
+              <div className="spg-dev-plan-metrics">
+                <div className="spg-dev-plan-metric">
+                  <span className="is-indigo" aria-hidden="true">
+                    <CheckCircle2 />
+                  </span>
+                  <strong>
+                    {planAdherence.dueCompleted}/{planAdherence.dueTotal}
+                  </strong>
+                  <em>Tamamlanan</em>
+                </div>
+                <div className="spg-dev-plan-metric">
+                  <span className="is-sky" aria-hidden="true">
+                    <Clock />
+                  </span>
+                  <strong>{planAdherence.remaining}</strong>
+                  <em>Kalan</em>
+                </div>
+                <div className={`spg-dev-plan-metric${planAdherence.overdue > 0 ? ' is-warn' : ''}`}>
+                  <span className="is-rose" aria-hidden="true">
+                    <AlertTriangle />
+                  </span>
+                  <strong>{planAdherence.overdue}</strong>
+                  <em>Geciken</em>
+                </div>
+                <div className="spg-dev-plan-metric">
+                  <span className="is-amber" aria-hidden="true">
+                    <Flame />
+                  </span>
+                  <strong>
+                    {planAdherence.todayTotal > 0
+                      ? `${planAdherence.todayCompleted}/${planAdherence.todayTotal}`
+                      : '—'}
+                  </strong>
+                  <em>Bugün</em>
+                </div>
+              </div>
+            )}
+
+            {planAdherence?.hasPlan && planDays.length > 0 && (
+              <div className="spg-dev-plan-days" aria-label="Günlük plan dağılımı">
+                {planDays.map((day) => {
+                  const active = Number(day.total) > 0;
+                  const pct = day.pct != null ? Math.max(0, Math.min(100, day.pct)) : 0;
+                  return (
+                    <div
+                      key={day.key || day.label}
+                      className={`spg-dev-plan-day is-${day.statusKey || 'empty'}${day.isToday ? ' is-today' : ''}`}
+                      title={`${day.dayName || day.label}: ${
+                        active ? `${day.completed}/${day.total} görev tamamlandı` : 'görev yok'
+                      }`}
+                    >
+                      <span className="spg-dev-plan-day-count">
+                        {active ? `${day.completed}/${day.total}` : '·'}
+                      </span>
+                      <span className="spg-dev-plan-day-track" aria-hidden="true">
+                        <span style={{ height: `${active ? Math.max(10, pct) : 4}%` }} />
+                      </span>
+                      <span className="spg-dev-plan-day-label">{day.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="spg-dev-goals">
+            <span className="spg-dev-eyebrow">Hedeflerin</span>
+            {visualGoals.length === 0 ? (
+              coachingGoals.length > 0 ? (
+                <div className="spg-dev-goal-texts">
+                  {coachingGoals.map((goal, idx) => (
+                    <span key={goal.id || idx}>{goal.text}</span>
+                  ))}
+                </div>
+              ) : (
+                <div className="spg-dev-plan-empty">
+                  <p>Henüz sayısal hedefin yok. Hedef merkezinden haftalık soru veya süre hedefi ekleyebilirsin.</p>
+                </div>
+              )
+            ) : (
+              <div className="spg-dev-goal-list">
+                {visualGoals.slice(0, 4).map((goal) => {
+                  const current = goal.effectiveCurrent ?? goal.current ?? 0;
+                  const target = Math.max(1, Number(goal.target) || 1);
+                  const pct = Math.min(100, Math.max(0, Math.round((current / target) * 100)));
+                  const cfg = GOAL_TYPE_CONFIG[goal.type] || GOAL_TYPE_CONFIG.Soru;
+                  return (
+                    <div
+                      key={goal.id}
+                      className={`spg-dev-goal${pct >= 100 ? ' is-done' : ''}`}
+                      style={{ '--goal-c': cfg.color }}
+                    >
+                      <div className="spg-dev-goal-top">
+                        <strong>{goal.title}</strong>
+                        <span>
+                          {current}/{target} {cfg.unit}
+                        </span>
+                      </div>
+                      <div className="spg-progress spg-dev-goal-bar" aria-hidden="true">
+                        <span style={{ width: `${pct}%` }} />
+                      </div>
+                      <div className="spg-dev-goal-meta">
+                        <span>
+                          {goal.period} · {goal.type}
+                        </span>
+                        <em>%{pct}</em>
+                      </div>
+                    </div>
+                  );
+                })}
+                {visualGoals.length > 4 && (
+                  <span className="spg-dev-goal-more">+{visualGoals.length - 4} hedef daha</span>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="spg-dev-card-foot">
+          <button
+            type="button"
+            onClick={() => navigate('/student/goals')}
+            className="spg-dev-ghost-btn"
+          >
+            Hedef merkezi
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/student-v2')}
+            className="spg-dev-mini-btn"
+          >
+            <span>Planı aç</span>
+            <ArrowRight aria-hidden="true" />
+          </button>
         </div>
       </section>
 

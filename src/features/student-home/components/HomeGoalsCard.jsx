@@ -50,18 +50,29 @@ function CircularGoalRing({ pct, color, done }) {
 }
 
 /**
- * Ana sayfa Hedeflerim kartı: kompakt hedef satırları; düzenlemek için hedefe dokunulur.
+ * Ana sayfa Hedeflerim kartı: hedef özeti + plan uyumu.
+ * Hedef ekleme, düzenleme ve ilerletme işlemleri tek merkez olan /student/goals üzerinden yapılır.
  */
-export default function HomeGoalsCard({
-  goalTrackingData = {},
-  onAddGoal,
-  onEditGoal,
-  onUpdateGoalProgress,
-  onQuickPresetGoal
-}) {
+export default function HomeGoalsCard({ goalTrackingData = {}, planAdherence = null }) {
   const navigate = useNavigate();
   const visualGoals = goalTrackingData?.visualGoals || [];
   const textGoals = [...(goalTrackingData?.daily || []), ...(goalTrackingData?.weekly || [])].slice(0, 2);
+
+  const openGoalCenter = () => navigate('/student/goals');
+  const openNewGoal = (preset = null) =>
+    navigate('/student/goals', { state: preset ? { openNewGoal: true, preset } : { openNewGoal: true } });
+  const openEditGoal = (goal) => {
+    if (!goal?.id) {
+      openGoalCenter();
+      return;
+    }
+    navigate('/student/goals', { state: { editGoalId: goal.id } });
+  };
+
+  const hasPlan = Boolean(planAdherence?.hasPlan);
+  const planHasDue = Boolean(planAdherence && planAdherence.dueTotal > 0);
+  const planPct = planHasDue ? planAdherence.duePct ?? 0 : null;
+  const planOverdue = planAdherence?.overdue || 0;
 
   return (
     <section aria-label="Hedeflerim" className="sh-card">
@@ -77,19 +88,23 @@ export default function HomeGoalsCard({
                 <span className="sh-chip is-emerald">{visualGoals.length}</span>
               )}
             </div>
-            <p className="sh-sub">Düzenlemek için dokun</p>
+            <p className="sh-sub">Hedef merkezinden yönet</p>
           </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
-          <button type="button" onClick={onAddGoal} className="sh-linkbtn is-emerald">
+          <button
+            type="button"
+            onClick={() => openNewGoal()}
+            className="sh-linkbtn is-emerald"
+          >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Hedef ekle</span>
           </button>
           <button
             type="button"
-            onClick={() => navigate('/goals')}
-            aria-label="Tüm hedefleri aç"
+            onClick={openGoalCenter}
+            aria-label="Hedef merkezini aç"
             className="sh-linkbtn"
             style={{ padding: '0 0.4rem' }}
           >
@@ -108,7 +123,7 @@ export default function HomeGoalsCard({
               <button
                 key={preset.title}
                 type="button"
-                onClick={() => onQuickPresetGoal?.(preset)}
+                onClick={() => openNewGoal(preset)}
                 className="sh-preset"
               >
                 <Plus className="h-3 w-3" aria-hidden="true" />
@@ -125,15 +140,14 @@ export default function HomeGoalsCard({
             const pct = Math.min(100, Math.round((current / target) * 100));
             const done = pct >= 100;
             const cfg = GOAL_TYPE_CONFIG[goal.type] || GOAL_TYPE_CONFIG.Soru;
-            const step = cfg.quickStep || 5;
 
             return (
               <div key={goal.id} className={`sh-goal ${done ? 'is-done' : ''}`}>
                 <button
                   type="button"
-                  onClick={() => onEditGoal?.(goal)}
-                  aria-label={`${goal.title} hedefini düzenle veya sil`}
-                  title="Düzenlemek veya silmek için tıkla"
+                  onClick={() => openEditGoal(goal)}
+                  aria-label={`${goal.title} hedefini hedef merkezinde düzenle`}
+                  title="Hedef merkezinde düzenle"
                   className="sh-goal-main"
                 >
                   <CircularGoalRing pct={pct} color={cfg.color} done={done} />
@@ -150,22 +164,48 @@ export default function HomeGoalsCard({
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Bitti</span>
                   </span>
-                ) : !goal.isAutoTracked && onUpdateGoalProgress ? (
-                  <button
-                    type="button"
-                    onClick={() => onUpdateGoalProgress(goal.id, step)}
-                    aria-label={`${goal.title} hedefine ${step} ${cfg.unit} ekle`}
-                    className="sh-goal-step"
-                  >
-                    +{step}
-                  </button>
-                ) : goal.isAutoTracked ? (
-                  <span className="sh-chip is-indigo">Otomatik</span>
-                ) : null}
+                ) : (
+                  <span className="sh-goal-go" aria-hidden="true">
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </span>
+                )}
               </div>
             );
           })}
         </div>
+      )}
+
+      {hasPlan && (
+        <button
+          type="button"
+          onClick={openGoalCenter}
+          className="sh-goal-plan"
+          aria-label="Plan uyumunu hedef merkezinde aç"
+        >
+          <span className="sh-goal-plan-head">
+            <span className="sh-goal-plan-label">Plan uyumu</span>
+            <strong className={`sh-goal-plan-pct is-${planHasDue ? (planOverdue > 0 ? 'warn' : 'ok') : 'idle'}`}>
+              {planHasDue ? `%${planPct}` : 'Planlandı'}
+            </strong>
+          </span>
+          <span className="sh-progress" aria-hidden="true">
+            <div
+              style={{
+                width: `${planHasDue ? Math.max(0, Math.min(100, planPct)) : 0}%`,
+                background: planOverdue > 0
+                  ? 'linear-gradient(90deg, #f59e0b, #f97316)'
+                  : 'linear-gradient(90deg, #6366f1, #8b5cf6)'
+              }}
+            />
+          </span>
+          <span className="sh-goal-plan-sub">
+            {planHasDue
+              ? `${planAdherence.dueCompleted}/${planAdherence.dueTotal} görev tamamlandı · ${
+                  planOverdue > 0 ? `${planOverdue} geciken` : 'zamanında'
+                }`
+              : `${planAdherence.total} görev bu hafta planlandı`}
+          </span>
+        </button>
       )}
 
       {textGoals.map((txtGoal, idx) => (
