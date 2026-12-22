@@ -32,6 +32,11 @@ import {
 import { useStudentHomeData } from '../../student-home/hooks/useStudentHomeData';
 import { formatStudyMinutes } from '../../../utils/studySessionStats';
 import { getSubjectTheme } from '../../../config/subjectThemes';
+import {
+  MIN_ACCURACY_SAMPLE,
+  MIN_PLAN_ADHERENCE_SAMPLE,
+  MIN_SUBJECT_ACCURACY_SAMPLE
+} from '../domain/developmentReport';
 import ReportShareModal from './ReportShareModal';
 import './DevelopmentOverview.css';
 
@@ -84,6 +89,7 @@ function KpiCard({
   icon: Icon,
   label,
   value,
+  valueClassName,
   suffix,
   delta,
   deltaKind,
@@ -100,7 +106,7 @@ function KpiCard({
         <span>{label}</span>
       </div>
       <div className="spg-dev-kpi-value">
-        <strong>{value}</strong>
+        <strong className={valueClassName}>{value}</strong>
         {suffix ? <em>{suffix}</em> : null}
       </div>
       <div className="spg-dev-kpi-foot">
@@ -152,8 +158,18 @@ function subjectDeltaText(s) {
     parts.push(`${signed(s.accuracyDelta)} puan`);
   }
   if (parts.length === 0) {
-    if (s.prevQuestions === 0 && s.prevMinutes === 0 && s.prevAccuracyPct == null) {
+    if (
+      s.prevQuestions === 0 &&
+      s.prevMinutes === 0 &&
+      (s.prevAccuracySample ?? 0) === 0
+    ) {
       return 'Bu hafta ilk kayıt';
+    }
+    if (
+      (s.accuracyPct == null || s.prevAccuracyPct == null) &&
+      ((s.accuracySample ?? 0) > 0 || (s.prevAccuracySample ?? 0) > 0)
+    ) {
+      return 'Doğruluk için yeterli veri yok';
     }
     return 'Geçen haftayla aynı';
   }
@@ -203,7 +219,13 @@ export default function DevelopmentOverview() {
 
   const planAdherence = report.planAdherence || null;
   const planHasDue = Boolean(planAdherence && planAdherence.dueTotal > 0);
-  const planPct = planHasDue ? planAdherence.duePct : null;
+  const planSufficient = Boolean(
+    planHasDue &&
+      planAdherence.dueTotal >= MIN_PLAN_ADHERENCE_SAMPLE &&
+      planAdherence.duePct != null
+  );
+  const planPct = planSufficient ? planAdherence.duePct : null;
+  const planInsufficient = planHasDue && !planSufficient;
   const planStatusKey = planAdherence?.status?.key || 'none';
   const planStatusLabel = report.isCurrentWeek
     ? planAdherence?.status?.label || 'Plan yok'
@@ -254,6 +276,9 @@ export default function DevelopmentOverview() {
     reasons: [],
     totalTagged: 0,
     topReason: null,
+    reasonPctSufficient: false,
+    reasonMinSample: 5,
+    reasonRemainingForPct: 5,
     repeatWarnings: [],
     repeatWindowDays: 10,
     leitner: { tracked: 0, mastered: 0, verified: 0, dueCount: 0 },
@@ -379,11 +404,17 @@ export default function DevelopmentOverview() {
             tone="sky"
             icon={TrendingUp}
             label="Doğruluk"
-            value={metrics.accuracyPct != null ? `%${metrics.accuracyPct}` : '—'}
+            value={metrics.accuracyPct != null ? `%${metrics.accuracyPct}` : 'Yeterli veri yok'}
+            valueClassName={metrics.accuracyPct != null ? undefined : 'is-nodata'}
             delta={differences.accuracyPct}
             deltaKind="point"
+            hideDelta={metrics.accuracyPct == null}
             previousText={
-              previous.accuracyPct != null ? `Önceki: %${previous.accuracyPct}` : 'Önceki: —'
+              metrics.accuracyPct == null
+                ? `${metrics.accuracyRemaining ?? MIN_ACCURACY_SAMPLE} soru daha çöz`
+                : previous.accuracyPct != null
+                  ? `Önceki: %${previous.accuracyPct}`
+                  : 'Önceki: yeterli veri yok'
             }
           />
           <KpiCard
@@ -599,6 +630,7 @@ export default function DevelopmentOverview() {
           {dimensions.map((dim) => {
             const score = dim.score;
             const width = score != null ? Math.max(0, Math.min(100, score)) : 0;
+            const accuracyNoData = dim.key === 'accuracy' && dim.insufficient;
             return (
               <div key={dim.key} className={`spg-dev-dim is-${dim.tone}`}>
                 <div className="spg-dev-dim-top">
@@ -608,8 +640,16 @@ export default function DevelopmentOverview() {
                     <span>{dim.caption}</span>
                   </div>
                   <div className="spg-dev-dim-right">
-                    <strong>{dimensionValueText(dim)}</strong>
-                    <span>{score != null ? `%${score}` : 'veri yok'}</span>
+                    <strong className={accuracyNoData ? 'is-nodata' : undefined}>
+                      {accuracyNoData ? 'Yeterli veri yok' : dimensionValueText(dim)}
+                    </strong>
+                    {accuracyNoData ? null : score != null ? (
+                      <span>%{score}</span>
+                    ) : (
+                      <span className={dim.insufficient ? 'is-nodata' : undefined}>
+                        {dim.insufficient ? 'Yeterli veri yok' : 'veri yok'}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div
@@ -642,7 +682,9 @@ export default function DevelopmentOverview() {
           </div>
           <span className="spg-dev-card-pill">
             {planHasDue
-              ? `Plan %${planPct}`
+              ? planPct != null
+                ? `Plan %${planPct}`
+                : 'Yeterli veri yok'
               : visualGoalCount > 0
                 ? `${visualGoalCount} hedef`
                 : 'veri yok'}
@@ -654,8 +696,8 @@ export default function DevelopmentOverview() {
             <div className="spg-dev-plan-top">
               <div className="spg-dev-plan-score-wrap">
                 <span className="spg-dev-eyebrow">Plan uyumu</span>
-                <strong className="spg-dev-plan-score">
-                  {planHasDue ? `%${planPct}` : '—'}
+                <strong className={`spg-dev-plan-score${planHasDue && planPct == null ? ' is-nodata' : ''}`}>
+                  {planPct != null ? `%${planPct}` : planHasDue ? 'Yeterli veri yok' : '—'}
                 </strong>
                 <span className="spg-dev-plan-note">
                   {!report.isCurrentWeek
@@ -670,16 +712,23 @@ export default function DevelopmentOverview() {
               <span className={`spg-dev-plan-status is-${planStatusKey}`}>{planStatusLabel}</span>
             </div>
 
-            <div
-              className="spg-progress spg-dev-plan-bar"
-              role="progressbar"
-              aria-valuenow={planHasDue ? planPct : 0}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="Haftalık plan uyumu"
-            >
-              <span style={{ width: `${planHasDue ? Math.max(0, Math.min(100, planPct)) : 0}%` }} />
-            </div>
+            {planPct != null ? (
+              <div
+                className="spg-progress spg-dev-plan-bar"
+                role="progressbar"
+                aria-valuenow={planPct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Haftalık plan uyumu"
+              >
+                <span style={{ width: `${Math.max(0, Math.min(100, planPct))}%` }} />
+              </div>
+            ) : planInsufficient ? (
+              <p className="spg-dev-plan-nodata">
+                <strong>Yeterli veri yok</strong> · Oran için en az {MIN_PLAN_ADHERENCE_SAMPLE}{' '}
+                zamanı gelen görev gerekli.
+              </p>
+            ) : null}
 
             {planHasDue && (
               <div className="spg-dev-plan-metrics">
@@ -935,21 +984,27 @@ export default function DevelopmentOverview() {
                           </span>
                         </div>
                       </div>
-                      <span className="spg-dev-subj-acc">
-                        {acc != null ? `%${acc}` : '—'}
+                      <span className={`spg-dev-subj-acc${acc == null ? ' is-nodata' : ''}`}>
+                        {acc != null ? `%${acc}` : 'Yeterli veri yok'}
                       </span>
                     </div>
                     <div className="spg-dev-subj-bottom">
-                      <div
-                        className="spg-progress spg-dev-subj-bar"
-                        role="progressbar"
-                        aria-valuenow={acc || 0}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-label={`${s.subject} doğruluk oranı`}
-                      >
-                        <span style={{ width: `${acc || 0}%` }} />
-                      </div>
+                      {acc != null ? (
+                        <div
+                          className="spg-progress spg-dev-subj-bar"
+                          role="progressbar"
+                          aria-valuenow={acc}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-label={`${s.subject} doğruluk oranı`}
+                        >
+                          <span style={{ width: `${acc}%` }} />
+                        </div>
+                      ) : (
+                        <span className="spg-dev-subj-hint">
+                          Doğruluk için en az {MIN_SUBJECT_ACCURACY_SAMPLE} soru gerekli
+                        </span>
+                      )}
                       <span className={`spg-dev-subj-delta is-${dir}`}>{subjectDeltaText(s)}</span>
                     </div>
                   </article>
@@ -995,7 +1050,11 @@ export default function DevelopmentOverview() {
                   <div className="spg-dev-reason-summary">
                     <span>En sık hata nedeni</span>
                     <strong>{insights.topReason?.label}</strong>
-                    <em>%{insights.topReason?.pct}</em>
+                    <em className={insights.topReason?.pct == null ? 'is-nodata' : undefined}>
+                      {insights.topReason?.pct != null
+                        ? `%${insights.topReason.pct}`
+                        : 'Yeterli veri yok'}
+                    </em>
                   </div>
                   <div className="spg-dev-reason-list">
                     {insights.reasons.map((reason) => (
@@ -1003,22 +1062,33 @@ export default function DevelopmentOverview() {
                         <div className="spg-dev-reason-top">
                           <span className="spg-dev-reason-label">{reason.label}</span>
                           <span className="spg-dev-reason-count">
-                            {reason.count} soru · %{reason.pct}
+                            {reason.count} soru{reason.pct != null ? ` · %${reason.pct}` : ''}
                           </span>
                         </div>
-                        <div
-                          className="spg-progress spg-dev-reason-bar"
-                          role="progressbar"
-                          aria-valuenow={reason.pct}
-                          aria-valuemin={0}
-                          aria-valuemax={100}
-                          aria-label={`${reason.label} oranı`}
-                        >
-                          <span style={{ width: `${Math.max(4, reason.pct)}%` }} />
-                        </div>
+                        {reason.pct != null ? (
+                          <div
+                            className="spg-progress spg-dev-reason-bar"
+                            role="progressbar"
+                            aria-valuenow={reason.pct}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-label={`${reason.label} oranı`}
+                          >
+                            <span style={{ width: `${Math.max(4, reason.pct)}%` }} />
+                          </div>
+                        ) : null}
                       </div>
                     ))}
                   </div>
+                  {!insights.reasonPctSufficient && (
+                    <p className="spg-dev-reason-hint">
+                      <strong>Yeterli veri yok</strong> · Oranlar için en az{' '}
+                      {insights.reasonMinSample ?? 5} etiket gerekli
+                      {insights.reasonRemainingForPct > 0
+                        ? ` (${insights.reasonRemainingForPct} etiket daha).`
+                        : '.'}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -1163,6 +1233,7 @@ export default function DevelopmentOverview() {
                       </div>
                     ) : (
                       <p className="spg-dev-topic-hint">
+                        <span className="spg-dev-nodata-chip">Yeterli veri yok</span>{' '}
                         {t.remainingForEval} soru daha çözünce doğruluk yüzdesi anlamlı olacak.
                       </p>
                     )}

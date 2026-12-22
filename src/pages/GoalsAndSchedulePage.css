@@ -1364,6 +1364,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+.gp-plan-score strong.is-nodata {
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--gp-muted);
+}
+
 .gp-plan-score span {
   font-size: 0.6rem;
   line-height: 1.35;

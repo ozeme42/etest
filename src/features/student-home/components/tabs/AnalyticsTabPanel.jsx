@@ -2,6 +2,7 @@ import React from 'react';
 import { Target, TrendingUp, Timer, Sparkles, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { formatStudyMinutes } from '../../../../utils/studySessionStats';
+import { MIN_ACCURACY_SAMPLE } from '../../../student-progress/domain/developmentReport';
 
 /**
  * Ana sayfa "Analiz" sekmesi — sade özet görünüm.
@@ -26,6 +27,9 @@ export default function AnalyticsTabPanel({
   const todayQuestions = solvedQuestionsStats.today || 0;
   const hasWeeklyData = Boolean(weeklyReport?.hasData);
   const weekLabel = weeklyReport?.range?.label || 'Bu hafta';
+  const answeredTotal = (Number(totalCorrect) || 0) + (Number(totalWrong) || 0);
+  const hasEnoughAccuracy = answeredTotal >= MIN_ACCURACY_SAMPLE;
+  const weeklyAccuracyPct = weeklyReport?.metrics?.accuracyPct ?? null;
 
   return (
     <div className="sht-panel sht-analytics">
@@ -51,7 +55,9 @@ export default function AnalyticsTabPanel({
             <span>Genel başarı</span>
           </div>
           <div className="sht-kpi-value">
-            <strong>%{overallSuccessRate}</strong>
+            <strong className={hasEnoughAccuracy ? undefined : 'sht-kpi-nodata'}>
+              {hasEnoughAccuracy ? `%${overallSuccessRate}` : 'Yeterli veri yok'}
+            </strong>
             <span className="sht-kpi-sub">
               {totalCorrect} D · {totalWrong} Y
             </span>
@@ -93,9 +99,11 @@ export default function AnalyticsTabPanel({
           <span>{weekLabel}</span>
           <span>{hasWeeklyData ? `${weekQuestions} soru` : 'Henüz kayıt yok'}</span>
           {hasWeeklyData && <span>{formatStudyMinutes(weekMinutes)} çalışma</span>}
-          {weeklyReport?.metrics?.accuracyPct != null && (
-            <span>%{weeklyReport.metrics.accuracyPct} doğruluk</span>
-          )}
+          {weeklyAccuracyPct != null ? (
+            <span>%{weeklyAccuracyPct} doğruluk</span>
+          ) : hasWeeklyData ? (
+            <span>Doğruluk: yeterli veri yok</span>
+          ) : null}
         </div>
 
         <button

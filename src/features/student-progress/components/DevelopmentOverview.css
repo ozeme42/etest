@@ -341,6 +341,14 @@
   overflow-wrap: anywhere;
 }
 
+.spg-dev-kpi-value strong.is-nodata {
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0;
+  color: var(--spg-muted);
+}
+
 .spg-dev-kpi-value em {
   font-size: 0.52rem;
   font-weight: 700;
@@ -721,6 +729,13 @@
   overflow-wrap: anywhere;
 }
 
+.spg-dev-dim-right strong.is-nodata {
+  font-size: 0.55rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--spg-muted);
+}
+
 .spg-dev-dim-right span {
   font-size: 0.5rem;
   font-weight: 800;
@@ -730,9 +745,21 @@
   white-space: nowrap;
 }
 
+.spg-dev-dim-right span.is-nodata {
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--spg-muted);
+  white-space: normal;
+}
+
 .dark .spg-dev-dim-right span,
 [data-theme="dark"] .spg-dev-dim-right span {
   color: color-mix(in srgb, var(--dim-c1) 70%, #ffffff);
+}
+
+.dark .spg-dev-dim-right span.is-nodata,
+[data-theme="dark"] .spg-dev-dim-right span.is-nodata {
+  color: var(--spg-muted);
 }
 
 .spg-dev-dim-bar {
@@ -1012,11 +1039,37 @@
   color: color-mix(in srgb, var(--dev-subj) 55%, #ffffff);
 }
 
+.spg-dev-subj-acc.is-nodata {
+  max-width: 48%;
+  padding: 0.12rem 0.36rem;
+  border: 1px dashed var(--spg-border);
+  background: var(--spg-soft);
+  color: var(--spg-muted);
+  font-size: 0.5rem;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: right;
+  white-space: normal;
+}
+
+.dark .spg-dev-subj-acc.is-nodata,
+[data-theme="dark"] .spg-dev-subj-acc.is-nodata {
+  color: var(--spg-muted);
+}
+
 .spg-dev-subj-bottom {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
   min-width: 0;
+}
+
+.spg-dev-subj-hint {
+  font-size: 0.5rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--spg-muted);
+  overflow-wrap: anywhere;
 }
 
 .spg-dev-subj-bar {
@@ -1482,9 +1535,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+.spg-dev-reason-summary em.is-nodata {
+  font-size: 0.52rem;
+  font-weight: 800;
+  color: var(--spg-muted);
+}
+
 .dark .spg-dev-reason-summary em,
 [data-theme="dark"] .spg-dev-reason-summary em {
   color: #fda4af;
+}
+
+.dark .spg-dev-reason-summary em.is-nodata,
+[data-theme="dark"] .spg-dev-reason-summary em.is-nodata {
+  color: var(--spg-muted);
 }
 
 .spg-dev-reason-list {
@@ -1492,6 +1556,24 @@
   flex-direction: column;
   gap: 0.34rem;
   min-width: 0;
+}
+
+.spg-dev-reason-hint {
+  margin: 0;
+  padding: 0.34rem 0.44rem;
+  border: 1px dashed var(--spg-border);
+  border-radius: 10px;
+  background: var(--spg-soft);
+  font-size: 0.5rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--spg-muted);
+  overflow-wrap: anywhere;
+}
+
+.spg-dev-reason-hint strong {
+  font-weight: 800;
+  color: var(--spg-text);
 }
 
 .spg-dev-reason {
@@ -1979,6 +2061,21 @@
   overflow-wrap: anywhere;
 }
 
+.spg-dev-nodata-chip {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 0.12rem;
+  padding: 0.08rem 0.36rem;
+  border: 1px dashed var(--spg-border);
+  border-radius: 999px;
+  background: var(--spg-soft);
+  font-size: 0.46rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--spg-muted);
+  white-space: nowrap;
+}
+
 /* ---------- Goals & plan adherence ---------- */
 .spg-dev-gp {
   display: grid;
@@ -2037,6 +2134,32 @@
   letter-spacing: -0.02em;
   color: var(--spg-text);
   font-variant-numeric: tabular-nums;
+}
+
+.spg-dev-plan-score.is-nodata {
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--spg-muted);
+}
+
+.spg-dev-plan-nodata {
+  margin: 0;
+  padding: 0.34rem 0.44rem;
+  border: 1px dashed var(--spg-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--spg-card) 72%, transparent);
+  font-size: 0.5rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--spg-muted);
+  overflow-wrap: anywhere;
+}
+
+.spg-dev-plan-nodata strong {
+  font-weight: 800;
+  color: var(--spg-text);
 }
 
 .spg-dev-plan-note {
@@ -2894,6 +3017,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--sh-text);
+}
+
+.spg-share-kpi strong.is-nodata {
+  overflow: visible;
+  font-size: 0.55rem;
+  font-weight: 800;
+  line-height: 1.25;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--sh-muted);
 }
 
 .spg-share-kpi em {

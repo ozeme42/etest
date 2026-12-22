@@ -101,6 +101,8 @@ function getSubmissionWrongCount(sub) {
   return 0;
 }
 
+export const MISTAKE_REASON_MIN_SAMPLE = 5;
+
 export function computeMistakeReasonStats({ submissions = [], errors = [] } = {}) {
   const counts = new Map();
   const bump = (rawReason) => {
@@ -130,6 +132,7 @@ export function computeMistakeReasonStats({ submissions = [], errors = [] } = {}
   });
 
   const total = Array.from(counts.values()).reduce((sum, n) => sum + n, 0);
+  const hasEnoughData = total >= MISTAKE_REASON_MIN_SAMPLE;
   const defsByKey = new Map([...MISTAKE_REASON_DEFS, OTHER_REASON].map((d) => [d.key, d]));
   const reasons = Array.from(counts.entries())
     .map(([key, count]) => {
@@ -137,7 +140,7 @@ export function computeMistakeReasonStats({ submissions = [], errors = [] } = {}
       return {
         ...def,
         count,
-        pct: total > 0 ? Math.round((count / total) * 100) : 0
+        pct: hasEnoughData ? Math.round((count / Math.max(1, total)) * 100) : null
       };
     })
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'tr'));
@@ -145,6 +148,9 @@ export function computeMistakeReasonStats({ submissions = [], errors = [] } = {}
   return {
     reasons,
     total,
+    hasEnoughData,
+    minSample: MISTAKE_REASON_MIN_SAMPLE,
+    remainingForPct: Math.max(0, MISTAKE_REASON_MIN_SAMPLE - total),
     topReason: reasons[0] || null
   };
 }
@@ -259,7 +265,8 @@ export function buildMistakeInsights({
   leitnerData = {},
   today = new Date()
 } = {}) {
-  const { reasons, total, topReason } = computeMistakeReasonStats({ submissions, errors });
+  const { reasons, total, hasEnoughData, minSample, remainingForPct, topReason } =
+    computeMistakeReasonStats({ submissions, errors });
   const repeatWarnings = computeRepeatWarnings({ submissions, today });
   const leitner = summarizeLeitnerData(leitnerData, today);
   const notebookList = Array.isArray(errors) ? errors : [];
@@ -269,6 +276,9 @@ export function buildMistakeInsights({
     reasons,
     totalTagged: total,
     topReason,
+    reasonPctSufficient: hasEnoughData,
+    reasonMinSample: minSample,
+    reasonRemainingForPct: remainingForPct,
     repeatWarnings,
     repeatWindowDays: REPEAT_WINDOW_DAYS,
     repeatThreshold: REPEAT_THRESHOLD,

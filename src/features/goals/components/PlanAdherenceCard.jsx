@@ -7,6 +7,7 @@ import {
   Flame,
   ListChecks
 } from 'lucide-react';
+import { MIN_PLAN_ADHERENCE_SAMPLE } from '../../student-progress/domain/developmentReport';
 
 /**
  * Hedefler & Rutinler sayfasındaki haftalık plan uyumu kartı.
@@ -17,7 +18,12 @@ export default function PlanAdherenceCard({ planAdherence = null, onOpenPlan }) 
   const hasPlan = Boolean(plan.hasPlan);
   const days = Array.isArray(plan.days) ? plan.days : [];
   const hasDue = Number(plan.dueTotal) > 0;
-  const score = hasDue ? plan.duePct : null;
+  const scoreSufficient = Boolean(
+    hasDue &&
+      Number(plan.dueTotal) >= MIN_PLAN_ADHERENCE_SAMPLE &&
+      plan.duePct != null
+  );
+  const score = scoreSufficient ? plan.duePct : null;
   const width = score != null ? Math.max(0, Math.min(100, score)) : 0;
   const statusKey = plan.status?.key || 'none';
   const statusLabel = plan.status?.label || 'Plan yok';
@@ -42,10 +48,14 @@ export default function PlanAdherenceCard({ planAdherence = null, onOpenPlan }) 
         <>
           <div className="gp-plan-main">
             <div className="gp-plan-score">
-              <strong>{hasDue ? `%${score}` : '—'}</strong>
+              <strong className={hasDue && !scoreSufficient ? 'is-nodata' : undefined}>
+                {scoreSufficient ? `%${score}` : hasDue ? 'Yeterli veri yok' : '-'}
+              </strong>
               <span>
                 {hasDue
-                  ? `Zamanı gelen ${plan.dueTotal} görevden ${plan.dueCompleted} tanesi tamamlandı`
+                  ? scoreSufficient
+                    ? `Zamanı gelen ${plan.dueTotal} görevden ${plan.dueCompleted} tanesi tamamlandı`
+                    : `Zamanı gelen ${plan.dueTotal} görevden ${plan.dueCompleted} tanesi tamamlandı · Oran için en az ${MIN_PLAN_ADHERENCE_SAMPLE} görev gerekli`
                   : `Bu hafta ${plan.total} görev planlandı`}
               </span>
             </div>
@@ -55,16 +65,18 @@ export default function PlanAdherenceCard({ planAdherence = null, onOpenPlan }) 
             </button>
           </div>
 
-          <div
-            className="gp-plan-bar"
-            role="progressbar"
-            aria-valuenow={score ?? 0}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Haftalık plan uyumu"
-          >
-            <span style={{ width: `${width}%` }} />
-          </div>
+          {scoreSufficient && (
+            <div
+              className="gp-plan-bar"
+              role="progressbar"
+              aria-valuenow={score ?? 0}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Haftalık plan uyumu"
+            >
+              <span style={{ width: `${width}%` }} />
+            </div>
+          )}
 
           <div className="gp-plan-metrics">
             <div className="gp-plan-metric">

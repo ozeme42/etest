@@ -5,6 +5,8 @@
  * - Haftalık hedef ilerlemesi (önce görsel hedefler, sonra plan uyumu, en son soru hedefi)
  */
 
+import { MIN_PLAN_ADHERENCE_SAMPLE } from '../../student-progress/domain/developmentReport';
+
 const clampPct = (value) => Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
 
 export function buildTodayFocusSummary({
@@ -35,6 +37,7 @@ export function buildTodayFocusSummary({
     Number.isFinite(Number(weeklyGoalPct));
   const hasPlanPct =
     Boolean(planAdherence?.hasPlan) &&
+    Number(planAdherence.dueTotal) >= MIN_PLAN_ADHERENCE_SAMPLE &&
     planAdherence?.duePct !== null &&
     planAdherence?.duePct !== undefined &&
     Number.isFinite(Number(planAdherence.duePct));

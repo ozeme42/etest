@@ -61,7 +61,8 @@ export default function ReportShareModal({ report, studentName = '', onClose }) 
 
   const metrics = report.metrics || {};
   const planAdherence = report.planAdherence || null;
-  const planPct = planAdherence?.dueTotal > 0 ? planAdherence.duePct : null;
+  const planPct = metrics.planPct ?? null;
+  const planHasDue = Boolean(planAdherence && planAdherence.dueTotal > 0);
   const topRec = report.recommendations?.[0] || null;
   const cleanName = String(studentName || '').trim();
 
@@ -74,9 +75,9 @@ export default function ReportShareModal({ report, studentName = '', onClose }) 
       case 'active':
         return `${metrics.activeDays ?? 0}/${report.elapsedDays || 7} gün`;
       case 'accuracy':
-        return metrics.accuracyPct != null ? `%${metrics.accuracyPct}` : '—';
+        return metrics.accuracyPct != null ? `%${metrics.accuracyPct}` : 'Yeterli veri yok';
       case 'plan':
-        return planPct != null ? `%${planPct}` : '—';
+        return planPct != null ? `%${planPct}` : planHasDue ? 'Yeterli veri yok' : '—';
       case 'exam':
         return metrics.examNetAvg != null ? `${metrics.examNetAvg} net` : '—';
       default:
@@ -171,12 +172,15 @@ export default function ReportShareModal({ report, studentName = '', onClose }) 
             <div className="spg-share-kpis">
               {KPI_TILES.map((tile) => {
                 const Icon = tile.icon;
+                const value = tileValue(tile.key);
                 return (
                   <div key={tile.key} className={`spg-share-kpi is-${tile.tone}`}>
                     <span className="spg-share-kpi-ico" aria-hidden="true">
                       <Icon />
                     </span>
-                    <strong>{tileValue(tile.key)}</strong>
+                    <strong className={value === 'Yeterli veri yok' ? 'is-nodata' : undefined}>
+                      {value}
+                    </strong>
                     <em>{tile.label}</em>
                   </div>
                 );

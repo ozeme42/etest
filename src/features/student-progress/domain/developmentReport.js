@@ -12,6 +12,14 @@ import {
  */
 
 const DAY_KEYS = ['Pzt', 'Sal', 'Çar', 'Prş', 'Cum', 'Cmt', 'Paz'];
+
+// Küçük örneklemde yüzde göstermek yanıltıcı olur; bu eşiklerin altında
+// rapor yüzdeleri null döner ve arayüz "Yeterli veri yok" durumunu gösterir.
+export const MIN_ACCURACY_SAMPLE = 10;
+export const MIN_SUBJECT_ACCURACY_SAMPLE = 10;
+export const MIN_EXAM_ACCURACY_SAMPLE = 10;
+export const MIN_PERSISTENCE_SAMPLE = 3;
+export const MIN_PLAN_ADHERENCE_SAMPLE = 3;
 const MONTHS_TR = [
   'Ocak',
   'Şubat',
@@ -237,7 +245,7 @@ function buildRecommendations({ data, targets, isCurrentWeek, elapsedDays }) {
 
   // 1. Zayıf ders önerisi
   const subjectCandidates = Array.from(acc.subjects.values())
-    .filter((s) => s.correct + s.wrong >= 4)
+    .filter((s) => s.correct + s.wrong >= MIN_SUBJECT_ACCURACY_SAMPLE)
     .map((s) => ({
       ...s,
       accuracyPct: Math.round((s.correct / Math.max(1, s.correct + s.wrong)) * 100)
@@ -290,7 +298,7 @@ function buildRecommendations({ data, targets, isCurrentWeek, elapsedDays }) {
   }
 
   // 2. Genel doğruluk düşükse hata defteri
-  if (accuracyPct != null && accuracyPct < 70 && acc.correct + acc.wrong >= 10) {
+  if (accuracyPct != null && accuracyPct < 70 && acc.correct + acc.wrong >= MIN_ACCURACY_SAMPLE) {
     recs.push({
       id: 'accuracy',
       tone: 'amber',
@@ -568,10 +576,15 @@ export function buildWeeklyDevelopmentReport({
 
   const summarize = (acc) => {
     const answered = acc.correct + acc.wrong;
-    const accuracyPct = answered > 0 ? Math.round((acc.correct / answered) * 100) : null;
+    const accuracySufficient = answered >= MIN_ACCURACY_SAMPLE;
+    const accuracyPct = accuracySufficient
+      ? Math.round((acc.correct / answered) * 100)
+      : null;
     const examAnswered = acc.examCorrect + acc.examWrong;
-    const examAccuracyPct =
-      examAnswered > 0 ? Math.round((acc.examCorrect / examAnswered) * 100) : null;
+    const examAccuracySufficient = examAnswered >= MIN_EXAM_ACCURACY_SAMPLE;
+    const examAccuracyPct = examAccuracySufficient
+      ? Math.round((acc.examCorrect / examAnswered) * 100)
+      : null;
     return {
       questions: acc.questions,
       correct: acc.correct,
@@ -581,10 +594,16 @@ export function buildWeeklyDevelopmentReport({
       sessionCount: acc.sessionCount,
       activeDays: acc.activeDays.size,
       accuracyPct,
+      accuracySample: answered,
+      accuracySufficient,
+      accuracyRemaining: Math.max(0, MIN_ACCURACY_SAMPLE - answered),
       examCount: acc.examCount,
       examNetTotal: round1(acc.examNetTotal),
       examNetAvg: acc.examCount > 0 ? round1(acc.examNetTotal / acc.examCount) : null,
       examAccuracyPct,
+      examAccuracySample: examAnswered,
+      examAccuracySufficient,
+      examAccuracyRemaining: Math.max(0, MIN_EXAM_ACCURACY_SAMPLE - examAnswered),
       readingPages: acc.readingPages,
       mistakesFixed: acc.mistakesFixed,
       mistakesRepeated: acc.mistakesRepeated,
@@ -703,9 +722,14 @@ export function buildWeeklyDevelopmentReport({
       };
       const answered = s.correct + s.wrong;
       const prevAnswered = prev.correct + prev.wrong;
-      const accuracyPct = answered > 0 ? Math.round((s.correct / answered) * 100) : null;
+      const accuracyPct =
+        answered >= MIN_SUBJECT_ACCURACY_SAMPLE
+          ? Math.round((s.correct / answered) * 100)
+          : null;
       const prevAccuracyPct =
-        prevAnswered > 0 ? Math.round((prev.correct / prevAnswered) * 100) : null;
+        prevAnswered >= MIN_SUBJECT_ACCURACY_SAMPLE
+          ? Math.round((prev.correct / prevAnswered) * 100)
+          : null;
       return {
         subject: s.subject,
         questions: s.questions,
@@ -715,9 +739,11 @@ export function buildWeeklyDevelopmentReport({
         minutes: s.minutes,
         sessionCount: s.sessionCount,
         accuracyPct,
+        accuracySample: answered,
         prevQuestions: prev.questions,
         prevMinutes: prev.minutes,
         prevAccuracyPct,
+        prevAccuracySample: prevAnswered,
         questionDelta: s.questions - prev.questions,
         minuteDelta: s.minutes - prev.minutes,
         accuracyDelta:
@@ -745,14 +771,20 @@ export function buildWeeklyDevelopmentReport({
   }
   let planPct = null;
   let planAdherence = null;
+  let planSufficient = false;
   if (isCurrentWeek && planStats && Number(planStats.total) > 0) {
     const planTotal = Number(planStats.total) || 0;
     const planCompleted = Number(planStats.completed) || 0;
     const hasDueStats = planStats.dueTotal !== undefined && planStats.duePct !== undefined;
+    const planDueTotal = hasDueStats ? Number(planStats.dueTotal) || 0 : planTotal;
     const rawPlanPct = hasDueStats
       ? planStats.duePct
       : Math.round((planCompleted / planTotal) * 100);
-    planPct = Math.max(0, Math.min(100, Math.round(rawPlanPct)));
+    planSufficient =
+      planDueTotal >= MIN_PLAN_ADHERENCE_SAMPLE && rawPlanPct != null && Number.isFinite(Number(rawPlanPct));
+    planPct = planSufficient
+      ? Math.max(0, Math.min(100, Math.round(rawPlanPct)))
+      : null;
     planAdherence = hasDueStats
       ? planStats
       : {
@@ -773,6 +805,9 @@ export function buildWeeklyDevelopmentReport({
   const rhythmParts = [clampScore(activePct)];
   if (goalPct != null) rhythmParts.push(clampScore(goalPct));
   const rhythmScore = clampScore(rhythmParts.reduce((a, b) => a + b, 0) / rhythmParts.length);
+  const repeatSample = currentSummary.mistakesFixed + currentSummary.mistakesRepeated;
+  const persistenceSufficient = repeatSample >= MIN_PERSISTENCE_SAMPLE;
+  const planInsufficient = (planAdherence?.dueTotal || 0) > 0 && planPct == null;
 
   const dimensions = [
     {
@@ -808,9 +843,11 @@ export function buildWeeklyDevelopmentReport({
       value: currentSummary.accuracyPct,
       target: 100,
       unit: '%',
-      caption:
-        currentSummary.accuracyPct != null
-          ? `${currentSummary.correct} doğru · ${currentSummary.wrong} yanlış`
+      insufficient: !currentSummary.accuracySufficient,
+      caption: currentSummary.accuracySufficient
+        ? `${currentSummary.correct} doğru · ${currentSummary.wrong} yanlış`
+        : currentSummary.accuracySample > 0
+          ? `${currentSummary.accuracySample} cevap · en az ${MIN_ACCURACY_SAMPLE} soru gerekli`
           : 'Henüz soru çözülmedi',
       tone: 'sky'
     },
@@ -821,29 +858,30 @@ export function buildWeeklyDevelopmentReport({
       value: currentSummary.examNetAvg,
       target: null,
       unit: 'net',
+      insufficient: !currentSummary.examAccuracySufficient,
       caption:
         currentSummary.examCount > 0
-          ? `${currentSummary.examCount} deneme · %${currentSummary.examAccuracyPct ?? 0} doğruluk`
+          ? currentSummary.examAccuracySufficient
+            ? `${currentSummary.examCount} deneme · %${currentSummary.examAccuracyPct} doğruluk`
+            : `${currentSummary.examCount} deneme · doğruluk için yeterli veri yok`
           : 'Bu hafta deneme yok',
       tone: 'amber'
     },
     {
       key: 'persistence',
       label: 'Kalıcılık',
-      score:
-        currentSummary.mistakesFixed + currentSummary.mistakesRepeated > 0
-          ? clampScore(
-              (currentSummary.mistakesFixed /
-                (currentSummary.mistakesFixed + currentSummary.mistakesRepeated)) *
-                100
-            )
-          : null,
+      score: persistenceSufficient
+        ? clampScore((currentSummary.mistakesFixed / repeatSample) * 100)
+        : null,
       value: currentSummary.mistakesFixed,
-      target: currentSummary.mistakesFixed + currentSummary.mistakesRepeated,
+      target: repeatSample,
       unit: 'hata',
+      insufficient: repeatSample > 0 && !persistenceSufficient,
       caption:
-        currentSummary.mistakesFixed + currentSummary.mistakesRepeated > 0
-          ? `${currentSummary.mistakesFixed} hata tekrar doğru çözüldü`
+        repeatSample > 0
+          ? persistenceSufficient
+            ? `${currentSummary.mistakesFixed} hata tekrar doğru çözüldü`
+            : `${currentSummary.mistakesFixed} doğru · ${currentSummary.mistakesRepeated} tekrar yanlış · en az ${MIN_PERSISTENCE_SAMPLE} tekrar gerekli`
           : 'Bu hafta tekrar çözümü yok',
       tone: 'rose'
     },
@@ -867,11 +905,14 @@ export function buildWeeklyDevelopmentReport({
       value: planAdherence?.dueCompleted ?? null,
       target: planAdherence?.dueTotal ?? null,
       unit: 'görev',
+      insufficient: planInsufficient,
       caption:
         planPct == null
-          ? isCurrentWeek
-            ? 'Bu hafta plan görevi yok'
-            : 'Plan verisi yalnız bu hafta için'
+          ? planInsufficient
+            ? `Plan uyumu için en az ${MIN_PLAN_ADHERENCE_SAMPLE} zamanı gelen görev gerekli`
+            : isCurrentWeek
+              ? 'Bu hafta plan görevi yok'
+              : 'Plan verisi yalnız bu hafta için'
           : (planAdherence?.overdue || 0) > 0
             ? `${planAdherence.overdue} görev gecikmede · ${planAdherence.dueCompleted}/${planAdherence.dueTotal} tamamlandı`
             : `${planAdherence.dueCompleted}/${planAdherence.dueTotal} plan görevi tamamlandı`,
@@ -927,14 +968,21 @@ export function buildWeeklyDevelopmentReport({
       sessionCount: currentSummary.sessionCount,
       activeDays: currentSummary.activeDays,
       accuracyPct: currentSummary.accuracyPct,
+      accuracySample: currentSummary.accuracySample,
+      accuracySufficient: currentSummary.accuracySufficient,
+      accuracyRemaining: currentSummary.accuracyRemaining,
       examCount: currentSummary.examCount,
       examNetAvg: currentSummary.examNetAvg,
       examAccuracyPct: currentSummary.examAccuracyPct,
+      examAccuracySample: currentSummary.examAccuracySample,
+      examAccuracySufficient: currentSummary.examAccuracySufficient,
+      examAccuracyRemaining: currentSummary.examAccuracyRemaining,
       readingPages: currentSummary.readingPages,
       mistakesFixed: currentSummary.mistakesFixed,
       mistakesRepeated: currentSummary.mistakesRepeated,
       goalPct,
-      planPct
+      planPct,
+      planSufficient
     },
     previous: {
       questions: prevSummary.questions,

@@ -161,6 +161,8 @@ export function buildTopicMastery({
       ...entry,
       answered,
       accuracyPct,
+      hasEnoughData: canEvaluate,
+      minSample: TOPIC_MIN_EVAL_SAMPLE,
       levelKey,
       levelLabel: level.label,
       tone: level.tone,
@@ -188,6 +190,7 @@ export function buildTopicMastery({
     weak: topics.filter((t) => t.levelKey === 'weak').length,
     starting: topics.filter((t) => t.levelKey === 'starting').length,
     needsReview: topics.filter((t) => t.needsReview).length,
+    insufficientData: topics.filter((t) => !t.hasEnoughData).length,
     totalSolved: topics.reduce((sum, t) => sum + t.solved, 0),
     subjectCount: new Set(topics.map((t) => t.subject)).size
   };

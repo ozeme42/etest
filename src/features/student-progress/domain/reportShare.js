@@ -2,24 +2,41 @@ import { formatStudyMinutes } from '../../../utils/studySessionStats';
 
 function dimensionValueText(dim) {
   if (!dim) return '—';
-  if (dim.score == null && dim.value == null) return 'veri yok';
+  if (dim.score == null && dim.value == null) {
+    return dim.insufficient ? 'Yeterli veri yok' : 'veri yok';
+  }
   switch (dim.key) {
     case 'questions':
       return `${dim.value}/${dim.target} soru`;
     case 'time':
       return `${dim.value}/${dim.target} dk`;
     case 'accuracy':
-      return dim.value != null ? `%${dim.value}` : 'veri yok';
+      return dim.value != null
+        ? `%${dim.value}`
+        : dim.insufficient
+          ? 'Yeterli veri yok'
+          : 'veri yok';
     case 'exam':
-      return dim.value != null ? `${dim.value} net` : 'veri yok';
+      if (dim.value != null) {
+        return dim.insufficient
+          ? `${dim.value} net · doğruluk için yeterli veri yok`
+          : `${dim.value} net`;
+      }
+      return dim.insufficient ? 'Yeterli veri yok' : 'veri yok';
     case 'persistence':
-      return dim.target > 0 ? `${dim.value}/${dim.target} tekrar doğru` : 'veri yok';
+      if (!(dim.target > 0)) return 'veri yok';
+      return dim.insufficient
+        ? `${dim.value}/${dim.target} tekrar doğru · yeterli veri yok`
+        : `${dim.value}/${dim.target} tekrar doğru`;
     case 'rhythm':
       return `${dim.value}/${dim.target} gün`;
     case 'plan':
-      return dim.value != null && dim.target != null
-        ? `${dim.value}/${dim.target} görev`
-        : 'veri yok';
+      if (dim.value != null && dim.target != null) {
+        return dim.insufficient
+          ? `${dim.value}/${dim.target} görev · yeterli veri yok`
+          : `${dim.value}/${dim.target} görev`;
+      }
+      return dim.insufficient ? 'Yeterli veri yok' : 'veri yok';
     default:
       return dim.value != null ? String(dim.value) : '—';
   }
@@ -52,7 +69,7 @@ export function buildReportShareText(report, { studentName = '' } = {}) {
   lines.push(`• Çalışma süresi: ${formatStudyMinutes(metrics.studyMinutes ?? 0)}`);
   lines.push(`• Aktif gün: ${metrics.activeDays ?? 0}/${report.elapsedDays || 7} gün`);
   lines.push(
-    `• Doğruluk: ${metrics.accuracyPct != null ? `%${metrics.accuracyPct}` : '—'}`
+    `• Doğruluk: ${metrics.accuracyPct != null ? `%${metrics.accuracyPct}` : 'Yeterli veri yok'}`
   );
   if (metrics.examNetAvg != null) {
     lines.push(`• Deneme neti: ${metrics.examNetAvg} net ort.`);

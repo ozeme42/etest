@@ -1937,6 +1937,15 @@
   overflow-wrap: anywhere;
 }
 
+.sht-kpi-value strong.sht-kpi-nodata {
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0;
+  color: var(--sht-text);
+  white-space: normal;
+}
+
 .sht-kpi-sub {
   font-size: 0.56rem;
   font-weight: 700;

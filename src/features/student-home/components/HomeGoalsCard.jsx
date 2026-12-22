@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronRight, Plus, Target } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { MIN_PLAN_ADHERENCE_SAMPLE } from '../../student-progress/domain/developmentReport';
 
 const QUICK_PRESETS = [
   { title: 'Günlük 100 Puan', type: 'Puan', period: 'Günlük', target: 100 },
@@ -79,7 +80,12 @@ export default function HomeGoalsCard({ goalTrackingData = {}, planAdherence = n
 
   const hasPlan = Boolean(planAdherence?.hasPlan);
   const planHasDue = Boolean(planAdherence && planAdherence.dueTotal > 0);
-  const planPct = planHasDue ? planAdherence.duePct ?? 0 : null;
+  const planSufficient = Boolean(
+    planHasDue &&
+      Number(planAdherence.dueTotal) >= MIN_PLAN_ADHERENCE_SAMPLE &&
+      planAdherence.duePct != null
+  );
+  const planPct = planSufficient ? planAdherence.duePct : null;
   const planOverdue = planAdherence?.overdue || 0;
 
   return (
@@ -185,25 +191,37 @@ export default function HomeGoalsCard({ goalTrackingData = {}, planAdherence = n
         >
           <span className="sh-goal-plan-head">
             <span className="sh-goal-plan-label">Plan uyumu</span>
-            <strong className={`sh-goal-plan-pct is-${planHasDue ? (planOverdue > 0 ? 'warn' : 'ok') : 'idle'}`}>
-              {planHasDue ? `%${planPct}` : 'Planlandı'}
+            <strong
+              className={`sh-goal-plan-pct is-${
+                planSufficient ? (planOverdue > 0 ? 'warn' : 'ok') : 'idle'
+              }`}
+            >
+              {planSufficient
+                ? `%${planPct}`
+                : planHasDue
+                  ? 'Yeterli veri yok'
+                  : 'Planlandı'}
             </strong>
           </span>
-          <span className="sh-progress" aria-hidden="true">
-            <div
-              style={{
-                width: `${planHasDue ? Math.max(0, Math.min(100, planPct)) : 0}%`,
-                background: planOverdue > 0
-                  ? 'linear-gradient(90deg, #f59e0b, #f97316)'
-                  : 'linear-gradient(90deg, #6366f1, #8b5cf6)'
-              }}
-            />
-          </span>
+          {planSufficient && (
+            <span className="sh-progress" aria-hidden="true">
+              <div
+                style={{
+                  width: `${Math.max(0, Math.min(100, planPct))}%`,
+                  background: planOverdue > 0
+                    ? 'linear-gradient(90deg, #f59e0b, #f97316)'
+                    : 'linear-gradient(90deg, #6366f1, #8b5cf6)'
+                }}
+              />
+            </span>
+          )}
           <span className="sh-goal-plan-sub">
             {planHasDue
-              ? `${planAdherence.dueCompleted}/${planAdherence.dueTotal} görev tamamlandı · ${
-                  planOverdue > 0 ? `${planOverdue} geciken` : 'zamanında'
-                }`
+              ? planSufficient
+                ? `${planAdherence.dueCompleted}/${planAdherence.dueTotal} görev tamamlandı · ${
+                    planOverdue > 0 ? `${planOverdue} geciken` : 'zamanında'
+                  }`
+                : `${planAdherence.dueCompleted}/${planAdherence.dueTotal} görev tamamlandı · Oran için en az ${MIN_PLAN_ADHERENCE_SAMPLE} görev gerekli`
               : `${planAdherence.total} görev bu hafta planlandı`}
           </span>
         </button>
