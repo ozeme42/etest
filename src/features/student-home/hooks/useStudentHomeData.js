@@ -21,6 +21,7 @@ import { computeStudentGamificationData } from '../../../services/gamificationSe
 import { getLeitnerData } from '../../../services/spacedRepetitionService';
 import { computeStudyTimeStats } from '../../../utils/studySessionStats';
 import { buildWeeklyDevelopmentReport } from '../../student-progress/domain/developmentReport';
+import { buildConsistencyCalendar } from '../../student-progress/domain/consistencyCalendar';
 import { buildTopicMastery } from '../../student-progress/domain/topicMastery';
 import { buildMistakeInsights, extractLeitnerEvents } from '../../student-progress/domain/mistakeInsights';
 import { buildPlanAdherence } from '../../student-progress/domain/planAdherence';
@@ -369,6 +370,26 @@ export function useStudentHomeData(options = {}) {
     [studentLeitnerData]
   );
 
+  const consistencyCalendar = useMemo(() => {
+    if (!selectedStudent?.id) return null;
+    return buildConsistencyCalendar({
+      studentId: selectedStudent.id,
+      submissions: studentSubmissions,
+      mockExams: studentMockExams,
+      studySessions: studentStudySessions,
+      readingLogs: studentReadingLogs,
+      leitnerEvents,
+      weeks: 16
+    });
+  }, [
+    selectedStudent,
+    studentSubmissions,
+    studentMockExams,
+    studentStudySessions,
+    studentReadingLogs,
+    leitnerEvents
+  ]);
+
   const unifiedStudentSubmissions = useMemo(() => {
     if (!selectedStudent?.id) return [];
     if (!includeUnifiedSubmissions && activeTab !== 'analytics') return [];
@@ -695,6 +716,7 @@ export function useStudentHomeData(options = {}) {
     readingStats,
     studyTimeStats,
     developmentReport,
+    consistencyCalendar,
     buildDevelopmentReportForWeek,
     planAdherence,
     topicMastery,

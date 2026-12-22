@@ -173,6 +173,7 @@ export default function DevelopmentOverview() {
   const {
     selectedStudent,
     developmentReport,
+    consistencyCalendar,
     buildDevelopmentReportForWeek,
     goalTrackingData,
     topicMastery,
@@ -248,6 +249,9 @@ export default function DevelopmentOverview() {
     insights.repeatWarnings.length > 0 ||
     insights.leitner.tracked > 0 ||
     insights.notebook.total > 0;
+
+  const calendar = consistencyCalendar || null;
+  const calendarSummary = calendar?.summary || null;
 
   return (
     <div className="spg-dev">
@@ -436,6 +440,130 @@ export default function DevelopmentOverview() {
           </div>
         )}
       </section>
+
+      {/* ---------- Düzenlilik Takvimi (ısı haritası) ---------- */}
+      {calendar && calendarSummary && (
+        <section className="spg-dev-card spg-dev-heat-card" aria-label="Düzenlilik takvimi">
+          <div className="spg-dev-card-head">
+            <div className="spg-dev-card-title">
+              <span className="spg-dev-card-ico is-emerald" aria-hidden="true">
+                <CalendarRange />
+              </span>
+              <div>
+                <h3>Düzenlilik Takvimi</h3>
+                <p>
+                  {calendar.rangeLabel} · günlük çalışma yoğunluğun
+                </p>
+              </div>
+            </div>
+            <span className="spg-dev-card-pill">
+              {calendarSummary.activeDays}/{calendarSummary.trackedDays} gün
+            </span>
+          </div>
+
+          <div className="spg-dev-heat-stats">
+            <div className="spg-dev-heat-stat">
+              <span>Aktif gün</span>
+              <strong>
+                {calendarSummary.activeDays}
+                <em>/ {calendarSummary.trackedDays}</em>
+              </strong>
+            </div>
+            <div className="spg-dev-heat-stat">
+              <span>Güncel seri</span>
+              <strong>
+                {calendarSummary.currentStreak}
+                <em>gün</em>
+              </strong>
+            </div>
+            <div className="spg-dev-heat-stat">
+              <span>En uzun seri</span>
+              <strong>
+                {calendarSummary.longestStreak}
+                <em>gün</em>
+              </strong>
+            </div>
+            <div className="spg-dev-heat-stat">
+              <span>Toplam soru</span>
+              <strong>{calendarSummary.totalQuestions}</strong>
+            </div>
+          </div>
+
+          <div className="spg-dev-heat-scroll">
+            <div
+              className="spg-dev-heat-inner"
+              style={{ '--heat-weeks': calendar.weeks }}
+            >
+              <div className="spg-dev-heat-months" aria-hidden="true">
+                <span className="spg-dev-heat-month-spacer" />
+                <div className="spg-dev-heat-month-grid">
+                  {calendar.weekColumns.map((week) => (
+                    <span key={week.index}>{week.monthLabel}</span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="spg-dev-heat-body">
+                <div className="spg-dev-heat-weekdays" aria-hidden="true">
+                  {['Pzt', '', 'Çar', '', 'Cum', '', 'Paz'].map((label, idx) => (
+                    <span key={idx}>{label}</span>
+                  ))}
+                </div>
+                <div
+                  className="spg-dev-heat-grid"
+                  role="img"
+                  aria-label={`${calendar.rangeLabel} düzenlilik ısı haritası, ${calendarSummary.activeDays} aktif gün`}
+                >
+                  {calendar.days.map((day) => {
+                    const parts = [];
+                    if (day.questions > 0) parts.push(`${day.questions} soru`);
+                    if (day.studyMinutes > 0) parts.push(formatStudyMinutes(day.studyMinutes));
+                    if (day.readingPages > 0) parts.push(`${day.readingPages} sayfa`);
+                    if (day.examCount > 0) parts.push(`${day.examCount} deneme`);
+                    const repeatCount = day.mistakesFixed + day.mistakesRepeated;
+                    if (repeatCount > 0) parts.push(`${repeatCount} tekrar`);
+                    const label = `${day.dateLabel}${day.isToday ? ' (bugün)' : ''}: ${
+                      parts.length > 0 ? parts.join(' · ') : 'kayıt yok'
+                    }`;
+                    return (
+                      <span
+                        key={day.ymd}
+                        className={`spg-dev-heat-cell is-l${day.level}${
+                          day.isToday ? ' is-today' : ''
+                        }${day.isFuture ? ' is-future' : ''}`}
+                        title={label}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="spg-dev-heat-foot">
+            <span className="spg-dev-heat-note">
+              {calendarSummary.currentStreak > 0 ? (
+                <>
+                  <Flame aria-hidden="true" />
+                  {calendarSummary.currentStreak} günlük serin sürüyor
+                </>
+              ) : (
+                <>
+                  <Clock aria-hidden="true" />
+                  Bugün küçük bir oturumla yeni seri başlat
+                </>
+              )}
+            </span>
+            <div className="spg-dev-heat-legend" aria-hidden="true">
+              <span>Az</span>
+              {[0, 1, 2, 3, 4].map((level) => (
+                <i key={level} className={`is-l${level}`} />
+              ))}
+              <span>Çok</span>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* ---------- 5 Boyut ---------- */}
       <section className="spg-dev-card" aria-label="Gelişim pusulası">
