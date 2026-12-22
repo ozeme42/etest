@@ -2,15 +2,10 @@ import React, { useState } from 'react';
 import {
   Bell,
   Calendar,
-  ClipboardCheck,
   Flame,
   GraduationCap,
-  Search,
-  Timer,
-  Trophy,
-  Zap
+  Search
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 
 const DASHBOARD_QUOTES = [
   { quote: 'Başarı, her gün tekrarlanan küçük çabaların toplamıdır.', author: 'Robert Collier', emoji: '🔥' },
@@ -34,12 +29,9 @@ export default function StatusHeader({
   status = {},
   onOpenGamification,
   onOpenAnalytics,
-  onOpenQuickAdd,
-  onOpenManualTest,
   onOpenReminder,
   reminderEnabled = false
 }) {
-  const navigate = useNavigate();
   const [quoteIdx, setQuoteIdx] = useState(0);
 
   const cleanName = String(studentName || 'Öğrenci').trim();
@@ -53,7 +45,6 @@ export default function StatusHeader({
   const streakDays = Number(status.streakDays || 0);
   const overallSuccessRate = Number(status.overallSuccessRate || 0);
   const activeQuote = DASHBOARD_QUOTES[quoteIdx % DASHBOARD_QUOTES.length];
-  const actionCount = 2 + (onOpenQuickAdd ? 1 : 0) + (onOpenManualTest ? 1 : 0);
 
   return (
     <section aria-label="Öğrenci karşılama ve durum özeti" className="sh-hero">
@@ -185,40 +176,6 @@ export default function StatusHeader({
             <span className="sh-stat-value">%{overallSuccessRate}</span>
             <span className="sh-stat-label">Başarı</span>
           </span>
-        </button>
-      </div>
-
-      <div
-        className="sh-actions"
-        style={{ gridTemplateColumns: `repeat(${actionCount}, minmax(0, 1fr))` }}
-      >
-        {onOpenQuickAdd && (
-          <button type="button" onClick={onOpenQuickAdd} className="sh-action is-primary">
-            <Zap className="h-[17px] w-[17px]" strokeWidth={2.6} aria-hidden="true" />
-            <span className="sh-action-label">Hızlı ekle</span>
-          </button>
-        )}
-        {onOpenManualTest && (
-          <button type="button" onClick={onOpenManualTest} className="sh-action">
-            <ClipboardCheck className="h-[17px] w-[17px] text-sky-300" aria-hidden="true" />
-            <span className="sh-action-label">Soru gir</span>
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => navigate('/study-room')}
-          className="sh-action"
-        >
-          <Timer className="h-[17px] w-[17px] text-emerald-300" aria-hidden="true" />
-          <span className="sh-action-label">Çalışma odası</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onOpenGamification?.('badges')}
-          className="sh-action"
-        >
-          <Trophy className="h-[17px] w-[17px] text-amber-300" aria-hidden="true" />
-          <span className="sh-action-label">Rozetler</span>
         </button>
       </div>
 

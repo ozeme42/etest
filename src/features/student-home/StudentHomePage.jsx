@@ -16,6 +16,7 @@ import StatusHeader from './components/StatusHeader';
 import DashboardTabBar from './components/DashboardTabBar';
 import NextActionCard from './components/NextActionCard';
 import TodayTaskList from './components/TodayTaskList';
+import TodayFocusSummary from './components/TodayFocusSummary';
 import WeeklyMiniProgress from './components/WeeklyMiniProgress';
 import ContinueBooksCard from './components/ContinueBooksCard';
 import QuickStudyPulseCard from './components/QuickStudyPulseCard';
@@ -24,6 +25,7 @@ import StudentAreasGrid from './components/StudentAreasGrid';
 import QuickAddSheet from './components/QuickAddSheet';
 import StudyReminderSheet from './components/StudyReminderSheet';
 import useStudyReminder from './hooks/useStudyReminder';
+import { buildTodayFocusSummary } from './domain/todayFocus';
 import { syncTaskReminders } from '../../utils/taskReminders';
 import './StudentHomePage.css';
 import './components/tabs/StudentHomeTabs.css';
@@ -153,6 +155,18 @@ export default function StudentHomePage() {
 
   const { weeklySchedule, activeTab, setActiveTab } = data;
 
+  const todayFocusSummary = buildTodayFocusSummary({
+    todaySolvedQuestions: data.status.todaySolvedQuestions,
+    todayStudyMinutes: data.studyTimeStats?.today || 0,
+    weekStudyMinutes: data.studyTimeStats?.thisWeek || 0,
+    weeklySolvedQuestions: data.status.weeklySolvedQuestions,
+    weeklyGoalPct: data.developmentReport?.metrics?.goalPct,
+    planAdherence: data.planAdherence,
+    weeklyQuestionTarget: data.developmentReport?.targets?.questionTarget || 150,
+    completedToday: data.status.completedToday,
+    totalToday: data.status.totalToday
+  });
+
   const todayTaskItems = data.todaySchedule?.items || data.weeklySchedule?.dayProgramInfo?.items;
   useEffect(() => {
     syncTaskReminders(todayTaskItems || []);
@@ -178,10 +192,8 @@ export default function StudentHomePage() {
             status={data.status}
             onOpenGamification={(tab) => openGamificationTab(tab || 'badges')}
             onOpenAnalytics={() => setActiveTab('analytics')}
-            onOpenQuickAdd={openQuickAdd}
             onOpenReminder={openReminderSettings}
             reminderEnabled={reminder.anyEnabled}
-            onOpenManualTest={data.isCoachedStudent ? () => setIsManualTestOpen(true) : undefined}
           />
         </div>
 
@@ -215,6 +227,14 @@ export default function StudentHomePage() {
                   onHide={() => handleToggleNextActionHidden(true)}
                 />
               )}
+
+              <TodayFocusSummary
+                summary={todayFocusSummary}
+                onOpenQuickAdd={openQuickAdd}
+                onOpenManualTest={
+                  data.isCoachedStudent ? () => setIsManualTestOpen(true) : undefined
+                }
+              />
 
               <div className="sh-layout">
                 <div className="sh-main-col">
@@ -263,6 +283,7 @@ export default function StudentHomePage() {
                 assignedRoadmapsCount={data.assignedRoadmapsCount}
                 assignedRoadmapTitle={data.assignedRoadmapTitle}
                 isCoachedStudent={data.isCoachedStudent}
+                onOpenBadges={() => openGamificationTab('badges')}
               />
             </>
           )}

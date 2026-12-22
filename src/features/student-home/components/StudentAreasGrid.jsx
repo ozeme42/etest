@@ -8,7 +8,8 @@ import {
   GraduationCap,
   CalendarDays,
   Compass,
-  Map
+  Map,
+  Trophy
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
@@ -21,7 +22,8 @@ export default function StudentAreasGrid({
   assignedRoadmapsCount = 0,
   assignedRoadmapTitle = '',
   isCoachedStudent = true,
-  readingBooksCount = 0
+  readingBooksCount = 0,
+  onOpenBadges
 }) {
   const navigate = useNavigate();
 
@@ -101,7 +103,20 @@ export default function StudentAreasGrid({
       to: '/student/books?tab=okuma',
       tone: 'is-rose',
       gradient: 'linear-gradient(135deg, #fb7185, #e11d48)'
-    }
+    },
+    ...(onOpenBadges
+      ? [
+          {
+            title: 'Rozetler',
+            subtitle: 'Başarımlarını gör',
+            icon: Trophy,
+            tone: 'is-amber',
+            gradient: 'linear-gradient(135deg, #f59e0b, #d97706)',
+            onClick: onOpenBadges,
+            wide: true
+          }
+        ]
+      : [])
   ];
 
   return (
@@ -125,8 +140,14 @@ export default function StudentAreasGrid({
             <button
               key={area.title}
               type="button"
-              onClick={() => navigate(area.to)}
-              className={`sh-area ${area.tone}`}
+              onClick={() => {
+                if (area.onClick) {
+                  area.onClick();
+                  return;
+                }
+                navigate(area.to);
+              }}
+              className={`sh-area ${area.tone} ${area.wide ? 'is-wide' : ''}`}
             >
               <span
                 className="sh-area-ico"
