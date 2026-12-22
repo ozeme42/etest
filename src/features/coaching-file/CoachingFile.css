@@ -329,7 +329,7 @@
 /* ---------- Tabs navigation ---------- */
 .mcf-tabs {
   display: grid;
-  grid-template-columns: repeat(11, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.16rem;
   min-width: 0;
   padding: 0.24rem;
@@ -3056,25 +3056,94 @@
   max-width: 100%;
 }
 
+/* ---------- Route shortcut cards ---------- */
+.mcf-redirect-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.mcf-redirect-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.55rem 0.6rem;
+  border: 1px solid var(--mcf-border);
+  border-radius: 14px;
+  background: var(--mcf-soft);
+  color: var(--mcf-text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.mcf-redirect-btn:hover {
+  border-color: color-mix(in srgb, #6366f1 32%, var(--mcf-border));
+  background: var(--mcf-surface);
+}
+
+.mcf-redirect-btn:active {
+  transform: scale(0.985);
+}
+
+.mcf-redirect-ico {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: color-mix(in srgb, #6366f1 12%, transparent);
+  font-size: 0.88rem;
+}
+
+.mcf-redirect-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.mcf-redirect-copy strong {
+  font-size: 0.68rem;
+  font-weight: 850;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.mcf-redirect-copy small {
+  color: var(--mcf-muted);
+  font-size: 0.55rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.mcf-redirect-btn > svg {
+  flex: 0 0 auto;
+  color: var(--mcf-muted);
+}
+
 /* ---------- Responsive tuning ---------- */
 @media (max-width: 900px) {
-  .mcf-tabs {
-    display: flex;
-    gap: 0.18rem;
-    overflow-x: auto;
-    padding: 0.24rem;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+  .mcf-tab {
+    min-height: 34px;
+    padding: 0.36rem 0.52rem;
   }
+}
 
-  .mcf-tabs::-webkit-scrollbar {
-    display: none;
+@media (max-width: 640px) {
+  .mcf-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .mcf-tab {
-    flex: 0 0 auto;
-    min-height: 34px;
-    padding: 0.36rem 0.58rem;
+    padding: 0.36rem 0.42rem;
   }
 }
 

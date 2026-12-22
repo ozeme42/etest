@@ -17,6 +17,7 @@ export default function CoachingSummaryTab({
   dailyLogs,
   mockExams,
   onNavigateTab,
+  onOpenRoute,
   onSave,
 }) {
   const dailyDone = (goals.daily || []).filter((g) => g.done).length;
@@ -159,17 +160,17 @@ export default function CoachingSummaryTab({
           <div className="mcf-mini-actions">
             <button
               type="button"
-              onClick={() => onNavigateTab('soruanaliz')}
+              onClick={() => onOpenRoute('/student/gelisim?tab=sonuclar')}
               className="mcf-mini-btn is-indigo"
             >
-              Soru Analizi
+              Soru Analizi →
             </button>
             <button
               type="button"
-              onClick={() => onNavigateTab('testlerim')}
+              onClick={() => onOpenRoute('/student/gelisim?tab=denemeler')}
               className="mcf-mini-btn is-emerald"
             >
-              Testlerim
+              Denemeler →
             </button>
           </div>
         }
@@ -328,7 +329,7 @@ export default function CoachingSummaryTab({
             </div>
           ) : (
             <p className="mcf-empty-note">
-              Henüz çalışma kaydı girilmedi. Çalışmalarım sekmesinden hızlıca ekleyebilirsin.
+              Henüz çalışma kaydı girilmedi. Çalışmalar sekmesinden hızlıca ekleyebilirsin.
             </p>
           )}
         </CoachingCard>
@@ -365,7 +366,7 @@ export default function CoachingSummaryTab({
           ) : (
             <div className="mcf-empty-inline">
               <BarChart3 size={18} aria-hidden="true" />
-              <span>Henüz deneme kaydın yok. Deneme Sonuçlarım sekmesinden sonuç girebilirsin.</span>
+              <span>Henüz deneme kaydın yok. Denemeler sekmesinden sonuç girebilirsin.</span>
             </div>
           )}
         </CoachingCard>

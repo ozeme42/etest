@@ -72,17 +72,12 @@ export const STUDY_STRATEGIES = [
 ];
 
 export const COACHING_TABS = [
-  { id: 'ozet', label: 'Özetim', icon: '🏠' },
-  { id: 'soruanaliz', label: 'Soru Analizi', icon: '📈' },
-  { id: 'kisiselbilgiler', label: 'Kişisel Bilgiler', icon: '👤' },
-  { id: 'hedefler', label: 'Hedeflerim & Takip', icon: '🎯' },
-  { id: 'aliskanlik', label: 'Alışkanlıklarım', icon: '🔥' },
-  { id: 'konumerkezi', label: 'Konu & Program Merkezi', icon: '🧠' },
-  { id: 'calisma', label: 'Çalışmalarım', icon: '⏱️' },
-  { id: 'motivasyon', label: 'Motivasyon', icon: '⭐' },
-  { id: 'yazilinotlari', label: 'Yazılı Notlarım', icon: '✍️' },
-  { id: 'denemeler', label: 'Deneme Sonuçlarım', icon: '📊' },
-  { id: 'testlerim', label: 'Testlerim', icon: '📝' },
+  { id: 'ozet', label: 'Özet', icon: '🏠' },
+  { id: 'hedefler', label: 'Hedefler', icon: '🎯' },
+  { id: 'calisma', label: 'Çalışmalar', icon: '⏱️' },
+  { id: 'denemeler', label: 'Denemeler', icon: '📊' },
+  { id: 'notlar', label: 'Notlar', icon: '📝' },
+  { id: 'profil', label: 'Profil', icon: '👤' },
 ];
 
 export function formatCleanDate(dateVal) {

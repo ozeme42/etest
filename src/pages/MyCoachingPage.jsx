@@ -1,12 +1,21 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Award, Check, FileText, Lock, MessageCircle, Save, Sparkles } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Award,
+  Check,
+  FileText,
+  Lock,
+  MessageCircle,
+  Save,
+  Sparkles
+} from 'lucide-react';
 import { PageShell } from '../components/v2';
-import ProgramCenter from '../components/ProgramCenter';
-import PeriodicQuestionAnalytics from '../components/PeriodicQuestionAnalytics';
 import CoachingReportModal from '../components/CoachingReportModal';
 import { COACHING_TABS, getGreetingName } from '../features/coaching-file/domain/coachingSelectors';
 import { useMyCoaching } from '../features/coaching-file/hooks/useMyCoaching';
+import { CoachingCard } from '../features/coaching-file/components/CoachingPrimitives';
 import CoachingSummaryTab from '../features/coaching-file/components/CoachingSummaryTab';
 import CoachingProfileTab from '../features/coaching-file/components/CoachingProfileTab';
 import CoachingGoalsTab from '../features/coaching-file/components/CoachingGoalsTab';
@@ -15,12 +24,37 @@ import CoachingStudyLogsTab from '../features/coaching-file/components/CoachingS
 import CoachingMotivationTab from '../features/coaching-file/components/CoachingMotivationTab';
 import CoachingSchoolGradesTab from '../features/coaching-file/components/CoachingSchoolGradesTab';
 import CoachingExamsTab from '../features/coaching-file/components/CoachingExamsTab';
-import CoachingTestsTab from '../features/coaching-file/components/CoachingTestsTab';
 import {
   HabitMonthlyModal,
   ManualMockExamModal,
 } from '../features/coaching-file/components/CoachingModals';
 import '../features/coaching-file/CoachingFile.css';
+
+function CoachingRouteCard({ emoji, title, subtitle, links }) {
+  return (
+    <CoachingCard emoji={emoji} title={title} subtitle={subtitle}>
+      <div className="mcf-redirect-grid">
+        {links.map((link) => (
+          <button
+            key={link.path}
+            type="button"
+            onClick={link.onClick}
+            className="mcf-redirect-btn"
+          >
+            <span className="mcf-redirect-ico" aria-hidden="true">
+              {link.icon}
+            </span>
+            <span className="mcf-redirect-copy">
+              <strong>{link.label}</strong>
+              <small>{link.hint}</small>
+            </span>
+            <ArrowUpRight size={15} aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+    </CoachingCard>
+  );
+}
 
 const HERO_KPIS = [
   { key: 'solved', label: 'Çözülen Soru', icon: '✏️', tone: 'indigo' },
@@ -183,7 +217,7 @@ export default function MyCoachingPage({ studentId = null }) {
           ))}
         </div>
 
-        {/* 11-Tab Navigation Strip */}
+        {/* 6-Tab Navigation Strip */}
         <nav className="mcf-tabs" role="tablist" aria-label="Koçluk dosyası bölümleri">
           {COACHING_TABS.map((tab) => {
             const active = c.activeTab === tab.id;
@@ -223,158 +257,163 @@ export default function MyCoachingPage({ studentId = null }) {
               dailyLogs={c.dailyLogs}
               mockExams={c.mockExams}
               onNavigateTab={c.setActiveTab}
+              onOpenRoute={(path) => navigate(path)}
               onSave={c.handleSave}
             />
           )}
 
-          {c.activeTab === 'soruanaliz' && (
-            <div className="mcf-embed mcf-analytics">
-              <PeriodicQuestionAnalytics
-                homeworkSubmissions={c.studentTests}
-                mockExams={c.mockExams}
-                studentName={c.studentName}
+          {c.activeTab === 'hedefler' && (
+            <div className="mcf-stack">
+              <CoachingGoalsTab
+                goals={c.goals}
+                addKind={c.addKind}
+                setAddKind={c.setAddKind}
+                newGoalText={c.newGoalText}
+                setNewGoalText={c.setNewGoalText}
+                newGoalType={c.newGoalType}
+                setNewGoalType={c.setNewGoalType}
+                newCounterTitle={c.newCounterTitle}
+                setNewCounterTitle={c.setNewCounterTitle}
+                newCounterTarget={c.newCounterTarget}
+                setNewCounterTarget={c.setNewCounterTarget}
+                newCounterUnit={c.newCounterUnit}
+                setNewCounterUnit={c.setNewCounterUnit}
+                newCounterSubject={c.newCounterSubject}
+                setNewCounterSubject={c.setNewCounterSubject}
+                groupDeltaInputs={c.groupDeltaInputs}
+                setGroupDeltaInputs={c.setGroupDeltaInputs}
+                handleAddGoalItem={c.handleAddGoalItem}
+                handleToggleGoalItem={c.handleToggleGoalItem}
+                handleDeleteGoalItem={c.handleDeleteGoalItem}
+                handleAddCounterGoal={c.handleAddCounterGoal}
+                handleGroupProgressSubmit={c.handleGroupProgressSubmit}
+                handleResetSingleCounterGoal={c.handleResetSingleCounterGoal}
+                handleDeleteCounterGoal={c.handleDeleteCounterGoal}
+              />
+              <CoachingHabitsTab
+                habits={c.habits}
+                habitSummary={c.habitSummary}
+                newHabitName={c.newHabitName}
+                setNewHabitName={c.setNewHabitName}
+                newHabitEmoji={c.newHabitEmoji}
+                setNewHabitEmoji={c.setNewHabitEmoji}
+                handleAddHabit={c.handleAddHabit}
+                handleToggleHabitDay={c.handleToggleHabitDay}
+                handleDeleteHabit={c.handleDeleteHabit}
+                onSelectMonthlyHabit={c.setSelectedMonthlyHabit}
               />
             </div>
           )}
 
-          {c.activeTab === 'kisiselbilgiler' && (
+          {c.activeTab === 'calisma' && (
+            <div className="mcf-stack">
+              <CoachingStudyLogsTab
+                dailyLogs={c.dailyLogs}
+                totalStudyHours={c.totalStudyHours}
+                newLog={c.newLog}
+                setNewLog={c.setNewLog}
+                handleAddDailyLog={c.handleAddDailyLog}
+                handleDeleteDailyLog={c.handleDeleteDailyLog}
+              />
+              <CoachingRouteCard
+                emoji="🗺️"
+                title="Haftalık Program & Konu Havuzu"
+                subtitle="Program ve konu takibin artık kendi sayfasında; tüm düzenlemeler oradan yapılır."
+                links={[
+                  {
+                    path: '/student/program?tab=haftalik',
+                    icon: '🗓️',
+                    label: 'Haftalık Program',
+                    hint: 'Günlük görevleri ve çalışma planını düzenle',
+                    onClick: () => navigate('/student/program?tab=haftalik'),
+                  },
+                  {
+                    path: '/student/program?tab=konular',
+                    icon: '🧠',
+                    label: 'Konu Havuzu',
+                    hint: 'Konularını ve tamamlanma durumlarını takip et',
+                    onClick: () => navigate('/student/program?tab=konular'),
+                  },
+                ]}
+              />
+            </div>
+          )}
+
+          {c.activeTab === 'denemeler' && (
+            <div className="mcf-stack">
+              <CoachingExamsTab
+                mockExams={c.mockExams}
+                chartMetric={c.chartMetric}
+                setChartMetric={c.setChartMetric}
+                expandedExamId={c.expandedExamId}
+                setExpandedExamId={c.setExpandedExamId}
+                onOpenMockModal={() => c.setShowMockModal(true)}
+                onDeleteMock={c.handleDeleteMock}
+              />
+              <CoachingRouteCard
+                emoji="🧭"
+                title="Gelişim Merkezi"
+                subtitle="Test sonuçların, soru analizin ve deneme karnen tek ekranda."
+                links={[
+                  {
+                    path: '/student/gelisim?tab=sonuclar',
+                    icon: '📝',
+                    label: 'Test Sonuçlarım',
+                    hint: 'Çözdüğün testlerin sonuçlarını ve arşivini filtrele',
+                    onClick: () => navigate('/student/gelisim?tab=sonuclar'),
+                  },
+                  {
+                    path: '/student/gelisim?tab=denemeler',
+                    icon: '📈',
+                    label: 'Deneme Analizi',
+                    hint: 'Net trendini ve ders bazlı kayıplarını incele',
+                    onClick: () => navigate('/student/gelisim?tab=denemeler'),
+                  },
+                ]}
+              />
+            </div>
+          )}
+
+          {c.activeTab === 'notlar' && (
+            <div className="mcf-stack">
+              <CoachingSchoolGradesTab
+                schoolLevel={c.schoolLevel}
+                handleSwitchSchoolLevel={c.handleSwitchSchoolLevel}
+                schoolSubjectsList={c.schoolSubjectsList}
+                schoolGrades={c.schoolGrades}
+                handleGradeChange={c.handleGradeChange}
+                customSubjects={c.customSubjects}
+                newCustomSubjectName={c.newCustomSubjectName}
+                setNewCustomSubjectName={c.setNewCustomSubjectName}
+                handleAddCustomSubject={c.handleAddCustomSubject}
+                handleDeleteCustomSubject={c.handleDeleteCustomSubject}
+                onSave={c.handleSave}
+                isSaving={c.isSaving}
+              />
+              <CoachingMotivationTab
+                xpData={c.xpData}
+                dailyQuestDone={c.dailyQuestDone}
+                toggleDailyQuest={c.toggleDailyQuest}
+                filteredQuotes={c.filteredQuotes}
+                selectedQuoteCategory={c.selectedQuoteCategory}
+                setSelectedQuoteCategory={c.setSelectedQuoteCategory}
+                quoteIdx={c.quoteIdx}
+                setQuoteIdx={c.setQuoteIdx}
+                motivation={c.motivation}
+                setMotivation={c.setMotivation}
+                onSave={c.handleSave}
+                isSaving={c.isSaving}
+              />
+            </div>
+          )}
+
+          {c.activeTab === 'profil' && (
             <CoachingProfileTab
               personalInfo={c.personalInfo}
               updatePersonalInfo={c.updatePersonalInfo}
               toggleStudyChallenge={c.toggleStudyChallenge}
               onSave={c.handleSave}
               isSaving={c.isSaving}
-            />
-          )}
-
-          {c.activeTab === 'hedefler' && (
-            <CoachingGoalsTab
-              goals={c.goals}
-              addKind={c.addKind}
-              setAddKind={c.setAddKind}
-              newGoalText={c.newGoalText}
-              setNewGoalText={c.setNewGoalText}
-              newGoalType={c.newGoalType}
-              setNewGoalType={c.setNewGoalType}
-              newCounterTitle={c.newCounterTitle}
-              setNewCounterTitle={c.setNewCounterTitle}
-              newCounterTarget={c.newCounterTarget}
-              setNewCounterTarget={c.setNewCounterTarget}
-              newCounterUnit={c.newCounterUnit}
-              setNewCounterUnit={c.setNewCounterUnit}
-              newCounterSubject={c.newCounterSubject}
-              setNewCounterSubject={c.setNewCounterSubject}
-              groupDeltaInputs={c.groupDeltaInputs}
-              setGroupDeltaInputs={c.setGroupDeltaInputs}
-              handleAddGoalItem={c.handleAddGoalItem}
-              handleToggleGoalItem={c.handleToggleGoalItem}
-              handleDeleteGoalItem={c.handleDeleteGoalItem}
-              handleAddCounterGoal={c.handleAddCounterGoal}
-              handleGroupProgressSubmit={c.handleGroupProgressSubmit}
-              handleResetSingleCounterGoal={c.handleResetSingleCounterGoal}
-              handleDeleteCounterGoal={c.handleDeleteCounterGoal}
-            />
-          )}
-
-          {c.activeTab === 'aliskanlik' && (
-            <CoachingHabitsTab
-              habits={c.habits}
-              habitSummary={c.habitSummary}
-              newHabitName={c.newHabitName}
-              setNewHabitName={c.setNewHabitName}
-              newHabitEmoji={c.newHabitEmoji}
-              setNewHabitEmoji={c.setNewHabitEmoji}
-              handleAddHabit={c.handleAddHabit}
-              handleToggleHabitDay={c.handleToggleHabitDay}
-              handleDeleteHabit={c.handleDeleteHabit}
-              onSelectMonthlyHabit={c.setSelectedMonthlyHabit}
-            />
-          )}
-
-          {c.activeTab === 'konumerkezi' && (
-            <div className="mcf-embed mcf-program">
-              <ProgramCenter
-                weeklyProgram={c.weeklyProgram}
-                setWeeklyProgram={c.setWeeklyProgram}
-                topicPool={c.topicPool}
-                setTopicPool={c.setTopicPool}
-                studentId={c.effectiveStudentId}
-                targetStudent={c.targetStudent}
-                isDark={c.isDark}
-              />
-            </div>
-          )}
-
-          {c.activeTab === 'calisma' && (
-            <CoachingStudyLogsTab
-              dailyLogs={c.dailyLogs}
-              totalStudyHours={c.totalStudyHours}
-              newLog={c.newLog}
-              setNewLog={c.setNewLog}
-              handleAddDailyLog={c.handleAddDailyLog}
-              handleDeleteDailyLog={c.handleDeleteDailyLog}
-            />
-          )}
-
-          {c.activeTab === 'motivasyon' && (
-            <CoachingMotivationTab
-              xpData={c.xpData}
-              dailyQuestDone={c.dailyQuestDone}
-              toggleDailyQuest={c.toggleDailyQuest}
-              filteredQuotes={c.filteredQuotes}
-              selectedQuoteCategory={c.selectedQuoteCategory}
-              setSelectedQuoteCategory={c.setSelectedQuoteCategory}
-              quoteIdx={c.quoteIdx}
-              setQuoteIdx={c.setQuoteIdx}
-              motivation={c.motivation}
-              setMotivation={c.setMotivation}
-              onSave={c.handleSave}
-              isSaving={c.isSaving}
-            />
-          )}
-
-          {c.activeTab === 'yazilinotlari' && (
-            <CoachingSchoolGradesTab
-              schoolLevel={c.schoolLevel}
-              handleSwitchSchoolLevel={c.handleSwitchSchoolLevel}
-              schoolSubjectsList={c.schoolSubjectsList}
-              schoolGrades={c.schoolGrades}
-              handleGradeChange={c.handleGradeChange}
-              customSubjects={c.customSubjects}
-              newCustomSubjectName={c.newCustomSubjectName}
-              setNewCustomSubjectName={c.setNewCustomSubjectName}
-              handleAddCustomSubject={c.handleAddCustomSubject}
-              handleDeleteCustomSubject={c.handleDeleteCustomSubject}
-              onSave={c.handleSave}
-              isSaving={c.isSaving}
-            />
-          )}
-
-          {c.activeTab === 'denemeler' && (
-            <CoachingExamsTab
-              mockExams={c.mockExams}
-              chartMetric={c.chartMetric}
-              setChartMetric={c.setChartMetric}
-              expandedExamId={c.expandedExamId}
-              setExpandedExamId={c.setExpandedExamId}
-              onOpenMockModal={() => c.setShowMockModal(true)}
-              onDeleteMock={c.handleDeleteMock}
-            />
-          )}
-
-          {c.activeTab === 'testlerim' && (
-            <CoachingTestsTab
-              studentTests={c.studentTests}
-              hwGroupByMode={c.hwGroupByMode}
-              setHwGroupByMode={c.setHwGroupByMode}
-              hwSearchQuery={c.hwSearchQuery}
-              setHwSearchQuery={c.setHwSearchQuery}
-              hwSubjectFilter={c.hwSubjectFilter}
-              setHwSubjectFilter={c.setHwSubjectFilter}
-              hwDateFilter={c.hwDateFilter}
-              setHwDateFilter={c.setHwDateFilter}
-              expandedHwGroup={c.expandedHwGroup}
-              setExpandedHwGroup={c.setExpandedHwGroup}
             />
           )}
         </div>
