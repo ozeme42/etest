@@ -30,7 +30,6 @@ import {
   TrendingUp
 } from 'lucide-react';
 import { useStudentHomeData } from '../../student-home/hooks/useStudentHomeData';
-import { GOAL_TYPE_CONFIG } from '../../goals/domain/goalsSelectors';
 import { formatStudyMinutes } from '../../../utils/studySessionStats';
 import { getSubjectTheme } from '../../../config/subjectThemes';
 import ReportShareModal from './ReportShareModal';
@@ -211,10 +210,26 @@ export default function DevelopmentOverview() {
     : 'Arşiv haftası';
   const planDays = planAdherence?.days || [];
   const visualGoals = goalTrackingData?.visualGoals || [];
-  const coachingGoals = [
-    ...(goalTrackingData?.weekly || []),
-    ...(goalTrackingData?.daily || [])
-  ].slice(0, 2);
+  const visualGoalCount = visualGoals.length;
+  const completedGoalCount = visualGoals.filter((goal) => {
+    const current = goal?.effectiveCurrent ?? goal?.current ?? 0;
+    const target = Math.max(1, Number(goal?.target) || 1);
+    return Number(current) >= target;
+  }).length;
+  const averageGoalPct =
+    visualGoalCount > 0
+      ? Math.round(
+          visualGoals.reduce((sum, goal) => {
+            const current = goal?.effectiveCurrent ?? goal?.current ?? 0;
+            const target = Math.max(1, Number(goal?.target) || 1);
+            return sum + Math.min(100, Math.max(0, (Number(current) / target) * 100));
+          }, 0) / visualGoalCount
+        )
+      : 0;
+  const routineGoalCount =
+    (goalTrackingData?.monthly?.length || 0) +
+    (goalTrackingData?.weekly?.length || 0) +
+    (goalTrackingData?.daily?.length || 0);
 
   const maxQuestions = Math.max(1, ...daily.map((d) => d.questions || 0));
   const maxMinutes = Math.max(1, ...daily.map((d) => d.studyMinutes || 0));
@@ -628,8 +643,8 @@ export default function DevelopmentOverview() {
           <span className="spg-dev-card-pill">
             {planHasDue
               ? `Plan %${planPct}`
-              : visualGoals.length > 0
-                ? `${visualGoals.length} hedef`
+              : visualGoalCount > 0
+                ? `${visualGoalCount} hedef`
                 : 'veri yok'}
           </span>
         </div>
@@ -734,53 +749,50 @@ export default function DevelopmentOverview() {
 
           <div className="spg-dev-goals">
             <span className="spg-dev-eyebrow">Hedeflerin</span>
-            {visualGoals.length === 0 ? (
-              coachingGoals.length > 0 ? (
-                <div className="spg-dev-goal-texts">
-                  {coachingGoals.map((goal, idx) => (
-                    <span key={goal.id || idx}>{goal.text}</span>
-                  ))}
-                </div>
-              ) : (
-                <div className="spg-dev-plan-empty">
-                  <p>Henüz sayısal hedefin yok. Hedef merkezinden haftalık soru veya süre hedefi ekleyebilirsin.</p>
-                </div>
-              )
+            {visualGoalCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => navigate('/student/goals')}
+                className="spg-dev-goal-summary"
+                aria-label="Hedef özetini hedef merkezinde aç"
+              >
+                <span
+                  className="spg-dev-goal-summary-ring"
+                  style={{ '--goal-pct': averageGoalPct }}
+                  aria-hidden="true"
+                >
+                  <span>%{averageGoalPct}</span>
+                </span>
+                <span className="spg-dev-goal-summary-copy">
+                  <strong>
+                    {completedGoalCount}/{visualGoalCount} hedef tamamlandı
+                  </strong>
+                  <span>Ortalama ilerleme %{averageGoalPct}</span>
+                </span>
+                <ChevronRight className="spg-dev-goal-summary-arrow" aria-hidden="true" />
+              </button>
+            ) : routineGoalCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => navigate('/student/goals')}
+                className="spg-dev-goal-summary"
+                aria-label="Rutin hedeflerini hedef merkezinde aç"
+              >
+                <span className="spg-dev-goal-summary-copy">
+                  <strong>{routineGoalCount} rutin/metin hedefin var</strong>
+                  <span>Hedef Merkezi'nden takip et</span>
+                </span>
+                <ChevronRight className="spg-dev-goal-summary-arrow" aria-hidden="true" />
+              </button>
             ) : (
-              <div className="spg-dev-goal-list">
-                {visualGoals.slice(0, 4).map((goal) => {
-                  const current = goal.effectiveCurrent ?? goal.current ?? 0;
-                  const target = Math.max(1, Number(goal.target) || 1);
-                  const pct = Math.min(100, Math.max(0, Math.round((current / target) * 100)));
-                  const cfg = GOAL_TYPE_CONFIG[goal.type] || GOAL_TYPE_CONFIG.Soru;
-                  return (
-                    <div
-                      key={goal.id}
-                      className={`spg-dev-goal${pct >= 100 ? ' is-done' : ''}`}
-                      style={{ '--goal-c': cfg.color }}
-                    >
-                      <div className="spg-dev-goal-top">
-                        <strong>{goal.title}</strong>
-                        <span>
-                          {current}/{target} {cfg.unit}
-                        </span>
-                      </div>
-                      <div className="spg-progress spg-dev-goal-bar" aria-hidden="true">
-                        <span style={{ width: `${pct}%` }} />
-                      </div>
-                      <div className="spg-dev-goal-meta">
-                        <span>
-                          {goal.period} · {goal.type}
-                        </span>
-                        <em>%{pct}</em>
-                      </div>
-                    </div>
-                  );
-                })}
-                {visualGoals.length > 4 && (
-                  <span className="spg-dev-goal-more">+{visualGoals.length - 4} hedef daha</span>
-                )}
+              <div className="spg-dev-plan-empty">
+                <p>Henüz sayısal hedefin yok. Hedef merkezinden haftalık soru veya süre hedefi ekleyebilirsin.</p>
               </div>
+            )}
+            {visualGoalCount > 0 && routineGoalCount > 0 && (
+              <span className="spg-dev-goal-more">
+                Ayrıca {routineGoalCount} rutin/metin hedef Hedef Merkezi'nde
+              </span>
             )}
           </div>
         </div>

@@ -245,9 +245,7 @@ export default function MyCoachingPage({ studentId = null }) {
           {c.activeTab === 'ozet' && (
             <CoachingSummaryTab
               goals={c.goals}
-              setGoals={c.setGoals}
-              isEditingLongTermGoal={c.isEditingLongTermGoal}
-              setIsEditingLongTermGoal={c.setIsEditingLongTermGoal}
+              goalOverview={c.goalOverview}
               analytics={c.analytics}
               studentTests={c.studentTests}
               totalSolvedQuestions={c.totalSolvedQuestions}
@@ -257,38 +255,20 @@ export default function MyCoachingPage({ studentId = null }) {
               dailyLogs={c.dailyLogs}
               mockExams={c.mockExams}
               onNavigateTab={c.setActiveTab}
-              onOpenRoute={(path) => navigate(path)}
-              onSave={c.handleSave}
+              onOpenRoute={(path, options) => navigate(path, options)}
             />
           )}
 
           {c.activeTab === 'hedefler' && (
             <div className="mcf-stack">
               <CoachingGoalsTab
-                goals={c.goals}
-                addKind={c.addKind}
-                setAddKind={c.setAddKind}
-                newGoalText={c.newGoalText}
-                setNewGoalText={c.setNewGoalText}
-                newGoalType={c.newGoalType}
-                setNewGoalType={c.setNewGoalType}
-                newCounterTitle={c.newCounterTitle}
-                setNewCounterTitle={c.setNewCounterTitle}
-                newCounterTarget={c.newCounterTarget}
-                setNewCounterTarget={c.setNewCounterTarget}
-                newCounterUnit={c.newCounterUnit}
-                setNewCounterUnit={c.setNewCounterUnit}
-                newCounterSubject={c.newCounterSubject}
-                setNewCounterSubject={c.setNewCounterSubject}
-                groupDeltaInputs={c.groupDeltaInputs}
-                setGroupDeltaInputs={c.setGroupDeltaInputs}
-                handleAddGoalItem={c.handleAddGoalItem}
-                handleToggleGoalItem={c.handleToggleGoalItem}
-                handleDeleteGoalItem={c.handleDeleteGoalItem}
-                handleAddCounterGoal={c.handleAddCounterGoal}
-                handleGroupProgressSubmit={c.handleGroupProgressSubmit}
-                handleResetSingleCounterGoal={c.handleResetSingleCounterGoal}
-                handleDeleteCounterGoal={c.handleDeleteCounterGoal}
+                goalOverview={c.goalOverview}
+                onOpenGoals={(state) =>
+                  navigate('/student/goals', state ? { state } : undefined)
+                }
+                onAddGoal={() =>
+                  navigate('/student/goals', { state: { openNewGoal: true } })
+                }
               />
               <CoachingHabitsTab
                 habits={c.habits}

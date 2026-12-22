@@ -10,6 +10,13 @@ import { useStudentWeeklySchedule } from '../../dashboard/hooks/useStudentWeekly
 import { computeStudentGamificationData } from '../../../services/gamificationService';
 import { buildPlanAdherence } from '../../student-progress/domain/planAdherence';
 import {
+  checkGoalPeriodExpired,
+  createPeriodKey,
+  getCurrentMonthKey,
+  getCurrentWeekKey
+} from '../../coaching-file/domain/coachingSelectors';
+import { getTurkeyToday } from '../../../utils/dateHelpers';
+import {
   DEFAULT_MONTHLY_GOALS,
   DEFAULT_WEEKLY_HABITS,
   parseCheckableGoalList,
@@ -20,6 +27,24 @@ import {
   filterVisualGoals,
   computeGoalTotals
 } from '../domain/goalsSelectors';
+
+function hydrateCounterGoals(list) {
+  if (!Array.isArray(list)) return [];
+  const today = getTurkeyToday();
+  const weekKey = getCurrentWeekKey();
+  const monthKey = getCurrentMonthKey();
+  return list.map((cg) => {
+    if (checkGoalPeriodExpired(cg, today, weekKey, monthKey)) {
+      return {
+        ...cg,
+        current: 0,
+        periodKey: createPeriodKey(cg.type),
+        updatedAt: today
+      };
+    }
+    return cg;
+  });
+}
 
 export function useGoalsAndSchedule() {
   const { goals, addGoal, updateGoal, deleteGoal, updateGoalProgress } = useGoal();
@@ -114,6 +139,9 @@ export function useGoalsAndSchedule() {
   const [dailyHabitItems, setDailyHabitItems] = useState(() =>
     parseDailyHabitList(coachingProfile.dailyGoals || coachingProfile.goals?.dailyGoals, [])
   );
+  const [counterGoals, setCounterGoals] = useState(() =>
+    hydrateCounterGoals(coachingProfile.goals?.counterGoals)
+  );
 
   const [isSavedNotice, setIsSavedNotice] = useState(false);
 
@@ -156,6 +184,7 @@ export function useGoalsAndSchedule() {
     if (profileDailyGoals) {
       setDailyHabitItems(parseDailyHabitList(profileDailyGoals, []));
     }
+    setCounterGoals(hydrateCounterGoals(g.counterGoals));
   }, [coachingProfile]);
 
   const studentXpStats = useMemo(() => {
@@ -191,6 +220,95 @@ export function useGoalsAndSchedule() {
 
   const totals = useMemo(() => computeGoalTotals(studentGoals), [studentGoals]);
 
+  const saveCounterGoals = useCallback(
+    async (nextList) => {
+      setCounterGoals(nextList);
+      if (!selectedStudent?.id) return;
+      await saveCoachingProfile({
+        ...coachingProfile,
+        studentId: selectedStudent.id,
+        goals: { ...(coachingProfile.goals || {}), counterGoals: nextList }
+      });
+    },
+    [coachingProfile, selectedStudent?.id, saveCoachingProfile]
+  );
+
+  const handleAddCounterGoal = useCallback(
+    (payload = {}) => {
+      const target = Math.max(1, Number(payload.target) || 1);
+      const period = payload.period || 'Günlük';
+      const subject = payload.subject || 'Genel';
+      const unit = payload.unit || 'Soru';
+      const title =
+        String(payload.title || '').trim() ||
+        `${period === 'Özel' ? 'Özel' : period} ${subject} ${target} ${unit}`;
+      const item = {
+        id: `cg_${Date.now()}`,
+        title,
+        type: period,
+        subject,
+        unit,
+        target,
+        current: 0,
+        periodKey: createPeriodKey(period),
+        updatedAt: getTurkeyToday()
+      };
+      saveCounterGoals([item, ...counterGoals]);
+    },
+    [counterGoals, saveCounterGoals]
+  );
+
+  const handleCounterGoalProgress = useCallback(
+    (unit, amount, targetPeriod = null, targetSubject = null) => {
+      const delta = Number(amount || 0);
+      if (delta <= 0) return;
+      const today = getTurkeyToday();
+      const cascadeOrder =
+        targetPeriod === 'Günlük'
+          ? ['Günlük', 'Haftalık', 'Aylık']
+          : targetPeriod === 'Haftalık'
+            ? ['Haftalık', 'Aylık']
+            : targetPeriod
+              ? [targetPeriod]
+              : ['Günlük', 'Haftalık', 'Aylık', 'Özel'];
+      const next = hydrateCounterGoals(counterGoals).map((cg) => {
+        if (cg.unit !== unit) return cg;
+        const periodMatches = !targetPeriod || cascadeOrder.includes(cg.type);
+        const subjectMatches =
+          !targetSubject ||
+          targetSubject === 'Genel' ||
+          cg.subject === 'Genel' ||
+          cg.subject === targetSubject;
+        if (!periodMatches || !subjectMatches) return cg;
+        return {
+          ...cg,
+          current: Number((Number(cg.current || 0) + delta).toFixed(1)),
+          periodKey: cg.periodKey || createPeriodKey(cg.type),
+          updatedAt: today
+        };
+      });
+      saveCounterGoals(next);
+    },
+    [counterGoals, saveCounterGoals]
+  );
+
+  const handleResetCounterGoal = useCallback(
+    (id) => {
+      const next = counterGoals.map((cg) =>
+        cg.id === id ? { ...cg, current: 0, updatedAt: getTurkeyToday() } : cg
+      );
+      saveCounterGoals(next);
+    },
+    [counterGoals, saveCounterGoals]
+  );
+
+  const handleDeleteCounterGoal = useCallback(
+    (id) => {
+      saveCounterGoals(counterGoals.filter((cg) => cg.id !== id));
+    },
+    [counterGoals, saveCounterGoals]
+  );
+
   const saveAllProfilesWithLists = useCallback(
     async (mList, wList, dList, overrides = {}) => {
       const nextExam = overrides.examGoalType !== undefined ? overrides.examGoalType : examGoalType;
@@ -222,7 +340,8 @@ export function useGoalsAndSchedule() {
         gradeTarget: nextTarget,
         monthlyGoals: m,
         weeklyGoals: w,
-        dailyGoals: d
+        dailyGoals: d,
+        counterGoals
       };
 
       await saveCoachingProfile({
@@ -259,6 +378,7 @@ export function useGoalsAndSchedule() {
       monthlyItems,
       weeklyHabitItems,
       dailyHabitItems,
+      counterGoals,
       saveCoachingProfile
     ]
   );
@@ -443,6 +563,12 @@ export function useGoalsAndSchedule() {
     handleToggleMonthlyItem,
     handleAddMonthlyItem,
     handleDeleteMonthlyItem,
+    // Live counters
+    counterGoals,
+    handleAddCounterGoal,
+    handleCounterGoalProgress,
+    handleResetCounterGoal,
+    handleDeleteCounterGoal,
     // Visual Goals
     periodFilter,
     setPeriodFilter,

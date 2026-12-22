@@ -2091,40 +2091,6 @@
 }
 
 /* ---------- Goals ---------- */
-.sh-goal-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  margin-top: 0.65rem;
-}
-
-.sh-goal {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-width: 0;
-  padding: 0.4rem 0.5rem;
-  border-radius: 16px;
-  background: var(--sh-soft);
-}
-
-.sh-goal.is-done {
-  background: rgba(16, 185, 129, 0.06);
-}
-
-.sh-goal-main {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-
 .sh-goal-ring {
   position: relative;
   display: grid;
@@ -2148,91 +2114,77 @@
   color: var(--sh-text);
 }
 
-.sh-goal-info {
+.sh-goal-summary-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
   min-width: 0;
-  flex: 1;
+  margin-top: 0.55rem;
 }
 
-.sh-goal-title {
-  overflow: hidden;
-  font-size: 0.78rem;
+.sh-goal-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem 0.55rem;
+  border: 1px solid color-mix(in srgb, #6366f1 22%, var(--sh-card-border));
+  border-radius: 14px;
+  background:
+    linear-gradient(140deg, rgba(99, 102, 241, 0.08), rgba(16, 185, 129, 0.03) 70%),
+    var(--sh-card-bg);
+  color: var(--sh-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.sh-goal-summary:hover {
+  border-color: rgba(99, 102, 241, 0.5);
+}
+
+.sh-goal-summary:active {
+  transform: scale(0.985);
+}
+
+.sh-goal-summary-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.sh-goal-summary-copy strong {
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--sh-text);
+  overflow-wrap: anywhere;
+}
+
+.sh-goal-summary-copy span {
+  font-size: 0.6rem;
   font-weight: 600;
   line-height: 1.3;
-  color: var(--sh-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sh-goal-meta {
-  margin-top: 1px;
-  overflow: hidden;
-  font-size: 0.64rem;
   color: var(--sh-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
-.sh-goal-meta strong {
-  font-weight: 700;
-  color: var(--sh-text);
-}
-
-.sh-goal-step {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.sh-goal-summary-arrow {
   flex-shrink: 0;
-  min-height: 34px;
-  padding: 0 0.55rem;
-  border: 1px solid rgba(16, 185, 129, 0.26);
-  border-radius: 11px;
-  background: rgba(16, 185, 129, 0.1);
-  color: #047857;
-  font-size: 0.66rem;
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.15s ease, transform 0.15s ease;
-}
-
-.sh-goal-step:hover {
-  background: rgba(16, 185, 129, 0.18);
-}
-
-.sh-goal-step:active {
-  transform: scale(0.95);
-}
-
-.dark .sh-goal-step {
-  color: #6ee7b7;
-}
-
-.sh-goal-done {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  flex-shrink: 0;
-  padding: 0.1rem 0.45rem;
-  border-radius: 999px;
-  background: rgba(16, 185, 129, 0.13);
-  color: #047857;
-  font-size: 0.62rem;
-  font-weight: 700;
-}
-
-.dark .sh-goal-done {
-  color: #6ee7b7;
-}
-
-.sh-goal-go {
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 26px;
-  height: 26px;
-  border-radius: 999px;
-  background: var(--sh-card-bg);
+  width: 16px;
+  height: 16px;
   color: var(--sh-muted);
+}
+
+.sh-goal-summary-foot {
+  font-size: 0.6rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--sh-muted);
+  overflow-wrap: anywhere;
 }
 
 .sh-goal-plan {
@@ -2307,17 +2259,6 @@
   font-size: 0.6rem;
   font-weight: 600;
   line-height: 1.35;
-  color: var(--sh-muted);
-  overflow-wrap: anywhere;
-}
-
-.sh-goal-text {
-  margin-top: 0.35rem;
-  padding: 0.4rem 0.55rem;
-  border-radius: 12px;
-  background: var(--sh-soft);
-  font-size: 0.7rem;
-  line-height: 1.4;
   color: var(--sh-muted);
   overflow-wrap: anywhere;
 }

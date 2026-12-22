@@ -1,7 +1,6 @@
 import React from 'react';
-import { CheckCircle2, ChevronRight, Plus, Target } from 'lucide-react';
+import { ChevronRight, Plus, Target } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { GOAL_TYPE_CONFIG } from '../../goals/domain/goalsSelectors';
 
 const QUICK_PRESETS = [
   { title: 'Günlük 100 Puan', type: 'Puan', period: 'Günlük', target: 100 },
@@ -49,25 +48,34 @@ function CircularGoalRing({ pct, color, done }) {
   );
 }
 
+function getGoalPct(goal) {
+  const current = goal?.effectiveCurrent ?? goal?.current ?? 0;
+  const target = Math.max(1, Number(goal?.target) || 1);
+  return Math.min(100, Math.max(0, Math.round((current / target) * 100)));
+}
+
 /**
- * Ana sayfa Hedeflerim kartı: hedef özeti + plan uyumu.
- * Hedef ekleme, düzenleme ve ilerletme işlemleri tek merkez olan /student/goals üzerinden yapılır.
+ * Ana sayfa Hedeflerim kartı: kısa hedef özeti + plan uyumu.
+ * Hedef listesi, ekleme, düzenleme ve ilerletme işlemleri tek merkez olan /student/goals üzerinden yapılır.
  */
 export default function HomeGoalsCard({ goalTrackingData = {}, planAdherence = null }) {
   const navigate = useNavigate();
   const visualGoals = goalTrackingData?.visualGoals || [];
-  const textGoals = [...(goalTrackingData?.daily || []), ...(goalTrackingData?.weekly || [])].slice(0, 2);
+  const routineGoalCount =
+    (goalTrackingData?.monthly?.length || 0) +
+    (goalTrackingData?.weekly?.length || 0) +
+    (goalTrackingData?.daily?.length || 0);
+  const totalGoals = visualGoals.length;
+  const completedGoals = visualGoals.filter((goal) => getGoalPct(goal) >= 100).length;
+  const averagePct =
+    totalGoals > 0
+      ? Math.round(visualGoals.reduce((sum, goal) => sum + getGoalPct(goal), 0) / totalGoals)
+      : 0;
+  const allDone = totalGoals > 0 && completedGoals === totalGoals;
 
   const openGoalCenter = () => navigate('/student/goals');
   const openNewGoal = (preset = null) =>
     navigate('/student/goals', { state: preset ? { openNewGoal: true, preset } : { openNewGoal: true } });
-  const openEditGoal = (goal) => {
-    if (!goal?.id) {
-      openGoalCenter();
-      return;
-    }
-    navigate('/student/goals', { state: { editGoalId: goal.id } });
-  };
 
   const hasPlan = Boolean(planAdherence?.hasPlan);
   const planHasDue = Boolean(planAdherence && planAdherence.dueTotal > 0);
@@ -84,9 +92,7 @@ export default function HomeGoalsCard({ goalTrackingData = {}, planAdherence = n
           <div className="sh-sec-text">
             <div className="sh-title-row">
               <h3 className="sh-title">Hedeflerim</h3>
-              {visualGoals.length > 0 && (
-                <span className="sh-chip is-emerald">{visualGoals.length}</span>
-              )}
+              {totalGoals > 0 && <span className="sh-chip is-emerald">{totalGoals}</span>}
             </div>
             <p className="sh-sub">Hedef merkezinden yönet</p>
           </div>
@@ -113,7 +119,43 @@ export default function HomeGoalsCard({ goalTrackingData = {}, planAdherence = n
         </div>
       </div>
 
-      {visualGoals.length === 0 ? (
+      {totalGoals > 0 ? (
+        <div className="sh-goal-summary-wrap">
+          <button
+            type="button"
+            onClick={openGoalCenter}
+            className="sh-goal-summary"
+            aria-label="Hedef özetini hedef merkezinde aç"
+          >
+            <CircularGoalRing pct={averagePct} color="#6366f1" done={allDone} />
+            <span className="sh-goal-summary-copy">
+              <strong>
+                {completedGoals}/{totalGoals} hedef tamamlandı
+              </strong>
+              <span>Ortalama ilerleme %{averagePct}</span>
+            </span>
+            <ChevronRight className="sh-goal-summary-arrow" aria-hidden="true" />
+          </button>
+          {routineGoalCount > 0 && (
+            <span className="sh-goal-summary-foot">
+              Ayrıca {routineGoalCount} rutin/metin hedef Hedef Merkezi'nde
+            </span>
+          )}
+        </div>
+      ) : routineGoalCount > 0 ? (
+        <button
+          type="button"
+          onClick={openGoalCenter}
+          className="sh-goal-summary"
+          aria-label="Hedeflerini hedef merkezinde aç"
+        >
+          <span className="sh-goal-summary-copy">
+            <strong>{routineGoalCount} rutin/metin hedefin var</strong>
+            <span>Hedef Merkezi'nden takip et</span>
+          </span>
+          <ChevronRight className="sh-goal-summary-arrow" aria-hidden="true" />
+        </button>
+      ) : (
         <div className="sh-empty" style={{ borderColor: 'rgba(16,185,129,0.32)', background: 'rgba(16,185,129,0.04)' }}>
           <p className="sh-empty-text" style={{ marginTop: 0 }}>
             Henüz eklenmiş bir hedefin yok. Hızlı başlatmak için bir şablon seçebilir veya kendi hedefini oluşturabilirsin.
@@ -131,47 +173,6 @@ export default function HomeGoalsCard({ goalTrackingData = {}, planAdherence = n
               </button>
             ))}
           </div>
-        </div>
-      ) : (
-        <div className="sh-goal-list">
-          {visualGoals.map((goal) => {
-            const current = goal.effectiveCurrent ?? goal.current ?? 0;
-            const target = Math.max(1, Number(goal.target) || 1);
-            const pct = Math.min(100, Math.round((current / target) * 100));
-            const done = pct >= 100;
-            const cfg = GOAL_TYPE_CONFIG[goal.type] || GOAL_TYPE_CONFIG.Soru;
-
-            return (
-              <div key={goal.id} className={`sh-goal ${done ? 'is-done' : ''}`}>
-                <button
-                  type="button"
-                  onClick={() => openEditGoal(goal)}
-                  aria-label={`${goal.title} hedefini hedef merkezinde düzenle`}
-                  title="Hedef merkezinde düzenle"
-                  className="sh-goal-main"
-                >
-                  <CircularGoalRing pct={pct} color={cfg.color} done={done} />
-                  <span className="sh-goal-info">
-                    <span className="sh-goal-title" style={{ display: 'block' }}>{goal.title}</span>
-                    <span className="sh-goal-meta" style={{ display: 'block' }}>
-                      {goal.period} · {goal.type} · <strong>{current}</strong>/{target} {cfg.unit}
-                    </span>
-                  </span>
-                </button>
-
-                {done ? (
-                  <span className="sh-goal-done">
-                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Bitti</span>
-                  </span>
-                ) : (
-                  <span className="sh-goal-go" aria-hidden="true">
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </span>
-                )}
-              </div>
-            );
-          })}
         </div>
       )}
 
@@ -207,12 +208,6 @@ export default function HomeGoalsCard({ goalTrackingData = {}, planAdherence = n
           </span>
         </button>
       )}
-
-      {textGoals.map((txtGoal, idx) => (
-        <div key={txtGoal.id || idx} className="sh-goal-text">
-          {txtGoal.text}
-        </div>
-      ))}
     </section>
   );
 }

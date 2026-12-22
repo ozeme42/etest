@@ -7,6 +7,7 @@ import { useCurriculum } from '../../../context/CurriculumContext';
 import { useUser } from '../../../context/UserContext';
 import { useTrackedBooks } from '../../../context/TrackedBookContext';
 import { useTheme } from '../../../context/ThemeContext';
+import { useGoal } from '../../../context/GoalContext';
 import { toUUID } from '../../../services/supabaseService';
 import { computeStudentAnalyticsData } from '../../../utils/testResolver';
 import { getTurkeyToday } from '../../../utils/dateHelpers';
@@ -25,6 +26,12 @@ import {
   normalizeWeeklyProgram,
   processWeeklyProgramWeekChange,
 } from '../domain/coachingSelectors';
+import {
+  WEEK_DAYS,
+  parseCheckableGoalList,
+  parseDailyHabitList,
+  parseWeeklyHabitList,
+} from '../../goals/domain/goalsSelectors';
 
 const DEFAULT_PERSONAL_INFO = {
   fullName: '',
@@ -82,6 +89,7 @@ export function useMyCoaching(studentId) {
   const { users } = useUser();
   const { books, bookTests } = useTrackedBooks();
   const { isDark } = useTheme();
+  const { goals: goalCenterGoals = [] } = useGoal();
 
   const effectiveStudentId = studentId || currentUser?.id;
   const isTeacherViewing = Boolean(studentId && String(studentId) !== String(currentUser?.id));
@@ -189,6 +197,83 @@ export function useMyCoaching(studentId) {
     () => (effectiveStudentId ? getCoachingProfileForStudent(effectiveStudentId) : null),
     [effectiveStudentId, getCoachingProfileForStudent]
   );
+
+  // Kısa hedef özeti — tek kaynak: Hedef Merkezi (/goals)
+  const goalOverview = useMemo(() => {
+    const sid = String(effectiveStudentId || '');
+    const sidUuid = String(toUUID(sid) || '');
+    const visualGoals = (goalCenterGoals || []).filter((g) => {
+      const gid = String(g?.studentId || '');
+      if (!sid) return false;
+      if (gid === sid) return true;
+      if (sidUuid && gid === sidUuid) return true;
+      return Boolean(sidUuid && gid && String(toUUID(gid) || '') === sidUuid);
+    });
+
+    const pctOf = (g) => {
+      const current = Number(g?.effectiveCurrent ?? g?.current ?? 0);
+      const target = Math.max(1, Number(g?.target) || 1);
+      return Math.min(100, Math.max(0, (current / target) * 100));
+    };
+    const visualTotal = visualGoals.length;
+    const visualDone = visualGoals.filter((g) => pctOf(g) >= 100).length;
+    const visualAvg =
+      visualTotal > 0
+        ? Math.round(visualGoals.reduce((sum, g) => sum + pctOf(g), 0) / visualTotal)
+        : 0;
+
+    const profile = existingProfile || {};
+    const dailyItems = parseDailyHabitList(
+      profile.dailyGoals || profile.goals?.dailyGoals,
+      []
+    );
+    const weeklyItems = parseWeeklyHabitList(profile.weeklyGoals, []);
+    const monthlyItems = parseCheckableGoalList(profile.monthlyGoals, []);
+    const counters = Array.isArray(profile.goals?.counterGoals) ? profile.goals.counterGoals : [];
+    const counterDone = counters.filter(
+      (c) => Number(c?.current || 0) >= Math.max(1, Number(c?.target) || 1)
+    ).length;
+
+    const todayKey = ['Paz', 'Pzt', 'Sal', 'Çrş', 'Prş', 'Cum', 'Cts'][new Date().getDay()] || 'Pzt';
+    let dailyTodayTotal = 0;
+    let dailyTodayDone = 0;
+    dailyItems.forEach((item) => {
+      const activeDays =
+        Array.isArray(item.targetDays) && item.targetDays.length > 0
+          ? item.targetDays
+          : WEEK_DAYS;
+      if (!activeDays.includes(todayKey)) return;
+      dailyTodayTotal += 1;
+      if (item.days?.[todayKey]) dailyTodayDone += 1;
+    });
+
+    return {
+      visualTotal,
+      visualDone,
+      visualAvg,
+      dailyCount: dailyItems.length,
+      dailyTodayDone,
+      dailyTodayTotal,
+      weeklyCount: weeklyItems.length,
+      monthlyCount: monthlyItems.length,
+      monthlyDone: monthlyItems.filter((i) => i?.done).length,
+      monthlyTotal: monthlyItems.length,
+      routineTotal: dailyItems.length + weeklyItems.length + monthlyItems.length,
+      counterCount: counters.length,
+      counterDone,
+      longTerm: {
+        examGoalType: profile.examGoalType || profile.goals?.examGoalType || 'LGS 2026',
+        targetSchool: profile.targetSchool || profile.goals?.targetSchool || '',
+        targetScore: profile.targetScore || profile.goals?.targetScore || '',
+        targetNet:
+          profile.targetNet !== undefined && profile.targetNet !== null && profile.targetNet !== ''
+            ? String(profile.targetNet)
+            : profile.goals?.targetNet ?? '',
+        gradeClass: profile.gradeClass || profile.goals?.gradeClass || '',
+        gradeTerm: profile.gradeTerm || profile.goals?.gradeTerm || '',
+      },
+    };
+  }, [goalCenterGoals, effectiveStudentId, existingProfile]);
 
   useEffect(() => {
     if (!existingProfile) {
@@ -850,6 +935,7 @@ export function useMyCoaching(studentId) {
     personalInfo,
     updatePersonalInfo,
     toggleStudyChallenge,
+    goalOverview,
     goals,
     setGoals,
     weeklyProgram,

@@ -1,0 +1,367 @@
+/* Canlı Sayaçlar — Hedef Merkezi (/goals) içinde kompakt sayaç yönetimi */
+
+.gp-counter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--gp-border);
+  min-width: 0;
+}
+
+.gp-counter-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.gp-counter-head-main {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.gp-counter-head-ico {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 11px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
+}
+
+.dark .gp-counter-head-ico {
+  color: #fcd34d;
+}
+
+.gp-counter-head-text {
+  min-width: 0;
+}
+
+.gp-counter-add-btn {
+  flex-shrink: 0;
+  background: rgba(99, 102, 241, 0.12);
+  color: #4338ca;
+}
+
+.gp-counter-add-btn:hover {
+  background: rgba(99, 102, 241, 0.2);
+}
+
+.dark .gp-counter-add-btn {
+  color: #c7d2fe;
+}
+
+.gp-counter-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.6rem;
+  border: 1px solid var(--gp-border);
+  border-radius: 14px;
+  background: var(--gp-soft);
+  min-width: 0;
+}
+
+.gp-counter-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.gp-counter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.gp-counter-field-wide {
+  grid-column: 1 / -1;
+}
+
+.gp-counter-field > span {
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--gp-muted);
+}
+
+.gp-counter-field select,
+.gp-counter-field input,
+.gp-counter-custom input {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--gp-border);
+  border-radius: 10px;
+  background: var(--gp-card-bg);
+  color: var(--gp-text);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.gp-counter-form-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.gp-counter-submit-btn {
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: #fff;
+  min-height: 36px;
+  padding: 0 0.8rem;
+}
+
+.gp-counter-empty {
+  padding: 0.55rem 0.6rem;
+  border: 1px dashed var(--gp-border);
+  border-radius: 12px;
+  background: var(--gp-soft);
+}
+
+.gp-counter-empty p {
+  margin: 0;
+  font-size: 0.64rem;
+  line-height: 1.4;
+  color: var(--gp-muted);
+  overflow-wrap: anywhere;
+}
+
+.gp-counter-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.gp-counter-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.55rem 0.6rem;
+  border: 1px solid var(--gp-border);
+  border-radius: 14px;
+  background: var(--gp-card-bg);
+}
+
+.gp-counter-item.is-done {
+  border-color: rgba(16, 185, 129, 0.32);
+  background:
+    linear-gradient(150deg, rgba(16, 185, 129, 0.07), transparent 70%),
+    var(--gp-card-bg);
+}
+
+.gp-counter-item-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.gp-counter-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.gp-counter-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.22rem;
+  min-width: 0;
+}
+
+.gp-pill.is-violet {
+  background: rgba(139, 92, 246, 0.13);
+  color: #6d28d9;
+}
+
+.dark .gp-pill.is-violet {
+  color: #ddd6fe;
+}
+
+.gp-counter-title {
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--gp-text);
+  overflow-wrap: anywhere;
+}
+
+.gp-counter-icon-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
+}
+
+.gp-counter-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--gp-border);
+  border-radius: 10px;
+  background: var(--gp-soft);
+  color: var(--gp-muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.gp-counter-icon-btn:hover {
+  background: rgba(99, 102, 241, 0.12);
+  color: #4338ca;
+}
+
+.gp-counter-icon-btn.is-danger:hover {
+  background: rgba(244, 63, 94, 0.12);
+  color: #be123c;
+}
+
+.gp-counter-icon-btn:active {
+  transform: scale(0.94);
+}
+
+.gp-counter-value-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.gp-counter-value-row strong {
+  font-size: 0.86rem;
+  font-weight: 900;
+  line-height: 1.15;
+  color: var(--gp-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.gp-counter-value-row em {
+  font-size: 0.6rem;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--gp-muted);
+}
+
+.gp-counter-bar {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--gp-track);
+}
+
+.gp-counter-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.gp-counter-bar > span.is-rose { background: linear-gradient(90deg, #fb7185, #e11d48); }
+.gp-counter-bar > span.is-indigo { background: linear-gradient(90deg, #818cf8, #6366f1); }
+.gp-counter-bar > span.is-violet { background: linear-gradient(90deg, #a78bfa, #7c3aed); }
+.gp-counter-bar > span.is-amber { background: linear-gradient(90deg, #fbbf24, #d97706); }
+.gp-counter-bar > span.is-done { background: linear-gradient(90deg, #34d399, #059669); }
+
+.gp-counter-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.28rem;
+  min-width: 0;
+}
+
+.gp-counter-step-btn {
+  min-height: 32px;
+  padding: 0 0.55rem;
+  border: 1px solid rgba(99, 102, 241, 0.24);
+  border-radius: 10px;
+  background: rgba(99, 102, 241, 0.08);
+  color: #4338ca;
+  font-size: 0.62rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.gp-counter-step-btn:hover {
+  background: rgba(99, 102, 241, 0.16);
+}
+
+.gp-counter-step-btn:active {
+  transform: scale(0.95);
+}
+
+.dark .gp-counter-step-btn {
+  color: #c7d2fe;
+}
+
+.gp-counter-custom {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 1;
+  min-width: 150px;
+}
+
+.gp-counter-custom input {
+  flex: 1;
+  min-height: 32px;
+  padding: 0.25rem 0.45rem;
+  font-size: 0.64rem;
+}
+
+.gp-counter-custom button {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.gp-counter-custom button:active {
+  transform: scale(0.95);
+}
+
+@media (max-width: 340px) {
+  .gp-counter-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .gp-counter-add-btn {
+    align-self: flex-start;
+  }
+
+  .gp-counter-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gp-counter-custom {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+}

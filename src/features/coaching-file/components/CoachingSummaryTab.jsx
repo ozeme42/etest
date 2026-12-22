@@ -1,13 +1,11 @@
 import React from 'react';
 import { BarChart3, Edit3, Target } from 'lucide-react';
 import { formatCleanDate } from '../domain/coachingSelectors';
-import { CoachingCard, CoachingProgress, inputCls } from './CoachingPrimitives';
+import { CoachingCard, CoachingProgress } from './CoachingPrimitives';
 
 export default function CoachingSummaryTab({
   goals,
-  setGoals,
-  isEditingLongTermGoal,
-  setIsEditingLongTermGoal,
+  goalOverview,
   analytics,
   studentTests,
   totalSolvedQuestions,
@@ -18,12 +16,22 @@ export default function CoachingSummaryTab({
   mockExams,
   onNavigateTab,
   onOpenRoute,
-  onSave,
 }) {
-  const dailyDone = (goals.daily || []).filter((g) => g.done).length;
-  const dailyTotal = (goals.daily || []).length;
-  const monthlyDone = (goals.monthly || []).filter((g) => g.done).length;
-  const monthlyTotal = (goals.monthly || []).length;
+  const dailyDone =
+    goalOverview?.dailyTodayDone ?? (goals.daily || []).filter((g) => g.done).length;
+  const dailyTotal = goalOverview?.dailyTodayTotal ?? (goals.daily || []).length;
+  const monthlyDone =
+    goalOverview?.monthlyDone ?? (goals.monthly || []).filter((g) => g.done).length;
+  const monthlyTotal = goalOverview?.monthlyTotal ?? (goals.monthly || []).length;
+  const longTerm = {
+    examGoalType: goals.examGoalType,
+    targetSchool: goals.targetSchool,
+    targetScore: goals.targetScore,
+    targetNet: goals.targetNet,
+    gradeClass: goals.gradeClass,
+    gradeTerm: goals.gradeTerm,
+    ...(goalOverview?.longTerm || {}),
+  };
 
   let weeklyTotalTasks = 0;
   let weeklyDoneTasks = 0;
@@ -49,7 +57,7 @@ export default function CoachingSummaryTab({
 
   return (
     <div className="mcf-stack">
-      {/* Long-Term Target Hero Card */}
+      {/* Long-Term Target Hero Card — tek kaynak: Hedef Merkezi (/goals) */}
       <section className="mcf-target-hero">
         <div className="mcf-target-top">
           <div className="mcf-target-title-wrap">
@@ -59,96 +67,43 @@ export default function CoachingSummaryTab({
             <div className="mcf-target-copy">
               <span className="mcf-target-eyebrow">UZUN VADELİ HEDEF PUSULASI</span>
               <h2>
-                {goals.examGoalType || 'LGS 2026'}
-                {goals.targetSchool ? ` • ${goals.targetSchool}` : ''}
+                {longTerm.examGoalType || 'LGS 2026'}
+                {longTerm.targetSchool ? ` • ${longTerm.targetSchool}` : ''}
               </h2>
             </div>
           </div>
           <button
             type="button"
-            onClick={() => setIsEditingLongTermGoal((v) => !v)}
+            onClick={() =>
+              onOpenRoute('/student/goals', { state: { tab: 'academic' } })
+            }
             className="mcf-target-edit-btn"
           >
             <Edit3 size={13} aria-hidden="true" />
-            {isEditingLongTermGoal ? 'Kapat' : 'Hedefi Düzenle'}
+            Hedefi Düzenle
           </button>
         </div>
 
         <div className="mcf-target-grid">
           <div className="mcf-target-item">
             <span>Hedef Okul</span>
-            <strong>{goals.targetSchool || 'Belirlenmedi'}</strong>
+            <strong>{longTerm.targetSchool || 'Belirlenmedi'}</strong>
           </div>
           <div className="mcf-target-item">
             <span>Hedef Puan</span>
-            <strong>{goals.targetScore || '—'}</strong>
+            <strong>{longTerm.targetScore || '—'}</strong>
           </div>
           <div className="mcf-target-item">
             <span>Hedef Net</span>
-            <strong>{goals.targetNet || '—'}</strong>
+            <strong>{longTerm.targetNet || '—'}</strong>
           </div>
           <div className="mcf-target-item">
             <span>Sınıf / Dönem</span>
             <strong>
-              {goals.gradeClass || '8. Sınıf'} • {goals.gradeTerm || '2025-2026'}
+              {longTerm.gradeClass || '8. Sınıf'} • {longTerm.gradeTerm || '2025-2026'}
             </strong>
           </div>
         </div>
-
-        {isEditingLongTermGoal && (
-          <div className="mcf-target-edit">
-            <div className="mcf-fields">
-              <div className="mcf-field">
-                <label className="mcf-label">Sınav / Amaç</label>
-                <input
-                  className={inputCls}
-                  value={goals.examGoalType || ''}
-                  onChange={(e) => setGoals((p) => ({ ...p, examGoalType: e.target.value }))}
-                  placeholder="LGS 2026 / YKS"
-                />
-              </div>
-              <div className="mcf-field">
-                <label className="mcf-label">Hedef Okul / Bölüm</label>
-                <input
-                  className={inputCls}
-                  value={goals.targetSchool || ''}
-                  onChange={(e) => setGoals((p) => ({ ...p, targetSchool: e.target.value }))}
-                  placeholder="Fen Lisesi..."
-                />
-              </div>
-              <div className="mcf-field">
-                <label className="mcf-label">Hedef Puan</label>
-                <input
-                  className={inputCls}
-                  value={goals.targetScore || ''}
-                  onChange={(e) => setGoals((p) => ({ ...p, targetScore: e.target.value }))}
-                  placeholder="480"
-                />
-              </div>
-              <div className="mcf-field">
-                <label className="mcf-label">Hedef Net</label>
-                <input
-                  className={inputCls}
-                  value={goals.targetNet || ''}
-                  onChange={(e) => setGoals((p) => ({ ...p, targetNet: e.target.value }))}
-                  placeholder="82"
-                />
-              </div>
-            </div>
-            <div className="mcf-target-edit-actions">
-              <button
-                type="button"
-                onClick={() => {
-                  onSave();
-                  setIsEditingLongTermGoal(false);
-                }}
-                className="mcf-target-save"
-              >
-                Hedefi Kaydet
-              </button>
-            </div>
-          </div>
-        )}
       </section>
 
       {/* Question & Test Performance Card */}

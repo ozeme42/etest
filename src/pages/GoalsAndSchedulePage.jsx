@@ -21,6 +21,7 @@ import { MonthlyChecklistCard } from '../features/goals/components/MonthlyCheckl
 import { NumericGoalsGrid } from '../features/goals/components/NumericGoalsGrid';
 import { AcademicTargetCard } from '../features/goals/components/AcademicTargetCard';
 import PlanAdherenceCard from '../features/goals/components/PlanAdherenceCard';
+import CounterGoalsCard from '../features/goals/components/CounterGoalsCard';
 import { AddGoalModal } from '../features/goals/components/AddGoalModal';
 import './GoalsAndSchedulePage.css';
 
@@ -71,6 +72,11 @@ export default function GoalsAndSchedulePage() {
     handleToggleMonthlyItem,
     handleAddMonthlyItem,
     handleDeleteMonthlyItem,
+    counterGoals,
+    handleAddCounterGoal,
+    handleCounterGoalProgress,
+    handleResetCounterGoal,
+    handleDeleteCounterGoal,
     periodFilter,
     setPeriodFilter,
     typeFilter,
@@ -101,6 +107,11 @@ export default function GoalsAndSchedulePage() {
     if (!state) return;
     if (state.openNewGoal) {
       openNewGoalModal(state.preset || null);
+      navigate(location.pathname, { replace: true, state: null });
+      return;
+    }
+    if (state.tab && TABS.some((tab) => tab.id === state.tab)) {
+      setActiveTab(state.tab);
       navigate(location.pathname, { replace: true, state: null });
       return;
     }
@@ -364,6 +375,13 @@ export default function GoalsAndSchedulePage() {
                 onDeleteGoal={deleteGoal}
                 onAddProgress={updateGoalProgress}
                 onOpenNewGoal={openNewGoalModal}
+              />
+              <CounterGoalsCard
+                counterGoals={counterGoals}
+                onAdd={handleAddCounterGoal}
+                onProgress={handleCounterGoalProgress}
+                onReset={handleResetCounterGoal}
+                onDelete={handleDeleteCounterGoal}
               />
             </div>
           )}
