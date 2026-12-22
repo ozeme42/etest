@@ -297,11 +297,7 @@ export default function StudentHomePage() {
           {activeTab === 'analytics' && (
             <div className="sh-tabpanel">
               <Suspense fallback={<TabLoadingState icon={Trophy} label="Arena ve analiz yükleniyor..." />}>
-                <AnalyticsTabPanel
-                  {...data.analyticsTabProps}
-                  onOpenGamificationModal={() => openGamificationTab('badges')}
-                  onOpenManualModal={data.isCoachedStudent ? () => setIsManualTestOpen(true) : undefined}
-                />
+                <AnalyticsTabPanel {...data.analyticsTabProps} />
               </Suspense>
             </div>
           )}

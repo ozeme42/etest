@@ -26,7 +26,7 @@ import { buildTopicMastery } from '../../student-progress/domain/topicMastery';
 import { buildMistakeInsights, extractLeitnerEvents } from '../../student-progress/domain/mistakeInsights';
 import { buildPlanAdherence } from '../../student-progress/domain/planAdherence';
 import { getAllUnifiedStudentSubmissions } from '../../../services/unifiedResultAdapter';
-import { computeStudentAnalyticsData, isExamBook } from '../../../utils/testResolver';
+import { computeStudentAnalyticsData } from '../../../utils/testResolver';
 import { detectStudentGradeLevel } from '../../../utils/dersligPoolHelpers';
 import { useStudentWeeklySchedule } from '../../dashboard/hooks/useStudentWeeklySchedule';
 import {
@@ -39,9 +39,7 @@ import {
   buildAssignedBooksSummary,
   buildPendingHomeworksQueue,
   selectPrimaryAction,
-  buildWeeklyMiniBars,
-  buildLast7DaysChart,
-  buildSubjectPerformance
+  buildWeeklyMiniBars
 } from '../domain/studentHomeSelectors';
 
 /**
@@ -485,27 +483,6 @@ export function useStudentHomeData(options = {}) {
     ]
   );
 
-  const last7DaysChart = useMemo(() => {
-    if (activeTab !== 'analytics') return [];
-    return buildLast7DaysChart({
-      studentSubmissions,
-      mockExams: studentMockExams
-    });
-  }, [activeTab, studentSubmissions, studentMockExams]);
-
-  const subjectPerformance = useMemo(() => {
-    if (activeTab !== 'analytics') return [];
-    return buildSubjectPerformance({
-      otherHomeworkSubmissions: resolvedAnalytics.otherHomeworkSubmissions,
-      generalTrialExams: resolvedAnalytics.generalTrialExams
-    });
-  }, [activeTab, resolvedAnalytics]);
-
-  const recentSolvedTests = useMemo(() => {
-    if (!selectedStudent?.id) return [];
-    return unifiedStudentSubmissions;
-  }, [selectedStudent, unifiedStudentSubmissions]);
-
   const handleQuickLogReading = useCallback(
     (book, pagesToAdd) => {
       if (!book?.id || !logReading) return;
@@ -534,36 +511,6 @@ export function useStudentHomeData(options = {}) {
       }
     }
   }, [nextAction, weeklySchedule, navigate, studentId]);
-
-  const handleReviewRecentTest = useCallback(
-    (test) => {
-      const targetId = test.testId || test.submissionId || test.id;
-      const matchingBook = books?.find((b) => String(b.id) === String(test.bookId));
-      const isHtmlOrDigital = Boolean(
-        test.isHtml ||
-          test.contentType === 'html' ||
-          test.formatType === 'html' ||
-          test.htmlPayload ||
-          test.raw_data?.contentType === 'html' ||
-          test.raw_data?.htmlPayload ||
-          test.sourceType === 'questionBank'
-      );
-      const isPhysical =
-        !isHtmlOrDigital &&
-        (test.type === 'physicalExam' || test.isPhysical || test.contentType === 'physicalExam' || isExamBook(test) || isExamBook(matchingBook));
-
-      if (isPhysical) {
-        navigate(`/physical-exam/${test.hwId || test.bookId || targetId}?studentId=${selectedStudent?.id || ''}&submissionId=${test.submissionId || test.id || ''}`, {
-          state: { from: '/student-v2', submission: test }
-        });
-        return;
-      }
-      navigate(`/quiz-review/${targetId}?studentId=${selectedStudent?.id || ''}&submissionId=${test.submissionId || test.id || ''}`, {
-        state: { from: '/student-v2' }
-      });
-    },
-    [books, navigate, selectedStudent?.id]
-  );
 
   const handleSelectPreviewStudent = useCallback(
     (newStudentId) => {
@@ -685,20 +632,11 @@ export function useStudentHomeData(options = {}) {
     analyticsTabProps: {
       overallSuccessRate,
       solvedQuestionsStats,
-      streakDays,
-      streakMultiplier: studentGamification?.streakTierInfo?.multiplier || 1,
-      levelInfo,
       totalQuestionsSolved: studentGamification?.stats?.totalQuestionsSolved || solvedQuestionsStats.total || 0,
       totalCorrect: studentGamification?.stats?.totalCorrect || 0,
       totalWrong: studentGamification?.stats?.totalWrong || 0,
-      unlockedBadges: studentGamification?.unlockedBadges || [],
-      last7DaysChart,
-      subjectPerformance,
-      goalTrackingData,
-      recentSolvedTests,
       studyTimeStats,
-      weeklyReport: developmentReport,
-      onReviewRecentTest: handleReviewRecentTest
+      weeklyReport: developmentReport
     },
     gamificationModalProps: {
       student: selectedStudent,
