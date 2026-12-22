@@ -554,7 +554,7 @@
 
 .sh-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.2rem;
   padding: 0.18rem;
   border: 1px solid var(--sh-card-border);

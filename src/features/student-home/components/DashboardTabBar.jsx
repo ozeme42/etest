@@ -1,8 +1,8 @@
 import React from 'react';
-import { ClipboardList, BookOpen, Flame, Trophy } from 'lucide-react';
+import { ClipboardList, BookOpen, Trophy } from 'lucide-react';
 
 /**
- * Dört ana bölüm arasında geçiş sağlayan kompakt segmentli sekme çubuğu.
+ * Üç ana bölüm arasında geçiş sağlayan kompakt segmentli sekme çubuğu.
  */
 export default function DashboardTabBar({
   activeTab,
@@ -23,13 +23,6 @@ export default function DashboardTabBar({
       mobileLabel: 'Kitaplar',
       icon: BookOpen,
       count: counts.booksCount || 0
-    },
-    {
-      id: 'remedial',
-      label: 'Telafi havuzu',
-      mobileLabel: 'Telafi',
-      icon: Flame,
-      count: counts.catchUpCount || 0
     },
     {
       id: 'analytics',

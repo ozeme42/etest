@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   Flame,
   Check,
@@ -14,7 +14,13 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { getSubjectTheme } from '../../../../config/subjectThemes';
+import { useStudentWeeklySchedule } from '../../dashboard/hooks/useStudentWeeklySchedule';
+import { useCoaching } from '../../../context/CoachingContext';
+import { useHomework } from '../../../context/HomeworkContext';
+import { useSchedule } from '../../../context/ScheduleContext';
+import { toUUID } from '../../../services/supabaseService';
+import { getSubjectTheme } from '../../../config/subjectThemes';
+import '../../student-home/components/tabs/StudentHomeTabs.css';
 
 function buildSubjectStyle(theme, fallbackColor = '#f59e0b') {
   return {
@@ -27,17 +33,26 @@ function buildSubjectStyle(theme, fallbackColor = '#f59e0b') {
 }
 
 /**
- * Compact premium Telafi Havuzu sekmesi.
+ * Gelişim > Hatalar & Tekrar altındaki Telafi Havuzu bölümü.
+ * Haftanın geçmiş günlerinden kalan ertelenmiş plan görevlerini yönetir.
  */
-export default function RemedialTabPanel({
-  catchUpTasks = [],
-  onToggleTask,
-  onTaskClick,
-  onDeleteTask,
-  onGoToTasks,
-  onGoToBooks
+export default function CatchUpTasksPanel({
+  studentId,
+  selectedStudent,
+  onOpenNotebook
 }) {
   const navigate = useNavigate();
+  const weeklySchedule = useStudentWeeklySchedule(studentId, selectedStudent);
+  const {
+    catchUpTasks = [],
+    handleToggleTask,
+    handleTaskAction,
+    coachingProfile
+  } = weeklySchedule;
+  const { homeworks = [], deleteHomework, updateHomework } = useHomework();
+  const { saveCoachingProfile } = useCoaching();
+  const { deleteSchedule } = useSchedule();
+
   const [selectedSubject, setSelectedSubject] = useState('Tümü');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -64,6 +79,64 @@ export default function RemedialTabPanel({
     });
   }, [catchUpTasks, selectedSubject, searchQuery]);
 
+  const handleDeleteTask = useCallback(
+    async (task) => {
+      if (!task || !studentId) return;
+      if (!window.confirm(`"${task.title || task.topic || 'Bu görev'}" telafi listesinden kaldırılsın mı?`)) return;
+      try {
+        if (task.hwId && !task.testId && !task.bookTestId && deleteHomework) {
+          await deleteHomework(task.hwId);
+          return;
+        }
+        const activeTestId = task.testId || task.bookTestId || task.realTestId;
+        if (activeTestId && Array.isArray(homeworks) && updateHomework) {
+          const cleanTId = String(activeTestId).replace(/^bt_/, '').replace(/^q_/, '');
+          const uuidTId = toUUID(cleanTId);
+          const matchingHws = homeworks.filter((h) => {
+            const d = h.testDueDates || h.scheduleDates || h.test_due_dates || {};
+            return d[activeTestId] || d[cleanTId] || d[`bt_${cleanTId}`] || (uuidTId && d[uuidTId]);
+          });
+          for (const mHw of matchingHws) {
+            const newTestDueDates = { ...(mHw.testDueDates || mHw.test_due_dates || {}) };
+            const newScheduleDates = { ...(mHw.scheduleDates || {}) };
+            [activeTestId, cleanTId, `bt_${cleanTId}`, uuidTId].filter(Boolean).forEach((k) => {
+              delete newTestDueDates[k];
+              delete newScheduleDates[k];
+            });
+            await updateHomework(mHw.id, {
+              ...mHw,
+              testDueDates: newTestDueDates,
+              test_due_dates: newTestDueDates,
+              scheduleDates: newScheduleDates
+            });
+          }
+        }
+        if (task.isScheduleContextItem && deleteSchedule) {
+          await deleteSchedule(task.id);
+        }
+        if (coachingProfile && Array.isArray(coachingProfile.weeklyProgram) && saveCoachingProfile) {
+          let modified = false;
+          const updated = coachingProfile.weeklyProgram.map((dayRow) => {
+            const filtered = (dayRow.items || []).filter((item) => {
+              if (task.id != null && item.id === task.id) return false;
+              if (task.hwId != null && (item.id === task.hwId || item.hwId === task.hwId)) return false;
+              if (task.testId != null && item.testId === task.testId) return false;
+              return true;
+            });
+            if (filtered.length !== (dayRow.items || []).length) modified = true;
+            return { ...dayRow, items: filtered };
+          });
+          if (modified) {
+            await saveCoachingProfile({ ...coachingProfile, studentId, weeklyProgram: updated });
+          }
+        }
+      } catch (err) {
+        console.error('Error deleting catch-up task:', err);
+      }
+    },
+    [studentId, deleteHomework, homeworks, updateHomework, deleteSchedule, coachingProfile, saveCoachingProfile]
+  );
+
   if (catchUpTasks.length === 0) {
     return (
       <div className="sht-panel sht-remedial">
@@ -79,22 +152,22 @@ export default function RemedialTabPanel({
             <h2>Telafi havuzun temiz</h2>
             <p>
               Bu haftanın geçmiş günlerinden kalan ertelenmiş görevin bulunmuyor.
-              İstersen yanlış defterine göz atabilirsin.
+              İstersen hata defterine göz atabilirsin.
             </p>
           </div>
 
           <div className="sht-clean-actions">
             <button
               type="button"
-              onClick={onGoToTasks}
+              onClick={() => navigate('/student-v2')}
               className="sht-btn is-indigo-solid is-full"
             >
               <Calendar aria-hidden="true" />
-              <span>Bugünkü görevlere dön</span>
+              <span>Ana sayfaya dön</span>
             </button>
             <button
               type="button"
-              onClick={onGoToBooks}
+              onClick={() => navigate('/student/books')}
               className="sht-btn is-sky-soft"
             >
               <BookOpen aria-hidden="true" />
@@ -102,11 +175,11 @@ export default function RemedialTabPanel({
             </button>
             <button
               type="button"
-              onClick={() => navigate('/wrong-answers')}
+              onClick={() => (onOpenNotebook ? onOpenNotebook() : navigate('/wrong-answers'))}
               className="sht-btn is-amber-soft"
             >
               <AlertTriangle aria-hidden="true" />
-              <span>Yanlış defteri</span>
+              <span>Hata defterim</span>
             </button>
             <button
               type="button"
@@ -145,7 +218,7 @@ export default function RemedialTabPanel({
           </button>
           <button
             type="button"
-            onClick={() => onTaskClick(catchUpTasks[0])}
+            onClick={() => handleTaskAction(catchUpTasks[0], navigate)}
             className="sht-btn is-amber-solid"
           >
             <Play aria-hidden="true" fill="currentColor" />
@@ -246,7 +319,7 @@ export default function RemedialTabPanel({
                   <div className="sht-remedial-actions">
                     <button
                       type="button"
-                      onClick={() => onToggleTask(task)}
+                      onClick={() => handleToggleTask(task)}
                       aria-label={`${title} görevini tamamlandı işaretle`}
                       className="sht-icon-btn is-emerald"
                     >
@@ -255,7 +328,7 @@ export default function RemedialTabPanel({
 
                     <button
                       type="button"
-                      onClick={() => onTaskClick(task)}
+                      onClick={() => handleTaskAction(task, navigate)}
                       className="sht-btn is-amber-solid is-grow"
                     >
                       <Play aria-hidden="true" fill="currentColor" />
@@ -264,7 +337,7 @@ export default function RemedialTabPanel({
 
                     <button
                       type="button"
-                      onClick={() => onDeleteTask(task)}
+                      onClick={() => handleDeleteTask(task)}
                       aria-label={`${title} görevini telafiden kaldır`}
                       className="sht-icon-btn is-rose"
                     >

@@ -13,6 +13,7 @@ import LeitnerPracticeModal from '../components/quiz/runner/LeitnerPracticeModal
 import PdfQuestionSlicerModal from '../components/question-bank/PdfQuestionSlicerModal';
 import { useWrongAnswers } from '../features/wrong-answers/hooks/useWrongAnswers';
 import { RemedialTestsTabPanel } from '../features/wrong-answers/components/RemedialTestsTabPanel';
+import CatchUpTasksPanel from '../features/wrong-answers/components/CatchUpTasksPanel';
 import { SubmissionsTabPanel } from '../features/wrong-answers/components/SubmissionsTabPanel';
 import { LeitnerTabPanel } from '../features/wrong-answers/components/LeitnerTabPanel';
 import { NotebookTabPanel } from '../features/wrong-answers/components/NotebookTabPanel';
@@ -257,22 +258,29 @@ export default function StudentWrongAnswersPage() {
 
         {/* Active Tab Content */}
         {activeMainTab === 'remedial' && (
-          <RemedialTestsTabPanel
-            remedialTests={remedialTests}
-            submissions={submissions}
-            currentUser={currentUser}
-            currentStudentId={currentStudentId}
-            remedialViewMode={remedialViewMode}
-            setRemedialViewMode={setRemedialViewMode}
-            openDaySelectorId={openDaySelectorId}
-            setOpenDaySelectorId={setOpenDaySelectorId}
-            onOpenSlicer={() => setIsSlicerModalOpen(true)}
-            onAddTestToProgram={handleAddTestToProgram}
-            onAddSpacedPlan={handleAddSpacedRepetitionPlan}
-            onPracticeMistakes={handlePracticeTestMistakes}
-            onDeleteRemedialTest={handleDeleteRemedialTest}
-            onNavigate={navigate}
-          />
+          <div className="flex flex-col gap-4">
+            <CatchUpTasksPanel
+              studentId={currentStudentId}
+              selectedStudent={activeStudent}
+              onOpenNotebook={() => setActiveMainTab('notebook')}
+            />
+            <RemedialTestsTabPanel
+              remedialTests={remedialTests}
+              submissions={submissions}
+              currentUser={currentUser}
+              currentStudentId={currentStudentId}
+              remedialViewMode={remedialViewMode}
+              setRemedialViewMode={setRemedialViewMode}
+              openDaySelectorId={openDaySelectorId}
+              setOpenDaySelectorId={setOpenDaySelectorId}
+              onOpenSlicer={() => setIsSlicerModalOpen(true)}
+              onAddTestToProgram={handleAddTestToProgram}
+              onAddSpacedPlan={handleAddSpacedRepetitionPlan}
+              onPracticeMistakes={handlePracticeTestMistakes}
+              onDeleteRemedialTest={handleDeleteRemedialTest}
+              onNavigate={navigate}
+            />
+          </div>
         )}
 
         {activeMainTab === 'submissions' && (

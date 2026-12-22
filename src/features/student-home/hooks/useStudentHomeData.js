@@ -58,14 +58,13 @@ export function useStudentHomeData(options = {}) {
   const workspace = useWorkspace();
   const { users = [] } = useUser();
   const { data: curData } = useCurriculum();
-  const { homeworks = [], refreshHomeworks, updateHomework, deleteHomework } = useHomework();
+  const { homeworks = [], refreshHomeworks } = useHomework();
   const { submissions = [], syncFromSupabase } = useEvaluation();
   const {
     isStudentCoached,
     getCoachingNoteForStudent,
     getMeetingsForStudent,
     getMockExamsForStudent,
-    saveCoachingProfile,
     refreshCoaching
   } = useCoaching();
   const { books = [], bookTests = [], refreshTrackedBooks } = useTrackedBooks() || {};
@@ -77,14 +76,14 @@ export function useStudentHomeData(options = {}) {
     logReading
   } = useReading() || {};
   const { goals = [] } = useGoal() || {};
-  const { deleteSchedule, refreshSchedules } = useSchedule() || {};
+  const { refreshSchedules } = useSchedule() || {};
   const { studyAssignments = [], studyPlans = [] } = useStudyPlan() || {};
   const { sessions: allStudySessions = [], refreshStudySessions } = useStudySession() || {};
 
   const [activeTab, setActiveTabState] = useState(() => {
     try {
       const saved = sessionStorage.getItem('student_v2_active_tab');
-      if (saved && ['tasks', 'books', 'remedial', 'analytics'].includes(saved)) return saved;
+      if (saved && ['tasks', 'books', 'analytics'].includes(saved)) return saved;
     } catch {}
     return 'tasks';
   });
@@ -536,62 +535,6 @@ export function useStudentHomeData(options = {}) {
     }
   }, [nextAction, weeklySchedule, navigate, studentId]);
 
-  const handleDeleteCatchUpTask = useCallback(
-    async (task) => {
-      if (!task || !selectedStudent?.id) return;
-      if (!window.confirm(`"${task.title || task.topic || 'Bu görev'}" telafi listesinden kaldırılsın mı?`)) return;
-      try {
-        if (task.hwId && !task.testId && !task.bookTestId && deleteHomework) {
-          await deleteHomework(task.hwId);
-          return;
-        }
-        const activeTestId = task.testId || task.bookTestId || task.realTestId;
-        if (activeTestId && Array.isArray(homeworks) && updateHomework) {
-          const cleanTId = String(activeTestId).replace(/^bt_/, '').replace(/^q_/, '');
-          const uuidTId = toUUID(cleanTId);
-          const matchingHws = homeworks.filter((h) => {
-            const d = h.testDueDates || h.scheduleDates || h.test_due_dates || {};
-            return d[activeTestId] || d[cleanTId] || d[`bt_${cleanTId}`] || (uuidTId && d[uuidTId]);
-          });
-          for (const mHw of matchingHws) {
-            const newTestDueDates = { ...(mHw.testDueDates || mHw.test_due_dates || {}) };
-            const newScheduleDates = { ...(mHw.scheduleDates || {}) };
-            [activeTestId, cleanTId, `bt_${cleanTId}`, uuidTId].filter(Boolean).forEach((k) => {
-              delete newTestDueDates[k];
-              delete newScheduleDates[k];
-            });
-            await updateHomework(mHw.id, {
-              ...mHw,
-              testDueDates: newTestDueDates,
-              test_due_dates: newTestDueDates,
-              scheduleDates: newScheduleDates
-            });
-          }
-        }
-        if (task.isScheduleContextItem && deleteSchedule) {
-          await deleteSchedule(task.id);
-        }
-        const profile = weeklySchedule.coachingProfile;
-        if (profile && Array.isArray(profile.weeklyProgram) && saveCoachingProfile) {
-          let modified = false;
-          const updated = profile.weeklyProgram.map((dayRow) => {
-            const filtered = (dayRow.items || []).filter(
-              (item) => item.id !== task.id && item.id !== task.hwId && item.hwId !== task.hwId && item.testId !== task.testId
-            );
-            if (filtered.length !== (dayRow.items || []).length) modified = true;
-            return { ...dayRow, items: filtered };
-          });
-          if (modified) {
-            await saveCoachingProfile({ ...profile, studentId: selectedStudent.id, weeklyProgram: updated });
-          }
-        }
-      } catch (err) {
-        console.error('Error deleting catch-up task:', err);
-      }
-    },
-    [selectedStudent?.id, deleteHomework, homeworks, updateHomework, deleteSchedule, weeklySchedule.coachingProfile, saveCoachingProfile]
-  );
-
   const handleReviewRecentTest = useCallback(
     (test) => {
       const targetId = test.testId || test.submissionId || test.id;
@@ -701,8 +644,7 @@ export function useStudentHomeData(options = {}) {
     },
     tabCounts: {
       pendingCount: pendingHomeworks.length + Math.max(0, (todaySchedule.totalCount || 0) - (todaySchedule.completedCount || 0)),
-      booksCount: booksSummary.length,
-      catchUpCount: (weeklySchedule.catchUpTasks || []).length
+      booksCount: booksSummary.length
     },
     nextAction,
     handlePrimaryAction,
@@ -739,14 +681,6 @@ export function useStudentHomeData(options = {}) {
       onQuickLogReading: handleQuickLogReading,
       personalRoadmap: roadmapSummary.personalRoadmap,
       myRoadmaps: roadmapSummary.myRoadmaps
-    },
-    remedialTabProps: {
-      catchUpTasks: weeklySchedule.catchUpTasks || [],
-      onToggleTask: weeklySchedule.handleToggleTask,
-      onTaskClick: (task) => weeklySchedule.handleTaskAction(task, navigate),
-      onDeleteTask: handleDeleteCatchUpTask,
-      onGoToTasks: () => setActiveTab('tasks'),
-      onGoToBooks: () => setActiveTab('books')
     },
     analyticsTabProps: {
       overallSuccessRate,

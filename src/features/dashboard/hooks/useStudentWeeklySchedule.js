@@ -865,8 +865,9 @@ export function useStudentWeeklySchedule(overrideStudentId = null, overrideStude
 
     if (activeProfile && saveCoachingProfile) {
       const rawWeekly = normalizeWeeklyProgram(activeProfile.weeklyProgram);
+      const targetDayKey = (isObj && (taskOrId.pastDayKey || taskOrId.targetDayKey)) || activeDayKey;
       const updatedWeeklyProgram = rawWeekly.map(dayRow => {
-        if (dayRow.day === activeDayKey) {
+        if (dayRow.day === targetDayKey) {
           return {
             ...dayRow,
             items: (dayRow.items || []).map(item => item.id === taskId ? { ...item, done: !item.done } : item)

@@ -3,7 +3,6 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   BookOpen,
   Eye,
-  Flame,
   ListChecks,
   Trophy
 } from 'lucide-react';
@@ -32,7 +31,6 @@ import './components/tabs/StudentHomeTabs.css';
 
 const GamificationModal = lazy(() => import('../../components/gamification/GamificationModal'));
 const BooksTabPanel = lazy(() => import('./components/tabs/BooksTabPanel'));
-const RemedialTabPanel = lazy(() => import('./components/tabs/RemedialTabPanel'));
 const AnalyticsTabPanel = lazy(() => import('./components/tabs/AnalyticsTabPanel'));
 
 function TabLoadingState({ icon: Icon = ListChecks, label = 'Yükleniyor...' }) {
@@ -292,14 +290,6 @@ export default function StudentHomePage() {
             <div className="sh-tabpanel">
               <Suspense fallback={<TabLoadingState icon={BookOpen} label="Kütüphane yükleniyor..." />}>
                 <BooksTabPanel {...data.booksTabProps} />
-              </Suspense>
-            </div>
-          )}
-
-          {activeTab === 'remedial' && (
-            <div className="sh-tabpanel">
-              <Suspense fallback={<TabLoadingState icon={Flame} label="Telafi havuzu yükleniyor..." />}>
-                <RemedialTabPanel {...data.remedialTabProps} />
               </Suspense>
             </div>
           )}
