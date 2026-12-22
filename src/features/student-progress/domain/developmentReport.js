@@ -335,7 +335,7 @@ function buildRecommendations({ data, targets, isCurrentWeek, elapsedDays }) {
       title: 'Bir denemeyle seviyeni ölç',
       text: 'Bu hafta deneme kaydın yok. Kısa bir deneme çözerek net ortalamanı ve dersler arası farkı net gör.',
       actionLabel: 'Denemelerim',
-      actionPath: '/student/gelisim?tab=denemeler'
+      actionPath: '/student/exams'
     });
   }
 

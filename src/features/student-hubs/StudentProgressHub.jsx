@@ -1,40 +1,72 @@
-import React, { lazy, Suspense } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Award, TrendingUp, AlertCircle, BarChart3, ArrowLeft, Sparkles } from 'lucide-react';
-import { PageShell, EmbeddedHubProvider } from '../../components/v2';
+import React from 'react';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Award, TrendingUp, AlertCircle, BarChart3, ArrowLeft, ChevronRight } from 'lucide-react';
+import { PageShell } from '../../components/v2';
 import DevelopmentOverview from '../student-progress/components/DevelopmentOverview';
 import './StudentProgressHub.css';
 
-const StudentResultsPage = lazy(() => import('../../pages/StudentResultsPage'));
-const StudentExamsPage = lazy(() => import('../../pages/StudentExamsPage'));
-const StudentWrongAnswersPage = lazy(() => import('../../pages/StudentWrongAnswersPage'));
-
-const TABS = [
-  { id: 'ozet', label: 'Gelişim Özeti', shortLabel: 'Özet', icon: Sparkles },
-  { id: 'sonuclar', label: 'Test Sonuçlarım', shortLabel: 'Sonuçlar', icon: Award },
-  { id: 'denemeler', label: 'Denemelerim', shortLabel: 'Denemeler', icon: TrendingUp },
-  { id: 'hatalar', label: 'Hatalarım & Boşlarım', shortLabel: 'Hatalar', icon: AlertCircle }
+const HUB_SECTIONS = [
+  {
+    id: 'sonuclar',
+    label: 'Test Sonuçlarım',
+    hint: 'Çözülen testler, ders ve konu analizi',
+    icon: Award,
+    tone: 'indigo',
+    path: '/student-results'
+  },
+  {
+    id: 'denemeler',
+    label: 'Denemelerim',
+    hint: 'Deneme netleri, grafikler ve hata analizi',
+    icon: TrendingUp,
+    tone: 'emerald',
+    path: '/student/exams'
+  },
+  {
+    id: 'hatalar',
+    label: 'Hatalarım & Boşlarım',
+    hint: 'Yanlışlar, tekrar zamanı ve hata defteri',
+    icon: AlertCircle,
+    tone: 'rose',
+    path: '/wrong-answers'
+  }
 ];
 
-function HubFallback({ label }) {
-  return <div className="spg-fallback">{label}</div>;
-}
+// Eski sekmeli bağlantıları (?tab=sonuclar vb.) ilgili detay ekranına yönlendir.
+const LEGACY_TAB_ROUTES = {
+  ozet: '/student/gelisim',
+  sonuclar: '/student-results',
+  denemeler: '/student/exams',
+  hatalar: '/wrong-answers'
+};
 
 export default function StudentProgressHub() {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
-  const activeTab = TABS.some((t) => t.id === requestedTab) ? requestedTab : 'ozet';
+  const legacyTarget = requestedTab ? LEGACY_TAB_ROUTES[requestedTab] : null;
 
-  const setActiveTab = (tabId) => {
-    const next = new URLSearchParams(searchParams);
-    next.set('tab', tabId);
-    setSearchParams(next, { replace: true });
+  if (legacyTarget) {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('tab');
+    const query = nextParams.toString();
+    const isOverview = legacyTarget === '/student/gelisim';
+    return (
+      <Navigate
+        to={`${legacyTarget}${query ? `?${query}` : ''}`}
+        replace
+        state={isOverview ? undefined : { from: '/student/gelisim' }}
+      />
+    );
+  }
+
+  const openSection = (path) => {
+    navigate(path, { state: { from: '/student/gelisim' } });
   };
 
   return (
     <PageShell>
-      <div className="spg">
+      <div className="spg spg-page">
         <header className="spg-hero">
           <button
             type="button"
@@ -54,46 +86,30 @@ export default function StudentProgressHub() {
           </div>
         </header>
 
-        <div className="spg-hub-tabs" role="tablist" aria-label="Gelişim bölümleri">
-          {TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
+        <nav className="spg-hub-nav" aria-label="Gelişim bölümleri">
+          {HUB_SECTIONS.map((section) => {
+            const Icon = section.icon;
             return (
               <button
-                key={tab.id}
+                key={section.id}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                aria-pressed={active}
-                onClick={() => setActiveTab(tab.id)}
-                className={`spg-hub-tab${active ? ' is-active' : ''}`}
+                onClick={() => openSection(section.path)}
+                className={`spg-hub-link is-${section.tone}`}
               >
-                <Icon aria-hidden="true" />
-                <span className="spg-hub-tab-short">{tab.shortLabel}</span>
-                <span className="spg-hub-tab-full">{tab.label}</span>
+                <span className="spg-hub-link-ico" aria-hidden="true">
+                  <Icon />
+                </span>
+                <span className="spg-hub-link-copy">
+                  <strong>{section.label}</strong>
+                  <em>{section.hint}</em>
+                </span>
+                <ChevronRight className="spg-hub-link-arrow" aria-hidden="true" />
               </button>
             );
           })}
-        </div>
+        </nav>
 
-        <EmbeddedHubProvider>
-          {activeTab === 'ozet' && <DevelopmentOverview />}
-          {activeTab === 'sonuclar' && (
-            <Suspense fallback={<HubFallback label="Test sonuçları yükleniyor..." />}>
-              <StudentResultsPage />
-            </Suspense>
-          )}
-          {activeTab === 'denemeler' && (
-            <Suspense fallback={<HubFallback label="Denemeler yükleniyor..." />}>
-              <StudentExamsPage />
-            </Suspense>
-          )}
-          {activeTab === 'hatalar' && (
-            <Suspense fallback={<HubFallback label="Hata defteri yükleniyor..." />}>
-              <StudentWrongAnswersPage />
-            </Suspense>
-          )}
-        </EmbeddedHubProvider>
+        <DevelopmentOverview />
       </div>
     </PageShell>
   );

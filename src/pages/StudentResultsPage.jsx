@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLocation } from 'react-router-dom';
 import { Award, Plus, Trash2, Play, GraduationCap } from 'lucide-react';
 import { PageShell, PageHeader } from '../components/v2';
 import PeriodicQuestionAnalytics from '../components/PeriodicQuestionAnalytics';
@@ -13,6 +14,8 @@ import { AllResultsTabPanel } from '../features/student-results/components/AllRe
 import '../features/student-hubs/StudentProgressHub.css';
 
 export default function StudentResultsPage({ studentId: propStudentId, onBack, embedded = false }) {
+  const location = useLocation();
+  const fromPath = location.state?.from;
   const results = useStudentResults({ propStudentId, onBack });
   const {
     currentUser,
@@ -95,9 +98,15 @@ export default function StudentResultsPage({ studentId: propStudentId, onBack, e
         subtitle={`Ders bazlı · Konu bazlı · ${overallStats.total} Sınav/Test · %${overallStats.avgScore} Başarı`}
         icon="📊"
         iconGradient="from-indigo-500 via-violet-500 to-fuchsia-500"
-        backTo={embedded ? undefined : isStudentRole ? '/student-v2' : '/statistics'}
+        backTo={embedded ? undefined : fromPath || (isStudentRole ? '/student-v2' : '/statistics')}
         backLabel={
-          embedded ? 'Genel İstatistiklere Dön' : isStudentRole ? 'Ana Sayfa' : 'İstatistikler'
+          embedded
+            ? 'Genel İstatistiklere Dön'
+            : fromPath
+              ? 'Gelişim Merkezi'
+              : isStudentRole
+                ? 'Ana Sayfa'
+                : 'İstatistikler'
         }
         onBack={embedded ? handleBack : undefined}
         actions={

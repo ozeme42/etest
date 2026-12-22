@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   Scissors,
   AlertCircle,
@@ -34,6 +35,8 @@ const TABS = [
 ];
 
 export default function StudentWrongAnswersPage() {
+  const location = useLocation();
+  const fromPath = location.state?.from;
   const wa = useWrongAnswers();
   const {
     navigate,
@@ -143,8 +146,10 @@ export default function StudentWrongAnswersPage() {
           subtitle={`${activeStudent?.name || 'Öğrenci'} · Yanlışlarını kırp, aralıklı tekrarla pekiştir`}
           icon="🎯"
           iconGradient="from-rose-500 via-orange-500 to-amber-500"
-          backTo={isTeacher ? '/teacher' : '/student-v2'}
-          backLabel={isTeacher ? 'Öğretmen Paneli' : 'Ana Sayfa'}
+          backTo={fromPath || (isTeacher ? '/teacher' : '/student-v2')}
+          backLabel={
+            fromPath ? 'Gelişim Merkezi' : isTeacher ? 'Öğretmen Paneli' : 'Ana Sayfa'
+          }
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <button

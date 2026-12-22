@@ -193,6 +193,17 @@ export default function MobileBottomNav() {
     if (tabPath === '/teacher') return current === '/teacher';
     if (tabPath === '/my-program') return current === '/my-program' || current === '/student/program';
     if (tabPath === '/student-results') return current === '/student-results' || current === '/results' || current === '/student/results';
+    if (tabPath === '/student/gelisim') {
+      return (
+        current === '/student/gelisim' ||
+        current === '/student-results' ||
+        current === '/results' ||
+        current === '/student/results' ||
+        current === '/student/exams' ||
+        current === '/wrong-answers' ||
+        current === '/student/wrong-answers'
+      );
+    }
     return current === tabPath || current.startsWith(`${tabPath}/`);
   };
 

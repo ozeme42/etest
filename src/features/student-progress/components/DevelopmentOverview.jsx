@@ -1237,7 +1237,7 @@ export default function DevelopmentOverview() {
           </button>
           <button
             type="button"
-            onClick={() => navigate('/student/gelisim?tab=sonuclar')}
+            onClick={() => navigate('/student-results')}
             className="spg-dev-shortcut is-sky"
           >
             <span aria-hidden="true">
@@ -1248,7 +1248,7 @@ export default function DevelopmentOverview() {
           </button>
           <button
             type="button"
-            onClick={() => navigate('/student/gelisim?tab=denemeler')}
+            onClick={() => navigate('/student/exams')}
             className="spg-dev-shortcut is-amber"
           >
             <span aria-hidden="true">

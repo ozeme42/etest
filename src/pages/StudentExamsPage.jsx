@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLocation } from 'react-router-dom';
 import { ClipboardList, BarChart2, Zap, Plus, BookOpen, Play } from 'lucide-react';
 import { PageShell, PageHeader, EmptyState } from '../components/v2';
 import { useStudentExams } from '../features/student-exams/hooks/useStudentExams';
@@ -18,6 +19,8 @@ const TABS = [
 ];
 
 export default function StudentExamsPage() {
+  const location = useLocation();
+  const fromPath = location.state?.from;
   const exams = useStudentExams();
   const {
     navigate,
@@ -83,8 +86,8 @@ export default function StudentExamsPage() {
           subtitle={`Fiziki & manuel deneme karneleri · ${allExamsList.length} kayıtlı deneme`}
           icon="🏅"
           iconGradient="from-violet-500 via-indigo-500 to-sky-500"
-          backTo="/student-v2"
-          backLabel="Ana Sayfa"
+          backTo={fromPath || '/student-v2'}
+          backLabel={fromPath ? 'Gelişim Merkezi' : 'Ana Sayfa'}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <button

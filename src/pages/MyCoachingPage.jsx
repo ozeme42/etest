@@ -356,18 +356,18 @@ export default function MyCoachingPage({ studentId = null }) {
                 subtitle="Test sonuçların, soru analizin ve deneme karnen tek ekranda."
                 links={[
                   {
-                    path: '/student/gelisim?tab=sonuclar',
+                    path: '/student-results',
                     icon: '📝',
                     label: 'Test Sonuçlarım',
                     hint: 'Çözdüğün testlerin sonuçlarını ve arşivini filtrele',
-                    onClick: () => navigate('/student/gelisim?tab=sonuclar'),
+                    onClick: () => navigate('/student-results'),
                   },
                   {
-                    path: '/student/gelisim?tab=denemeler',
+                    path: '/student/exams',
                     icon: '📈',
                     label: 'Deneme Analizi',
                     hint: 'Net trendini ve ders bazlı kayıplarını incele',
-                    onClick: () => navigate('/student/gelisim?tab=denemeler'),
+                    onClick: () => navigate('/student/exams'),
                   },
                 ]}
               />

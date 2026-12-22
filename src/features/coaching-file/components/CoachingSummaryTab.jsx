@@ -160,14 +160,14 @@ export default function CoachingSummaryTab({
           <div className="mcf-mini-actions">
             <button
               type="button"
-              onClick={() => onOpenRoute('/student/gelisim?tab=sonuclar')}
+              onClick={() => onOpenRoute('/student-results')}
               className="mcf-mini-btn is-indigo"
             >
               Soru Analizi →
             </button>
             <button
               type="button"
-              onClick={() => onOpenRoute('/student/gelisim?tab=denemeler')}
+              onClick={() => onOpenRoute('/student/exams')}
               className="mcf-mini-btn is-emerald"
             >
               Denemeler →
