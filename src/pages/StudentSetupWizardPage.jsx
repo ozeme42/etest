@@ -157,10 +157,10 @@ const GUIDE_CHAPTERS = [
     tone: 'is-teal',
     icon: PencilRuler,
     title: 'Derslerini ve konularını takip et',
-    lead: 'MEB haftalık konu takibini yapabilir, ders özetleri ve yol haritalarından faydalanabilirsin.',
+    lead: 'MEB haftalık konu takibini yapabilir, ders özetleri ve konu planlarından faydalanabilirsin.',
     tips: [
       'Derslerim sayfasında MEB haftalık konu takibini görebilirsin.',
-      'Konu Yol Haritam ile konuları adım adım ilerletebilirsin.',
+      'Konu Takibim ile konuları adım adım ilerletebilirsin.',
       'Ders Özetleri sayfasından konu özetlerine göz atabilirsin.'
     ],
     action: { label: 'Derslerim', to: '/student/dersler' },

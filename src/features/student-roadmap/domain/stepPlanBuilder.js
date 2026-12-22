@@ -113,7 +113,7 @@ export function buildPresetStepPlanPayload(presetId = 'meb5_all') {
   if (presetId === 'meb5_all') {
     const subjects = DERSLIG_5_SUBJECTS.flatMap(convertSubjectFromDerslig);
     return {
-      title: '5. Sınıf MEB TYMM Kişisel Adım Planım',
+      title: '5. Sınıf MEB TYMM Kişisel Konu Planım',
       description: '5. sınıf güncel MEB Türkiye Yüzyılı Maarif Modeli tüm dersler konu adımları.',
       category: '5. Sınıf · Kişisel Plan',
       definedSubjects: DERSLIG_5_SUBJECTS.map((s) => s.name),
@@ -186,7 +186,7 @@ export function buildPresetStepPlanPayload(presetId = 'meb5_all') {
   }
 
   return {
-    title: 'Kişisel Adım Planım',
+    title: 'Kişisel Konu Planım',
     description: 'Kendi belirlediğim konu ve soru hedefleriyle günlük adım takip planı.',
     category: 'Kişisel Plan',
     definedSubjects: ['Matematik'],
@@ -452,10 +452,10 @@ export function pushStepsToWeeklyProgram({
       subject: step.subjectName || step.subject || 'Genel',
       topic: step.name,
       unitTopic: step.unitName || '',
-      title: `Adım Planı: ${step.name}`,
+      title: `Konu Planı: ${step.name}`,
       goalQuestions: qGoal,
-      goalText: `${qGoal} Soru · Adım Planım`,
-      note: `${plan?.title || 'Adım Planım'}${step.unitName ? ` (${step.unitName})` : ''}`,
+      goalText: `${qGoal} Soru · Konu Planım`,
+      note: `${plan?.title || 'Konu Planım'}${step.unitName ? ` (${step.unitName})` : ''}`,
       stepPlanId: plan?.id || null,
       stepTopicId: step.id,
       repeatType: 'none',

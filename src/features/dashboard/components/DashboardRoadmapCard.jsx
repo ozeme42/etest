@@ -25,7 +25,7 @@ const DashboardRoadmapCard = React.memo(function DashboardRoadmapCard({
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <h2 style={{ fontSize: isMobile ? '1.05rem' : '1.2rem', fontWeight: 900, color: 'var(--color-text)', margin: 0, letterSpacing: '-0.02em' }}>
-                Yol Haritam &amp; Konu Seferi
+                Konu Takibim
               </h2>
               <span className="game-badge-xp" style={{ fontSize: '0.65rem', padding: '1px 6px', color: '#a855f7', borderColor: 'rgba(168,85,247,0.4)' }}>
                 ⭐ Sefer
@@ -39,12 +39,12 @@ const DashboardRoadmapCard = React.memo(function DashboardRoadmapCard({
 
         <span style={{ background: isDark ? 'rgba(124, 58, 237, 0.2)' : 'rgba(124, 58, 237, 0.12)', color: isDark ? '#c084fc' : '#7c3aed', border: '1.5px solid rgba(168, 85, 247, 0.4)', borderRadius: 999, padding: '0.3rem 0.85rem', fontSize: '0.74rem', fontWeight: 900 }}>
           {hasPersonal && hasTeacherRoadmaps
-            ? `${myRoadmaps.length + 1} Aktif Harita`
+            ? `${myRoadmaps.length + 1} Aktif Takip`
             : hasPersonal
-            ? 'Kişisel Yol Haritası'
+            ? 'Kişisel Konu Takibi'
             : hasTeacherRoadmaps
-            ? `${myRoadmaps.length} Atanmış Harita`
-            : 'Müfredat Haritası'}
+            ? `${myRoadmaps.length} Atanmış Takip`
+            : 'Müfredat Konuları'}
         </span>
       </div>
 
@@ -53,7 +53,7 @@ const DashboardRoadmapCard = React.memo(function DashboardRoadmapCard({
         <div style={{ padding: '1.75rem 1.25rem', textAlign: 'center', background: 'var(--color-surface-hover, #f8fafc)', borderRadius: 16, border: '1.5px dashed var(--color-border-input, #cbd5e1)' }}>
           <div style={{ fontSize: '2.4rem', marginBottom: 6 }}>🗺️</div>
           <div style={{ fontWeight: 900, color: 'var(--color-text, #0f172a)', fontSize: '1rem', marginBottom: 4 }}>
-            Sınıf &amp; Konu Yol Haritanız Hazır!
+            Sınıf &amp; Konu Takibiniz Hazır!
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted, #64748b)', maxWidth: 360, margin: '0 auto 1rem auto', lineHeight: 1.4 }}>
             Derslerinizin tüm ünite ve konularını görsel bir patika üzerinde adım adım takip edebilir, ilerlemenizi kaydedebilirsiniz.
@@ -77,7 +77,7 @@ const DashboardRoadmapCard = React.memo(function DashboardRoadmapCard({
               transition: 'transform 0.15s ease'
             }}
           >
-            <Compass size={15} /> 🗺️ Yol Haritasını Keşfet
+            <Compass size={15} /> 🗺️ Konu Takibini Keşfet
           </button>
         </div>
       ) : (
@@ -122,7 +122,7 @@ const DashboardRoadmapCard = React.memo(function DashboardRoadmapCard({
                   </div>
                   <div>
                     <div style={{ fontFamily: '"Outfit", sans-serif', fontWeight: 900, fontSize: isMobile ? '0.98rem' : '1.12rem', color: 'var(--color-text)' }}>
-                      Kişisel Yol Haritam
+                      Kişisel Konu Takibim
                     </div>
                     <div style={{ fontSize: '0.74rem', color: 'var(--color-text-muted)', fontWeight: 700, marginTop: 1 }}>
                       {personalRoadmap.subjectCount} Ders • {personalRoadmap.unitCount} Ünite
@@ -288,7 +288,7 @@ const DashboardRoadmapCard = React.memo(function DashboardRoadmapCard({
                 boxShadow: '0 4px 14px rgba(124, 58, 237, 0.15)'
               }}
             >
-              <Compass size={16} /> 🗺️ Tüm Ders, Ünite &amp; Konu Yol Haritası ↗
+              <Compass size={16} /> 🗺️ Tüm Ders, Ünite &amp; Konu Takibi ↗
             </button>
           </div>
         </div>

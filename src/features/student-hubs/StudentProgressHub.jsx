@@ -24,7 +24,7 @@ const HUB_SECTIONS = [
   },
   {
     id: 'hatalar',
-    label: 'Hatalarım & Boşlarım',
+    label: 'Yanlışlarım & Tekrar',
     hint: 'Yanlışlar, tekrar zamanı ve hata defteri',
     icon: AlertCircle,
     tone: 'rose',

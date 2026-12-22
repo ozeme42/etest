@@ -371,7 +371,7 @@ export default function RemedialQuizRunner({
           questionNo: qNo,
           questionNoInSection: qNo,
           sectionId: q.sectionId || 'remedial_sec',
-          sectionTitle: q.sectionTitle || 'Telafi Soruları',
+          sectionTitle: q.sectionTitle || 'Tekrar Soruları',
           userAnswer: prevAnsObj.userAnswer || correctAnsLetter,
           userAnswerIndex: prevAnsObj.userAnswerIndex ?? (q.resolvedCorrectAnswer ?? 0),
           isCorrect: true,
@@ -420,7 +420,7 @@ export default function RemedialQuizRunner({
         questionNo: qNo,
         questionNoInSection: qNo,
         sectionId: q.sectionId || 'remedial_sec',
-        sectionTitle: q.sectionTitle || 'Telafi Soruları',
+        sectionTitle: q.sectionTitle || 'Tekrar Soruları',
         userAnswer: userAnsLetter,
         userAnswerIndex: userAnsIdx,
         isCorrect,
@@ -758,7 +758,7 @@ export default function RemedialQuizRunner({
               overflow: 'hidden',
               textOverflow: 'ellipsis'
             }}>
-              {test.title || test.name || 'Özel Telafi Testi'}
+              {test.title || test.name || 'Özel Tekrar Testi'}
             </h1>
 
             {/* Badges: Attempt + Mastery Tracking */}
@@ -1569,10 +1569,10 @@ export default function RemedialQuizRunner({
       {/* Results Modal */}
       <QuizResultModal
         isOpen={showResultModal}
-        title={test.title || 'Özel Telafi Testi Sonucu'}
+        title={test.title || 'Özel Tekrar Testi Sonucu'}
         stats={overallResultStats || {}}
         sectionBreakdown={[{
-          title: 'Telafi Soruları',
+          title: 'Tekrar Soruları',
           qCount: totalQuestions,
           secDoğru: overallResultStats?.correct || 0,
           secYanlış: overallResultStats?.wrong || 0,

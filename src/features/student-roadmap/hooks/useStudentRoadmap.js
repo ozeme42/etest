@@ -381,7 +381,7 @@ export function useStudentRoadmap() {
       });
 
       await updatePlanSubjects(nextSubjects);
-      showToast(`${addedTopicCount} yeni adım plana eklendi!`, 'success');
+      showToast(`${addedTopicCount} yeni konu planına eklendi!`, 'success');
     },
     [plan, todayYMD, updatePlanSubjects]
   );
@@ -424,7 +424,7 @@ export function useStudentRoadmap() {
         }))
         .filter((u) => (u.topics || []).length > 0);
       await updatePlanSubjects(nextSubjects);
-      showToast('Adım plandan kaldırıldı', 'info');
+      showToast('Konu planından kaldırıldı', 'info');
     },
     [plan, updatePlanSubjects]
   );
@@ -440,7 +440,7 @@ export function useStudentRoadmap() {
       });
       setSelectedDersName(null);
       setActiveAssignmentId(null);
-      showToast('Adım planı silindi', 'info');
+      showToast('Konu planı silindi', 'info');
     },
     [deleteStudyAssignment, deleteStudyPlan, persistPersonalBackup]
   );

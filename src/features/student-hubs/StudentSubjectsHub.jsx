@@ -50,9 +50,9 @@ export default function StudentSubjectsHub() {
   const tabs = useMemo(() => {
     return [
       { id: 'meb', label: 'MEB Konu Takibi', icon: Calendar },
-      ...(hasAssignedRoadmaps ? [{ id: 'roadmap', label: `Konu Yol Haritam (${assignedRoadmaps.length})`, icon: Map }] : []),
+      ...(hasAssignedRoadmaps ? [{ id: 'roadmap', label: `Konu Takibim (${assignedRoadmaps.length})`, icon: Map }] : []),
       { id: 'ozetler', label: 'Ders Özetleri', icon: FileText },
-      { id: 'planlar', label: 'Adım Planım', icon: Compass }
+      { id: 'planlar', label: 'Konu Planım', icon: Compass }
     ];
   }, [hasAssignedRoadmaps, assignedRoadmaps.length]);
 
@@ -69,7 +69,7 @@ export default function StudentSubjectsHub() {
     <PageShell>
       <PageHeader
         title="Derslerim ve Konularım"
-        subtitle="MEB haftalık konu takibi, atanan yol haritası, ders özetleri ve kendi adım planların"
+        subtitle="MEB haftalık konular, atanan konu takibi, ders özetleri ve kendi konu planların"
         icon={<BookOpen size={20} />}
         iconGradient="from-indigo-500 via-sky-500 to-teal-500"
         backTo="/student-v2"
@@ -115,7 +115,7 @@ export default function StudentSubjectsHub() {
           </Suspense>
         )}
         {activeTab === 'roadmap' && hasAssignedRoadmaps && (
-          <Suspense fallback={<HubFallback label="Konu yol haritası yükleniyor..." />}>
+          <Suspense fallback={<HubFallback label="Konu takibi yükleniyor..." />}>
             <StudentDersligPage />
           </Suspense>
         )}
@@ -125,7 +125,7 @@ export default function StudentSubjectsHub() {
           </Suspense>
         )}
         {activeTab === 'planlar' && (
-          <Suspense fallback={<HubFallback label="Adım planları yükleniyor..." />}>
+          <Suspense fallback={<HubFallback label="Konu planları yükleniyor..." />}>
             <StudentStudyPlanView />
           </Suspense>
         )}

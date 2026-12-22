@@ -1,7 +1,7 @@
 import { toUUID } from './supabaseService';
 
 export const REPETITION_PRESETS = [
-  { id: 'standard_leitner', label: 'Standart Leitner (Bugün, 3, 7, 15 Gün)', intervals: [0, 3, 7, 15], icon: '🧠' },
+  { id: 'standard_leitner', label: 'Standart Tekrar (Bugün, 3, 7, 15 Gün)', intervals: [0, 3, 7, 15], icon: '🧠' },
   { id: 'fast_repetition', label: 'Hızlı Pekiştirme (Bugün, 2, 4, 7 Gün)', intervals: [0, 2, 4, 7], icon: '⚡' },
   { id: 'weekly_repetition', label: 'Haftalık Tekrar (Bugün, 5, 10, 20 Gün)', intervals: [0, 5, 10, 20], icon: '📅' }
 ];
@@ -34,9 +34,9 @@ export function scheduleRemedialTestInProgram({
 
     const newItem = {
       id: `remedial_stage_${testItem.id}_${stageNum}_${Date.now()}`,
-      text: `👨‍🏫 [${stageNum}. Tekrar (${intervalDays === 0 ? 'Bugün' : intervalDays + 'g'})] ${testItem.title || testItem.name || 'Özel Telafi Testi'}`,
-      title: testItem.title || testItem.name || 'Özel Telafi Testi',
-      topic: `[${stageNum}. Tekrar] ${testItem.title || testItem.name || 'Özel Telafi Testi'}`,
+      text: `👨‍🏫 [${stageNum}. Tekrar (${intervalDays === 0 ? 'Bugün' : intervalDays + 'g'})] ${testItem.title || testItem.name || 'Özel Tekrar Testi'}`,
+      title: testItem.title || testItem.name || 'Özel Tekrar Testi',
+      topic: `[${stageNum}. Tekrar] ${testItem.title || testItem.name || 'Özel Tekrar Testi'}`,
       subject: testItem.subject || 'Genel',
       qCount: testItem.questionCount || testItem.totalQuestions || testItem.questionsList?.length || 1,
       targetCount: testItem.questionCount || testItem.totalQuestions || testItem.questionsList?.length || 1,
@@ -263,7 +263,7 @@ export function getRemedialTestMasteryStatus(test, submissions = []) {
 
   return {
     testId: test.id,
-    title: test.title || test.name || 'Telafi Testi',
+    title: test.title || test.name || 'Tekrar Testi',
     subject: test.subject || 'Ders',
     totalQuestions,
     solveCount,
@@ -335,7 +335,7 @@ export function getRemedialLockStatus(task, todayStr = null, submissions = [], s
         formattedDate,
         daysLeft,
         badgeText: daysLeft === 1 ? '🔒 Yarın Açılacak' : `🔒 ${formattedDate} (${daysLeft} gün sonra)`,
-        lockMessage: `Bu telafi testi aralıklı tekrar programınıza göre ${formattedDate} tarihinde çözülecektir. Bilgilerin hafızaya tam yerleşmesi ve pekişmesi için günü gelmeden erken çözülemez.`
+        lockMessage: `Bu tekrar testi aralıklı tekrar programınıza göre ${formattedDate} tarihinde çözülecektir. Bilgilerin hafızaya tam yerleşmesi ve pekişmesi için günü gelmeden erken çözülemez.`
       };
     }
   }

@@ -33,7 +33,7 @@ function buildSubjectStyle(theme, fallbackColor = '#f59e0b') {
 }
 
 /**
- * Gelişim > Hatalar & Tekrar altındaki Telafi Havuzu bölümü.
+ * Gelişim > Yanlışlarım & Tekrar altındaki Eksik Görevler bölümü.
  * Haftanın geçmiş günlerinden kalan ertelenmiş plan görevlerini yönetir.
  */
 export default function CatchUpTasksPanel({
@@ -82,7 +82,7 @@ export default function CatchUpTasksPanel({
   const handleDeleteTask = useCallback(
     async (task) => {
       if (!task || !studentId) return;
-      if (!window.confirm(`"${task.title || task.topic || 'Bu görev'}" telafi listesinden kaldırılsın mı?`)) return;
+      if (!window.confirm(`"${task.title || task.topic || 'Bu görev'}" eksik görevler listesinden kaldırılsın mı?`)) return;
       try {
         if (task.hwId && !task.testId && !task.bookTestId && deleteHomework) {
           await deleteHomework(task.hwId);
@@ -140,7 +140,7 @@ export default function CatchUpTasksPanel({
   if (catchUpTasks.length === 0) {
     return (
       <div className="sht-panel sht-remedial">
-        <section className="sht-remedial-empty" aria-label="Telafi havuzu durumu">
+        <section className="sht-remedial-empty" aria-label="Eksik görev durumu">
           <div className="sht-clean-hero">
             <span className="sht-clean-ico" aria-hidden="true">
               <CheckCircle2 />
@@ -149,10 +149,10 @@ export default function CatchUpTasksPanel({
               <Check aria-hidden="true" />
               <span>Durum: Eksik görev yok</span>
             </span>
-            <h2>Telafi havuzun temiz</h2>
+            <h2>Eksik görevin yok</h2>
             <p>
               Bu haftanın geçmiş günlerinden kalan ertelenmiş görevin bulunmuyor.
-              İstersen hata defterine göz atabilirsin.
+              İstersen yanlış defterine göz atabilirsin.
             </p>
           </div>
 
@@ -179,7 +179,7 @@ export default function CatchUpTasksPanel({
               className="sht-btn is-amber-soft"
             >
               <AlertTriangle aria-hidden="true" />
-              <span>Hata defterim</span>
+              <span>Yanlış defterim</span>
             </button>
             <button
               type="button"
@@ -197,13 +197,13 @@ export default function CatchUpTasksPanel({
 
   return (
     <div className="sht-panel sht-remedial">
-      <section className="sht-remedial-hero" aria-label="Telafi özeti">
+      <section className="sht-remedial-hero" aria-label="Eksik görev özeti">
         <div className="sht-remedial-hero-copy">
           <span className="sht-pill is-amber">
             <Flame aria-hidden="true" />
-            <span>Durum: Telafi bekliyor</span>
+            <span>Durum: Eksik görev bekliyor</span>
           </span>
-          <h2>{catchUpTasks.length} telafi görevi bekliyor</h2>
+          <h2>{catchUpTasks.length} eksik görev bekliyor</h2>
           <p>Yaklaşık {totalQuestions} soruluk eksik çalışmayı sırayla tamamlayabilirsin.</p>
         </div>
 
@@ -227,7 +227,7 @@ export default function CatchUpTasksPanel({
         </div>
       </section>
 
-      <section className="sht-card sht-remedial-list-card" aria-label="Telafi görevleri">
+      <section className="sht-card sht-remedial-list-card" aria-label="Eksik görevler">
         <div className="sht-toolbar">
           <div className="sht-filter-scroll" role="group" aria-label="Ders filtresi">
             {subjects.map((subj) => {
@@ -250,10 +250,10 @@ export default function CatchUpTasksPanel({
             <Search aria-hidden="true" />
             <input
               type="text"
-              aria-label="Telafi görevi ara"
+              aria-label="Eksik görev ara"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Telafi görevi ara..."
+              placeholder="Eksik görev ara..."
             />
             {searchQuery && (
               <button
@@ -273,9 +273,9 @@ export default function CatchUpTasksPanel({
             <span className="sht-empty-ico is-amber" aria-hidden="true">
               <Search />
             </span>
-            <p className="sht-empty-title">Telafi görevi bulunamadı</p>
+            <p className="sht-empty-title">Eksik görev bulunamadı</p>
             <p className="sht-empty-text">
-              Aramana uygun telafi görevi yok. Filtreyi değiştirip tekrar deneyebilirsin.
+              Aramana uygun eksik görev yok. Filtreyi değiştirip tekrar deneyebilirsin.
             </p>
           </div>
         ) : (
@@ -338,7 +338,7 @@ export default function CatchUpTasksPanel({
                     <button
                       type="button"
                       onClick={() => handleDeleteTask(task)}
-                      aria-label={`${title} görevini telafiden kaldır`}
+                      aria-label={`${title} görevini eksiklerden kaldır`}
                       className="sht-icon-btn is-rose"
                     >
                       <Trash2 aria-hidden="true" />

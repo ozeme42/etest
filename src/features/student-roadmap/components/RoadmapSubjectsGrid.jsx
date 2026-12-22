@@ -105,7 +105,7 @@ export default function RoadmapSubjectsGrid({ dersGroups = [], onSelectSubject }
                 className="text-xs font-black inline-flex items-center gap-1"
                 style={{ color: group.theme.color }}
               >
-                Yol Haritasını Aç <ChevronRight size={14} />
+                Konuları Aç <ChevronRight size={14} />
               </span>
               <span className="text-[11px] font-bold text-slate-400">Zinciri İncele →</span>
             </div>

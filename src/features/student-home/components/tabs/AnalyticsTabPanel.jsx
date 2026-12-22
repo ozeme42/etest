@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { formatStudyMinutes } from '../../../../utils/studySessionStats';
 
 /**
- * Ana sayfa "Arena ve analiz" sekmesi — sade özet görünüm.
+ * Ana sayfa "Analiz" sekmesi — sade özet görünüm.
  * 3 özet kart + Gelişim Merkezi yönlendirmesi.
  */
 export default function AnalyticsTabPanel({

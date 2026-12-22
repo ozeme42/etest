@@ -723,7 +723,7 @@ export default function PdfQuestionSlicerModal({
   useEffect(() => {
     if (mode === 'mistakes' && currentBook?.title) {
       const cleanBook = currentBook.title.replace(/\s*\(Tüm Kitap Görevi\)/gi, '').trim();
-      setTestTitle(`${cleanBook} — Özel Telafi Testi`);
+      setTestTitle(`${cleanBook} — Özel Tekrar Testi`);
       if (currentBook.subject) setSelectedSubject(currentBook.subject);
       if (currentBook.grade) setSelectedGrade(`${currentBook.grade}. Sınıf`);
     } else {
@@ -1791,7 +1791,7 @@ export default function PdfQuestionSlicerModal({
       });
 
       const hasAnyOe = subQuestions.some(sq => sq.isOpenEnded || sq.type === 'acik_uclu');
-      const finalTitle = testTitle.trim() || `Kırpılmış Telafi Testi (${slicedQuestions.length} Soru)`;
+      const finalTitle = testTitle.trim() || `Kırpılmış Tekrar Testi (${slicedQuestions.length} Soru)`;
 
       const isRemedial = mode === 'mistakes';
       const finalStudentId = isRemedial ? (targetStudentId || studentId || null) : null;
@@ -2000,7 +2000,7 @@ export default function PdfQuestionSlicerModal({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '0.94rem', fontWeight: 900, color: 'var(--color-text)' }}>
-                  {mode === 'general' ? '📄 PDF / Görselden Soru Kırpıcı & Test Oluşturucu' : 'Akıllı PDF Soru Kırpıcı & Telafi Testi Birleştirici'}
+                  {mode === 'general' ? '📄 PDF / Görselden Soru Kırpıcı & Test Oluşturucu' : 'Akıllı PDF Soru Kırpıcı & Tekrar Testi Oluşturucu'}
                 </span>
                 <span style={{ fontSize: '0.68rem', fontWeight: 800, background: mode === 'general' ? '#ecfdf5' : '#e0e7ff', color: mode === 'general' ? '#047857' : '#4338ca', padding: '1px 7px', borderRadius: 99 }}>
                   {mode === 'general' ? 'Soru Bankası Modu' : 'Smart Slicer 2.0'}
@@ -2009,7 +2009,7 @@ export default function PdfQuestionSlicerModal({
               <div style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)', marginTop: 1 }}>
                 {mode === 'general'
                   ? 'Herhangi bir PDF veya görselden soru kırparak yeni bir test oluşturun ve doğrudan Soru Bankasına aktarın.'
-                  : 'Kitap takibindeki yanlış soruları görerek PDF üzerinden tek tıkla kırpın ve yeni bir telafi testinde birleştirin.'}
+                  : 'Kitap takibindeki yanlış soruları görerek PDF üzerinden tek tıkla kırpın ve yeni bir tekrar testinde birleştirin.'}
               </div>
             </div>
           </div>
@@ -2170,7 +2170,7 @@ export default function PdfQuestionSlicerModal({
                 </div>
               )}
 
-              {/* 3. Leitner Tekrar Modu & Gün Aralıkları */}
+              {/* 3. Tekrar Modu ve Gün Aralıkları */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '0.74rem', fontWeight: 900, color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: 4 }}>
                   <Sparkles size={14} className="text-amber-500" />
@@ -2190,7 +2190,7 @@ export default function PdfQuestionSlicerModal({
                     cursor: 'pointer'
                   }}
                 >
-                  <option value="spaced_leitner">🧠 Standart Leitner (1, 3, 7, 15 Gün)</option>
+                  <option value="spaced_leitner">🧠 Standart Tekrar (1, 3, 7, 15 Gün)</option>
                   <option value="fast">⚡ Hızlı Pekiştirme (1, 2, 4, 7 Gün)</option>
                   <option value="today">📅 Sadece Bugün (1 Gün)</option>
                   <option value="custom">⚙️ Özel Gün Aralıkları...</option>
@@ -3137,7 +3137,7 @@ export default function PdfQuestionSlicerModal({
                   type="text"
                   value={testTitle}
                   onChange={(e) => setTestTitle(e.target.value)}
-                  placeholder="Test Başlığı (Örn: Sosyal Bilgiler Telafi Testi)"
+                  placeholder="Test Başlığı (Örn: Sosyal Bilgiler Tekrar Testi)"
                   style={{
                     padding: '6px 10px',
                     borderRadius: 8,

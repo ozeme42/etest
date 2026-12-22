@@ -116,7 +116,7 @@ export default function CommandPalette() {
         { id: 'qt-studio', title: 'İçerik Stüdyosu', url: '/studio', icon: BookOpen, tone: 'from-cyan-500 to-teal-600' },
         { id: 'qt-preview', title: 'Öğrenci Önizle (v2)', url: '/student-v2', icon: Eye, tone: 'from-fuchsia-500 to-violet-600' },
         { id: 'qt-meb', title: 'Okul Takvimi (MEB)', url: '/meb-curriculum', icon: Calendar, tone: 'from-violet-500 to-indigo-600' },
-        { id: 'qt-konu', title: 'Konu Yol Haritaları', url: '/konu-takibi', icon: GraduationCap, tone: 'from-emerald-500 to-teal-600' },
+        { id: 'qt-konu', title: 'Konu Takibi', url: '/konu-takibi', icon: GraduationCap, tone: 'from-emerald-500 to-teal-600' },
         { id: 'qt-theme', title: isDark ? 'Açık Tema' : 'Koyu Tema', action: toggleTheme, icon: isDark ? Sun : Moon, tone: 'from-slate-600 to-slate-800' }
       ];
     }
@@ -143,22 +143,22 @@ export default function CommandPalette() {
       items.push(
         { id: 'p-home-v2', title: 'Ana Sayfa (Öğrenci Merkezi)', category: 'Sayfalar', url: '/student-v2', icon: Sparkles },
         { id: 'p-setup', title: 'Kurulum ve Ayarlarım (Sınıf, Ders, Kitap, Plan)', category: 'Sayfalar', url: '/student/setup', icon: Wand2 },
-        { id: 'p-dersler', title: 'Dersler & Konular (MEB, Özetler, Yol Haritası)', category: 'Sayfalar', url: '/student/dersler', icon: GraduationCap },
+        { id: 'p-dersler', title: 'Dersler & Konular (MEB, Özetler, Konu Takibi)', category: 'Sayfalar', url: '/student/dersler', icon: GraduationCap },
         { id: 'p-gelisim', title: 'Gelişimim & Sonuçlar (Testler, Denemeler, Hatalar)', category: 'Sayfalar', url: '/student/gelisim', icon: BarChart2 },
         { id: 'p-dash', title: 'Klasik Öğrenci Paneli', category: 'Sayfalar', url: '/student', icon: GraduationCap },
         ...(isCoachedStudent ? [{ id: 'p-hw', title: 'Ödevlerim', category: 'Sayfalar', url: '/student/homeworks', icon: BookMarked }] : []),
         { id: 'p-study', title: 'Çalışma Odası (Pomodoro)', category: 'Sayfalar', url: '/study-room', icon: Headphones },
         { id: 'p-meb', title: 'Okul Takvimi (MEB)', category: 'Sayfalar', url: '/student/meb-curriculum', icon: Calendar },
-        ...(assignedRoadmapCount > 0 ? [{ id: 'p-konu-takibi', title: 'Konu Yol Haritam', category: 'Sayfalar', url: '/student/konu-takibi', icon: GraduationCap }] : []),
+        ...(assignedRoadmapCount > 0 ? [{ id: 'p-konu-takibi', title: 'Konu Takibim', category: 'Sayfalar', url: '/student/konu-takibi', icon: GraduationCap }] : []),
         { id: 'p-sum', title: 'Ders Özetleri', category: 'Sayfalar', url: '/student/summaries', icon: FileText },
         { id: 'p-books', title: 'Kitaplarım', category: 'Sayfalar', url: '/student/books', icon: BookOpen },
         { id: 'p-read', title: 'Kitap Okuma Takibi', category: 'Sayfalar', url: '/student/reading', icon: BookMarked },
         { id: 'p-exams', title: 'Denemelerim', category: 'Sayfalar', url: '/student/exams', icon: ClipboardCheck },
         { id: 'p-res', title: 'Sonuçlarım & Karnem', category: 'Sayfalar', url: '/student-results', icon: Award },
-        { id: 'p-wrong', title: 'Hatalarım & Boşlarım', category: 'Sayfalar', url: '/wrong-answers', icon: AlertTriangle },
+        { id: 'p-wrong', title: 'Yanlışlarım & Tekrar', category: 'Sayfalar', url: '/wrong-answers', icon: AlertTriangle },
         { id: 'p-prog', title: 'Çalışma Planım', category: 'Sayfalar', url: '/my-program', icon: Calendar },
         { id: 'p-goals', title: 'Hedefler & Rutinler', category: 'Sayfalar', url: '/student/goals', icon: Target },
-        { id: 'p-road', title: 'Adım Planım', category: 'Sayfalar', url: '/student/roadmap', icon: Compass },
+        { id: 'p-road', title: 'Konu Planım', category: 'Sayfalar', url: '/student/roadmap', icon: Compass },
         ...(isCoachedStudent ? [{ id: 'p-coach', title: 'Koçluk Dosyam', category: 'Sayfalar', url: '/my-coaching', icon: Target }] : [])
       );
     }
@@ -179,7 +179,7 @@ export default function CommandPalette() {
         { id: 'p-trem', title: 'Telafi & Ustalık Merkezi', category: 'Sayfalar', url: '/remedials', icon: Scissors },
         { id: 'p-teval', title: 'Değerlendirmeler & Raporlar', category: 'Sayfalar', url: '/evaluations', icon: ClipboardCheck },
         { id: 'p-tmeb', title: 'Okul Takvimi (MEB)', category: 'Sayfalar', url: '/meb-curriculum', icon: Calendar },
-        { id: 'p-tkonu', title: 'Konu Yol Haritaları', category: 'Sayfalar', url: '/konu-takibi', icon: GraduationCap },
+        { id: 'p-tkonu', title: 'Konu Takibi', category: 'Sayfalar', url: '/konu-takibi', icon: GraduationCap },
         { id: 'p-tq', title: 'Soru Bankası & Testler', category: 'Sayfalar', url: '/questions', icon: BookOpen },
         { id: 'p-tbooks', title: 'Kitap Takip Merkezi', category: 'Sayfalar', url: '/books', icon: BookMarked },
         { id: 'p-tsum', title: 'Ders Özetleri Editörü', category: 'Sayfalar', url: '/summaries', icon: FileText },

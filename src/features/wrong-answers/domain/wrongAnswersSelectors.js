@@ -568,7 +568,7 @@ export function computeRemedialTests({
         if (toUUID(sTestId)) seenIds.add(String(toUUID(sTestId)));
         result.push({
           id: sTestId,
-          title: s.testTitle || s.title || 'Özel Telafi Testi',
+          title: s.testTitle || s.title || 'Özel Tekrar Testi',
           subject: s.subject || 'Genel',
           grade: s.grade || '',
           questionCount: s.totalQuestions || s.questionsList?.length || 1,
@@ -1615,7 +1615,7 @@ export function computeAllFlatWrongQuestions({
         id: qKey,
         questionId: wq.questionId || qKey,
         testId: test.id,
-        testTitle: test.title || test.name || 'Özel Telafi Testi',
+        testTitle: test.title || test.name || 'Özel Tekrar Testi',
         subject: test.subject || resolvedQ.subject || 'Ders',
         questionNo: qNum,
         questionText:
@@ -1623,7 +1623,7 @@ export function computeAllFlatWrongQuestions({
           resolvedQ.text ||
           resolvedQ.title ||
           wq.questionText ||
-          `${test.title || test.name || 'Telafi Testi'} — Soru ${qNum}`,
+          `${test.title || test.name || 'Tekrar Testi'} — Soru ${qNum}`,
         options: qOptions,
         optionCount: resolvedQ.optionCount || qOptions.length || 5,
         correctAnswer: qCorrect,

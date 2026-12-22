@@ -57,7 +57,7 @@ export default function StepPlanCreatorModal({ isOpen, onClose, onCreatePlan }) 
           title:
             title.trim() ||
             (tab === 'single'
-              ? `${singleSubject} · Kişisel Adım Planım`
+              ? `${singleSubject} · Kişisel Konu Planım`
               : `${definedSubjects[0] || 'Kişisel'} Çalışma Planım`),
           description: 'Kendi oluşturduğum adım adım çalışma ve takip planı.',
           category: 'Kişisel Plan',
@@ -90,7 +90,7 @@ export default function StepPlanCreatorModal({ isOpen, onClose, onCreatePlan }) 
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Kendi Adım Planını Oluştur"
+      title="Kendi Konu Planını Oluştur"
       subtitle="Koç veya öğretmen olmadan kendi kendine hazır şablondan ya da toplu konu yapıştırarak program kur."
       icon={Sparkles}
       iconGradient="from-indigo-500 to-violet-600"

@@ -2824,7 +2824,7 @@ export default function StudentDashboard() {
               dueDate: subject.dueDate,
               dueDateStr: due.toLocaleDateString('tr-TR'),
               time: `Hedef: ${due.toLocaleDateString('tr-TR')}`,
-              reason: `${diffDays} gün geciken yol haritası konusu`,
+              reason: `${diffDays} gün geciken konu takibi`,
               daysOverdue: diffDays,
               isCatchUp: true,
               done: false
@@ -2869,7 +2869,7 @@ export default function StudentDashboard() {
                 dueDate: topic.dueDate,
                 dueDateStr: due.toLocaleDateString('tr-TR'),
                 time: `Hedef: ${due.toLocaleDateString('tr-TR')}`,
-                reason: `${diffDays} gün geciken yol haritası konusu`,
+                reason: `${diffDays} gün geciken konu takibi`,
                 daysOverdue: diffDays,
                 isCatchUp: true,
                 done: false
@@ -3222,7 +3222,7 @@ export default function StudentDashboard() {
     }
 
     if (task === 'CLEAR_ALL_CATCHUP' || task.isClearAllCatchUp) {
-      if (!window.confirm('Tüm telafi havuzundaki görevleri kaldırmak istediğinize emin misiniz?')) return;
+      if (!window.confirm('Tüm eksik görevleri kaldırmak istediğinize emin misiniz?')) return;
       const allKeys = [];
       catchUpTasks.forEach(t => {
         const testId = t.testId || t.bookTestId || t.realTestId;
@@ -3244,7 +3244,7 @@ export default function StudentDashboard() {
     }
 
     const taskTitle = task.testName || task.title || 'görev';
-    if (!window.confirm(`"${taskTitle}" görevini telafi havuzundan kaldırmak istediğinize emin misiniz?`)) {
+    if (!window.confirm(`"${taskTitle}" görevini eksik görevler listesinden kaldırmak istediğinize emin misiniz?`)) {
       return;
     }
 
@@ -3867,7 +3867,7 @@ export default function StudentDashboard() {
           {[
             { id: 'total', label: 'Toplam görev', value: taskStats.totalCount, badge: 'Plan', Icon: ClipboardList, accent: '#6366f1', action: () => handleTabChange('tasks') },
             { id: 'pending', label: 'Bekleyen', value: taskStats.pendingCount, badge: taskStats.pendingCount === 0 ? 'Sıfır ✨' : 'Aktif', Icon: Clock, accent: '#f59e0b', action: () => handleTabChange('tasks') },
-            { id: 'overdue', label: 'Geciken', value: Math.max(taskStats.overdueCount, catchUpTasks.length), badge: Math.max(taskStats.overdueCount, catchUpTasks.length) === 0 ? 'Yok 🎉' : 'Telafi', Icon: Flame, accent: '#ef4444', action: () => handleTabChange('remedial') },
+            { id: 'overdue', label: 'Geciken', value: Math.max(taskStats.overdueCount, catchUpTasks.length), badge: Math.max(taskStats.overdueCount, catchUpTasks.length) === 0 ? 'Yok 🎉' : 'Eksik', Icon: Flame, accent: '#ef4444', action: () => handleTabChange('remedial') },
             { id: 'completed', label: 'Tamamlanan', value: taskStats.completedCount, badge: `%${taskStats.totalCount > 0 ? Math.round((taskStats.completedCount / taskStats.totalCount) * 100) : 0}`, Icon: CheckCircle2, accent: '#10b981', action: () => navigate('/student/results') },
             { id: 'success', label: 'Başarı', value: `%${overallSuccessRate}`, badge: overallSuccessRate >= 80 ? 'Harika' : (overallSuccessRate >= 60 ? 'İyi' : 'Gelişim'), Icon: Award, accent: '#a855f7', action: () => navigate('/student/results') }
           ].map((kpi, i, arr) => {
@@ -3931,8 +3931,8 @@ export default function StudentDashboard() {
           {[
             { id: 'tasks', emoji: '📋', short: 'Görevler', long: 'Görevler', count: pendingCount, countColor: '#ef4444', activeGrad: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)' },
             { id: 'books', emoji: '📚', short: 'Kütüphane', long: 'Kütüphane', count: assignedBooksCount || assignedBooksList.length, countColor: '#0284c7', activeGrad: 'linear-gradient(135deg, #0ea5e9 0%, #4f46e5 100%)' },
-            { id: 'remedial', emoji: '🔥', short: 'Telafi', long: 'Telafi havuzu', count: catchUpTasks.length, countColor: '#ef4444', activeGrad: 'linear-gradient(135deg, #f97316 0%, #ef4444 100%)' },
-            { id: 'analytics', emoji: '🏆', short: 'Arena', long: 'Arena ve analiz', count: 0, countColor: '', activeGrad: 'linear-gradient(135deg, #a855f7 0%, #6366f1 100%)' }
+            { id: 'remedial', emoji: '🔥', short: 'Eksik', long: 'Eksik görevler', count: catchUpTasks.length, countColor: '#ef4444', activeGrad: 'linear-gradient(135deg, #f97316 0%, #ef4444 100%)' },
+            { id: 'analytics', emoji: '🏆', short: 'Analiz', long: 'Analiz ve istatistikler', count: 0, countColor: '', activeGrad: 'linear-gradient(135deg, #a855f7 0%, #6366f1 100%)' }
           ].map((tab) => {
             const isActive = activeDashboardTab === tab.id;
             return (
@@ -4112,7 +4112,7 @@ export default function StudentDashboard() {
                     </span>
                     <div style={{ textAlign: 'left' }}>
                       <div style={{ fontSize: isMobile ? '0.88rem' : '0.98rem', fontWeight: 900, fontFamily: "'Outfit', sans-serif" }}>
-                        Kitap Okuma Takibi &amp; Yol Haritası Panelleri
+                        Kitap Okuma Takibi &amp; Konu Takibi Panelleri
                       </div>
                       <div style={{ fontSize: '0.72rem', color: isDark ? '#94a3b8' : '#64748b', fontWeight: 650 }}>
                         Günlük okuma serisi ve müfredat konu sefer ilerlemesini görüntüle
@@ -4163,7 +4163,7 @@ export default function StudentDashboard() {
 
         {/* ── 3. MOD: AKILLI TELAFİ HAVUZU (🔥 REMEDIAL & CATCH-UP) ── */}
         {activeDashboardTab === 'remedial' && (
-          <Suspense fallback={<TabLoadingSkeleton text="🔥 Akıllı Telafi Havuzu yükleniyor..." />}>
+          <Suspense fallback={<TabLoadingSkeleton text="🔥 Eksik görevler yükleniyor..." />}>
             <div className="sd-tab-panel">
               <DashboardRemedialCard
                 isMobile={isMobile}
@@ -4183,7 +4183,7 @@ export default function StudentDashboard() {
 
         {/* ── 4. MOD: ARENA & BAŞARI (🏆 ACHIEVEMENTS & ANALYTICS) ── */}
         {activeDashboardTab === 'analytics' && (
-          <Suspense fallback={<TabLoadingSkeleton text="🏆 Arena & İstatistikler yükleniyor..." />}>
+          <Suspense fallback={<TabLoadingSkeleton text="🏆 Analiz ve istatistikler yükleniyor..." />}>
             <div className="sd-tab-panel">
               <DashboardArenaAnalytics
                 selectedStudent={selectedStudent}

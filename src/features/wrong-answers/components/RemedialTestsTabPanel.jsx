@@ -91,10 +91,10 @@ export function RemedialTestsTabPanel({
           </div>
           <div>
             <h3 className="m-0 text-sm sm:text-base font-extrabold text-[var(--color-text)]">
-              Özel & Atanan Telafi Testlerim ({remedialTests.length})
+              Özel & Atanan Tekrar Testlerim ({remedialTests.length})
             </h3>
             <p className="m-0 text-xs font-semibold text-[var(--color-text-muted)]">
-              PDF&apos;den kırpılan veya öğretmeninizin atadığı birebir telafi testleri
+              PDF&apos;den kırpılan veya öğretmeninizin atadığı kişisel tekrar testleri
             </p>
           </div>
         </div>
@@ -138,15 +138,15 @@ export function RemedialTestsTabPanel({
       {remedialTests.length === 0 ? (
         <EmptyState
           icon={<Scissors size={28} className="text-rose-500" />}
-          title="Henüz Telafi Testi Bulunmuyor"
-          description="Yanlış yaptığınız soruları PDF Soru Kırpıcı ile kesip kendinize özel telafi testi oluşturabilirsiniz."
+          title="Henüz Tekrar Testi Bulunmuyor"
+          description="Yanlış yaptığınız soruları PDF Soru Kırpıcı ile kesip kendinize özel tekrar testi oluşturabilirsiniz."
           action={
             <button
               type="button"
               onClick={onOpenSlicer}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer"
             >
-              <Scissors size={15} /> İlk Telafi Testini Oluştur
+              <Scissors size={15} /> İlk Tekrar Testini Oluştur
             </button>
           }
         />
@@ -200,7 +200,7 @@ export function RemedialTestsTabPanel({
                         </span>
                       </div>
                       <div className="font-extrabold text-sm text-[var(--color-text)]">
-                        {test.title || test.name || 'Özel Telafi Testi'}
+                        {test.title || test.name || 'Özel Tekrar Testi'}
                       </div>
                       {test.bookTitle && (
                         <div className="text-[11px] font-semibold text-[var(--color-text-muted)] mt-0.5">
@@ -352,7 +352,7 @@ export function RemedialTestsTabPanel({
                             onClick={(e) =>
                               onDeleteRemedialTest(test.id, test.title || test.name, e)
                             }
-                            title="Bu Telafi Testini Sil"
+                            title="Bu Tekrar Testini Sil"
                             className="p-1.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25 cursor-pointer"
                           >
                             <Trash2 size={12} />
@@ -402,7 +402,7 @@ export function RemedialTestsTabPanel({
 
                 <div>
                   <h4 className="m-0 text-sm font-extrabold text-[var(--color-text)]">
-                    {test.title || test.name || 'Özel Telafi Testi'}
+                    {test.title || test.name || 'Özel Tekrar Testi'}
                   </h4>
                   {test.bookTitle && (
                     <p className="m-0 text-xs text-[var(--color-text-muted)] mt-0.5">

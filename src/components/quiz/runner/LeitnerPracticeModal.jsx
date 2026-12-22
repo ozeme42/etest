@@ -97,7 +97,7 @@ export default function LeitnerPracticeModal({
             </div>
             <div className="min-w-0">
               <h3 className="m-0 text-sm sm:text-base font-black truncate">
-                🧠 Aralıklı Tekrar (Leitner) Telafi Pratiği
+                🧠 Tekrar Zamanı
               </h3>
               <div className="text-[11px] opacity-85 font-bold truncate">
                 Hafızada kalıcı hale getirene kadar adımlı tekrar
@@ -129,7 +129,7 @@ export default function LeitnerPracticeModal({
                 fontSize: '0.72rem',
                 fontWeight: 900
               }}>
-                {currentQ.subject || 'Telafi Sorusu'}
+                {currentQ.subject || 'Tekrar Sorusu'}
               </span>
             </div>
 
@@ -248,7 +248,7 @@ export default function LeitnerPracticeModal({
               })}
             </div>
 
-            {/* Answer Feedback / Leitner Box update */}
+            {/* Answer Feedback / next review stage update */}
             {isAnswerRevealed && lastResultInfo && (
               <div style={{
                 padding: '0.75rem 1rem',
@@ -340,7 +340,7 @@ export default function LeitnerPracticeModal({
           <div style={{ padding: '2.5rem 1.5rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
             <div style={{ fontSize: '3rem' }}>🎉</div>
             <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900, color: '#0f172a' }}>
-              Tebrikler! Telafi Pratiğini Tamamladınız
+              Tebrikler! Tekrar Pratiğini Tamamladınız
             </h3>
             
             <div style={{
@@ -357,7 +357,7 @@ export default function LeitnerPracticeModal({
             </div>
 
             <p style={{ margin: 0, fontSize: '0.82rem', color: '#64748b', maxWidth: '380px', lineHeight: 1.4 }}>
-              Doğru çözdüğünüz sorular bir sonraki Leitner hafıza kutusuna aktarıldı ve sonraki tekrar tarihleri güncellendi.
+              Doğru çözdüğünüz sorular bir sonraki tekrar aşamasına aktarıldı ve sonraki tekrar tarihleri güncellendi.
             </p>
 
             <button

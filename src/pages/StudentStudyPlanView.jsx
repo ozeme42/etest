@@ -92,7 +92,7 @@ export default function StudentStudyPlanView() {
       <Modal
         isOpen={deletePlanConfirm}
         onClose={() => setDeletePlanConfirm(false)}
-        title="Adım Planını Sil"
+        title="Konu Planını Sil"
         icon={Trash2}
         iconGradient="from-rose-500 to-red-600"
         maxWidth="max-w-md"
@@ -119,7 +119,7 @@ export default function StudentStudyPlanView() {
         }
       >
         <p className="text-sm font-semibold text-[var(--color-text)]">
-          <strong>{rm.plan?.title}</strong> adlı adım planını silmek istediğinize emin misiniz?
+          <strong>{rm.plan?.title}</strong> adlı konu planını silmek istediğinize emin misiniz?
         </p>
       </Modal>
     </>
@@ -129,7 +129,7 @@ export default function StudentStudyPlanView() {
     return (
       <PageShell maxWidth="max-w-5xl">
         <PageHeader
-          title="Adım Planım — Kişisel Çalışma Zinciri"
+          title="Konu Planım — Kişisel Çalışma Zinciri"
           subtitle="Koçun veya öğretmenin olmasa bile kendi programını kur, adımları tarihle ve çalışma takvimine aktar"
           icon="🧭"
           iconGradient="from-indigo-500 to-violet-600 shadow-indigo-500/30"
@@ -143,7 +143,7 @@ export default function StudentStudyPlanView() {
           </div>
           <div className="space-y-1.5">
             <h2 className="text-xl font-black text-[var(--color-text)] m-0">
-              Henüz Aktif Bir Adım Planın Yok
+              Henüz Aktif Bir Konu Planın Yok
             </h2>
             <p className="mx-auto max-w-xl text-xs sm:text-sm font-semibold text-[var(--color-text-muted)]">
               İster 1 tıkla hazır 5. sınıf müfredatından başla, ister toplu konu yapıştırarak kendi tarihli çalışma zincirini saniyeler içinde oluştur.
@@ -205,11 +205,11 @@ export default function StudentStudyPlanView() {
   return (
     <PageShell maxWidth="max-w-7xl">
       <PageHeader
-        title={rm.selectedDersName ? `${rm.selectedDersName} — Adım Planım` : rm.plan.title || 'Adım Planım'}
+        title={rm.selectedDersName ? `${rm.selectedDersName} — Konu Planım` : rm.plan.title || 'Konu Planım'}
         subtitle={
           rm.selectedDersName
             ? 'Konu adımlarını tamamla, kolayca tarihle veya Çalışma Planına aktar'
-            : 'Kendi kurduğun ya da atanan adım planlarını yönet, tarihlere dağıt ve takip et'
+            : 'Kendi kurduğun ya da atanan konu planlarını yönet, tarihlere dağıt ve takip et'
         }
         icon="🧭"
         iconGradient="from-indigo-500 to-purple-600 shadow-indigo-500/30"
@@ -274,7 +274,7 @@ export default function StudentStudyPlanView() {
                         : 'border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200'
                     }`}
                   >
-                    🧭 {p?.title || 'Adım Planı'}
+                    🧭 {p?.title || 'Konu Planı'}
                     {(p?.isSelfCreated || p?.raw_data?.isSelfCreated) && (
                       <span className={`ml-1.5 rounded px-1.5 py-0.2 text-[9px] font-black ${isSel ? 'bg-white/20 text-white' : 'bg-emerald-500/15 text-emerald-600'}`}>
                         Kişisel

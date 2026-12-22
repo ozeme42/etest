@@ -783,11 +783,11 @@ export function selectPrimaryAction({ todayItems = [], catchUpTasks = [], pendin
     const task = catchUpTasks[0];
     return {
       source: 'catchup',
-      badge: `Telafi (${task.pastDayName || 'Bu Hafta'})`,
-      title: task.title || task.topic || task.subject || 'Telafi Görevi',
+      badge: `Eksik (${task.pastDayName || 'Bu Hafta'})`,
+      title: task.title || task.topic || task.subject || 'Eksik Görev',
       subtitle: task.subject || 'Haftalık Program',
       meta: null,
-      ctaLabel: 'Telafiyi Tamamla',
+      ctaLabel: 'Görevi Tamamla',
       task
     };
   }

@@ -448,7 +448,7 @@ export default function ModularQuizPage() {
       if (matchSub && (matchSub.questionsList || matchSub.imageUrls || matchSub.contentPayload)) {
         foundTest = {
           id: matchSub.testId || matchSub.id || cleanTestId,
-          title: matchSub.testTitle || matchSub.title || 'Özel Telafi Testi',
+          title: matchSub.testTitle || matchSub.title || 'Özel Tekrar Testi',
           subject: matchSub.subject || 'Genel',
           questionCount: matchSub.totalQuestions || matchSub.questionsList?.length || 1,
           totalQuestions: matchSub.totalQuestions || matchSub.questionsList?.length || 1,

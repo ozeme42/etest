@@ -30,7 +30,7 @@ export function resolveActivePlan({ assignment, studyPlans, coachingProfile }) {
   ) {
     return {
       id: 'coaching_plan',
-      title: 'Müfredat Yol Haritası',
+      title: 'Müfredat Konuları',
       description: 'Öğrencinin güncel müfredat ve konu havuzu',
       definedSubjects: coachingProfile.topicPool.map((s) => s.name || s.subject).filter(Boolean),
       subjects: coachingProfile.topicPool.map((s, idx) => ({

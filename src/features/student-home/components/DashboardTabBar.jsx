@@ -26,7 +26,7 @@ export default function DashboardTabBar({
     },
     {
       id: 'analytics',
-      label: 'Arena ve analiz',
+      label: 'Analiz',
       mobileLabel: 'Analiz',
       icon: Trophy,
       count: 0

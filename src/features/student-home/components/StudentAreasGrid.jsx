@@ -31,11 +31,11 @@ export default function StudentAreasGrid({
     ...(assignedRoadmapsCount > 0
       ? [
           {
-            title: 'Konu Yol Haritam',
+            title: 'Konu Takibim',
             subtitle:
               assignedRoadmapsCount > 1
-                ? `${assignedRoadmapsCount} yol haritası atandı`
-                : assignedRoadmapTitle || `${gradeLevel}. sınıf yol haritası`,
+                ? `${assignedRoadmapsCount} konu takibi atandı`
+                : assignedRoadmapTitle || `${gradeLevel}. sınıf konu takibi`,
             icon: Map,
             to: '/student/konu-takibi',
             tone: 'is-emerald',

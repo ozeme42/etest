@@ -106,7 +106,7 @@ export function AddGoalModal({ open, onClose, newGoal, setNewGoal, onSubmit, onD
             />
             {newGoal.type === 'Puan' && (
               <p className="mt-1.5 text-xs font-medium text-amber-600 dark:text-amber-300">
-                Soru, test, Konu Yol Haritası ve Çalışma Odasından kazandığın XP puanları bu hedefe otomatik işlenir.
+                Soru, test, Konu Takibi ve Çalışma Odasından kazandığın XP puanları bu hedefe otomatik işlenir.
               </p>
             )}
           </div>

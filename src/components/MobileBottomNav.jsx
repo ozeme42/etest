@@ -160,7 +160,7 @@ export default function MobileBottomNav() {
           { label: 'Soru Bankası', path: '/questions', icon: Database, grad: 'from-cyan-500 to-blue-600' },
           { label: 'Kitap Takip', path: '/books', icon: BookOpen, grad: 'from-sky-500 to-indigo-600' },
           { label: 'Okul Takvimi (MEB)', path: '/meb-curriculum', icon: Compass, grad: 'from-indigo-500 to-violet-600' },
-          { label: 'Konu Yol Haritaları', path: '/konu-takibi', icon: BookOpen, grad: 'from-emerald-500 to-teal-600' },
+          { label: 'Konu Takibi', path: '/konu-takibi', icon: BookOpen, grad: 'from-emerald-500 to-teal-600' },
           { label: 'Ders Özetleri', path: '/summaries', icon: FileText, grad: 'from-fuchsia-500 to-pink-600' },
           { label: 'Kitap Okuma', path: '/reading', icon: BookMarked, grad: 'from-amber-500 to-orange-600' },
           { label: 'Adım Zinciri Planları', path: '/study-plans', icon: Compass, grad: 'from-violet-500 to-indigo-600' },

@@ -27,10 +27,10 @@ export function LeitnerTabPanel({
           </div>
           <div>
             <h3 className="m-0 text-sm sm:text-base font-extrabold text-[var(--color-text)]">
-              Aralıklı Tekrar (Leitner 5-Kutu) Sistemi
+              Tekrar Zamanı
             </h3>
             <p className="m-0 text-xs font-semibold text-[var(--color-text-muted)]">
-              Telafi testlerindeki aşamalı başarı ve pekiştirme sonuçlarını takip edin
+              Tekrar testlerindeki aşamalı başarı ve pekiştirme sonuçlarını takip edin
             </p>
           </div>
         </div>
@@ -51,7 +51,7 @@ export function LeitnerTabPanel({
         </div>
       </div>
 
-      {/* 5 Leitner Box Strip */}
+      {/* 5 tekrar aşaması */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {LEITNER_BOX_CONFIG.map((box) => {
           const count = remedialTestsLeitnerData.boxCounts[box.level] || 0;
@@ -73,10 +73,16 @@ export function LeitnerTabPanel({
                 </span>
                 <div className="min-w-0">
                   <div className="text-xs font-extrabold text-[var(--color-text)] truncate">
-                    {box.title || `${box.level}. Kutu`}
+                    {box.title || box.label || `${box.level}. Aşama`}
                   </div>
                   <div className="text-[10px] font-semibold text-[var(--color-text-muted)] truncate">
-                    {box.intervalLabel || box.subtitle}
+                    {box.intervalLabel ||
+                      box.subtitle ||
+                      (box.level === 1
+                        ? 'Her gün tekrar'
+                        : box.level === 5
+                        ? 'Ustalık aşaması'
+                        : `${box.intervalDays} günde bir tekrar`)}
                   </div>
                 </div>
               </div>
@@ -91,8 +97,8 @@ export function LeitnerTabPanel({
       {activeList.length === 0 ? (
         <EmptyState
           icon="🧠"
-          title="Bu Kutuda Telafi Testi Yok"
-          description="Tüm kutuları görmek için seçili kutu filtresini kaldırabilirsiniz."
+          title="Bu Aşamada Tekrar Testi Yok"
+          description="Tüm aşamaları görmek için seçili aşama filtresini kaldırabilirsiniz."
           action={
             selectedLeitnerBoxLevel !== 'all' ? (
               <button
@@ -100,7 +106,7 @@ export function LeitnerTabPanel({
                 onClick={() => setSelectedLeitnerBoxLevel('all')}
                 className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold cursor-pointer"
               >
-                Tüm Kutuları Göster
+                Tüm Aşamaları Göster
               </button>
             ) : null
           }
@@ -127,12 +133,12 @@ export function LeitnerTabPanel({
                         : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400'
                     }`}
                   >
-                    {test.isMastered ? '🏅 Uzmanlaşıldı' : `${test.activeBoxLevel}. Kutu`}
+                    {test.isMastered ? '🏅 Uzmanlaşıldı' : `${test.activeBoxLevel}. Aşama`}
                   </span>
                 </div>
 
                 <h4 className="m-0 text-sm font-extrabold text-[var(--color-text)]">
-                  {test.title || test.name || 'Özel Telafi Testi'}
+                  {test.title || test.name || 'Özel Tekrar Testi'}
                 </h4>
 
                 {/* 5-Stage Progress Strip */}

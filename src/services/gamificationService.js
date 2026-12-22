@@ -28,7 +28,7 @@ export const XP_RULES_SUMMARY = [
   { key: 'effort', label: 'Çaba puanı', value: '+0.5 XP', detail: 'Zor sorularda denediğin her yanlış soru başına' },
   { key: 'test', label: 'Test / ödev / deneme', value: '+10 XP', detail: 'Tamamladığın her değerlendirme için' },
   { key: 'accuracy', label: '%80+ ve %100 isabet', value: '+8 / +15 XP', detail: 'Yüksek doğruluk (%80+) ve tam isabet (%100) bonusu' },
-  { key: 'roadmap', label: 'Konu Yol Haritası', value: '+20 XP', detail: 'Çalışıp tamamladığın her yol haritası konusu için' },
+  { key: 'roadmap', label: 'Konu Takibi', value: '+20 XP', detail: 'Çalışıp tamamladığın her konu için' },
   { key: 'study_room', label: 'Çalışma Odası', value: '+15 / +20 XP', detail: 'Her Pomodoro (+15), ağaç (+10), saat (+20), hedef (+25)' },
   { key: 'streak', label: 'Günlük seri çarpanı', value: '1.05x – 1.25x', detail: 'Ardışık günler soru ve test puanını dengeli artırır' },
   { key: 'badges', label: 'Rozet ödülleri', value: '+5 – +45 XP', detail: 'Kilidini açtığın her başarım rozeti için' }
@@ -699,7 +699,7 @@ export const BADGE_DEFINITIONS = [
   {
     id: 'roadmap_first',
     title: 'Harita Kaşifi',
-    desc: 'Konu Yol Haritasında ilk konunu çalışıp tamamla.',
+    desc: 'Konu Takibinde ilk konunu çalışıp tamamla.',
     icon: '🗺️',
     category: 'study',
     xpReward: 15,
@@ -709,7 +709,7 @@ export const BADGE_DEFINITIONS = [
   {
     id: 'roadmap_10',
     title: 'Konu Ustası',
-    desc: 'Konu Yol Haritasında toplam 10 konu çalışmasını tamamla.',
+    desc: 'Konu Takibinde toplam 10 konu çalışmasını tamamla.',
     icon: '🎓',
     category: 'study',
     xpReward: 35,
@@ -1170,7 +1170,7 @@ export function computeStudentGamificationData({
     },
     {
       key: 'roadmap',
-      label: 'Konu Yol Haritası çalışması',
+      label: 'Konu Takibi çalışması',
       detail: `${roadmapStudiedCount} tamamlanan konu × 20 XP`,
       xp: roadmapXp,
       tone: 'violet'

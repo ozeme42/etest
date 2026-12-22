@@ -81,7 +81,7 @@ export async function syncWidgetData({
     // 3. Format CatchUp Tasks
     const formattedCatchUp = (catchUpTasks || []).slice(0, 4).map(task => ({
       id: String(task.id || task.testId || ''),
-      title: String(task.title || task.testName || task.name || 'Telafi Testi'),
+      title: String(task.title || task.testName || task.name || 'Tekrar Testi'),
       sourceDay: String(task.sourceDayName || task.sourceDay || task.dayName || 'Gecikmiş'),
       bookTitle: String(task.bookTitle || task.subject || ''),
       url: `/book-quiz/${task.testId || task.id || ''}`

@@ -506,7 +506,7 @@ export default function RemedialQuizReview({
               overflow: 'hidden',
               textOverflow: 'ellipsis'
             }}>
-              {test.title || test.name || 'Özel Telafi Testi'}
+              {test.title || test.name || 'Özel Tekrar Testi'}
             </h1>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '2px' }}>
               <span style={{

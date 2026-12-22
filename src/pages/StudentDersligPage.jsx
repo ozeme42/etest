@@ -1548,7 +1548,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                 onClick={() => setQuickAssignModalOpen(true)}
                 className={`${BTN} border border-indigo-500/35 bg-indigo-500/10 text-indigo-700 hover:bg-indigo-500/20 dark:text-indigo-300`}
               >
-                <Users size={15} /> Yol haritası ata
+                <Users size={15} /> Konu takibi ata
               </button>
               {currentUser?.role === 'admin' && (
                 <button
@@ -1573,11 +1573,11 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
         )}
 
         <PageHeader
-          title={activeRoadmap ? activeRoadmap.title : 'Yol haritam'}
+          title={activeRoadmap ? activeRoadmap.title : 'Konu Takibim'}
           subtitle={
             activeRoadmap
               ? `${activeRoadmap.grade} · konunu seç, kaynaktan çalış, testini çöz`
-              : 'Sana atanan ders ve konu yol haritaları burada listelenir.'
+              : 'Sana atanan dersler ve konu takibi burada listelenir.'
           }
           icon="🎓"
           iconGradient="from-indigo-500 via-violet-500 to-cyan-500"
@@ -1610,7 +1610,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
               <span className="text-sm font-semibold text-[var(--color-text)]">
                 {teacherPreviewTemplateMode && assignedRoadmaps.length === 0
                   ? 'Önizleme şablonları (öğrenciye atanmamış)'
-                  : `Yol haritaların (${assignedRoadmaps.length})`}
+                  : `Konu takiplerin (${assignedRoadmaps.length})`}
               </span>
               {isTeacherPreview && teacherPreviewTemplateMode && (
                 <button
@@ -1662,13 +1662,13 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
             </div>
             <h3 className="m-0 text-lg font-bold text-[var(--color-text)]">
               {isTeacherPreview
-                ? `${activeStudent?.name || 'Bu öğrenci'} için henüz yol haritası atanmamış`
-                : 'Sana atanmış bir yol haritası yok'}
+                ? `${activeStudent?.name || 'Bu öğrenci'} için henüz konu takibi atanmamış`
+                : 'Sana atanmış bir konu takibi yok'}
             </h3>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[var(--color-text-muted)]">
               {isTeacherPreview
-                ? 'Öğrenci tarafında bu ekran boş görünür. Yol haritası şablonu atadığında konu takibi açılır.'
-                : 'Öğretmenin bir yol haritası atadığında dersler, üniteler ve konu takibin burada açılır.'}
+                ? 'Öğrenci tarafında bu ekran boş görünür. Konu takibi şablonu atadığında bu ekran açılır.'
+                : 'Öğretmenin bir konu takibi atadığında dersler, üniteler ve konular burada açılır.'}
             </p>
             {isTeacherPreview && (
               <div className="mt-6 flex flex-col items-stretch justify-center gap-2 sm:flex-row sm:items-center">
@@ -1677,7 +1677,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                   onClick={() => setQuickAssignModalOpen(true)}
                   className={`${BTN} bg-indigo-600 text-white shadow-sm hover:brightness-110`}
                 >
-                  <Users size={15} /> Bu öğrenciye yol haritası ata
+                  <Users size={15} /> Bu öğrenciye konu takibi ata
                 </button>
                 {roadmaps.length > 0 && (
                   <button
@@ -1697,7 +1697,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
             <nav className="flex border-b border-[var(--color-border)]" role="tablist" aria-label="Çalışma merkezi">
               {[
                 ['curriculum', 'Konu çalış', BookOpen],
-                ['remedial', 'Telafi', AlertTriangle],
+                ['remedial', 'Tekrar', AlertTriangle],
                 ['report', 'Rapor', FileSpreadsheet]
               ].map(([id, label, Icon]) => {
                 const on = hubTab === id;
@@ -1991,7 +1991,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
                         ['pending', 'Bekleyen'],
                         ['studied', 'Çalıştım'],
                         ['solved', 'Soru çözülen'],
-                        ['low_score', 'Telafi gereken']
+                        ['low_score', 'Tekrar gereken']
                       ].map(([id, label]) => (
                         <button
                           key={id}
@@ -2163,8 +2163,8 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
         <Modal
           isOpen={quickAssignModalOpen}
           onClose={() => setQuickAssignModalOpen(false)}
-          title={`Yol Haritası Ata — ${activeStudent?.name || 'Öğrenci'}`}
-          subtitle="Seçili yol haritaları bu öğrenciye açılır; işareti kaldırılanları öğrenci göremez."
+          title={`Konu Takibi Ata — ${activeStudent?.name || 'Öğrenci'}`}
+          subtitle="Seçili konu takipleri bu öğrenciye açılır; işareti kaldırılanları öğrenci göremez."
           icon={Users}
           iconGradient="from-indigo-500 to-violet-600"
           maxWidth="max-w-lg"
@@ -2181,7 +2181,7 @@ export default function StudentDersligPage({ defaultTab = 'curriculum' } = {}) {
           <div className="space-y-2 max-h-80 overflow-y-auto">
             {roadmaps.length === 0 ? (
               <p className="text-xs font-bold text-[var(--color-text-muted)]">
-                Henüz Admin panelinde yol haritası şablonu oluşturulmamış.
+                Henüz Admin panelinde konu takibi şablonu oluşturulmamış.
               </p>
             ) : (
               roadmaps.map((rm) => {

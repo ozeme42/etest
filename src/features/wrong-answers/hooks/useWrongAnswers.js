@@ -560,8 +560,8 @@ export function useWrongAnswers() {
 
     const newItem = {
       id: `remedial_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      text: testItem.title || testItem.name || `${testItem.subject || 'Ders'} Telafi Testi`,
-      title: testItem.title || testItem.name || `${testItem.subject || 'Ders'} Telafi Testi`,
+      text: testItem.title || testItem.name || `${testItem.subject || 'Ders'} Tekrar Testi`,
+      title: testItem.title || testItem.name || `${testItem.subject || 'Ders'} Tekrar Testi`,
       subject: testItem.subject || 'Genel',
       qCount: testItem.questionCount || testItem.totalQuestions || testItem.questionsList?.length || 1,
       targetCount:
@@ -599,7 +599,7 @@ export function useWrongAnswers() {
         await addSchedule({
           studentId,
           day: targetDayKey,
-          title: `[Telafi] ${testItem.title || testItem.name || 'Özel Telafi Testi'}`,
+          title: `[Tekrar] ${testItem.title || testItem.name || 'Özel Tekrar Testi'}`,
           done: false
         });
       } catch {}
@@ -621,7 +621,7 @@ export function useWrongAnswers() {
       testItem: {
         id: testItem.id,
         hwId: testItem.hwId || testItem.id,
-        title: testItem.title || testItem.name || 'Özel Telafi Testi',
+        title: testItem.title || testItem.name || 'Özel Tekrar Testi',
         subject: testItem.subject || 'Genel',
         questionCount:
           testItem.questionCount || testItem.totalQuestions || testItem.questionsList?.length || 1
@@ -643,7 +643,7 @@ export function useWrongAnswers() {
             studentId,
             day: targetDayKey,
             title: `[${i + 1}. Tekrar - ${iv === 0 ? 'Bugün' : `${iv}g`}] ${
-              testItem.title || testItem.name || 'Özel Telafi Testi'
+              testItem.title || testItem.name || 'Özel Tekrar Testi'
             }`,
             done: false
           });
@@ -684,7 +684,7 @@ export function useWrongAnswers() {
           id: q.id ? `${testItem.id}_${q.id}` : `${testItem.id}_q${qNo}`,
           testId: testItem.id,
           questionNo: qNo,
-          subject: testItem.subject || q.subject || 'Telafi',
+          subject: testItem.subject || q.subject || 'Genel',
           topic: testItem.topic || q.topic || '',
           unit: testItem.unit || q.unit || '',
           imageUrl:
@@ -726,11 +726,11 @@ export function useWrongAnswers() {
     );
     if (!isTeacher && isTeacherTask) {
       alert(
-        'Öğretmeniniz tarafından atanan telafi testleri öğrenciler tarafından silinemez veya değiştirilemez.'
+        'Öğretmeniniz tarafından atanan tekrar testleri öğrenciler tarafından silinemez veya değiştirilemez.'
       );
       return;
     }
-    if (window.confirm(`"${testTitle || 'Bu telafi testini'}" silmek istediğinize emin misiniz?`)) {
+    if (window.confirm(`"${testTitle || 'Bu tekrar testini'}" silmek istediğinize emin misiniz?`)) {
       try {
         await deleteQuestion(testId);
       } catch (err) {

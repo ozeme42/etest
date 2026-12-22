@@ -27,10 +27,10 @@ import {
 import '../features/student-hubs/StudentProgressHub.css';
 
 const TABS = [
-  { id: 'remedial', label: 'Telafi Testlerim', shortLabel: 'Telafi', icon: Scissors, tone: 'text-rose-500' },
-  { id: 'submissions', label: 'Test Yanlışlarım', shortLabel: 'Testler', icon: AlertCircle, tone: 'text-amber-500' },
-  { id: 'leitner', label: 'Aralıklı Tekrar', shortLabel: 'Tekrar', icon: Sparkles, tone: 'text-indigo-500' },
-  { id: 'notebook', label: 'Hata Defterim', shortLabel: 'Defter', icon: Camera, tone: 'text-fuchsia-500' },
+  { id: 'remedial', label: 'Yanlışlarım', shortLabel: 'Yanlışlar', icon: Scissors, tone: 'text-rose-500' },
+  { id: 'submissions', label: 'Testlerim', shortLabel: 'Testler', icon: AlertCircle, tone: 'text-amber-500' },
+  { id: 'leitner', label: 'Tekrar Zamanı', shortLabel: 'Tekrar', icon: Sparkles, tone: 'text-indigo-500' },
+  { id: 'notebook', label: 'Yanlış Defterim', shortLabel: 'Defter', icon: Camera, tone: 'text-fuchsia-500' },
   { id: 'analytics', label: 'Hata Analizi', shortLabel: 'Analiz', icon: BarChart3, tone: 'text-emerald-500' }
 ];
 
@@ -142,8 +142,8 @@ export default function StudentWrongAnswersPage() {
       <div className="spg spg-page">
         <PageHeader
           embeddedVariant="progress"
-          title="Hatalarım, Boşlarım & Telafi"
-          subtitle={`${activeStudent?.name || 'Öğrenci'} · Yanlışlarını kırp, aralıklı tekrarla pekiştir`}
+          title="Yanlışlarım & Tekrar"
+          subtitle={`${activeStudent?.name || 'Öğrenci'} · Yanlışlarını tekrar et, eksiklerini kapat`}
           icon="🎯"
           iconGradient="from-rose-500 via-orange-500 to-amber-500"
           backTo={fromPath || (isTeacher ? '/teacher' : '/student-v2')}
@@ -210,9 +210,9 @@ export default function StudentWrongAnswersPage() {
         {/* 4 Summary KPI StatCards */}
         <div className="spg-kpi-grid">
           <StatCard
-            label="Telafi Testleri"
+            label="Tekrar Testlerim"
             value={remedialTests.length}
-            subtext="Atanan & kırpılan"
+            subtext="Sana özel & atanan testler"
             icon={<Scissors size={18} />}
             tone="rose"
           />
@@ -231,7 +231,7 @@ export default function StudentWrongAnswersPage() {
             tone="sky"
           />
           <StatCard
-            label="Hata Defteri"
+            label="Yanlış Defterim"
             value={studentErrors.length}
             subtext="Kayıtlı fotoğraf & not"
             icon={<Camera size={18} />}
@@ -239,8 +239,8 @@ export default function StudentWrongAnswersPage() {
           />
         </div>
 
-        {/* 5-Tab Bar */}
-        <div className="spg-tabs" role="tablist" aria-label="Hata ve telafi bölümleri">
+        {/* Yanlışlar ve tekrar sekmeleri */}
+        <div className="spg-tabs" role="tablist" aria-label="Yanlışlar ve tekrar bölümleri">
           {TABS.map((t) => {
             const Icon = t.icon;
             const isActive = activeMainTab === t.id;

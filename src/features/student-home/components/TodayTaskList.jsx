@@ -337,7 +337,7 @@ export default function TodayTaskList({
                 <AlertTriangle className="h-4 w-4" />
               </span>
               <span className="sh-notice-title">
-                Bu haftadan kalan {catchUpTasks.length} telafi görevi
+                Bu haftadan kalan {catchUpTasks.length} eksik görev
               </span>
             </span>
             <span className="sh-chip is-amber">{showCatchUp ? 'Gizle' : 'Göster'}</span>

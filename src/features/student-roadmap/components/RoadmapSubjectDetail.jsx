@@ -73,7 +73,7 @@ export default function RoadmapSubjectDetail({
                   borderColor: currentDers.theme.border,
                 }}
               >
-                Ders Yol Haritası
+                Ders Konuları
               </span>
               <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white m-0">
                 {currentDers.dersName}

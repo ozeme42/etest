@@ -273,7 +273,7 @@ export default function AddToStudyPlanModal({
       onClose={onClose}
       title={
         isRemedial
-          ? '🎯 Ek Çalışma & Telafi Planına Ekle'
+          ? '🎯 Ek Çalışma & Tekrar Planına Ekle'
           : isUnitPlan
           ? 'Bölümü Çalışma Planına Ekle'
           : 'Çalışma Planına Ekle'

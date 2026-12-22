@@ -90,7 +90,7 @@ export function getStudentSecondaryNav({ assignedRoadmapCount = 0, isCoachedStud
       ? [
           {
             id: 'roadmap',
-            label: 'Konu yol haritam',
+            label: 'Konu takibim',
             path: '/student/konu-takibi',
             icon: Map,
             tone: 'emerald',
@@ -119,7 +119,7 @@ export function getStudentSecondaryNav({ assignedRoadmapCount = 0, isCoachedStud
       : []),
     {
       id: 'wrong-answers',
-      label: 'Hatalarım & boşlarım',
+      label: 'Yanlışlarım & tekrar',
       path: '/wrong-answers',
       icon: AlertTriangle,
       tone: 'amber'

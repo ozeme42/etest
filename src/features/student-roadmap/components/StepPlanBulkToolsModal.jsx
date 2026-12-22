@@ -174,7 +174,7 @@ export default function StepPlanBulkToolsModal({
       isOpen={isOpen}
       onClose={onClose}
       title="Kolay Tarihleme, Toplu Ekleme & Çalışma Planı"
-      subtitle={plan?.title || 'Adım Planı Araçları'}
+      subtitle={plan?.title || 'Konu Planı Araçları'}
       icon={Wand2}
       iconGradient="from-indigo-500 to-cyan-600"
       maxWidth="max-w-2xl"

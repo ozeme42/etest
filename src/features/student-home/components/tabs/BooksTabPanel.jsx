@@ -26,7 +26,7 @@ function buildSubjectStyle(theme, fallbackColor = '#0ea5e9') {
 }
 
 /**
- * Compact premium Kütüphanem ve Yol Haritası sekmesi.
+ * Compact premium Kütüphanem ve Konu Takibi sekmesi.
  */
 export default function BooksTabPanel({
   studentId,
@@ -131,14 +131,14 @@ export default function BooksTabPanel({
                 <span className="sht-ico is-violet" aria-hidden="true">
                   <Compass />
                 </span>
-                <span>Yol haritası</span>
+                <span>Konu takibi</span>
               </span>
               <button
                 type="button"
                 onClick={() => navigate('/student/konu-takibi')}
                 className="sht-inline-btn is-violet"
               >
-                Haritayı aç
+                Takibi aç
               </button>
             </div>
             <div className="sht-overview-value">
@@ -403,14 +403,14 @@ export default function BooksTabPanel({
           )}
         </section>
 
-        <section className="sht-card sht-roadmap-card" aria-label="Yol haritası ve konu takibi">
+        <section className="sht-card sht-roadmap-card" aria-label="Konu takibi ve planlar">
           <div className="sht-card-head">
             <div className="sht-card-title">
               <span className="sht-ico is-indigo" aria-hidden="true">
                 <Layers />
               </span>
               <div>
-                <h3>Yol haritam ve konu takibi</h3>
+                <h3>Konu takibim ve planlarım</h3>
                 <p>Konu ilerlemeni takip et</p>
               </div>
             </div>
@@ -428,7 +428,7 @@ export default function BooksTabPanel({
                 onClick={() => navigate('/student/roadmap')}
                 className="sht-link-btn is-indigo"
               >
-                Yol haritaları
+                Konu planlarım
               </button>
             </div>
           </div>
@@ -475,7 +475,7 @@ export default function BooksTabPanel({
                     <em>{doneTopics}/{totalTopics} · %{pct}</em>
                   </span>
                   <span className="sht-roadmap-sub">
-                    Atanmış yol haritası · {totalTopics} konu
+                    Atanmış konu takibi · {totalTopics} konu
                   </span>
                   <span className="sht-progress is-indigo">
                     <span style={{ width: `${pct > 0 ? Math.max(4, pct) : 0}%` }} />
@@ -491,7 +491,7 @@ export default function BooksTabPanel({
                   <Layers />
                 </span>
                 <p className="sht-empty-text">
-                  Atanmış yol haritası bulunmuyor. Konu takibi ekranından kendi haritanı açabilirsin.
+                  Atanmış konu takibi bulunmuyor. Konu takibi ekranından kendi takibini açabilirsin.
                 </p>
               </div>
             )}

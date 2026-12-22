@@ -152,7 +152,7 @@ export default function DashboardRemedialCard({
 
   const handlePrintCatchUp = () => {
     if (!catchUpTasks || catchUpTasks.length === 0) {
-      alert('Geciken veya telafi edilmesi gereken herhangi bir görev bulunmuyor. 🎉');
+      alert('Geciken veya tamamlanması gereken herhangi bir görev bulunmuyor. 🎉');
       return;
     }
     setIsPrintingCatchUp(true);
@@ -167,7 +167,7 @@ export default function DashboardRemedialCard({
   // Kategori Etiketi
   const getCatchUpCategoryBadge = (task) => {
     if (task.categoryType === 'yol_haritasi' || task.isRoadmapTask || task.roadmapAssignmentId) {
-      return { label: '🗺️ Yol Haritası', bg: 'rgba(124, 58, 237, 0.14)', color: '#7c3aed', border: 'rgba(124, 58, 237, 0.35)' };
+      return { label: '🗺️ Konu Takibi', bg: 'rgba(124, 58, 237, 0.14)', color: '#7c3aed', border: 'rgba(124, 58, 237, 0.35)' };
     }
     if (task.categoryType === 'kitap' || task.isBookTask || task.bookTestId || (task.testId && task.bookId)) {
       return { label: '📚 Kitap Takibi', bg: 'rgba(5, 150, 105, 0.14)', color: '#059669', border: 'rgba(5, 150, 105, 0.35)' };
@@ -310,7 +310,7 @@ export default function DashboardRemedialCard({
               padding: '2px 8px',
               borderRadius: 99
             }}>
-              {hasTasks ? 'Acil Telafi' : 'Tertemiz'}
+              {hasTasks ? 'Acil Görev' : 'Tertemiz'}
             </span>
           </div>
 
@@ -372,7 +372,7 @@ export default function DashboardRemedialCard({
 
           <div>
             <div style={{ fontSize: isMobile ? '0.72rem' : '0.8rem', fontWeight: 800, color: subTextColor }}>
-              Telafi Soruları
+              Eksik Sorular
             </div>
             <div style={{ fontSize: isMobile ? '1.35rem' : '1.7rem', fontWeight: 900, color: textColor, lineHeight: 1.15 }}>
               ~{totalQuestionsEstimate.toLocaleString('tr-TR')} Soru
@@ -440,7 +440,7 @@ export default function DashboardRemedialCard({
           </div>
         </div>
 
-        {/* KART 4: Tahmini Telafi Süresi */}
+        {/* KART 4: Tahmini Çalışma Süresi */}
         <div style={{
           background: cardBg,
           borderRadius: 20,
@@ -484,7 +484,7 @@ export default function DashboardRemedialCard({
 
           <div>
             <div style={{ fontSize: isMobile ? '0.72rem' : '0.8rem', fontWeight: 800, color: subTextColor }}>
-              Tahmini Telafi
+              Tahmini Süre
             </div>
             <div style={{ fontSize: isMobile ? '1.35rem' : '1.7rem', fontWeight: 900, color: textColor, lineHeight: 1.15 }}>
               {totalQuestionsEstimate > 0 ? estimatedDurationFormatted : '0 dk'}
@@ -576,7 +576,7 @@ export default function DashboardRemedialCard({
                   letterSpacing: '-0.02em',
                   lineHeight: 1.2
                 }}>
-                  Akıllı Telafi &amp; Hızlı Kurtarma Kokpiti
+                  Eksik Görevler &amp; Hızlı Kurtarma Kokpiti
                 </h3>
                 <span style={{
                   fontSize: '0.72rem',
@@ -597,7 +597,7 @@ export default function DashboardRemedialCard({
                 fontWeight: 600
               }}>
                 {hasTasks
-                  ? 'Geciken görevleri tamamlayarak haftalık çalışma programını ve puanını anında telafi et!'
+                  ? 'Geciken görevleri tamamlayarak haftalık çalışma programını ve puanını hemen toparla!'
                   : 'Harika bir disiplin! Programındaki tüm görevler zamanında tamamlanmış.'}
               </p>
             </div>
@@ -656,7 +656,7 @@ export default function DashboardRemedialCard({
                   backdropFilter: 'blur(10px)',
                   transition: 'all 0.18s ease'
                 }}
-                title="Tüm telafi havuzundaki görevleri kaldır"
+                title="Tüm eksik görevleri kaldır"
               >
                 <Trash2 size={13} />
                 <span>Temizle</span>
@@ -813,7 +813,7 @@ export default function DashboardRemedialCard({
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <Clock size={16} style={{ color: '#fb923c' }} />
               <span style={{ fontSize: isMobile ? '0.74rem' : '0.84rem', fontWeight: 800, color: '#e0e7ff' }}>
-                Telafi Süresi: <strong style={{ color: '#ffffff' }}>{totalQuestionsEstimate > 0 ? estimatedDurationFormatted : '0 dk'}</strong>
+                Tahmini Süre: <strong style={{ color: '#ffffff' }}>{totalQuestionsEstimate > 0 ? estimatedDurationFormatted : '0 dk'}</strong>
               </span>
             </div>
 
@@ -852,7 +852,7 @@ export default function DashboardRemedialCard({
             boxShadow: hasTasks ? '0 4px 12px rgba(239, 68, 68, 0.4)' : '0 4px 12px rgba(16, 185, 129, 0.4)'
           }}>
             <span>⚡</span>
-            <span>{hasTasks ? 'Hemen Telafi Et & Sıfırla' : 'Hedef Tamamlandı'}</span>
+            <span>{hasTasks ? 'Görevleri Tamamla & Sıfırla' : 'Hedef Tamamlandı'}</span>
           </div>
         </div>
       </div>
@@ -891,7 +891,7 @@ export default function DashboardRemedialCard({
               {[
                 { id: 'all', label: 'Tüm Görevler' },
                 { id: 'kitap', label: '📚 Kitaplar' },
-                { id: 'harita', label: '🗺️ Yol Haritası' },
+                { id: 'harita', label: '🗺️ Konu Takibi' },
                 { id: 'ödev', label: '📝 Ödevler' },
                 { id: 'deneme', label: '🎯 Denemeler' }
               ].map(cat => (
@@ -937,7 +937,7 @@ export default function DashboardRemedialCard({
               />
               <input
                 type="text"
-                placeholder="Telafi görevi, kitap veya konu ara..."
+                placeholder="Eksik görev, kitap veya konu ara..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 style={{
@@ -1074,7 +1074,7 @@ export default function DashboardRemedialCard({
             }}>
               <div style={{ fontSize: '2rem', marginBottom: 8 }}>🔍</div>
               <div style={{ fontWeight: 800, fontSize: '0.94rem', color: textColor }}>
-                Arama kriterlerine uygun telafi görevi bulunamadı.
+                Arama kriterlerine uygun eksik görev bulunamadı.
               </div>
               <button
                 type="button"
@@ -1111,7 +1111,7 @@ export default function DashboardRemedialCard({
               const sTopic = String(task.topic || task.unitTopic || '');
               const sUnit = String(task.unit || task.unitName || '');
 
-              let displayTitle = String(sTestName || sTitle || sTopic || 'Telafi Görevi')
+              let displayTitle = String(sTestName || sTitle || sTopic || 'Eksik Görev')
                 .replace(/\s*\(Tüm Kitap Görevi\)/gi, '')
                 .replace(/\s*\(Tüm Kitap\)/gi, '')
                 .replace(/\s*\(Kendi Eklediğim\)/gi, '')
@@ -1344,7 +1344,7 @@ export default function DashboardRemedialCard({
                           padding: 0,
                           transition: 'all 0.15s ease'
                         }}
-                        title="Telafi havuzundan kaldır"
+                        title="Eksik görevlerden kaldır"
                       >
                         <X size={13} />
                       </button>
@@ -1477,7 +1477,7 @@ export default function DashboardRemedialCard({
             color: textColor,
             letterSpacing: '-0.02em'
           }}>
-            Tebrikler! Telafi Havuzun Tertemiz 🎉
+            Tebrikler! Eksik Görevin Yok 🎉
           </h4>
 
           <p style={{
@@ -1686,7 +1686,7 @@ export default function DashboardRemedialCard({
           <div className="print-cu-header">
             <div>
               <div className="print-cu-brand">E-TEST EĞİTİM & KOÇLUK PLATFORMU</div>
-              <div className="print-cu-title">⚠️ Akıllı Telafi Havuzu • Geciken Görevler Listesi</div>
+              <div className="print-cu-title">⚠️ Eksik Görevler • Geciken Görevler Listesi</div>
             </div>
             <div style={{ textAlign: 'right', fontSize: '7.8pt', color: '#334155' }}>
               <div style={{ fontWeight: 900, color: '#dc2626' }}>Toplam: {catchUpTasks.length} Görev</div>
@@ -1697,7 +1697,7 @@ export default function DashboardRemedialCard({
           </div>
 
           <div className="print-cu-alert-box">
-            📌 <strong>Bilgilendirme:</strong> Bu listedeki görevler süresi geçmiş veya telafi edilmesi gereken çalışmaları içerir. Tamamladıkça kutucukları işaretleyiniz ve doğru/yanlış/boş sayılarını not ediniz.
+            📌 <strong>Bilgilendirme:</strong> Bu listedeki görevler süresi geçmiş veya tamamlanması gereken çalışmaları içerir. Tamamladıkça kutucukları işaretleyiniz ve doğru/yanlış/boş sayılarını not ediniz.
           </div>
 
           <table className="print-cu-table">
@@ -1718,7 +1718,7 @@ export default function DashboardRemedialCard({
                 const cleanSubj = (task.subject && task.subject.toLowerCase() === 'geometri') ? 'Matematik' : (task.subject || 'Genel');
                 const rawBook = (task.bookTitle || '').replace(/\s*\(Tüm Kitap Görevi\)/gi, '').replace(/\s*\(Tüm Kitap\)/gi, '').replace(/\s*\(Kendi Eklediğim\)/gi, '').trim();
 
-                let displayTitle = (task.testName || task.title || task.topic || 'Telafi Görevi')
+                let displayTitle = (task.testName || task.title || task.topic || 'Eksik Görev')
                   .replace(/\s*\(Tüm Kitap Görevi\)/gi, '')
                   .replace(/\s*\(Tüm Kitap\)/gi, '')
                   .replace(/\s*\(Kendi Eklediğim\)/gi, '')

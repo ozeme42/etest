@@ -69,7 +69,7 @@ export default function RemedialLoopTab({
         <StatCard
           label={`Düşük Başarı (<%${thresholdPct})`}
           value={analysis.counts.lowScore}
-          subtext="Ek konu + telafi testi önerilir"
+          subtext="Ek konu + tekrar testi önerilir"
           icon={<AlertTriangle size={16} />}
           tone="rose"
         />
@@ -90,7 +90,7 @@ export default function RemedialLoopTab({
         <StatCard
           label="Toplam Aksiyon"
           value={analysis.counts.total}
-          subtext="Tek tıkla telafi planına ekle"
+          subtext="Tek tıkla tekrar planına ekle"
           icon={<Sparkles size={16} />}
           tone="emerald"
         />
@@ -156,7 +156,7 @@ export default function RemedialLoopTab({
               onClick={onGoToTeacherRemedials}
               className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-rose-500/35 bg-rose-500/12 px-3 py-1.5 text-xs font-extrabold text-rose-600 dark:text-rose-300 hover:bg-rose-500/20"
             >
-              <Scissors size={13} /> Yanlış Havuzu &amp; PDF Kırpıcı
+              <Scissors size={13} /> Yanlışlar &amp; PDF Kırpıcı
             </button>
           )}
         </div>
@@ -166,7 +166,7 @@ export default function RemedialLoopTab({
       {visibleItems.length === 0 ? (
         <EmptyState
           icon={<CheckCircle2 size={32} className="text-emerald-500" />}
-          title="Harika! Eksik veya Telafi Bekleyen Konu Yok"
+          title="Harika! Eksik veya Tekrar Bekleyen Konu Yok"
           description="Seçili barajın altında kalan veya çözülmemiş bekleyen konu bulunmadı. Çalışma durumunuz güncel."
         />
       ) : (
@@ -236,7 +236,7 @@ export default function RemedialLoopTab({
                     onClick={() => onOpenRemedialPlanModal?.(item)}
                     className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-rose-500/35 bg-rose-500/12 px-2.5 py-1.5 text-xs font-extrabold text-rose-600 dark:text-rose-300 hover:bg-rose-500/20"
                   >
-                    <CalendarPlus size={12} /> Telafi Planına Ekle
+                    <CalendarPlus size={12} /> Tekrar Planına Ekle
                   </button>
                 </div>
               </div>

@@ -1146,7 +1146,7 @@ export function buildAndScheduleStudyPlanTasks({
       preferredStudySource?.title ||
       (preferredStudySource?.type && preferredStudySource.type !== 'derslig' ? preferredStudySource.type : 'Web Platformu');
     const studySourceUrl = preferredStudySource?.url || target.unit.url;
-    const studyPrefix = remedialMode ? 'Telafi Ek Konu' : (preferredStudySource?.labelShort || 'Konu Çalış');
+    const studyPrefix = remedialMode ? 'Tekrar Ek Konu' : (preferredStudySource?.labelShort || 'Konu Çalış');
 
     topicsToSchedule.forEach((topicTitle, idx) => {
       const dayIdx = Math.min(dayDates.length - 1, Math.floor((idx * dayDates.length) / topicsToSchedule.length));

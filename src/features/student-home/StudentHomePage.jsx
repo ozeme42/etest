@@ -296,7 +296,7 @@ export default function StudentHomePage() {
 
           {activeTab === 'analytics' && (
             <div className="sh-tabpanel">
-              <Suspense fallback={<TabLoadingState icon={Trophy} label="Arena ve analiz yükleniyor..." />}>
+              <Suspense fallback={<TabLoadingState icon={Trophy} label="Analiz yükleniyor..." />}>
                 <AnalyticsTabPanel {...data.analyticsTabProps} />
               </Suspense>
             </div>
