@@ -1,7 +1,13 @@
 import { useEffect } from 'react';
 import { showToast } from './ui/Toast';
-import { checkStudyReminderDue } from '../utils/studyReminder';
+import {
+  checkReviewReminderDue,
+  checkStudyReminderDue,
+  checkWeeklyReportReminderDue
+} from '../utils/studyReminder';
 import { checkDueTaskReminders } from '../utils/taskReminders';
+import { getLeitnerData } from '../services/spacedRepetitionService';
+import { summarizeLeitnerData } from '../features/student-progress/domain/mistakeInsights';
 
 function pushSystemNotification(title, body, tag) {
   if (typeof window === 'undefined' || !('Notification' in window)) return;
@@ -22,10 +28,10 @@ function pushSystemNotification(title, body, tag) {
 }
 
 /**
- * Öğrenci paneli açıkken günlük çalışma hatırlatıcısını ve
+ * Öğrenci paneli açıkken günlük çalışma, Pazar karnesi, tekrar zamanı ve
  * hatırlatma saati olan plan görevlerini kontrol eder.
  */
-export default function StudyReminderWatcher() {
+export default function StudyReminderWatcher({ studentId = null }) {
   useEffect(() => {
     const check = () => {
       try {
@@ -42,6 +48,48 @@ export default function StudyReminderWatcher() {
         }
       } catch {
         // Watcher must never break the app.
+      }
+
+      try {
+        const dueWeeklyReport = checkWeeklyReportReminderDue();
+        if (dueWeeklyReport) {
+          pushSystemNotification(
+            '📊 Pazar karnesi hazır',
+            'Bu haftanın gelişim karneni ve önerilerini gözden geçir.',
+            'etest-weekly-report'
+          );
+          showToast(
+            '📊 Pazar karnesi hazır! Gelişim sekmesinden haftalık özetini incele.',
+            'info',
+            8000
+          );
+        }
+      } catch {
+        // Watcher must never break the app.
+      }
+
+      try {
+        if (studentId) {
+          const leitner = getLeitnerData(studentId);
+          if (leitner && Object.keys(leitner).length > 0) {
+            const { dueCount } = summarizeLeitnerData(leitner, new Date());
+            const dueReview = checkReviewReminderDue(dueCount);
+            if (dueReview) {
+              pushSystemNotification(
+                '🔁 Tekrar zamanı',
+                `${dueReview.dueCount} soru tekrar zamanı geldi. Hata defterinde kısa bir tekrar yap.`,
+                'etest-review-due'
+              );
+              showToast(
+                `🔁 ${dueReview.dueCount} soru tekrar zamanı geldi`,
+                'info',
+                8000
+              );
+            }
+          }
+        }
+      } catch {
+        // Ignore malformed spaced repetition data.
       }
 
       try {
@@ -62,7 +110,7 @@ export default function StudyReminderWatcher() {
     check();
     const intervalId = window.setInterval(check, 15000);
     return () => window.clearInterval(intervalId);
-  }, []);
+  }, [studentId]);
 
   return null;
 }

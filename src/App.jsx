@@ -848,7 +848,7 @@ function AppContent() {
       
       {shouldShowBottomNav && <MobileBottomNav />}
       <ToastContainer />
-      {currentUser?.role === 'student' && <StudyReminderWatcher />}
+      {currentUser?.role === 'student' && <StudyReminderWatcher studentId={currentUser?.id} />}
       <CommandPalette />
     </div>
   );

@@ -180,7 +180,7 @@ export default function StudentHomePage() {
             onOpenAnalytics={() => setActiveTab('analytics')}
             onOpenQuickAdd={openQuickAdd}
             onOpenReminder={openReminderSettings}
-            reminderEnabled={reminder.settings.enabled}
+            reminderEnabled={reminder.anyEnabled}
             onOpenManualTest={data.isCoachedStudent ? () => setIsManualTestOpen(true) : undefined}
           />
         </div>

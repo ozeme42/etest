@@ -197,3 +197,43 @@ export async function cancelDailyStudyReminder() {
     console.warn('[NativeMobile] Notification cancel notice:', e?.message);
   }
 }
+
+export const WEEKLY_REPORT_NOTIFICATION_ID = 102;
+
+/**
+ * Schedules the Sunday weekly report card notification on the phone.
+ */
+export async function scheduleWeeklyReportReminder(hour = 19, minute = 0) {
+  try {
+    if (!Capacitor.isNativePlatform()) return;
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: WEEKLY_REPORT_NOTIFICATION_ID,
+          title: '📊 Pazar Karnesi Hazır',
+          body: 'Bu haftanın gelişim karneni ve önerilerini gözden geçir.',
+          schedule: {
+            // Capacitor Weekday.Sunday = 1
+            on: { weekday: 1, hour, minute },
+            repeats: true,
+          },
+          actionTypeId: '',
+          extra: null,
+        },
+      ],
+    });
+  } catch (e) {
+    console.warn('[NativeMobile] Weekly report schedule notice:', e?.message);
+  }
+}
+
+export async function cancelWeeklyReportReminder() {
+  try {
+    if (!Capacitor.isNativePlatform()) return;
+    await LocalNotifications.cancel({
+      notifications: [{ id: WEEKLY_REPORT_NOTIFICATION_ID }],
+    });
+  } catch (e) {
+    console.warn('[NativeMobile] Weekly report cancel notice:', e?.message);
+  }
+}

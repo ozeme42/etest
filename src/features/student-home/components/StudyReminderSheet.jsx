@@ -4,6 +4,7 @@ import { Bell, BellOff, Clock, Info, X } from 'lucide-react';
 import { showToast } from '../../../components/ui/Toast';
 import { isNativeMobileApp } from '../../../services/nativeMobileService';
 import {
+  WEEKLY_REPORT_REMINDER_TIME,
   describeReminderSchedule,
   formatReminderTime
 } from '../../../utils/studyReminder';
@@ -22,6 +23,12 @@ export default function StudyReminderSheet({
   const [enabled, setEnabled] = useState(Boolean(settings?.enabled));
   const [time, setTime] = useState(() =>
     formatReminderTime(settings?.hour ?? 20, settings?.minute ?? 0)
+  );
+  const [weeklyReportEnabled, setWeeklyReportEnabled] = useState(
+    Boolean(settings?.weeklyReportEnabled)
+  );
+  const [reviewReminderEnabled, setReviewReminderEnabled] = useState(
+    Boolean(settings?.reviewReminderEnabled)
   );
   const [saving, setSaving] = useState(false);
 
@@ -54,19 +61,55 @@ export default function StudyReminderSheet({
   const { hour, minute } = parseTime();
   const schedulePreview = describeReminderSchedule({ enabled, hour, minute });
   const nativeApp = isNativeMobileApp();
+  const weeklyTimeLabel = formatReminderTime(
+    WEEKLY_REPORT_REMINDER_TIME.hour,
+    WEEKLY_REPORT_REMINDER_TIME.minute
+  );
+  const anyEnabled = enabled || weeklyReportEnabled || reviewReminderEnabled;
+  const onlyDaily = enabled && !weeklyReportEnabled && !reviewReminderEnabled;
+  const previewParts = [];
+  if (enabled) previewParts.push(`Her gün ${formatReminderTime(hour, minute)}`);
+  if (weeklyReportEnabled) previewParts.push('Pazar karnesi');
+  if (reviewReminderEnabled) previewParts.push('Tekrar zamanı');
+  const previewTitle = enabled
+    ? `Sonraki hatırlatma: ${schedulePreview}`
+    : weeklyReportEnabled
+      ? `Pazar karnesi: Her Pazar ${weeklyTimeLabel}`
+      : reviewReminderEnabled
+        ? 'Tekrar zamanı hatırlatıcısı açık'
+        : 'Hatırlatıcı şu an kapalı';
+  const previewDetail = anyEnabled
+    ? `${previewParts.join(' · ')}${nativeApp ? '' : ' · izin yalnız kaydettiğinde istenir'}`
+    : 'Açtığında seçtiğin hatırlatıcılar etkinleştirilir';
 
   const handleSave = async () => {
     if (saving) return;
     setSaving(true);
     try {
-      const result = await onSave?.({ enabled, hour, minute });
+      const result = await onSave?.({
+        enabled,
+        hour,
+        minute,
+        weeklyReportEnabled,
+        reviewReminderEnabled
+      });
       const effectivePermission = result?.permission ?? permission;
-      if (!enabled) {
-        showToast('Çalışma hatırlatıcısı kapatıldı', 'info');
+      if (!anyEnabled) {
+        showToast('Hatırlatıcılar kapatıldı', 'info');
       } else if (nativeApp) {
-        showToast(`Her gün ${formatReminderTime(hour, minute)} için bildirim planlandı`, 'success');
+        showToast(
+          onlyDaily
+            ? `Her gün ${formatReminderTime(hour, minute)} için bildirim planlandı`
+            : 'Hatırlatıcılar planlandı',
+          'success'
+        );
       } else if (effectivePermission === 'granted') {
-        showToast(`Her gün ${formatReminderTime(hour, minute)} için hatırlatıcı açıldı`, 'success');
+        showToast(
+          onlyDaily
+            ? `Her gün ${formatReminderTime(hour, minute)} için hatırlatıcı açıldı`
+            : 'Hatırlatıcılar açıldı',
+          'success'
+        );
       } else if (effectivePermission === 'denied') {
         showToast(
           'Bildirim izni kapalı. Uygulama açıkken ekranda yine de hatırlatılır.',
@@ -79,7 +122,9 @@ export default function StudyReminderSheet({
         );
       } else {
         showToast(
-          `Hatırlatıcı kaydedildi. Uygulama açıkken ${formatReminderTime(hour, minute)}’da hatırlatılır.`,
+          onlyDaily
+            ? `Hatırlatıcı kaydedildi. Uygulama açıkken ${formatReminderTime(hour, minute)}’da hatırlatılır.`
+            : 'Hatırlatıcılar kaydedildi. Uygulama açıkken ekranda hatırlatılır.',
           'info'
         );
       }
@@ -92,7 +137,7 @@ export default function StudyReminderSheet({
   };
 
   let statusTone = 'ok';
-  let statusText = 'Her gün seçtiğin saatte cihaz bildirimi gönderilir.';
+  let statusText = 'Seçtiğin hatırlatıcılar için bildirim ve uygulama içi hatırlatma gösterilir.';
   if (!nativeApp) {
     if (permission === 'denied') {
       statusTone = 'warn';
@@ -131,7 +176,7 @@ export default function StudyReminderSheet({
             </span>
             <div>
               <h3 id={titleId}>Çalışma Hatırlatıcısı</h3>
-              <p>Her gün belirlediğin saatte çalışmaya dön</p>
+              <p>Günlük çalışma, pazar karnesi ve tekrar zamanı hatırlatıcıları</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="shqs-close" aria-label="Kapat">
@@ -171,21 +216,59 @@ export default function StudyReminderSheet({
             />
           </div>
 
-          <div className="shqs-preview">
-            {enabled ? <Clock aria-hidden="true" /> : <BellOff aria-hidden="true" />}
-            <div>
-              <strong>
-                {enabled ? `Sonraki hatırlatma: ${schedulePreview}` : 'Hatırlatıcı şu an kapalı'}
-              </strong>
-              <span>
-                {enabled
-                  ? `${formatReminderTime(hour, minute)} · sadece sen açtığında bildirim izni istenir`
-                  : 'Açtığında her gün seçtiğin saatte hatırlatılır'}
-              </span>
+          <div className="shqs-section">
+            <div className="shqs-label">
+              <span>Ek hatırlatıcılar</span>
+              <em>
+                {weeklyReportEnabled || reviewReminderEnabled
+                  ? `${Number(weeklyReportEnabled) + Number(reviewReminderEnabled)} açık`
+                  : 'Kapalı'}
+              </em>
+            </div>
+            <div className="shqs-switch-row">
+              <div className="shqs-switch-copy">
+                <strong>Pazar karnesi</strong>
+                <span>
+                  Her Pazar {weeklyTimeLabel}’da haftalık gelişim karnen hazır olduğunda
+                  hatırlatır.
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={weeklyReportEnabled}
+                aria-label="Pazar karnesi hatırlatıcısını aç veya kapat"
+                className="shqs-switch"
+                onClick={() => setWeeklyReportEnabled((prev) => !prev)}
+              />
+            </div>
+            <div className="shqs-switch-row">
+              <div className="shqs-switch-copy">
+                <strong>Tekrar zamanı</strong>
+                <span>
+                  Aralıklı tekrar zamanı gelen soru olduğunda gün içinde bir kez hatırlatır.
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={reviewReminderEnabled}
+                aria-label="Tekrar zamanı hatırlatıcısını aç veya kapat"
+                className="shqs-switch"
+                onClick={() => setReviewReminderEnabled((prev) => !prev)}
+              />
             </div>
           </div>
 
-          {enabled && (
+          <div className="shqs-preview">
+            {anyEnabled ? <Clock aria-hidden="true" /> : <BellOff aria-hidden="true" />}
+            <div>
+              <strong>{previewTitle}</strong>
+              <span>{previewDetail}</span>
+            </div>
+          </div>
+
+          {anyEnabled && (
             <div className={`shqs-note${statusTone === 'warn' ? ' is-warn' : statusTone === 'ok' ? ' is-ok' : ''}`}>
               <Info aria-hidden="true" />
               <span>{statusText}</span>

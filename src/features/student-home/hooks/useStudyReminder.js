@@ -3,7 +3,8 @@ import {
   applyStudyReminder,
   describeReminderSchedule,
   getReminderPermission,
-  getStudyReminderSettings
+  getStudyReminderSettings,
+  hasAnyReminderEnabled
 } from '../../../utils/studyReminder';
 
 /**
@@ -37,6 +38,7 @@ export default function useStudyReminder() {
     settings,
     permission,
     saveReminder,
+    anyEnabled: hasAnyReminderEnabled(settings),
     scheduleLabel: describeReminderSchedule(settings)
   };
 }
