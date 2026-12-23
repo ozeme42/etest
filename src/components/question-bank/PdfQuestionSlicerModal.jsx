@@ -990,8 +990,11 @@ export default function PdfQuestionSlicerModal({
 
     // 2. For each canonical test, find mistakes using strict submission matching
     const list = [];
+    const seenCanonicalTestIds = new Set();
 
     canonicalTests.forEach(testObj => {
+      if (!testObj?.id || seenCanonicalTestIds.has(String(testObj.id))) return;
+      seenCanonicalTestIds.add(String(testObj.id));
       const tIdStr = String(testObj.id);
       const tCleanId = String(testObj.cleanId || '');
       const tUuidStr = String(testObj.uuid || '');
