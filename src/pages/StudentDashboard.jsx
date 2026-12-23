@@ -2351,6 +2351,7 @@ export default function StudentDashboard() {
           if (!isAttempted && (item.isRemedial || item.isTeacherRemedial || item.type === 'remedialTest')) {
             isAttempted = checkHasItemBeenAttempted(item, studentId, validScheduleSubs, studentHomeworks);
           }
+          const isSolved = isItemSolved(item);
 
           const currentTestId = String(item.testId || item.bookTestId || item.realTestId || '').trim();
           const currentTestClean = currentTestId.replace(/^bt_/, '').replace(/^q_/, '');
@@ -2450,7 +2451,7 @@ export default function StudentDashboard() {
           } else if (pastCount > 0) {
             isItemDone = true;
           } else if (!isItemDone) {
-            isItemDone = Boolean(isItemSolved(item));
+            isItemDone = Boolean(isSolved);
           }
 
           return {
@@ -2488,7 +2489,7 @@ export default function StudentDashboard() {
       console.error('Error computing fullProcessedWeekMap:', err);
       return {};
     }
-  }, [coachingProfile, coachingProfiles, homeworks, studentHomeworks, selectedStudent, curData, studentSubmissions, studentSolvedSet, books, bookTests, schedules, studyAssignments, studyPlans, weekInfo, todayDayKey, weekOffset]);
+  }, [coachingProfile, coachingProfiles, homeworks, studentHomeworks, selectedStudent, curData, studentSubmissions, studentSolvedSet, books, bookTests, schedules, studyAssignments, studyPlans, weekInfo, todayDayKey, weekOffset, isItemSolved]);
 
   const dayProgramInfo = useMemo(() => {
     return fullProcessedWeekMap[activeDayKey] || {
