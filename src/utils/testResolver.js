@@ -1545,17 +1545,33 @@ export function createCompositeTestKey(bookTitle, subjectName, unitName, testNam
   return `${b}___${s}___u${u}___${cat}_${num}`;
 }
 
+const submissionCompKeyCache = new WeakMap();
+
+function storeSubmissionCompositeKey(s, value) {
+  if (s && typeof s === 'object') {
+    submissionCompKeyCache.set(s, value);
+    if (Object.isExtensible(s)) {
+      try {
+        s._compKey = value;
+      } catch {}
+    }
+  }
+  return value;
+}
+
 export function getSubmissionCompositeKey(s) {
   if (!s) return '';
+  if (typeof s === 'object') {
+    const cached = submissionCompKeyCache.get(s);
+    if (cached !== undefined) return cached;
+  }
   if (s._compKey) return s._compKey;
   if (s.compositeKey) {
-    s._compKey = s.compositeKey;
-    return s.compositeKey;
+    return storeSubmissionCompositeKey(s, s.compositeKey);
   }
   const meta = (s.answers && Array.isArray(s.answers)) ? s.answers.find(a => a?.type === 'metadata') : (s.metadata || {});
   if (meta?.compositeKey) {
-    s._compKey = meta.compositeKey;
-    return meta.compositeKey;
+    return storeSubmissionCompositeKey(s, meta.compositeKey);
   }
 
   const rawTitle = String(s.title || s.testTitle || s.test_title || meta?.testTitle || '').trim();
@@ -1584,8 +1600,7 @@ export function getSubmissionCompositeKey(s) {
   }
 
   const res = createCompositeTestKey(book, subj, unit, test);
-  s._compKey = res;
-  return res;
+  return storeSubmissionCompositeKey(s, res);
 }
 
 /**
