@@ -85,10 +85,12 @@ export default function ManualTestModal({
     return books.find(b => String(b.id) === String(selectedBookId) || (toUUID(b.id) && toUUID(selectedBookId) && toUUID(b.id) === toUUID(selectedBookId)));
   }, [books, selectedBookId]);
 
-  // Available subjects for the selected book
+  // Available subjects for the selected book (dedupe by name to guard against duplicated subject rows in book data)
   const availableSubjects = useMemo(() => {
-    if (!selectedBook) return curData?.subjects?.map(s => s.name) || ['Türkçe', 'Matematik', 'Fen Bilimleri', 'Sosyal Bilgiler', 'İngilizce', 'Din Kültürü'];
-    return (selectedBook.subjects || []).map(s => s.name);
+    const raw = !selectedBook
+      ? (curData?.subjects?.map(s => s?.name) || ['Türkçe', 'Matematik', 'Fen Bilimleri', 'Sosyal Bilgiler', 'İngilizce', 'Din Kültürü'])
+      : (selectedBook.subjects || []).map(s => s?.name);
+    return Array.from(new Set(raw.map(n => String(n || '').trim()).filter(Boolean)));
   }, [selectedBook, curData]);
 
   // Available topics for selected book & subject
