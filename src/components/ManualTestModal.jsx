@@ -106,7 +106,7 @@ export default function ManualTestModal({
       (toUUID(t.bookId) && toUUID(selectedBook.id) && toUUID(t.bookId) === toUUID(selectedBook.id))
     );
 
-    return bookTList.filter(t => {
+    const filtered = bookTList.filter(t => {
       if (selectedSubject) {
         const subjObj = (selectedBook.subjects || []).find(s => s.name === selectedSubject);
         if (subjObj && t.subjectId && String(t.subjectId) !== String(subjObj.id)) return false;
@@ -114,6 +114,15 @@ export default function ManualTestModal({
       if (selectedTopicId) {
         if (t.topicId && String(t.topicId) !== String(selectedTopicId)) return false;
       }
+      return true;
+    });
+    const seenTestIds = new Set();
+    return filtered.filter(t => {
+      if (!t) return false;
+      const idKey = String(t.id ?? '');
+      if (!idKey) return true;
+      if (seenTestIds.has(idKey)) return false;
+      seenTestIds.add(idKey);
       return true;
     });
   }, [selectedBook, bookTests, selectedSubject, selectedTopicId]);
