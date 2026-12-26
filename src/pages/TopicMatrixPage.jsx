@@ -27,6 +27,7 @@ import { useCoaching } from '../context/CoachingContext';
 import { useTrackedBooks } from '../context/TrackedBookContext';
 import { useEvaluation } from '../context/EvaluationContext';
 import { normalizeWeeklyProgram, DAYS } from '../utils/programHelpers';
+import { getTurkeyToday } from '../utils/dateHelpers';
 import { toUUID, dbGetTopicMatrixConfig, dbSaveTopicMatrixConfig } from '../services/supabaseService';
 import {
   buildTopicMatrix,
@@ -159,35 +160,68 @@ export default function TopicMatrixPage() {
   }, []);
 
   const handleAssignMultipleTests = useCallback(
-    async ({ book, tests, targetDayKey, theme, alsoPinToTheme }) => {
+    async ({ book, tests, assignments, targetDayKey, theme, alsoPinToTheme }) => {
       if (!selectedStudent || typeof saveCoachingProfile !== 'function') {
         showToast('Önce bir öğrenci seçin.', 'warning');
         return;
       }
-      const dayKey = targetDayKey || todayKey;
-      const dayName = DAYS.find((d) => d.key === dayKey)?.long || dayKey;
+      const todayYMD = getTurkeyToday();
+      const effectiveAssignments = Array.isArray(assignments) && assignments.length > 0
+        ? assignments
+        : (tests || []).map((tt) => ({
+            test: tt,
+            scheduledDate: todayYMD,
+            dayKey: targetDayKey || todayKey,
+            dueDate: todayYMD
+          }));
+
       const now = Date.now();
-      const newItems = tests.map((tt, idx) => ({
-        id: `tm_${now}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
-        title: `${tt.name} (${book.title})`,
-        subject: theme?.subjectName || book.subjectNames?.[0] || 'Genel',
-        topic: tt.topicName || theme?.name || '',
-        ...(theme?.id ? { themeId: theme.id } : {}),
-        duration: Math.max(10, Math.round((tt.questionCount || 15) * 1.5)),
-        type: 'test',
-        source: 'topic-matrix',
-        done: false,
-        bookId: book.id,
-        bookTitle: book.title,
-        testId: tt.id,
-        bookTestId: tt.id,
-        createdAt: new Date().toISOString()
-      }));
+      const itemsByDayKey = new Map();
+      const distinctDates = new Set();
+
+      effectiveAssignments.forEach((a, idx) => {
+        const tt = a.test;
+        const dk = a.dayKey || targetDayKey || todayKey;
+        const sDate = a.scheduledDate || todayYMD;
+        const dDate = a.dueDate || sDate;
+        distinctDates.add(sDate);
+
+        const item = {
+          id: `tm_${now}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+          title: `${tt.name} (${book.title})`,
+          subject: theme?.subjectName || book.subjectNames?.[0] || 'Genel',
+          topic: tt.topicName || theme?.name || '',
+          ...(theme?.id ? { themeId: theme.id } : {}),
+          duration: Math.max(10, Math.round((tt.questionCount || 15) * 1.5)),
+          type: 'test',
+          source: 'topic-matrix',
+          done: false,
+          repeatType: 'none',
+          isRecurring: false,
+          scheduledDate: sDate,
+          specificDate: sDate,
+          singleDate: sDate,
+          targetDate: sDate,
+          date: sDate,
+          dueDate: dDate,
+          bookId: book.id,
+          bookTitle: book.title,
+          testId: tt.id,
+          bookTestId: tt.id,
+          createdAt: new Date().toISOString()
+        };
+
+        if (!itemsByDayKey.has(dk)) itemsByDayKey.set(dk, []);
+        itemsByDayKey.get(dk).push(item);
+      });
 
       const rawWeekly = normalizeWeeklyProgram(activeProfile?.weeklyProgram);
-      const updatedWeeklyProgram = rawWeekly.map((dayRow) =>
-        dayRow.day === dayKey ? { ...dayRow, items: [...(dayRow.items || []), ...newItems] } : dayRow
-      );
+      const updatedWeeklyProgram = rawWeekly.map((dayRow) => {
+        const toAdd = itemsByDayKey.get(dayRow.day);
+        return toAdd && toAdd.length > 0
+          ? { ...dayRow, items: [...(dayRow.items || []), ...toAdd] }
+          : dayRow;
+      });
       await saveCoachingProfile({
         ...(activeProfile || {}),
         studentId: selectedStudent.id,
@@ -199,7 +233,8 @@ export default function TopicMatrixPage() {
         const prevPinned = Array.isArray(matrixConfig.pinnedTestsByTheme?.[theme.id])
           ? matrixConfig.pinnedTestsByTheme[theme.id]
           : [];
-        const mergedPinned = Array.from(new Set([...prevPinned, ...tests.map((t) => String(t.id))]));
+        const testIdsToPin = effectiveAssignments.map((a) => String(a.test.id));
+        const mergedPinned = Array.from(new Set([...prevPinned, ...testIdsToPin]));
         const nextCfg = {
           ...matrixConfig,
           pinnedTestsByTheme: {
@@ -211,7 +246,13 @@ export default function TopicMatrixPage() {
         await dbSaveTopicMatrixConfig(nextCfg);
       }
 
-      showToast(`${tests.length} test ${dayName} gününe eklendi!`, 'success');
+      const count = effectiveAssignments.length;
+      if (distinctDates.size === 1) {
+        const onlyDate = Array.from(distinctDates)[0];
+        showToast(`${count} test ${onlyDate} tarihine planlandı!`, 'success');
+      } else {
+        showToast(`${count} test ${distinctDates.size} farklı güne planlandı!`, 'success');
+      }
     },
     [selectedStudent, activeProfile, saveCoachingProfile, refreshCoaching, todayKey, matrixConfig]
   );
@@ -272,6 +313,7 @@ export default function TopicMatrixPage() {
           }
         }
 
+        const todayYMD = getTurkeyToday();
         const newItem = {
           id: `tm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           title,
@@ -282,6 +324,14 @@ export default function TopicMatrixPage() {
           type: taskType,
           source: 'topic-matrix',
           done: false,
+          repeatType: 'none',
+          isRecurring: false,
+          scheduledDate: todayYMD,
+          specificDate: todayYMD,
+          singleDate: todayYMD,
+          targetDate: todayYMD,
+          date: todayYMD,
+          dueDate: todayYMD,
           ...(bookId ? { bookId, bookTitle } : {}),
           ...(testId ? { testId, bookTestId: testId } : {}),
           createdAt: new Date().toISOString()
