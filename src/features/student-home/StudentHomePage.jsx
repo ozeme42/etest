@@ -16,6 +16,7 @@ import DashboardTabBar from './components/DashboardTabBar';
 import NextActionCard from './components/NextActionCard';
 import TodayTaskList from './components/TodayTaskList';
 import TodayFocusSummary from './components/TodayFocusSummary';
+import DailyThreeStepCard from './components/DailyThreeStepCard';
 import WeeklyMiniProgress from './components/WeeklyMiniProgress';
 import ContinueBooksCard from './components/ContinueBooksCard';
 import QuickStudyPulseCard from './components/QuickStudyPulseCard';
@@ -232,6 +233,12 @@ export default function StudentHomePage() {
                 onOpenManualTest={
                   data.isCoachedStudent ? () => setIsManualTestOpen(true) : undefined
                 }
+              />
+
+              <DailyThreeStepCard
+                student={data.selectedStudent}
+                todayItems={todayTaskItems}
+                onNavigate={navigate}
               />
 
               <div className="sh-layout">
