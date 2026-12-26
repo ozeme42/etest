@@ -2355,12 +2355,31 @@ async function getTrackedBooksColumns() {
 }
 
 // ==========================================
+async function fetchAllTableRows(table, orderColumn = 'created_at', ascending = false, pageSize = 1000) {
+  const allRows = [];
+  let from = 0;
+  while (true) {
+    const { data, error } = await supabase
+      .from(table)
+      .select('*')
+      .order(orderColumn, { ascending })
+      .order('id', { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error) return { data: null, error };
+    if (!data || data.length === 0) break;
+    allRows.push(...data);
+    if (data.length < pageSize) break;
+    from += pageSize;
+  }
+  return { data: allRows, error: null };
+}
+
 export async function dbGetTrackedBooks() {
   if (!isSupabaseConfigured()) return null;
   try {
     const [bRes, tRes] = await Promise.all([
-      supabase.from('tracked_books').select('*').order('created_at', { ascending: false }),
-      supabase.from('tracked_book_tests').select('*').order('created_at', { ascending: false })
+      fetchAllTableRows('tracked_books', 'created_at', false),
+      fetchAllTableRows('tracked_book_tests', 'created_at', false)
     ]);
 
     if (bRes.error || tRes.error) return null;
@@ -2392,6 +2411,9 @@ export async function dbGetTrackedBooks() {
 
       const title = b.title || metaObj?.title || b.raw_data?.title || '';
       const pub = b.publisher || metaObj?.publisher || b.raw_data?.publisher || '';
+      const pubUpper = String(pub).toUpperCase();
+      const isPresetExamPub = ['LGS', 'TYT', 'AYT', 'CUSTOM', 'ÖZEL', 'OZEL', 'DENEME', 'YKS', 'MSÜ', 'KPSS', 'DGS'].includes(pubUpper);
+      const titleLower = title.toLowerCase();
       const isExamDetected = (
         metaObj?.bookType === 'exam' ||
         b.book_type === 'exam' ||
@@ -2402,11 +2424,11 @@ export async function dbGetTrackedBooks() {
         b.isExam ||
         b.isExamBook ||
         b.isPhysicalExam ||
-        title.toLowerCase().includes('deneme') ||
-        title.toLowerCase().includes('hazır bulunuşluk') ||
-        title.toLowerCase().includes('hazir bulunusluk') ||
-        title.toLowerCase().includes('fiziki deneme') ||
-        (['LGS', 'TYT', 'AYT', 'CUSTOM', 'ÖZEL', 'DENEME'].includes(String(pub).toUpperCase()) && (b.penalty_ratio !== undefined || b.penaltyRatio !== undefined || b.option_count || b.optionCount))
+        titleLower.includes('hazır bulunuşluk') ||
+        titleLower.includes('hazir bulunusluk') ||
+        titleLower.includes('fiziki deneme') ||
+        (titleLower.includes('deneme sınavı') && isPresetExamPub) ||
+        (isPresetExamPub && (b.penalty_ratio !== undefined || b.penaltyRatio !== undefined || b.option_count || b.optionCount))
       );
       const bType = isExamDetected ? 'exam' : (metaObj?.bookType || b.book_type || b.bookType || b.raw_data?.bookType || 'standard');
       const pdf = metaObj?.pdfUrl || b.pdf_url || b.pdfUrl || b.raw_data?.pdfUrl || '';

@@ -1961,3 +1961,110 @@ export function isSubmissionMatchingBookTest(s, targetTestOrId, bookTests = [], 
 
   return false;
 }
+
+
+/**
+ * Sorts a book's tests in canonical curriculum/book order:
+ * subject order -> topic order -> canonical embedded test index -> explicit orderIndex/order -> Turkish numeric name sort.
+ */
+export function sortBookTestsInOrder(tests = [], book = null) {
+  if (!Array.isArray(tests) || tests.length <= 1) return Array.isArray(tests) ? [...tests] : [];
+
+  const rawSubs = Array.isArray(book?.subjects) && book.subjects.length > 0
+    ? book.subjects
+    : (Array.isArray(book?.raw_data?.subjects) ? book.raw_data.subjects : []);
+  const cleanSubs = rawSubs.filter((s) => s && s.__meta !== true && s.id !== '__book_meta__');
+
+  const subjRankMap = new Map();
+  const topicRankMap = new Map();
+  const testRankMap = new Map();
+
+  const registerTestRank = (scopeKey, t, idx) => {
+    if (!t) return;
+    const tId = String(t.id || '');
+    const tClean = tId.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
+    const tName = String(t.name || t.title || '').trim().toLowerCase();
+    if (tId) testRankMap.set(`${scopeKey}:::${tId}`, idx);
+    if (tClean) testRankMap.set(`${scopeKey}:::${tClean}`, idx);
+    if (tName) testRankMap.set(`${scopeKey}:::name:${tName}`, idx);
+  };
+
+  cleanSubs.forEach((s, sIdx) => {
+    const sId = String(s.id || '');
+    if (sId) subjRankMap.set(sId, sIdx);
+    const sName = String(s.name || '').trim().toLowerCase();
+    if (sName) subjRankMap.set(`name:${sName}`, sIdx);
+
+    (s.tests || []).forEach((ct, cIdx) => {
+      registerTestRank(`s:${sId}`, ct, cIdx);
+    });
+
+    (s.topics || []).forEach((tp, tIdx) => {
+      if (!tp) return;
+      const tpId = String(tp.id || '');
+      const tpOrder = typeof tp.order === 'number' ? tp.order : tIdx;
+      if (tpId) topicRankMap.set(tpId, tpOrder);
+      const tpName = String(tp.name || '').trim().toLowerCase();
+      if (tpName) topicRankMap.set(`name:${tpName}`, tpOrder);
+
+      (tp.tests || []).forEach((ct, cIdx) => {
+        registerTestRank(`t:${tpId}`, ct, cIdx);
+        registerTestRank(`s:${sId}`, ct, tIdx * 1000 + cIdx);
+      });
+    });
+  });
+
+  const getSubjRank = (t) => {
+    const sId = String(t?.subjectId || t?.subject_id || '');
+    if (sId && subjRankMap.has(sId)) return subjRankMap.get(sId);
+    const sName = String(t?.subject || t?.subjectName || '').trim().toLowerCase();
+    if (sName && subjRankMap.has(`name:${sName}`)) return subjRankMap.get(`name:${sName}`);
+    return 999999;
+  };
+
+  const getTopicRank = (t) => {
+    const tpId = String(t?.topicId || t?.topic_id || '');
+    if (tpId && topicRankMap.has(tpId)) return topicRankMap.get(tpId);
+    const tpName = String(t?.unit || t?.unitName || t?.topic || t?.topicName || '').trim().toLowerCase();
+    if (tpName && topicRankMap.has(`name:${tpName}`)) return topicRankMap.get(`name:${tpName}`);
+    return 999999;
+  };
+
+  const getTestRank = (t) => {
+    const tpId = String(t?.topicId || t?.topic_id || '');
+    const sId = String(t?.subjectId || t?.subject_id || '');
+    const tId = String(t?.id || '');
+    const tClean = tId.replace(/^bt_/, '').replace(/^q_/, '').replace(/^tbt_/, '');
+    const tName = String(t?.name || t?.title || '').trim().toLowerCase();
+
+    for (const scope of [`t:${tpId}`, `s:${sId}`]) {
+      if (tId && testRankMap.has(`${scope}:::${tId}`)) return testRankMap.get(`${scope}:::${tId}`);
+      if (tClean && testRankMap.has(`${scope}:::${tClean}`)) return testRankMap.get(`${scope}:::${tClean}`);
+      if (tName && testRankMap.has(`${scope}:::name:${tName}`)) return testRankMap.get(`${scope}:::name:${tName}`);
+    }
+    if (typeof t?.test_order === 'number') return t.test_order;
+    if (typeof t?.orderIndex === 'number') return t.orderIndex;
+    if (typeof t?.order === 'number') return t.order;
+    return 999999;
+  };
+
+  return [...tests].sort((a, b) => {
+    const srA = getSubjRank(a);
+    const srB = getSubjRank(b);
+    if (srA !== srB) return srA - srB;
+
+    const trA = getTopicRank(a);
+    const trB = getTopicRank(b);
+    if (trA !== trB) return trA - trB;
+
+    const rA = getTestRank(a);
+    const rB = getTestRank(b);
+    if (rA !== rB) return rA - rB;
+
+    return String(a?.name || a?.title || '').localeCompare(
+      String(b?.name || b?.title || ''),
+      'tr',
+      { numeric: true, sensitivity: 'base' }
+    );
+  });
+}

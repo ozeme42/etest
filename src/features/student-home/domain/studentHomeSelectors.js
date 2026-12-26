@@ -6,7 +6,8 @@ import {
   isExamBook,
   isSubmissionMatchingBookTest,
   createCompositeTestKey,
-  getSubmissionCompositeKey
+  getSubmissionCompositeKey,
+  sortBookTestsInOrder
 } from '../../../utils/testResolver';
 
 /**
@@ -630,7 +631,7 @@ export function buildAssignedBooksSummary({
     .map((book) => {
       const bId = String(book.id);
       const bUuid = toUUID(bId);
-      const testsInBook = testsByBookId.get(bId) || (bUuid ? testsByBookId.get(bUuid) : null) || [];
+      const testsInBook = sortBookTestsInOrder(testsByBookId.get(bId) || (bUuid ? testsByBookId.get(bUuid) : null) || [], book);
 
       const bookTestIdsSet = new Set();
       testsInBook.forEach((t) => {

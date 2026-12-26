@@ -6,7 +6,8 @@ import {
   isExamBook,
   isStandardOrMixedBook,
   createCompositeTestKey,
-  getSubmissionCompositeKey
+  getSubmissionCompositeKey,
+  sortBookTestsInOrder
 } from '../../../utils/testResolver';
 
 const normClean = (str) => String(str || '').toLowerCase().replace(/[^a-z0-9ğüşıöç]/g, '').trim();
@@ -273,7 +274,7 @@ export function buildAssignedBooksWithStats({
       const key = `${String(t.subjectId || t.subject_id || 'direct').trim().toLowerCase()}___${String(t.topicId || t.topic_id || 'direct').trim().toLowerCase()}___${String(t.name || t.title || '').trim().toLowerCase()}`;
       if (!dedup.has(key)) dedup.set(key, t);
     });
-    const testsInBook = Array.from(dedup.values());
+    const testsInBook = sortBookTestsInOrder(Array.from(dedup.values()), b);
     const totalBookTests = testsInBook.length > 0 ? testsInBook.length : b.total_tests || b.totalTests || 1;
 
     const bookTestIdsSet = new Set();
