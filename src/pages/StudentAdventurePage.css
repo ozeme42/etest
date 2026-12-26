@@ -1,16 +1,16 @@
-/* Scoped styles for /student/macera (Soft-Lock S-Curve Adventure Map) */
+/* Scoped premium styles for /student/macera (Advanced Learning Map & Cockpit) */
 
 @keyframes advPulseRing {
   0% {
-    transform: scale(0.96);
-    opacity: 0.72;
+    transform: scale(0.95);
+    opacity: 0.78;
   }
   70% {
-    transform: scale(1.26);
+    transform: scale(1.32);
     opacity: 0;
   }
   100% {
-    transform: scale(1.26);
+    transform: scale(1.32);
     opacity: 0;
   }
 }
@@ -24,30 +24,93 @@
   }
 }
 
+@keyframes advTrailFlow {
+  from {
+    stroke-dashoffset: 48;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes advAuroraShift {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate(18px, -12px) scale(1.08);
+    opacity: 0.85;
+  }
+}
+
+.adv-aurora-blob {
+  animation: advAuroraShift 9s ease-in-out infinite;
+}
+
 .adv-pulse-ring {
-  animation: advPulseRing 2s ease-out infinite;
+  animation: advPulseRing 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .adv-float-bob {
   animation: advFloatBob 2.8s ease-in-out infinite;
 }
 
-.adv-node-btn {
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease;
+.adv-trail-flow {
+  stroke-dasharray: 12 12;
+  animation: advTrailFlow 1.8s linear infinite;
 }
 
-.adv-node-btn:hover {
-  transform: translateY(-3px) scale(1.04);
-  filter: brightness(1.05);
-}
-
-.adv-node-btn:active {
-  transform: translateY(3px) scale(0.97);
-}
-
-.adv-map-canvas {
+.adv-starfield {
   background-image:
-    radial-gradient(circle at 20% 15%, rgba(99, 102, 241, 0.08) 0%, transparent 45%),
-    radial-gradient(circle at 80% 40%, rgba(16, 185, 129, 0.07) 0%, transparent 45%),
-    radial-gradient(circle at 50% 85%, rgba(245, 158, 11, 0.08) 0%, transparent 45%);
+    radial-gradient(rgba(99, 102, 241, 0.16) 1px, transparent 1px),
+    radial-gradient(rgba(16, 185, 129, 0.12) 1px, transparent 1px),
+    radial-gradient(circle at 12% 10%, rgba(99, 102, 241, 0.08) 0%, transparent 42%),
+    radial-gradient(circle at 88% 32%, rgba(236, 72, 153, 0.06) 0%, transparent 44%),
+    radial-gradient(circle at 45% 88%, rgba(245, 158, 11, 0.08) 0%, transparent 48%);
+  background-size: 28px 28px, 46px 46px, 100% 100%, 100% 100%, 100% 100%;
+  background-position: 0 0, 14px 18px, 0 0, 0 0, 0 0;
+}
+
+.adv-hero-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.adv-stage-card {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease;
+}
+
+.adv-stage-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px -12px rgba(15, 23, 42, 0.2);
+}
+
+.adv-world-card {
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.adv-world-card:hover {
+  transform: translateY(-2px);
+}
+
+.adv-orb-btn {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+}
+
+.adv-orb-btn:hover {
+  transform: scale(1.08);
+  filter: brightness(1.06);
+}
+
+.adv-orb-btn:active {
+  transform: scale(0.95);
 }
