@@ -107,6 +107,7 @@ export default function StudentBookDetailsPage() {
     handleReviewTest,
     handleSaveBulkSettings,
     handleAssignMistakeInModal,
+    canResetTestResult,
     handleResetTestResult
   } = bd;
 
@@ -517,6 +518,7 @@ export default function StudentBookDetailsPage() {
                     onOpenManualTest={handleOpenManualTest}
                     onReviewTest={handleReviewTest}
                     onOpenEditTest={handleOpenEditTest}
+                    canResetTestResult={canResetTestResult}
                     onResetTestResult={handleResetTestResult}
                   />
                 )

@@ -28,6 +28,7 @@ function TestRow({
   onOpenManualTest,
   onReviewTest,
   onOpenEditTest,
+  canResetTestResult = false,
   onResetTestResult
 }) {
   const rowClass = test.isCompleted ? ' is-done' : test.isLocked ? ' is-locked' : '';
@@ -89,15 +90,17 @@ function TestRow({
             >
               <ClipboardList size={12} aria-hidden="true" /> Manuel
             </button>
-            <button
-              type="button"
-              onClick={(e) => onResetTestResult(test, e)}
-              title="Test Sonucunu Sıfırla"
-              aria-label="Test Sonucunu Sıfırla"
-              className="sbd-iconbtn is-rose"
-            >
-              <RotateCcw size={12} aria-hidden="true" />
-            </button>
+            {canResetTestResult && (
+              <button
+                type="button"
+                onClick={(e) => onResetTestResult(test, e)}
+                title="Test Sonucunu Sıfırla"
+                aria-label="Test Sonucunu Sıfırla"
+                className="sbd-iconbtn is-rose"
+              >
+                <RotateCcw size={12} aria-hidden="true" />
+              </button>
+            )}
           </>
         ) : test.isLocked ? (
           <span className="sbd-locktag">
@@ -166,6 +169,7 @@ export function BookTestsAccordionView({
   onOpenManualTest,
   onReviewTest,
   onOpenEditTest,
+  canResetTestResult = false,
   onResetTestResult
 }) {
   const quickTopics = [];
@@ -335,6 +339,7 @@ export function BookTestsAccordionView({
                             onOpenManualTest={onOpenManualTest}
                             onReviewTest={onReviewTest}
                             onOpenEditTest={onOpenEditTest}
+                            canResetTestResult={canResetTestResult}
                             onResetTestResult={onResetTestResult}
                           />
                         ))}
@@ -382,6 +387,7 @@ export function BookTestsAccordionView({
                                     onOpenManualTest={onOpenManualTest}
                                     onReviewTest={onReviewTest}
                                     onOpenEditTest={onOpenEditTest}
+                                    canResetTestResult={canResetTestResult}
                                     onResetTestResult={onResetTestResult}
                                   />
                                 ))}

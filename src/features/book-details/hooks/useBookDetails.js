@@ -792,8 +792,15 @@ export function useBookDetails() {
     }
   };
 
+  const canResetTestResult = Boolean(isTeacherViewing || bookData?.isSelfAdded);
+
   const handleResetTestResult = async (test, e) => {
     if (e) e.stopPropagation();
+    if (!canResetTestResult) {
+      setFeedbackToast('Atanan kitaplardaki çözülmüş testler öğrenci tarafından sıfırlanamaz.');
+      setTimeout(() => setFeedbackToast(null), 3000);
+      return;
+    }
     if (
       !test ||
       !window.confirm(
@@ -931,6 +938,7 @@ export function useBookDetails() {
     handleReviewTest,
     handleSaveBulkSettings,
     handleAssignMistakeInModal,
+    canResetTestResult,
     handleResetTestResult
   };
 }
