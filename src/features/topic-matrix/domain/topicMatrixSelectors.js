@@ -21,7 +21,8 @@ export const DEFAULT_TOPIC_MATRIX_CONFIG = {
   pinnedTestsByTheme: {},
   bookPriority: [],
   excludedBooks: [],
-  stageOrderBySubject: {}
+  stageOrderBySubject: {},
+  studySourcesByTheme: {}
 };
 
 export const MATRIX_LEVELS = {
@@ -66,7 +67,8 @@ export function normalizeMatrixConfig(raw) {
     pinnedTestsByTheme: raw.pinnedTestsByTheme && typeof raw.pinnedTestsByTheme === 'object' ? { ...raw.pinnedTestsByTheme } : {},
     bookPriority: Array.isArray(raw.bookPriority) ? raw.bookPriority.map(String) : [],
     excludedBooks: Array.isArray(raw.excludedBooks) ? raw.excludedBooks.map(String) : [],
-    stageOrderBySubject: raw.stageOrderBySubject && typeof raw.stageOrderBySubject === 'object' ? { ...raw.stageOrderBySubject } : {}
+    stageOrderBySubject: raw.stageOrderBySubject && typeof raw.stageOrderBySubject === 'object' ? { ...raw.stageOrderBySubject } : {},
+    studySourcesByTheme: raw.studySourcesByTheme && typeof raw.studySourcesByTheme === 'object' ? { ...raw.studySourcesByTheme } : {}
   };
 }
 
@@ -570,6 +572,9 @@ export function buildTopicMatrix({
       const matchedTests = testsByThemeId.get(theme.id) || [];
       const topicLinks = topicLinksByThemeId.get(theme.id) || [];
       const pinnedTests = pinnedTestsResolvedByTheme.get(theme.id) || [];
+      const studySources = Array.isArray(config.studySourcesByTheme?.[theme.id])
+        ? config.studySourcesByTheme[theme.id]
+        : [];
 
       const solvedTestsList = matchedTests.filter((t) => t.isCompleted);
       const unsolvedTestsList = matchedTests.filter((t) => !t.isCompleted);
@@ -650,6 +655,7 @@ export function buildTopicMatrix({
         booksGrouped,
         topicLinks,
         pinnedTests,
+        studySources,
         totalTests: matchedTests.length,
         solvedTests: solvedTestsList.length,
         correct,

@@ -8,8 +8,10 @@ import {
   Circle,
   Clock,
   ExternalLink,
+  BookMarked,
   FolderPlus,
   Play,
+  Plus,
   Repeat,
   SlidersHorizontal,
   Sparkles,
@@ -17,6 +19,7 @@ import {
   Trophy
 } from 'lucide-react';
 import Modal from '../../../components/ui/Modal';
+import { getStudySourceTypeMeta } from '../domain/studySourceTypes';
 
 const LEVEL_STYLES = {
   weak: 'border-rose-500/30 bg-rose-500/12 text-rose-600 dark:text-rose-300',
@@ -34,6 +37,7 @@ export default function StageLauncherModal({
   onToggleSubTopicStatus,
   onOpenAssignSource,
   onOpenEditMappings,
+  onOpenStudySources,
   onClose,
   onNavigate
 }) {
@@ -245,6 +249,70 @@ export default function StageLauncherModal({
               className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-300"
               style={{ width: `${stage.studyPct || 0}%` }}
             />
+          </div>
+
+          {/* Assigned Study Sources (Derslig, EBA, Video, Book, PDF, Custom) */}
+          <div className="mt-3">
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)]">
+                <BookMarked size={11} className="text-violet-500" />
+                Konu Kaynakları ({Array.isArray(stage.studySources) ? stage.studySources.length : 0})
+              </span>
+              {isTeacherPreview && onOpenStudySources && (
+                <button
+                  type="button"
+                  onClick={() => onOpenStudySources(stage)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-violet-500/14 px-2 py-0.5 text-[10px] font-black text-violet-700 transition hover:bg-violet-600 hover:text-white dark:text-violet-300"
+                >
+                  <Plus size={11} />
+                  Konu Kaynağı Ekle / Düzenle
+                </button>
+              )}
+            </div>
+
+            {Array.isArray(stage.studySources) && stage.studySources.length > 0 ? (
+              <div className="space-y-1.5">
+                {stage.studySources.map((src) => {
+                  const meta = getStudySourceTypeMeta(src.type);
+                  const SrcIcon = meta.icon;
+                  return (
+                    <div
+                      key={src.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-2"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <span className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-black ${meta.badgeClass}`}>
+                          <SrcIcon size={11} />
+                          {meta.shortLabel}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-bold text-[var(--color-text)]">{src.title}</div>
+                          {(src.pages || src.note) && (
+                            <div className="truncate text-[10px] font-medium text-[var(--color-text-muted)]">
+                              {[src.pages, src.note].filter(Boolean).join(' · ')}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      {src.url && (
+                        <a
+                          href={src.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-indigo-500/12 px-2.5 py-1 text-[10px] font-black text-indigo-700 transition hover:bg-indigo-600 hover:text-white dark:text-indigo-300"
+                        >
+                          Aç <ExternalLink size={10} />
+                        </a>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="m-0 text-[11px] font-medium text-[var(--color-text-muted)]">
+                Henüz özel konu kaynağı belirlenmedi{isTeacherPreview ? ' — yukarıdan Derslig, EBA, video veya kitap ekleyebilirsin.' : '.'}
+              </p>
+            )}
           </div>
 
           {Array.isArray(stage.subTopics) && stage.subTopics.length > 0 && (

@@ -6,6 +6,7 @@ import {
   ArrowRight,
   ArrowUp,
   Award,
+  BookMarked,
   BookOpen,
   Check,
   ClipboardCheck,
@@ -40,6 +41,8 @@ import { buildAdventureWorld, computeAdventureBadges } from '../features/student
 import StageLauncherModal from '../features/student-adventure/components/StageLauncherModal';
 import AdventureBadgesModal from '../features/student-adventure/components/AdventureBadgesModal';
 import AdventureSideCockpit from '../features/student-adventure/components/AdventureSideCockpit';
+import StudySourceModal from '../features/student-adventure/components/StudySourceModal';
+import { getStudySourceTypeMeta } from '../features/student-adventure/domain/studySourceTypes';
 import ProgressRing from '../features/student-adventure/components/ProgressRing';
 import './StudentAdventurePage.css';
 
@@ -87,6 +90,7 @@ export default function StudentAdventurePage() {
   const [savingTopicKey, setSavingTopicKey] = useState(null);
   const [assignModal, setAssignModal] = useState({ isOpen: false, theme: null });
   const [editModal, setEditModal] = useState({ isOpen: false, theme: null, tab: 'theme' });
+  const [studySourceModal, setStudySourceModal] = useState({ isOpen: false, stage: null });
   const [matrixConfig, setMatrixConfig] = useState(() => loadTopicMatrixConfigLocal());
 
   const didRefreshRef = useRef(false);
@@ -742,6 +746,28 @@ export default function StudentAdventurePage() {
                                 ? `${stage.miniRounds.length} kaynak kitap · ${stage.totalQuestions} çözülen soru`
                                 : 'Henüz kaynak testi bağlanmamış'}
                             </p>
+                            {Array.isArray(stage.studySources) && stage.studySources.length > 0 && (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                                {stage.studySources.slice(0, 3).map((src) => {
+                                  const sm = getStudySourceTypeMeta(src.type);
+                                  const SIcon = sm.icon;
+                                  return (
+                                    <span
+                                      key={src.id}
+                                      className={`inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[9px] font-black ${sm.badgeClass}`}
+                                    >
+                                      <SIcon size={9} />
+                                      {sm.shortLabel}
+                                    </span>
+                                  );
+                                })}
+                                {stage.studySources.length > 3 && (
+                                  <span className="rounded-md bg-[var(--color-surface)] px-1.5 py-0.5 text-[9px] font-black text-[var(--color-text-muted)] border border-[var(--color-border)]">
+                                    +{stage.studySources.length - 3}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
 
                           <div className="flex shrink-0 items-center gap-2">
@@ -830,10 +856,17 @@ export default function StudentAdventurePage() {
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
+                              onClick={() => setStudySourceModal({ isOpen: true, stage })}
+                              className="inline-flex items-center gap-1 rounded-lg bg-violet-600 px-2.5 py-1 text-[10px] font-black text-white hover:bg-violet-700"
+                            >
+                              <BookMarked size={11} /> Konu Kaynağı
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => setAssignModal({ isOpen: true, theme: stage })}
                               className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-[10px] font-black text-white hover:bg-indigo-700"
                             >
-                              <FolderPlus size={11} /> Kaynak
+                              <FolderPlus size={11} /> Test Kaynağı
                             </button>
                             <button
                               type="button"
@@ -883,6 +916,10 @@ export default function StudentAdventurePage() {
           setSelectedStageId(null);
           setEditModal({ isOpen: true, theme: st, tab: 'theme' });
         }}
+        onOpenStudySources={(st) => {
+          setSelectedStageId(null);
+          setStudySourceModal({ isOpen: true, stage: st });
+        }}
         onClose={() => setSelectedStageId(null)}
         onNavigate={(path) => navigate(path)}
       />
@@ -911,6 +948,13 @@ export default function StudentAdventurePage() {
             theme={editModal.theme}
             availableBooks={world.availableBooksCatalog || []}
             allBookTopics={world.allBookTopics || []}
+            config={matrixConfig}
+            onSaveConfig={handleSaveConfig}
+          />
+          <StudySourceModal
+            isOpen={studySourceModal.isOpen}
+            onClose={() => setStudySourceModal({ isOpen: false, stage: null })}
+            stage={studySourceModal.stage}
             config={matrixConfig}
             onSaveConfig={handleSaveConfig}
           />
