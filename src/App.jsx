@@ -40,6 +40,7 @@ const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const StudentBookDetailsPage = lazy(() => import('./pages/StudentBookDetailsPage'));
 const HomeworkManager = lazy(() => import('./pages/HomeworkManager'));
 const RemedialTrackerPage = lazy(() => import('./pages/RemedialTrackerPage'));
+const TopicMatrixPage = lazy(() => import('./pages/TopicMatrixPage'));
 const EvaluationManager = lazy(() => import('./pages/EvaluationManager'));
 const ApprovalsPage = lazy(() => import('./pages/ApprovalsPage'));
 const QuestionBank = lazy(() => import('./pages/QuestionBank'));
@@ -156,6 +157,7 @@ const MOBILE_ROUTE_LABELS = [
   ['/approvals', 'Onay Merkezi'],
   ['/homeworks', 'Ödev Yönetimi'],
   ['/remedials', 'Telafi & Ustalık'],
+  ['/topic-matrix', 'Tema Takip Matrisi'],
   ['/evaluations', 'Değerlendirmeler'],
   ['/physical-exam', 'Fiziki Deneme & Optik'],
   ['/questions', 'Soru Bankası'],
@@ -798,6 +800,7 @@ function AppContent() {
               <Route path="/student/exams/:bookId" element={<RequireAuth><StudentBookDetailsPage /></RequireAuth>} />
               <Route path="/homeworks" element={<RequireRole roles={['teacher', 'admin']}><HomeworkManager /></RequireRole>} />
               <Route path="/remedials" element={<RequireRole roles={['teacher', 'admin']}><RemedialTrackerPage /></RequireRole>} />
+              <Route path="/topic-matrix" element={<RequireRole roles={['teacher', 'admin']}><TopicMatrixPage /></RequireRole>} />
               <Route path="/telafi-takip" element={<Navigate to="/remedials" replace />} />
               <Route path="/approvals" element={<RequireRole roles={['teacher', 'admin']}><ApprovalsPage /></RequireRole>} />
               <Route path="/onaylar" element={<Navigate to="/approvals" replace />} />

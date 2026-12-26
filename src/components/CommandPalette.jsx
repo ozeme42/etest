@@ -177,6 +177,7 @@ export default function CommandPalette() {
         { id: 'p-tapprovals', title: 'Onay Merkezi (Manuel Test & Yazılı)', category: 'Sayfalar', url: '/approvals', icon: ShieldCheck },
         { id: 'p-thw', title: 'Ödev Yönetimi & Dağıtım', category: 'Sayfalar', url: '/homeworks', icon: BookMarked },
         { id: 'p-trem', title: 'Telafi & Ustalık Merkezi', category: 'Sayfalar', url: '/remedials', icon: Scissors },
+        { id: 'p-tmatrix', title: 'Tema Takip Matrisi', subtitle: 'Ders → Tema çalışma, soru ve başarı tablosu', category: 'Sayfalar', url: '/topic-matrix', icon: Target },
         { id: 'p-teval', title: 'Değerlendirmeler & Raporlar', category: 'Sayfalar', url: '/evaluations', icon: ClipboardCheck },
         { id: 'p-tmeb', title: 'Okul Takvimi (MEB)', category: 'Sayfalar', url: '/meb-curriculum', icon: Calendar },
         { id: 'p-tkonu', title: 'Konu Takibi', category: 'Sayfalar', url: '/konu-takibi', icon: GraduationCap },

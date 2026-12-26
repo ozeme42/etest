@@ -411,6 +411,16 @@ export default function AdminDashboard() {
               </div>
             </button>
 
+            <button onClick={() => navigate('/topic-matrix')} className="admin-action-card">
+              <div className="admin-action-icon" style={{ background: 'rgba(16, 185, 129, 0.14)', color: '#059669' }}>
+                <Target size={18} />
+              </div>
+              <div className="admin-action-content">
+                <span className="admin-action-title">Tema Takip Matrisi</span>
+                <span className="admin-action-desc">Çalışılan konu, soru, başarı % ve tek tık görev</span>
+              </div>
+            </button>
+
             <button onClick={() => navigate('/remedials')} className="admin-action-card">
               <div className="admin-action-icon" style={{ background: 'rgba(245, 158, 11, 0.12)', color: '#d97706' }}>
                 <Scissors size={18} />

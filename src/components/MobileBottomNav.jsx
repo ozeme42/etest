@@ -23,6 +23,7 @@ import {
   Layers,
   WifiOff,
   UserRound,
+  Target,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -62,6 +63,7 @@ const PAGE_PRELOADS = {
   '/approvals': () => import('../pages/ApprovalsPage'),
   '/homeworks': () => import('../pages/HomeworkManager'),
   '/remedials': () => import('../pages/RemedialTrackerPage'),
+  '/topic-matrix': () => import('../pages/TopicMatrixPage'),
   '/evaluations': () => import('../pages/EvaluationManager'),
   '/questions': () => import('../pages/QuestionBank'),
   '/books': () => import('../pages/BookManager'),
@@ -150,6 +152,7 @@ export default function MobileBottomNav() {
           { label: 'Onay Merkezi', path: '/approvals', icon: ShieldCheck, grad: 'from-rose-500 to-pink-600', badge: pendingApprovalsCount },
           { label: 'Ödev Yönetimi', path: '/homeworks', icon: BookMarked, grad: 'from-sky-400 to-blue-600' },
           { label: 'Telafi & Ustalık', path: '/remedials', icon: Scissors, grad: 'from-amber-400 to-orange-500' },
+          { label: 'Tema Matrisi', path: '/topic-matrix', icon: Target, grad: 'from-emerald-500 to-teal-600' },
           { label: 'Değerlendirmeler', path: '/evaluations', icon: ClipboardCheck, grad: 'from-emerald-400 to-teal-600' },
           { label: 'Fiziki Deneme', path: '/physical-exam', icon: Award, grad: 'from-violet-500 to-purple-600' },
         ],
