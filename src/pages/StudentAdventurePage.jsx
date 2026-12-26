@@ -5,6 +5,7 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
+  Award,
   Check,
   Crown,
   FolderPlus,
@@ -35,8 +36,9 @@ import {
 } from '../features/topic-matrix/domain/topicMatrixSelectors';
 import AssignSourceModal from '../features/topic-matrix/components/AssignSourceModal';
 import EditMappingsModal from '../features/topic-matrix/components/EditMappingsModal';
-import { buildAdventureWorld } from '../features/student-adventure/domain/adventureSelectors';
+import { buildAdventureWorld, computeAdventureBadges } from '../features/student-adventure/domain/adventureSelectors';
 import StageLauncherModal from '../features/student-adventure/components/StageLauncherModal';
+import AdventureBadgesModal from '../features/student-adventure/components/AdventureBadgesModal';
 import './StudentAdventurePage.css';
 
 const WINDING_OFFSETS_DESKTOP = [0, -56, -84, -56, 0, 56, 84, 56];
@@ -90,6 +92,7 @@ export default function StudentAdventurePage() {
   const [activeIslandCanon, setActiveIslandCanon] = useState(() => searchParams.get('island') || '');
   const [selectedStageId, setSelectedStageId] = useState(null);
   const [editMode, setEditMode] = useState(false);
+  const [badgesOpen, setBadgesOpen] = useState(false);
   const [topicVersion, setTopicVersion] = useState(0);
   const [savingTopicKey, setSavingTopicKey] = useState(null);
   const [assignModal, setAssignModal] = useState({ isOpen: false, theme: null });
@@ -413,6 +416,9 @@ export default function StudentAdventurePage() {
 
   const { summary } = world;
   const rank = summary.rank;
+  const badges = computeAdventureBadges(world);
+  const unlockedBadgesCount = badges.filter((b) => b.unlocked).length;
+  const emptySourceStages = activeIsland ? activeIsland.stages.filter((s) => s.totalTests === 0) : [];
   const overallStarPct =
     summary.maxStars > 0 ? Math.round((summary.totalStars / summary.maxStars) * 100) : 0;
 
@@ -494,7 +500,22 @@ export default function StudentAdventurePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {isTeacherOrAdmin && (
+            <button
+              type="button"
+              onClick={() => setBadgesOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/40 bg-amber-400/20 px-3 py-2 text-xs font-black text-amber-100 backdrop-blur-sm transition hover:bg-amber-400/30"
+            >
+              <Award size={13} />
+              Rozetler ({unlockedBadgesCount}/{badges.length})
+            </button>
+            <AdventureBadgesModal
+        isOpen={badgesOpen}
+        onClose={() => setBadgesOpen(false)}
+        badges={badges}
+        rank={rank}
+      />
+
+      {isTeacherOrAdmin && (
               <>
                 <div className="flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-2.5 py-1.5 backdrop-blur-sm">
                   <UserCheck size={14} className="shrink-0 text-white/90" />
@@ -713,20 +734,31 @@ export default function StudentAdventurePage() {
             )}
           </div>
 
-          {/* Empty source hint */}
-          {activeIsland.stages.every((s) => s.totalTests === 0) && (
-            <div className="mb-4 rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg)]/60 px-4 py-3 text-center text-xs font-semibold text-[var(--color-text-muted)]">
-              Bu derste henüz eşleşen kaynak testi yok. Konu çalışmalarını yine de takip edebilirsin!
-              {isTeacherOrAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setEditMode(true)}
-                  className="ml-2 font-black text-indigo-600 underline hover:text-indigo-500 dark:text-indigo-300"
-                >
-                  Düzenleme modunu aç ve kaynak bağla
-                </button>
-              )}
+          {/* Missing source quick-fill alert for teacher / empty hint for student */}
+          {isTeacherOrAdmin && emptySourceStages.length > 0 ? (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/[0.08] px-3.5 py-2.5">
+              <div className="text-xs font-semibold text-amber-800 dark:text-amber-200">
+                Bu adada <strong>{emptySourceStages.length} adımda</strong> henüz eşleşen kaynak testi yok.
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const firstEmpty = emptySourceStages[0];
+                  handleScrollToStage(firstEmpty.id);
+                  setAssignModal({ isOpen: true, theme: firstEmpty });
+                }}
+                className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-3 py-1.5 text-[11px] font-black text-white shadow-xs transition hover:bg-amber-600"
+              >
+                <FolderPlus size={12} />
+                İlk Eksik Adıma Bağla
+              </button>
             </div>
+          ) : (
+            activeIsland.stages.every((s) => s.totalTests === 0) && (
+              <div className="mb-4 rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg)]/60 px-4 py-3 text-center text-xs font-semibold text-[var(--color-text-muted)]">
+                Bu derste henüz eşleşen kaynak testi yok. Konu çalışmalarını yine de takip edebilirsin!
+              </div>
+            )
           )}
 
           {/* Winding S-Curve Map */}

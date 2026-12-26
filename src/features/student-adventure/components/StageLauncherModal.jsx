@@ -38,6 +38,7 @@ export default function StageLauncherModal({
   onNavigate
 }) {
   const [showSubTopics, setShowSubTopics] = useState(false);
+  const [expandedRoundId, setExpandedRoundId] = useState(null);
 
   if (!stage || !island) return null;
 
@@ -438,6 +439,75 @@ export default function StageLauncherModal({
                       style={{ width: `${round.progressPct}%` }}
                     />
                   </div>
+
+                  {Array.isArray(round.tests) && round.tests.length > 0 && (
+                    <div className="mt-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedRoundId((prev) =>
+                            prev === round.bookId ? null : round.bookId
+                          )
+                        }
+                        className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+                      >
+                        {expandedRoundId === round.bookId ? (
+                          <ChevronUp size={12} />
+                        ) : (
+                          <ChevronDown size={12} />
+                        )}
+                        {expandedRoundId === round.bookId
+                          ? 'Testleri gizle'
+                          : `Testleri listele (${round.tests.length})`}
+                      </button>
+
+                      {expandedRoundId === round.bookId && (
+                        <ul className="mt-2 max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                          {round.tests.map((tt) => (
+                            <li
+                              key={tt.id}
+                              className="flex items-center justify-between gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)]/60 px-2.5 py-1.5 text-[11px]"
+                            >
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                {tt.isCompleted ? (
+                                  <CheckCircle2 size={13} className="shrink-0 text-emerald-500" />
+                                ) : (
+                                  <Circle size={13} className="shrink-0 text-[var(--color-text-muted)] opacity-50" />
+                                )}
+                                <span className="truncate font-bold text-[var(--color-text)]">
+                                  {tt.name}
+                                </span>
+                                {tt.isCompleted && tt.accuracyPct !== null && (
+                                  <span
+                                    className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-black ${
+                                      tt.accuracyPct >= 85
+                                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                        : tt.accuracyPct >= 60
+                                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                          : 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+                                    }`}
+                                  >
+                                    {tt.correct}D/{tt.wrong}Y · %{tt.accuracyPct}
+                                  </span>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => openQuiz(tt.id)}
+                                className={`shrink-0 rounded-lg px-2 py-0.5 text-[10px] font-black transition ${
+                                  tt.isCompleted
+                                    ? 'bg-emerald-500/12 text-emerald-700 hover:bg-emerald-600 hover:text-white dark:text-emerald-300'
+                                    : 'bg-indigo-500/12 text-indigo-700 hover:bg-indigo-600 hover:text-white dark:text-indigo-300'
+                                }`}
+                              >
+                                {tt.isCompleted ? 'İncele' : 'Çöz'}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

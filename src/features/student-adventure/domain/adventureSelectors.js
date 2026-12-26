@@ -238,3 +238,105 @@ export function buildAdventureWorld({
     }
   };
 }
+
+export function computeAdventureBadges(world) {
+  if (!world || !Array.isArray(world.islands) || !world.summary) return [];
+  const { islands, summary } = world;
+  const allStages = islands.flatMap((i) => i.stages || []);
+  const studiedAny = allStages.some((s) => s.studiedCount > 0);
+  const completedAnyStudyTheme = allStages.some((s) => s.learnDone);
+  const masteredCount = summary.completedStages || 0;
+  const totalQ = summary.totalQuestions || 0;
+  const totalStars = summary.totalStars || 0;
+  const totalXp = summary.totalXp || 0;
+
+  const coreBadges = [
+    {
+      id: 'first-step',
+      icon: '🌱',
+      title: 'İlk Adım',
+      desc: 'Herhangi bir konuda ilk çalışmayı veya soruyu tamamla.',
+      unlocked: studiedAny || totalQ > 0,
+      progressLabel: studiedAny || totalQ > 0 ? 'Açıldı' : '0/1',
+      tone: 'emerald'
+    },
+    {
+      id: 'topic-explorer',
+      icon: '📘',
+      title: 'Konu Kâşifi',
+      desc: 'En az 1 adımın tüm alt konularını çalışıldı olarak işaretle.',
+      unlocked: completedAnyStudyTheme,
+      progressLabel: completedAnyStudyTheme ? 'Açıldı' : '0/1 adım',
+      tone: 'indigo'
+    },
+    {
+      id: 'question-100',
+      icon: '🎯',
+      title: '100 Soru Kulübü',
+      desc: 'Toplamda 100 soru çöz.',
+      unlocked: totalQ >= 100,
+      progressLabel: `${Math.min(totalQ, 100)}/100`,
+      tone: 'sky'
+    },
+    {
+      id: 'question-500',
+      icon: '🔥',
+      title: 'Soru Şampiyonu',
+      desc: 'Toplamda 500 soru çöz.',
+      unlocked: totalQ >= 500,
+      progressLabel: `${Math.min(totalQ, 500)}/500`,
+      tone: 'amber'
+    },
+    {
+      id: 'first-mastery',
+      icon: '🏅',
+      title: 'İlk Ustalık',
+      desc: 'En az 1 adımda 3 yıldız (≥%85) kazan.',
+      unlocked: masteredCount >= 1,
+      progressLabel: `${Math.min(masteredCount, 1)}/1 adım`,
+      tone: 'amber'
+    },
+    {
+      id: 'mastery-5',
+      icon: '🏆',
+      title: 'Ustalık Koleksiyoncusu',
+      desc: '5 farklı adımda 3 yıldız kazan.',
+      unlocked: masteredCount >= 5,
+      progressLabel: `${Math.min(masteredCount, 5)}/5 adım`,
+      tone: 'violet'
+    },
+    {
+      id: 'star-30',
+      icon: '⭐',
+      title: 'Yıldız Yağmuru',
+      desc: 'Toplamda 30 yıldız topla.',
+      unlocked: totalStars >= 30,
+      progressLabel: `${Math.min(totalStars, 30)}/30 ⭐`,
+      tone: 'amber'
+    },
+    {
+      id: 'xp-1000',
+      icon: '⚡',
+      title: 'Bilgi Fırtınası',
+      desc: '1.000 XP barajını geç.',
+      unlocked: totalXp >= 1000,
+      progressLabel: `${Math.min(totalXp, 1000)}/1000 XP`,
+      tone: 'rose'
+    }
+  ];
+
+  const islandBadges = islands.map((isl) => {
+    const isIslandMastered = isl.totalStages > 0 && isl.completedStages >= isl.totalStages;
+    return {
+      id: `island-${isl.canon}`,
+      icon: isl.emoji || '🏝️',
+      title: `${isl.name} Hâkimi`,
+      desc: `${isl.name} adasındaki tüm adımlarda 3 yıldız kazan.`,
+      unlocked: isIslandMastered,
+      progressLabel: `${isl.completedStages}/${isl.totalStages} adım`,
+      tone: 'emerald'
+    };
+  });
+
+  return [...coreBadges, ...islandBadges];
+}
