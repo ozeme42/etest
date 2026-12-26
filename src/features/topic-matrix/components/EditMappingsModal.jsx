@@ -41,6 +41,7 @@ export default function EditMappingsModal({
   onClose,
   initialTab = 'topics',
   theme = null,
+  defaultBookSubject = null,
   availableBooks = [],
   allBookTopics = [],
   config,
@@ -74,6 +75,7 @@ export default function EditMappingsModal({
   const [pickerTopicId, setPickerTopicId] = useState('all');
   const [pickerSearch, setPickerSearch] = useState('');
   const [pickerAllSubjects, setPickerAllSubjects] = useState(false);
+  const [bookSubjectFilter, setBookSubjectFilter] = useState('all');
 
   const { flatList: allThemes, byId: themesById } = useMemo(() => buildAllThemesLookup(), []);
 
@@ -133,8 +135,10 @@ export default function EditMappingsModal({
       const subjBooks = availableBooks.filter((b) => (b.subjectCanons || []).includes(theme.subjectCanon));
       const defaultBook = subjBooks[0] || availableBooks[0];
       setPickerBookId(defaultBook ? defaultBook.id : '');
+      setBookSubjectFilter(theme.subjectCanon || defaultBookSubject || 'all');
     } else {
       setPickerBookId(availableBooks[0]?.id || '');
+      setBookSubjectFilter(defaultBookSubject || 'all');
     }
 
     setPickerTopicId('all');
@@ -148,7 +152,7 @@ export default function EditMappingsModal({
     setSrcUrl('');
     setSrcPages('');
     setSrcNote('');
-  }, [isOpen, initialTab, theme, config, availableBooks]);
+  }, [isOpen, initialTab, theme, config, availableBooks, defaultBookSubject]);
 
   const combinedSubTopics = useMemo(() => {
     if (!theme) return { active: [], hidden: [] };
@@ -377,12 +381,52 @@ export default function EditMappingsModal({
     });
   };
 
-  const moveBook = (idx, dir) => {
+  const orderedBooks = useMemo(
+    () => bookPriority.map((id) => availableBooks.find((b) => b.id === id)).filter(Boolean),
+    [bookPriority, availableBooks]
+  );
+
+  const bookSubjectOptions = useMemo(() => {
+    const map = new Map();
+    allThemes.forEach((t) => {
+      if (t.subjectCanon && !map.has(t.subjectCanon)) {
+        map.set(t.subjectCanon, {
+          canon: t.subjectCanon,
+          name: t.subjectName,
+          emoji: t.subjectEmoji,
+          count: 0
+        });
+      }
+    });
+    orderedBooks.forEach((b) => {
+      const canons = Array.isArray(b.subjectCanons) ? b.subjectCanons : [];
+      canons.forEach((c) => {
+        if (!map.has(c)) {
+          map.set(c, { canon: c, name: c, emoji: '📘', count: 0 });
+        }
+        map.get(c).count += 1;
+      });
+    });
+    return Array.from(map.values()).filter((opt) => opt.count > 0 || opt.canon === theme?.subjectCanon);
+  }, [allThemes, orderedBooks, theme?.subjectCanon]);
+
+  const visibleOrderedBooks = useMemo(() => {
+    if (bookSubjectFilter === 'all') return orderedBooks;
+    return orderedBooks.filter((b) => (b.subjectCanons || []).includes(bookSubjectFilter));
+  }, [orderedBooks, bookSubjectFilter]);
+
+  const moveBook = (visibleIdx, dir) => {
+    const targetVisibleIdx = visibleIdx + dir;
+    if (targetVisibleIdx < 0 || targetVisibleIdx >= visibleOrderedBooks.length) return;
+    const bookA = visibleOrderedBooks[visibleIdx];
+    const bookB = visibleOrderedBooks[targetVisibleIdx];
+    if (!bookA || !bookB) return;
     setBookPriority((prev) => {
       const next = [...prev];
-      const swapIdx = idx + dir;
-      if (swapIdx < 0 || swapIdx >= next.length) return prev;
-      [next[idx], next[swapIdx]] = [next[swapIdx], next[idx]];
+      const idxA = next.indexOf(bookA.id);
+      const idxB = next.indexOf(bookB.id);
+      if (idxA === -1 || idxB === -1) return prev;
+      [next[idxA], next[idxB]] = [next[idxB], next[idxA]];
       return next;
     });
   };
@@ -399,11 +443,6 @@ export default function EditMappingsModal({
       ...allThemes.filter((t) => t.subjectCanon !== theme.subjectCanon)
     ];
   }, [allThemes, theme]);
-
-  const orderedBooks = useMemo(
-    () => bookPriority.map((id) => availableBooks.find((b) => b.id === id)).filter(Boolean),
-    [bookPriority, availableBooks]
-  );
 
   const handleSave = async () => {
     setSaving(true);
@@ -819,36 +858,74 @@ export default function EditMappingsModal({
         )}
 
         {activeTab === 'books' && (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2.5">
             <p className="m-0 text-[11px] text-[var(--color-text-muted)]">
               Üstteki kitaplar otomatik <strong>Test Ata / Telafi Ata</strong> önerisinde önceliklidir.
               Hariç tutulan kitaplar yine <strong>Seç</strong> veya <strong>Test Bağla</strong> ile elle eklenebilir.
             </p>
-            <div className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
-              {orderedBooks.map((b, idx) => {
-                const isEx = excludedBooks.includes(b.id);
+            <div className="flex flex-wrap items-center gap-1.5">
+              {bookSubjectOptions.map((opt) => {
+                const isSel = bookSubjectFilter === opt.canon;
                 return (
-                  <div key={b.id} className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${isEx ? 'border-dashed border-[var(--color-border)] opacity-60' : 'border-[var(--color-border)] bg-[var(--color-surface)]'}`}>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-indigo-500/12 text-[10px] font-black text-indigo-600 dark:text-indigo-300">{idx + 1}</span>
-                        <span className="truncate font-bold text-[var(--color-text)]">{b.title}</span>
-                      </div>
-                      <div className="ml-7 text-[10px] text-[var(--color-text-muted)]">
-                        {b.subjectNames.join(', ')} · {b.totalTests} test{!b.hasTopics && ' · Bölüm kırılımı yok'}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button type="button" disabled={idx === 0} onClick={() => moveBook(idx, -1)} className="rounded-lg border border-[var(--color-border)] p-1 text-[var(--color-text-muted)] disabled:opacity-30" title="Yukarı"><ArrowUp size={13} /></button>
-                      <button type="button" disabled={idx === orderedBooks.length - 1} onClick={() => moveBook(idx, 1)} className="rounded-lg border border-[var(--color-border)] p-1 text-[var(--color-text-muted)] disabled:opacity-30" title="Aşağı"><ArrowDown size={13} /></button>
-                      <button type="button" onClick={() => toggleExcludeBook(b.id)} className={`ml-1 inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold transition ${isEx ? 'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-300' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}`}>
-                        {isEx ? <><EyeOff size={11} /> Hariç</> : <><Eye size={11} /> Aktif</>}
-                      </button>
-                    </div>
-                  </div>
+                  <button
+                    key={opt.canon}
+                    type="button"
+                    onClick={() => setBookSubjectFilter(opt.canon)}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                      isSel
+                        ? 'border-indigo-500 bg-indigo-500/15 text-indigo-700 dark:text-indigo-200'
+                        : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-indigo-400/50'
+                    }`}
+                  >
+                    <span>{opt.emoji}</span>
+                    <span>{opt.name}</span>
+                    <span className="opacity-70">({opt.count})</span>
+                  </button>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => setBookSubjectFilter('all')}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                  bookSubjectFilter === 'all'
+                    ? 'border-indigo-500 bg-indigo-500/15 text-indigo-700 dark:text-indigo-200'
+                    : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:border-indigo-400/50'
+                }`}
+              >
+                Tümü ({orderedBooks.length})
+              </button>
             </div>
+            {visibleOrderedBooks.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-[var(--color-border)] px-3 py-6 text-center text-[11px] text-[var(--color-text-muted)]">
+                Bu derse ait kitap bulunamadı.
+              </div>
+            ) : (
+              <div className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
+                {visibleOrderedBooks.map((b, idx) => {
+                  const isEx = excludedBooks.includes(b.id);
+                  return (
+                    <div key={b.id} className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${isEx ? 'border-dashed border-[var(--color-border)] opacity-60' : 'border-[var(--color-border)] bg-[var(--color-surface)]'}`}>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-indigo-500/12 text-[10px] font-black text-indigo-600 dark:text-indigo-300">{idx + 1}</span>
+                          <span className="truncate font-bold text-[var(--color-text)]">{b.title}</span>
+                        </div>
+                        <div className="ml-7 text-[10px] text-[var(--color-text-muted)]">
+                          {b.subjectNames.join(', ')} · {b.totalTests} test{!b.hasTopics && ' · Bölüm kırılımı yok'}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button type="button" disabled={idx === 0} onClick={() => moveBook(idx, -1)} className="rounded-lg border border-[var(--color-border)] p-1 text-[var(--color-text-muted)] disabled:opacity-30" title="Yukarı"><ArrowUp size={13} /></button>
+                        <button type="button" disabled={idx === visibleOrderedBooks.length - 1} onClick={() => moveBook(idx, 1)} className="rounded-lg border border-[var(--color-border)] p-1 text-[var(--color-text-muted)] disabled:opacity-30" title="Aşağı"><ArrowDown size={13} /></button>
+                        <button type="button" onClick={() => toggleExcludeBook(b.id)} className={`ml-1 inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold transition ${isEx ? 'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-300' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}`}>
+                          {isEx ? <><EyeOff size={11} /> Hariç</> : <><Eye size={11} /> Aktif</>}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>

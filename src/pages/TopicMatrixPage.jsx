@@ -885,6 +885,7 @@ export default function TopicMatrixPage() {
         initialTab={editModal.tab}
         theme={editModal.theme}
         availableBooks={matrix.availableBooksCatalog}
+        defaultBookSubject={selectedSubjectId !== 'all' ? (matrix.subjects.find((s) => s.id === selectedSubjectId)?.canon || null) : null}
         allBookTopics={matrix.allBookTopics}
         config={matrixConfig}
         onSaveConfig={handleSaveConfig}
