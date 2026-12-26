@@ -222,6 +222,9 @@ export function buildAdventureWorld({
 
   return {
     islands,
+    availableBooksCatalog: matrix.availableBooksCatalog,
+    allBookTopics: matrix.allBookTopics,
+    matrixSubjects: matrix.subjects,
     summary: {
       totalStars,
       maxStars,

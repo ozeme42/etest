@@ -1,28 +1,40 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
   Check,
   Crown,
+  FolderPlus,
   Map as MapIcon,
+  Navigation,
+  Pencil,
   Play,
+  RotateCcw,
   SlidersHorizontal,
   Sparkles,
   Star,
   UserCheck
 } from 'lucide-react';
 import { PageShell, EmptyState } from '../components/v2';
+import { showToast } from '../components/ui/Toast';
 import { useAuth } from '../context/AuthContext';
 import { useUser } from '../context/UserContext';
 import { useCoaching } from '../context/CoachingContext';
 import { useTrackedBooks } from '../context/TrackedBookContext';
 import { useEvaluation } from '../context/EvaluationContext';
-import { toUUID, dbGetTopicMatrixConfig } from '../services/supabaseService';
+import { normalizeWeeklyProgram } from '../utils/programHelpers';
+import { getTurkeyToday } from '../utils/dateHelpers';
+import { toUUID, dbGetTopicMatrixConfig, dbSaveTopicMatrixConfig } from '../services/supabaseService';
 import {
+  getTodayDayKey,
   loadTopicMatrixConfigLocal,
   saveTopicMatrixConfigLocal
 } from '../features/topic-matrix/domain/topicMatrixSelectors';
+import AssignSourceModal from '../features/topic-matrix/components/AssignSourceModal';
+import EditMappingsModal from '../features/topic-matrix/components/EditMappingsModal';
 import { buildAdventureWorld } from '../features/student-adventure/domain/adventureSelectors';
 import StageLauncherModal from '../features/student-adventure/components/StageLauncherModal';
 import './StudentAdventurePage.css';
@@ -42,16 +54,21 @@ function buildSmoothTrailPath(points) {
   return d;
 }
 
+function topicStorageKey(studentId) {
+  return `etest_derslig5_progress_${studentId || 'guest'}`;
+}
+
 export default function StudentAdventurePage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { currentUser } = useAuth() || {};
   const { users = [] } = useUser() || {};
-  const { coachingProfiles = [] } = useCoaching() || {};
+  const { coachingProfiles = [], saveCoachingProfile, refreshCoaching } = useCoaching() || {};
   const { books = [], bookTests = [], refreshTrackedBooks } = useTrackedBooks() || {};
   const { submissions = [] } = useEvaluation() || {};
 
   const isTeacherOrAdmin = currentUser?.role === 'teacher' || currentUser?.role === 'admin';
+  const todayKey = useMemo(() => getTodayDayKey(), []);
 
   const students = useMemo(
     () =>
@@ -72,12 +89,18 @@ export default function StudentAdventurePage() {
 
   const [activeIslandCanon, setActiveIslandCanon] = useState(() => searchParams.get('island') || '');
   const [selectedStageId, setSelectedStageId] = useState(null);
+  const [editMode, setEditMode] = useState(false);
+  const [topicVersion, setTopicVersion] = useState(0);
+  const [savingTopicKey, setSavingTopicKey] = useState(null);
+  const [assignModal, setAssignModal] = useState({ isOpen: false, theme: null });
+  const [editModal, setEditModal] = useState({ isOpen: false, theme: null, tab: 'theme' });
   const [matrixConfig, setMatrixConfig] = useState(() => loadTopicMatrixConfigLocal());
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 640 : false
   );
 
   const didRefreshRef = useRef(false);
+  const nodeRefs = useRef({});
 
   useEffect(() => {
     if (!didRefreshRef.current) {
@@ -142,7 +165,8 @@ export default function StudentAdventurePage() {
   }, [coachingProfiles, activeStudent]);
 
   const world = useMemo(() => {
-    if (!activeStudent) return { islands: [], summary: null };
+    if (!activeStudent) return { islands: [], availableBooksCatalog: [], allBookTopics: [], summary: null };
+    void topicVersion;
     return buildAdventureWorld({
       student: activeStudent,
       coachingProfile: activeProfile,
@@ -152,7 +176,7 @@ export default function StudentAdventurePage() {
       users,
       matrixConfig
     });
-  }, [activeStudent, activeProfile, books, bookTests, submissions, users, matrixConfig]);
+  }, [activeStudent, activeProfile, books, bookTests, submissions, users, matrixConfig, topicVersion]);
 
   const activeIsland = useMemo(() => {
     if (!world.islands.length) return null;
@@ -185,9 +209,194 @@ export default function StudentAdventurePage() {
     setSearchParams(next, { replace: true });
   };
 
+  const handleSaveConfig = useCallback(async (nextConfig) => {
+    const savedLocal = saveTopicMatrixConfigLocal(nextConfig);
+    setMatrixConfig(savedLocal);
+    const ok = await dbSaveTopicMatrixConfig(savedLocal);
+    showToast(
+      ok
+        ? 'Değişiklikler kaydedildi ve tüm öğrencilerde güncellendi!'
+        : 'Yerel olarak kaydedildi (sunucu eşitlemesi başarısız).',
+      ok ? 'success' : 'warning'
+    );
+  }, []);
+
+  const handleMoveStage = useCallback(
+    async (island, index, direction) => {
+      if (!island) return;
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= island.stages.length) return;
+      const orderedIds = island.stages.map((s) => String(s.id));
+      const [moved] = orderedIds.splice(index, 1);
+      orderedIds.splice(targetIndex, 0, moved);
+      await handleSaveConfig({
+        ...matrixConfig,
+        stageOrderBySubject: {
+          ...(matrixConfig.stageOrderBySubject || {}),
+          [island.canon]: orderedIds
+        }
+      });
+    },
+    [matrixConfig, handleSaveConfig]
+  );
+
+  const handleResetIslandOrder = useCallback(
+    async (island) => {
+      if (!island) return;
+      const nextOrders = { ...(matrixConfig.stageOrderBySubject || {}) };
+      delete nextOrders[island.canon];
+      await handleSaveConfig({ ...matrixConfig, stageOrderBySubject: nextOrders });
+    },
+    [matrixConfig, handleSaveConfig]
+  );
+
+  const handleAssignMultipleTests = useCallback(
+    async ({ book, tests, assignments, targetDayKey, theme, alsoPinToTheme }) => {
+      if (!activeStudent || typeof saveCoachingProfile !== 'function') {
+        showToast('Önce bir öğrenci seçin.', 'warning');
+        return;
+      }
+      const todayYMD = getTurkeyToday();
+      const effectiveAssignments =
+        Array.isArray(assignments) && assignments.length > 0
+          ? assignments
+          : (tests || []).map((tt) => ({
+              test: tt,
+              scheduledDate: todayYMD,
+              dayKey: targetDayKey || todayKey,
+              dueDate: todayYMD
+            }));
+      const now = Date.now();
+      const itemsByDayKey = new Map();
+      const distinctDates = new Set();
+
+      effectiveAssignments.forEach((a, idx) => {
+        const tt = a.test;
+        const dk = a.dayKey || targetDayKey || todayKey;
+        const sDate = a.scheduledDate || todayYMD;
+        const dDate = a.dueDate || sDate;
+        distinctDates.add(sDate);
+        const item = {
+          id: `tm_${now}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+          title: `${tt.name} (${book.title})`,
+          subject: theme?.subjectName || book.subjectNames?.[0] || 'Genel',
+          topic: tt.topicName || theme?.name || '',
+          ...(theme?.id ? { themeId: theme.id } : {}),
+          duration: Math.max(10, Math.round((tt.questionCount || 15) * 1.5)),
+          type: 'test',
+          source: 'topic-matrix',
+          done: false,
+          repeatType: 'none',
+          isRecurring: false,
+          scheduledDate: sDate,
+          specificDate: sDate,
+          singleDate: sDate,
+          targetDate: sDate,
+          date: sDate,
+          dueDate: dDate,
+          bookId: book.id,
+          bookTitle: book.title,
+          testId: tt.id,
+          bookTestId: tt.id,
+          createdAt: new Date().toISOString()
+        };
+        if (!itemsByDayKey.has(dk)) itemsByDayKey.set(dk, []);
+        itemsByDayKey.get(dk).push(item);
+      });
+
+      const rawWeekly = normalizeWeeklyProgram(activeProfile?.weeklyProgram);
+      const updatedWeeklyProgram = rawWeekly.map((dayRow) => {
+        const toAdd = itemsByDayKey.get(dayRow.day);
+        return toAdd && toAdd.length > 0
+          ? { ...dayRow, items: [...(dayRow.items || []), ...toAdd] }
+          : dayRow;
+      });
+      await saveCoachingProfile({
+        ...(activeProfile || {}),
+        studentId: activeStudent.id,
+        weeklyProgram: updatedWeeklyProgram
+      });
+      if (typeof refreshCoaching === 'function') await refreshCoaching(true);
+
+      if (alsoPinToTheme && theme?.id) {
+        const prevPinned = Array.isArray(matrixConfig.pinnedTestsByTheme?.[theme.id])
+          ? matrixConfig.pinnedTestsByTheme[theme.id]
+          : [];
+        const mergedPinned = Array.from(new Set([...prevPinned, ...effectiveAssignments.map((a) => String(a.test.id))]));
+        const nextCfg = {
+          ...matrixConfig,
+          pinnedTestsByTheme: { ...(matrixConfig.pinnedTestsByTheme || {}), [theme.id]: mergedPinned }
+        };
+        setMatrixConfig(saveTopicMatrixConfigLocal(nextCfg));
+        await dbSaveTopicMatrixConfig(nextCfg);
+      }
+
+      const count = effectiveAssignments.length;
+      if (distinctDates.size === 1) {
+        showToast(`${count} test ${Array.from(distinctDates)[0]} tarihine planlandı!`, 'success');
+      } else {
+        showToast(`${count} test ${distinctDates.size} farklı güne planlandı!`, 'success');
+      }
+    },
+    [activeStudent, activeProfile, saveCoachingProfile, refreshCoaching, todayKey, matrixConfig]
+  );
+
+  const handleToggleSubTopicStatus = useCallback(
+    async (subTopic) => {
+      if (!activeStudent || !subTopic) return;
+      const stKey = `${subTopic.unitId}__${subTopic.index}`;
+      const nextStatus = subTopic.status === 'studied' ? 'pending' : 'studied';
+      setSavingTopicKey(stKey);
+      try {
+        const lsKey = topicStorageKey(activeStudent.id);
+        let localMap = {};
+        try {
+          const rawMap = localStorage.getItem(lsKey);
+          if (rawMap) localMap = JSON.parse(rawMap) || {};
+        } catch {}
+        const remoteMap =
+          activeProfile?.dersligTopicStatusMap && typeof activeProfile.dersligTopicStatusMap === 'object'
+            ? activeProfile.dersligTopicStatusMap
+            : {};
+        const merged = { ...remoteMap, ...localMap };
+        if (nextStatus === 'pending') delete merged[stKey];
+        else merged[stKey] = nextStatus;
+
+        try {
+          localStorage.setItem(lsKey, JSON.stringify(merged));
+        } catch {}
+        setTopicVersion((v) => v + 1);
+
+        if (typeof saveCoachingProfile === 'function') {
+          await saveCoachingProfile({
+            ...(activeProfile || {}),
+            studentId: activeStudent.id,
+            dersligTopicStatusMap: merged
+          });
+        }
+        showToast(
+          nextStatus === 'studied' ? 'Konu çalışıldı olarak işaretlendi ✓' : 'Konu işareti kaldırıldı',
+          nextStatus === 'studied' ? 'success' : 'info'
+        );
+      } catch {
+        showToast('Konu durumu güncellenemedi.', 'error');
+      } finally {
+        setSavingTopicKey(null);
+      }
+    },
+    [activeStudent, activeProfile, saveCoachingProfile]
+  );
+
   const handleOpenMatrix = () => {
     const qs = activeStudent?.id ? `?studentId=${encodeURIComponent(activeStudent.id)}` : '';
     navigate(`/topic-matrix${qs}`);
+  };
+
+  const handleScrollToStage = (stageId) => {
+    const el = nodeRefs.current[stageId];
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   };
 
   if (!activeStudent || !world.summary) {
@@ -209,17 +418,18 @@ export default function StudentAdventurePage() {
 
   // S-curve layout geometry
   const offsets = isMobile ? WINDING_OFFSETS_MOBILE : WINDING_OFFSETS_DESKTOP;
-  const rowHeight = isMobile ? 132 : 148;
-  const topPad = isMobile ? 64 : 74;
-  const bottomPad = isMobile ? 76 : 86;
-  const svgWidth = isMobile ? 320 : 380;
+  const rowHeight = isMobile ? (editMode ? 162 : 132) : (editMode ? 174 : 148);
+  const topPad = isMobile ? 68 : 78;
+  const bottomPad = isMobile ? 84 : 96;
+  const svgWidth = isMobile ? 332 : 420;
   const centerX = svgWidth / 2;
 
   const trailPoints = activeIsland
     ? activeIsland.stages.map((st, idx) => ({
         x: centerX + offsets[idx % offsets.length],
         y: topPad + idx * rowHeight,
-        stage: st
+        stage: st,
+        index: idx
       }))
     : [];
 
@@ -240,6 +450,11 @@ export default function StudentAdventurePage() {
 
   const mascotTarget = activeIsland?.weakestStage || activeIsland?.recommendedStage || null;
   const mascotIsWeak = Boolean(activeIsland?.weakestStage);
+  const hasCustomOrder = Boolean(
+    activeIsland &&
+      Array.isArray(matrixConfig.stageOrderBySubject?.[activeIsland.canon]) &&
+      matrixConfig.stageOrderBySubject[activeIsland.canon].length > 0
+  );
 
   return (
     <PageShell className="pb-16">
@@ -261,12 +476,19 @@ export default function StudentAdventurePage() {
                 <span className="rounded-full bg-amber-400/25 px-2.5 py-0.5 text-[10px] font-black text-amber-100">
                   {rank.title}
                 </span>
+                {editMode && isTeacherOrAdmin && (
+                  <span className="rounded-full bg-amber-300 px-2.5 py-0.5 text-[10px] font-black text-slate-900">
+                    Düzenleme Açık
+                  </span>
+                )}
               </div>
               <h1 className="m-0 mt-1 text-xl font-black tracking-tight text-white sm:text-2xl">
                 {isTeacherOrAdmin ? `${activeStudent.name} · Önizleme` : 'Bilgi Maceran'}
               </h1>
               <p className="m-0 mt-0.5 text-xs font-semibold text-white/80">
-                Yumuşak kilit açık · İstediğin adıma dokun, konu çalış ve yıldızları topla!
+                {editMode && isTeacherOrAdmin
+                  ? 'Adım sırasını ↑ ↓ ile değiştir, kaynak bağla veya eşleşmeleri doğrudan düzenle.'
+                  : 'Yumuşak kilit açık · İstediğin adıma dokun, konu çalış ve yıldızları topla!'}
               </p>
             </div>
           </div>
@@ -291,11 +513,23 @@ export default function StudentAdventurePage() {
                 </div>
                 <button
                   type="button"
+                  onClick={() => setEditMode((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black shadow-sm transition ${
+                    editMode
+                      ? 'bg-amber-300 text-slate-900 hover:bg-amber-200'
+                      : 'border border-white/30 bg-white/15 text-white hover:bg-white/25'
+                  }`}
+                >
+                  <Pencil size={13} />
+                  {editMode ? 'Düzenlemeyi Bitir' : 'Haritayı Düzenle'}
+                </button>
+                <button
+                  type="button"
                   onClick={handleOpenMatrix}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-black text-indigo-700 shadow-sm transition hover:bg-indigo-50"
                 >
                   <SlidersHorizontal size={13} />
-                  Eşleşmeleri Düzenle
+                  Matris
                 </button>
               </>
             )}
@@ -403,6 +637,23 @@ export default function StudentAdventurePage() {
       {/* Active Island Map Area */}
       {activeIsland && (
         <div className="adv-map-canvas overflow-hidden rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-sm sm:p-6">
+          {editMode && isTeacherOrAdmin && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5">
+              <div className="text-xs font-bold text-amber-800 dark:text-amber-200">
+                ✏️ <strong>Düzenleme Modu:</strong> Adım sırasını ↑ ↓ ile kaydır, <strong>+</strong> ile kaynak bağla, <strong>kalem</strong> ile eşleşme düzelt.
+              </div>
+              {hasCustomOrder && (
+                <button
+                  type="button"
+                  onClick={() => handleResetIslandOrder(activeIsland)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-amber-500/30 bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-black text-amber-700 hover:bg-amber-500 hover:text-white dark:text-amber-300"
+                >
+                  <RotateCcw size={12} />
+                  Sırayı Sıfırla
+                </button>
+              )}
+            </div>
+          )}
           {/* Friendly Mascot / Guide Bubble */}
           <div
             className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 ${
@@ -437,17 +688,28 @@ export default function StudentAdventurePage() {
             </div>
 
             {mascotTarget && (
-              <button
-                type="button"
-                onClick={() => setSelectedStageId(mascotTarget.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r px-4 py-2 text-xs font-black text-white shadow-sm transition hover:opacity-95 ${
-                  mascotIsWeak ? 'from-rose-500 to-orange-500' : activeIsland.theme.gradient
-                }`}
-              >
-                <Play size={13} fill="currentColor" />
-                {mascotIsWeak ? 'Telafiye Git' : 'Adımı Aç'}
-                <ArrowRight size={13} />
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleScrollToStage(mascotTarget.id)}
+                  title="Haritada bu adıma odaklan"
+                  className="inline-flex h-9 items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-extrabold text-[var(--color-text)] transition hover:border-indigo-400"
+                >
+                  <Navigation size={13} />
+                  <span className="hidden sm:inline">Odaklan</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedStageId(mascotTarget.id)}
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r px-4 text-xs font-black text-white shadow-sm transition hover:opacity-95 ${
+                    mascotIsWeak ? 'from-rose-500 to-orange-500' : activeIsland.theme.gradient
+                  }`}
+                >
+                  <Play size={13} fill="currentColor" />
+                  {mascotIsWeak ? 'Telafiye Git' : 'Adımı Aç'}
+                  <ArrowRight size={13} />
+                </button>
+              </div>
             )}
           </div>
 
@@ -458,10 +720,10 @@ export default function StudentAdventurePage() {
               {isTeacherOrAdmin && (
                 <button
                   type="button"
-                  onClick={handleOpenMatrix}
+                  onClick={() => setEditMode(true)}
                   className="ml-2 font-black text-indigo-600 underline hover:text-indigo-500 dark:text-indigo-300"
                 >
-                  Matristen kaynak ekle
+                  Düzenleme modunu aç ve kaynak bağla
                 </button>
               )}
             </div>
@@ -505,10 +767,10 @@ export default function StudentAdventurePage() {
               )}
 
               {/* Tactile Stage Nodes */}
-              {trailPoints.map(({ x, y, stage }) => {
+              {trailPoints.map(({ x, y, stage, index }) => {
                 const isMastered = stage.stars === 3;
                 const isWeak = stage.stageState === 'weak';
-                const isActive = stage.isRecommended;
+                const isActive = stage.isRecommended && !editMode;
                 const nodeGrad = isMastered
                   ? 'from-amber-400 to-orange-500'
                   : isWeak
@@ -523,8 +785,11 @@ export default function StudentAdventurePage() {
                 return (
                   <div
                     key={stage.id}
+                    ref={(el) => {
+                      nodeRefs.current[stage.id] = el;
+                    }}
                     className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
-                    style={{ left: `${x}px`, top: `${y}px`, width: isMobile ? '156px' : '188px' }}
+                    style={{ left: `${x}px`, top: `${y}px`, width: isMobile ? '176px' : '210px' }}
                   >
                     {/* Recommended Floating Pill */}
                     {isActive && (
@@ -622,6 +887,45 @@ export default function StudentAdventurePage() {
                         )}
                       </div>
                     </button>
+
+                    {editMode && isTeacherOrAdmin && (
+                      <div className="mt-1.5 flex items-center gap-1 rounded-xl border border-amber-500/35 bg-[var(--color-surface)] px-1.5 py-1 shadow-sm">
+                        <button
+                          type="button"
+                          disabled={index === 0}
+                          onClick={() => handleMoveStage(activeIsland, index, -1)}
+                          title="Yukarı taşı"
+                          className="flex h-6 w-6 items-center justify-center rounded-lg text-[var(--color-text)] hover:bg-amber-500/15 disabled:opacity-30"
+                        >
+                          <ArrowUp size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={index === activeIsland.stages.length - 1}
+                          onClick={() => handleMoveStage(activeIsland, index, 1)}
+                          title="Aşağı taşı"
+                          className="flex h-6 w-6 items-center justify-center rounded-lg text-[var(--color-text)] hover:bg-amber-500/15 disabled:opacity-30"
+                        >
+                          <ArrowDown size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAssignModal({ isOpen: true, theme: stage })}
+                          title="Bu adıma kitap/test bağla veya ata"
+                          className="flex h-6 w-6 items-center justify-center rounded-lg text-indigo-600 hover:bg-indigo-500/15 dark:text-indigo-300"
+                        >
+                          <FolderPlus size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditModal({ isOpen: true, theme: stage, tab: 'theme' })}
+                          title="Eşleşmeleri düzenle"
+                          className="flex h-6 w-6 items-center justify-center rounded-lg text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
+                        >
+                          <Pencil size={12} />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -655,9 +959,42 @@ export default function StudentAdventurePage() {
         island={activeIsland}
         studentId={activeStudent.id}
         isTeacherPreview={isTeacherOrAdmin}
+        savingTopicKey={savingTopicKey}
+        onToggleSubTopicStatus={handleToggleSubTopicStatus}
+        onOpenAssignSource={(st) => {
+          setSelectedStageId(null);
+          setAssignModal({ isOpen: true, theme: st });
+        }}
+        onOpenEditMappings={(st) => {
+          setSelectedStageId(null);
+          setEditModal({ isOpen: true, theme: st, tab: 'theme' });
+        }}
         onClose={() => setSelectedStageId(null)}
         onNavigate={(path) => navigate(path)}
       />
+
+      {isTeacherOrAdmin && (
+        <>
+          <AssignSourceModal
+            isOpen={assignModal.isOpen}
+            onClose={() => setAssignModal({ isOpen: false, theme: null })}
+            theme={assignModal.theme}
+            availableBooks={world.availableBooksCatalog || []}
+            todayKey={todayKey}
+            onAssignTests={handleAssignMultipleTests}
+          />
+          <EditMappingsModal
+            isOpen={editModal.isOpen}
+            onClose={() => setEditModal({ isOpen: false, theme: null, tab: 'theme' })}
+            initialTab={editModal.tab}
+            theme={editModal.theme}
+            availableBooks={world.availableBooksCatalog || []}
+            allBookTopics={world.allBookTopics || []}
+            config={matrixConfig}
+            onSaveConfig={handleSaveConfig}
+          />
+        </>
+      )}
     </PageShell>
   );
 }

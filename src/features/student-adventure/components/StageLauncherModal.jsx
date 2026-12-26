@@ -8,6 +8,7 @@ import {
   Circle,
   Clock,
   ExternalLink,
+  FolderPlus,
   Play,
   Repeat,
   SlidersHorizontal,
@@ -29,6 +30,10 @@ export default function StageLauncherModal({
   island,
   studentId,
   isTeacherPreview = false,
+  savingTopicKey = null,
+  onToggleSubTopicStatus,
+  onOpenAssignSource,
+  onOpenEditMappings,
   onClose,
   onNavigate
 }) {
@@ -62,23 +67,46 @@ export default function StageLauncherModal({
     onNavigate?.('/student/wrong-answers');
   };
 
-  const openMatrix = () => {
+  const handleAssignClick = () => {
+    if (onOpenAssignSource) {
+      onOpenAssignSource(stage);
+      return;
+    }
+    onClose?.();
+    onNavigate?.(`/topic-matrix${qs}`);
+  };
+
+  const handleEditClick = () => {
+    if (onOpenEditMappings) {
+      onOpenEditMappings(stage);
+      return;
+    }
     onClose?.();
     onNavigate?.(`/topic-matrix${qs}`);
   };
 
   const footer = (
     <div className="flex w-full flex-wrap items-center justify-between gap-2">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         {isTeacherPreview && (
-          <button
-            type="button"
-            onClick={openMatrix}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs font-extrabold text-[var(--color-text)] transition hover:border-indigo-400"
-          >
-            <SlidersHorizontal size={13} />
-            Eşleşmeyi Düzenle
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={handleAssignClick}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/14 px-3 py-2 text-xs font-extrabold text-indigo-700 transition hover:bg-indigo-600 hover:text-white dark:text-indigo-300"
+            >
+              <FolderPlus size={13} />
+              Kaynak Bağla
+            </button>
+            <button
+              type="button"
+              onClick={handleEditClick}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs font-extrabold text-[var(--color-text)] transition hover:border-indigo-400"
+            >
+              <SlidersHorizontal size={13} />
+              Eşleşme
+            </button>
+          </>
         )}
       </div>
       <div className="flex items-center gap-2">
@@ -103,6 +131,8 @@ export default function StageLauncherModal({
     </div>
   );
 
+  const allRoundsDone = stage.miniRounds.length > 0 && stage.miniRounds.every((r) => r.isDone);
+
   return (
     <Modal
       isOpen={Boolean(stage)}
@@ -115,6 +145,23 @@ export default function StageLauncherModal({
       footer={footer}
     >
       <div className="space-y-4">
+        {/* Celebration Banner for Mastered Stages */}
+        {(stage.stars === 3 || allRoundsDone) && (
+          <div className="flex items-center gap-3 rounded-2xl border border-amber-400/40 bg-gradient-to-r from-amber-400/15 via-yellow-300/15 to-emerald-400/15 p-3">
+            <span className="text-2xl leading-none">🎉</span>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-amber-800 dark:text-amber-200">
+                {stage.stars === 3 ? 'Tebrikler! Bu adımda ustalığa ulaştın!' : 'Harika! Bu adımdaki tüm test turlarını bitirdin!'}
+              </div>
+              <div className="text-[11px] font-semibold text-amber-700/80 dark:text-amber-300/80">
+                {stage.stars === 3
+                  ? '3 yıldızı kaptın. Dilersen 30 gün sonra kısa bir tekrar yapabilirsin.'
+                  : 'Eksik varsa yanlışlara göz atıp ustalığa çıkabilirsin.'}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Top Reward Strip */}
         <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 ${theme.softBg} ${theme.border}`}>
           <div className="flex items-center gap-2">
@@ -147,7 +194,7 @@ export default function StageLauncherModal({
           </p>
         )}
 
-        {/* Phase 1: Learn (Konu Çalış) */}
+        {/* Phase 1: Learn (Konu Çalış + Hızlı İşaretleme) */}
         <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-3">
@@ -207,35 +254,60 @@ export default function StageLauncherModal({
                 className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
               >
                 {showSubTopics ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                Alt konuları {showSubTopics ? 'gizle' : `göster (${stage.subTopics.length})`}
+                Alt konuları {showSubTopics ? 'gizle' : `göster & işaretle (${stage.subTopics.length})`}
               </button>
 
               {showSubTopics && (
-                <ul className="mt-2 max-h-44 space-y-1.5 overflow-y-auto pr-1">
+                <ul className="mt-2 max-h-52 space-y-1.5 overflow-y-auto pr-1">
                   {stage.subTopics.map((st, idx) => {
                     const isStudied = st.status === 'studied';
                     const isStudying = st.status === 'studying';
+                    const stKey = `${st.unitId}__${st.index}`;
+                    const isSaving = savingTopicKey === stKey;
+                    const canToggle = typeof onToggleSubTopicStatus === 'function';
+
                     return (
-                      <li
-                        key={`${st.unitId}-${idx}`}
-                        className="flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs"
-                      >
-                        {isStudied ? (
-                          <CheckCircle2 size={14} className="shrink-0 text-emerald-500" />
-                        ) : isStudying ? (
-                          <Clock size={14} className="shrink-0 text-amber-500" />
-                        ) : (
-                          <Circle size={14} className="shrink-0 text-[var(--color-text-muted)] opacity-50" />
-                        )}
-                        <span
-                          className={`truncate font-semibold ${
+                      <li key={`${st.unitId}-${idx}`}>
+                        <button
+                          type="button"
+                          disabled={!canToggle || isSaving}
+                          onClick={() => onToggleSubTopicStatus?.(st)}
+                          className={`flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition ${
                             isStudied
-                              ? 'text-[var(--color-text-muted)] line-through'
-                              : 'text-[var(--color-text)]'
-                          }`}
+                              ? 'border-emerald-500/25 bg-emerald-500/[0.06]'
+                              : 'border-[var(--color-border)] bg-[var(--color-surface)] hover:border-indigo-400/50'
+                          } ${canToggle ? 'cursor-pointer' : 'cursor-default'} ${isSaving ? 'opacity-60' : ''}`}
                         >
-                          {st.title}
-                        </span>
+                          <span className="flex min-w-0 items-center gap-2">
+                            {isStudied ? (
+                              <CheckCircle2 size={15} className="shrink-0 text-emerald-500" />
+                            ) : isStudying ? (
+                              <Clock size={15} className="shrink-0 text-amber-500" />
+                            ) : (
+                              <Circle size={15} className="shrink-0 text-[var(--color-text-muted)] opacity-50" />
+                            )}
+                            <span
+                              className={`truncate font-semibold ${
+                                isStudied
+                                  ? 'text-[var(--color-text-muted)] line-through'
+                                  : 'text-[var(--color-text)]'
+                              }`}
+                            >
+                              {st.title}
+                            </span>
+                          </span>
+                          {canToggle && (
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${
+                                isStudied
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-[var(--color-bg)] text-[var(--color-text-muted)]'
+                              }`}
+                            >
+                              {isSaving ? '...' : isStudied ? 'Çalışıldı ✓' : 'İşaretle'}
+                            </span>
+                          )}
+                        </button>
                       </li>
                     );
                   })}
@@ -257,7 +329,7 @@ export default function StageLauncherModal({
               </h4>
             </div>
             {stage.miniRounds.length > 0 && (
-              <span className="rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--color-text-muted)] border border-[var(--color-border)]">
+              <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--color-text-muted)]">
                 {stage.miniRounds.length} kaynak kitap
               </span>
             )}
@@ -271,11 +343,11 @@ export default function StageLauncherModal({
               {isTeacherPreview && (
                 <button
                   type="button"
-                  onClick={openMatrix}
+                  onClick={handleAssignClick}
                   className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/14 px-3 py-1.5 text-xs font-black text-indigo-700 hover:bg-indigo-600 hover:text-white dark:text-indigo-300"
                 >
-                  <SlidersHorizontal size={13} />
-                  Matristen Kaynak Bağla
+                  <FolderPlus size={13} />
+                  Bu Adıma Kaynak Bağla
                 </button>
               )}
             </div>

@@ -20,7 +20,8 @@ export const DEFAULT_TOPIC_MATRIX_CONFIG = {
   topicOverrides: {},
   pinnedTestsByTheme: {},
   bookPriority: [],
-  excludedBooks: []
+  excludedBooks: [],
+  stageOrderBySubject: {}
 };
 
 export const MATRIX_LEVELS = {
@@ -64,7 +65,8 @@ export function normalizeMatrixConfig(raw) {
     topicOverrides: raw.topicOverrides && typeof raw.topicOverrides === 'object' ? { ...raw.topicOverrides } : {},
     pinnedTestsByTheme: raw.pinnedTestsByTheme && typeof raw.pinnedTestsByTheme === 'object' ? { ...raw.pinnedTestsByTheme } : {},
     bookPriority: Array.isArray(raw.bookPriority) ? raw.bookPriority.map(String) : [],
-    excludedBooks: Array.isArray(raw.excludedBooks) ? raw.excludedBooks.map(String) : []
+    excludedBooks: Array.isArray(raw.excludedBooks) ? raw.excludedBooks.map(String) : [],
+    stageOrderBySubject: raw.stageOrderBySubject && typeof raw.stageOrderBySubject === 'object' ? { ...raw.stageOrderBySubject } : {}
   };
 }
 
@@ -663,6 +665,19 @@ export function buildTopicMatrix({
       };
     });
 
+    const customOrder = Array.isArray(config.stageOrderBySubject?.[canon])
+      ? config.stageOrderBySubject[canon].map(String)
+      : [];
+    const orderedThemes = customOrder.length > 0
+      ? [...themes].sort((a, b) => {
+          const ia = customOrder.indexOf(String(a.id));
+          const ib = customOrder.indexOf(String(b.id));
+          const ra = ia === -1 ? Number.MAX_SAFE_INTEGER : ia;
+          const rb = ib === -1 ? Number.MAX_SAFE_INTEGER : ib;
+          return ra - rb;
+        })
+      : themes;
+
     const subjGraded = subjCorrect + subjWrong;
     return {
       id: subj.id,
@@ -670,7 +685,7 @@ export function buildTopicMatrix({
       name: subj.name,
       emoji: subj.emoji,
       tone: subj.tone,
-      themes,
+      themes: orderedThemes,
       totalSubTopics: subjSubTotal,
       studiedSubTopics: subjSubStudied,
       studyPct: subjSubTotal > 0 ? Math.round((subjSubStudied / subjSubTotal) * 100) : 0,
