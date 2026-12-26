@@ -22,7 +22,11 @@ export const DEFAULT_TOPIC_MATRIX_CONFIG = {
   bookPriority: [],
   excludedBooks: [],
   stageOrderBySubject: {},
-  studySourcesByTheme: {}
+  studySourcesByTheme: {},
+  themeTitleOverrides: {},
+  customSubTopicsByTheme: {},
+  subTopicEditsByKey: {},
+  subTopicOrderByTheme: {}
 };
 
 export const MATRIX_LEVELS = {
@@ -68,7 +72,11 @@ export function normalizeMatrixConfig(raw) {
     bookPriority: Array.isArray(raw.bookPriority) ? raw.bookPriority.map(String) : [],
     excludedBooks: Array.isArray(raw.excludedBooks) ? raw.excludedBooks.map(String) : [],
     stageOrderBySubject: raw.stageOrderBySubject && typeof raw.stageOrderBySubject === 'object' ? { ...raw.stageOrderBySubject } : {},
-    studySourcesByTheme: raw.studySourcesByTheme && typeof raw.studySourcesByTheme === 'object' ? { ...raw.studySourcesByTheme } : {}
+    studySourcesByTheme: raw.studySourcesByTheme && typeof raw.studySourcesByTheme === 'object' ? { ...raw.studySourcesByTheme } : {},
+    themeTitleOverrides: raw.themeTitleOverrides && typeof raw.themeTitleOverrides === 'object' ? { ...raw.themeTitleOverrides } : {},
+    customSubTopicsByTheme: raw.customSubTopicsByTheme && typeof raw.customSubTopicsByTheme === 'object' ? { ...raw.customSubTopicsByTheme } : {},
+    subTopicEditsByKey: raw.subTopicEditsByKey && typeof raw.subTopicEditsByKey === 'object' ? { ...raw.subTopicEditsByKey } : {},
+    subTopicOrderByTheme: raw.subTopicOrderByTheme && typeof raw.subTopicOrderByTheme === 'object' ? { ...raw.subTopicOrderByTheme } : {}
   };
 }
 
@@ -538,26 +546,78 @@ export function buildTopicMatrix({
 
     const themes = (subj.themes || []).map((theme, tIdx) => {
       const themeNum = extractLeadingNumber(theme.name) || tIdx + 1;
-      const subTopics = [];
-      let studiedCount = 0;
-      let studyingCount = 0;
+      const displayThemeName = String(config.themeTitleOverrides?.[theme.id] || '').trim() || theme.name;
+      const allBuiltInAndCustom = [];
+      const hiddenSubTopics = [];
 
       (theme.units || []).forEach((unit) => {
         (unit.topics || []).forEach((topicTitle, idx) => {
+          const stKey = `${unit.id}__${idx}`;
+          const editMeta = config.subTopicEditsByKey?.[stKey] || null;
           const status =
             readRoadmapTopicStatus(topicStatusMap, DERSLIG_5_ROADMAP_ID, unit.id, idx) ||
             'pending';
-          if (status === 'studied') studiedCount += 1;
-          else if (status === 'studying') studyingCount += 1;
-          subTopics.push({
+          const effectiveTitle = String(editMeta?.title || '').trim() || topicTitle;
+          const item = {
+            key: stKey,
             unitId: unit.id,
             unitName: unit.name,
-            unitUrl: unit.url || '',
+            unitUrl: editMeta?.url ?? (unit.url || ''),
+            note: editMeta?.note || '',
             index: idx,
-            title: topicTitle,
+            originalTitle: topicTitle,
+            title: effectiveTitle,
+            isCustom: false,
+            hidden: Boolean(editMeta?.hidden),
             status
-          });
+          };
+          if (item.hidden) hiddenSubTopics.push(item);
+          else allBuiltInAndCustom.push(item);
         });
+      });
+
+      const customList = Array.isArray(config.customSubTopicsByTheme?.[theme.id])
+        ? config.customSubTopicsByTheme[theme.id]
+        : [];
+      customList.forEach((ct) => {
+        if (!ct || !ct.id) return;
+        const stKey = `${ct.id}__0`;
+        const status =
+          readRoadmapTopicStatus(topicStatusMap, DERSLIG_5_ROADMAP_ID, ct.id, 0) ||
+          'pending';
+        allBuiltInAndCustom.push({
+          key: stKey,
+          unitId: String(ct.id),
+          unitName: 'Özel Konu',
+          unitUrl: ct.url || '',
+          note: ct.note || '',
+          index: 0,
+          originalTitle: ct.title || '',
+          title: ct.title || 'Yeni Konu',
+          isCustom: true,
+          hidden: false,
+          status
+        });
+      });
+
+      const customStOrder = Array.isArray(config.subTopicOrderByTheme?.[theme.id])
+        ? config.subTopicOrderByTheme[theme.id].map(String)
+        : [];
+      const subTopics = customStOrder.length > 0
+        ? [...allBuiltInAndCustom].sort((a, b) => {
+            const ia = customStOrder.indexOf(String(a.key));
+            const ib = customStOrder.indexOf(String(b.key));
+            const ra = ia === -1 ? Number.MAX_SAFE_INTEGER : ia;
+            const rb = ib === -1 ? Number.MAX_SAFE_INTEGER : ib;
+            return ra - rb;
+          })
+        : allBuiltInAndCustom;
+
+      let studiedCount = 0;
+      let studyingCount = 0;
+      subTopics.forEach((st) => {
+        if (st.status === 'studied') studiedCount += 1;
+        else if (st.status === 'studying') studyingCount += 1;
       });
 
       const totalSubTopics = subTopics.length;
@@ -640,12 +700,14 @@ export function buildTopicMatrix({
       return {
         id: theme.id,
         number: themeNum,
-        name: theme.name,
+        name: displayThemeName,
+        originalName: theme.name,
         subjectId: subj.id,
         subjectCanon: canon,
         subjectName: subj.name,
         subjectEmoji: subj.emoji,
         subTopics,
+        hiddenSubTopics,
         totalSubTopics,
         studiedCount,
         studyingCount,

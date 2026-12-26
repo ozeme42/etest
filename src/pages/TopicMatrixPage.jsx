@@ -19,7 +19,11 @@ import {
   SlidersHorizontal,
   Pencil,
   FolderPlus,
-  Map as MapIcon
+  Map as MapIcon,
+  ArrowUp,
+  ArrowDown,
+  RotateCcw,
+  BookMarked
 } from 'lucide-react';
 import { PageHeader, PageShell, StatCard, EmptyState } from '../components/v2';
 import { showToast } from '../components/ui/Toast';
@@ -39,6 +43,8 @@ import {
 } from '../features/topic-matrix/domain/topicMatrixSelectors';
 import AssignSourceModal from '../features/topic-matrix/components/AssignSourceModal';
 import EditMappingsModal from '../features/topic-matrix/components/EditMappingsModal';
+import StudySourceModal from '../features/student-adventure/components/StudySourceModal';
+import { getStudySourceTypeMeta } from '../features/student-adventure/domain/studySourceTypes';
 
 const LEVEL_BADGE_STYLE = {
   weak: 'bg-rose-500/12 text-rose-600 dark:text-rose-300 border-rose-500/25',
@@ -85,7 +91,8 @@ export default function TopicMatrixPage() {
   const [assigningKey, setAssigningKey] = useState(null);
   const [matrixConfig, setMatrixConfig] = useState(() => loadTopicMatrixConfigLocal());
   const [assignModal, setAssignModal] = useState({ isOpen: false, theme: null });
-  const [editModal, setEditModal] = useState({ isOpen: false, theme: null, tab: 'theme' });
+  const [editModal, setEditModal] = useState({ isOpen: false, theme: null, tab: 'topics' });
+  const [studySourceModal, setStudySourceModal] = useState({ isOpen: false, stage: null });
 
   useEffect(() => {
     if (!selectedStudentId && students.length > 0) setSelectedStudentId(String(students[0].id));
@@ -157,8 +164,38 @@ export default function TopicMatrixPage() {
     const savedLocal = saveTopicMatrixConfigLocal(nextConfig);
     setMatrixConfig(savedLocal);
     const ok = await dbSaveTopicMatrixConfig(savedLocal);
-    showToast(ok ? 'Eşleştirmeler kaydedildi ve tüm öğrencilerde güncellendi!' : 'Yerel olarak kaydedildi (sunucu eşitlemesi başarısız).', ok ? 'success' : 'warning');
+    showToast(ok ? 'Değişiklikler kaydedildi ve tüm öğrencilerde/haritada güncellendi!' : 'Yerel olarak kaydedildi (sunucu eşitlemesi başarısız).', ok ? 'success' : 'warning');
   }, []);
+
+  const handleMoveThemeInSubject = useCallback(
+    async (subj, themeIdx, dir) => {
+      const targetIdx = themeIdx + dir;
+      if (targetIdx < 0 || targetIdx >= subj.themes.length) return;
+      const orderedIds = subj.themes.map((t) => String(t.id));
+      const [moved] = orderedIds.splice(themeIdx, 1);
+      orderedIds.splice(targetIdx, 0, moved);
+      await handleSaveConfig({
+        ...matrixConfig,
+        stageOrderBySubject: {
+          ...(matrixConfig.stageOrderBySubject || {}),
+          [subj.canon]: orderedIds
+        }
+      });
+    },
+    [matrixConfig, handleSaveConfig]
+  );
+
+  const handleResetSubjectOrder = useCallback(
+    async (subjCanon) => {
+      const nextOrders = { ...(matrixConfig.stageOrderBySubject || {}) };
+      delete nextOrders[subjCanon];
+      await handleSaveConfig({
+        ...matrixConfig,
+        stageOrderBySubject: nextOrders
+      });
+    },
+    [matrixConfig, handleSaveConfig]
+  );
 
   const handleAssignMultipleTests = useCallback(
     async ({ book, tests, assignments, targetDayKey, theme, alsoPinToTheme }) => {
@@ -543,6 +580,15 @@ export default function TopicMatrixPage() {
                   <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-300">{subj.themes.length} tema</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-[var(--color-text-secondary)]">
+                  {Array.isArray(matrixConfig.stageOrderBySubject?.[subj.canon]) && matrixConfig.stageOrderBySubject[subj.canon].length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleResetSubjectOrder(subj.canon)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+                    >
+                      <RotateCcw size={10} /> Sırayı Sıfırla
+                    </button>
+                  )}
                   <span>Çalışma: <strong className="text-[var(--color-text-primary)]">{subj.studiedSubTopics}/{subj.totalSubTopics}</strong> (%{subj.studyPct})</span>
                   <span>Soru: <strong className="text-[var(--color-text-primary)]">{subj.totalQuestions}</strong></span>
                   {subj.accuracyPct !== null && <span>Başarı: <strong className="text-[var(--color-text-primary)]">%{subj.accuracyPct}</strong></span>}
@@ -562,7 +608,7 @@ export default function TopicMatrixPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {subj.themes.map((theme) => {
+                    {subj.themes.map((theme, themeIdx) => {
                       const isOpen = Boolean(expandedThemes[theme.id]);
                       const lvlKey = theme.level.key;
                       return (
@@ -573,7 +619,20 @@ export default function TopicMatrixPage() {
                                 <span className="text-[var(--color-text-secondary)]">{isOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</span>
                                 <div>
                                   <div className="font-bold text-[var(--color-text-primary)]">{theme.name}</div>
-                                  <div className="mt-0.5 text-[11px] text-[var(--color-text-secondary)]">{theme.totalSubTopics} alt konu · {theme.booksGrouped.length} kaynak kitap</div>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--color-text-secondary)]">
+                                    <span>{theme.totalSubTopics} alt konu · {theme.booksGrouped.length} kitap</span>
+                                    {Array.isArray(theme.studySources) && theme.studySources.slice(0, 2).map((src) => {
+                                      const sm = getStudySourceTypeMeta(src.type);
+                                      return (
+                                        <span key={src.id} className={`inline-flex items-center rounded border px-1 py-0 text-[9px] font-black ${sm.badgeClass}`}>
+                                          {sm.shortLabel}
+                                        </span>
+                                      );
+                                    })}
+                                    {Array.isArray(theme.studySources) && theme.studySources.length > 2 && (
+                                      <span className="text-[9px] font-bold">+{theme.studySources.length - 2}</span>
+                                    )}
+                                  </div>
                                 </div>
                               </button>
                             </td>
@@ -657,13 +716,40 @@ export default function TopicMatrixPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => setEditModal({ isOpen: true, theme, tab: 'theme' })}
-                                  title="Bu temanın eşleşen kaynaklarını düzenle"
-                                  aria-label="Eşleştirmeyi düzenle"
-                                  className="inline-flex items-center justify-center rounded-lg border border-[var(--color-border)] bg-transparent p-1.5 text-[var(--color-text-secondary)] transition hover:border-amber-400 hover:text-amber-600"
+                                  onClick={() => setEditModal({ isOpen: true, theme, tab: 'topics' })}
+                                  title="Konu başlıklarını, alt konuları ve konu çalışma kaynaklarını düzenle"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2 py-1 text-[11px] font-bold text-violet-700 transition hover:bg-violet-500/20 dark:text-violet-300"
                                 >
-                                  <Pencil size={12} />
+                                  <BookMarked size={12} /> Konu
                                 </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditModal({ isOpen: true, theme, tab: 'tests' })}
+                                  title="Soru bankası bölümlerini ve testleri bağla / düzenle"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[11px] font-bold text-amber-700 transition hover:bg-amber-500/20 dark:text-amber-300"
+                                >
+                                  <Pencil size={12} /> Test
+                                </button>
+                                <div className="inline-flex items-center rounded-lg border border-[var(--color-border)] overflow-hidden">
+                                  <button
+                                    type="button"
+                                    disabled={themeIdx === 0 || Boolean(searchQuery.trim()) || statusFilter !== 'all'}
+                                    onClick={() => handleMoveThemeInSubject(subj, themeIdx, -1)}
+                                    title="Temayı yukarı taşı"
+                                    className="px-1 py-1 text-[var(--color-text-secondary)] hover:bg-slate-500/10 disabled:opacity-30"
+                                  >
+                                    <ArrowUp size={11} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={themeIdx === subj.themes.length - 1 || Boolean(searchQuery.trim()) || statusFilter !== 'all'}
+                                    onClick={() => handleMoveThemeInSubject(subj, themeIdx, 1)}
+                                    title="Temayı aşağı taşı"
+                                    className="border-l border-[var(--color-border)] px-1 py-1 text-[var(--color-text-secondary)] hover:bg-slate-500/10 disabled:opacity-30"
+                                  >
+                                    <ArrowDown size={11} />
+                                  </button>
+                                </div>
                               </div>
                             </td>
                           </tr>
@@ -679,17 +765,41 @@ export default function TopicMatrixPage() {
                                 </div>
                                 <div className="grid gap-4 lg:grid-cols-2">
                                   <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
-                                    <div className="mb-2 flex items-center justify-between">
+                                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                                       <h3 className="text-xs font-black text-[var(--color-text-primary)]">Alt Konular ({theme.studiedCount}/{theme.totalSubTopics})</h3>
-                                      <button type="button" onClick={() => navigate(`/konu-takibi?studentId=${selectedStudent.id}`)} className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:underline dark:text-indigo-300">
-                                        Konu Takibinde Aç <ExternalLink size={11} />
-                                      </button>
+                                      <div className="flex items-center gap-2">
+                                        <button type="button" onClick={() => setEditModal({ isOpen: true, theme, tab: 'topics' })} className="inline-flex items-center gap-1 text-[11px] font-bold text-violet-600 hover:underline dark:text-violet-300">
+                                          <Pencil size={11} /> Konu Ekle / Düzenle
+                                        </button>
+                                        <button type="button" onClick={() => setStudySourceModal({ isOpen: true, stage: { ...theme, stepNumber: themeIdx + 1, shortTitle: theme.name } })} className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 hover:underline dark:text-emerald-300">
+                                          <BookMarked size={11} /> + Konu Kaynağı
+                                        </button>
+                                        <button type="button" onClick={() => navigate(`/konu-takibi?studentId=${selectedStudent.id}`)} className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:underline dark:text-indigo-300">
+                                          Aç <ExternalLink size={11} />
+                                        </button>
+                                      </div>
                                     </div>
+                                    {Array.isArray(theme.studySources) && theme.studySources.length > 0 && (
+                                      <div className="mb-2.5 flex flex-wrap items-center gap-1.5 rounded-lg border border-violet-500/20 bg-violet-500/[0.04] p-2">
+                                        {theme.studySources.map((src) => {
+                                          const sm = getStudySourceTypeMeta(src.type);
+                                          const SIcon = sm.icon;
+                                          return (
+                                            <span key={src.id} className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${sm.badgeClass}`}>
+                                              <SIcon size={10} /> {src.title}
+                                              {src.url && (
+                                                <a href={src.url} target="_blank" rel="noopener noreferrer" className="ml-0.5 underline">↗</a>
+                                              )}
+                                            </span>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
                                     <ul className="max-h-60 space-y-1 overflow-y-auto pr-1">
                                       {theme.subTopics.map((st) => (
                                         <li key={`${st.unitId}_${st.index}`} className="flex items-start gap-2 rounded-lg px-2 py-1 text-[11px] hover:bg-slate-500/5">
                                           {st.status === 'studied' ? <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-emerald-500" /> : <Clock size={13} className="mt-0.5 shrink-0 text-[var(--color-text-secondary)]" />}
-                                          <span className={st.status === 'studied' ? 'font-semibold text-[var(--color-text-primary)]' : 'text-[var(--color-text-secondary)]'}>{st.title}</span>
+                                          <span className={st.status === 'studied' ? 'font-semibold text-[var(--color-text-primary)]' : 'text-[var(--color-text-secondary)]'}>{st.title}{st.isCustom ? ' (özel)' : ''}</span>
                                         </li>
                                       ))}
                                     </ul>
@@ -698,9 +808,14 @@ export default function TopicMatrixPage() {
                                   <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
                                     <div className="mb-2 flex items-center justify-between gap-2">
                                       <h3 className="text-xs font-black text-[var(--color-text-primary)]">Eşleşen Kaynak Testleri ({theme.solvedTests}/{theme.totalTests})</h3>
-                                      <button type="button" onClick={() => setEditModal({ isOpen: true, theme, tab: 'theme' })} className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 hover:underline dark:text-amber-300">
-                                        <Pencil size={11} /> Eşleşmeyi Düzenle
-                                      </button>
+                                      <div className="flex items-center gap-2">
+                                        <button type="button" onClick={() => setEditModal({ isOpen: true, theme, tab: 'tests' })} className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 hover:underline dark:text-amber-300">
+                                          <Pencil size={11} /> Test Bağla / Düzenle
+                                        </button>
+                                        <button type="button" onClick={() => setAssignModal({ isOpen: true, theme })} className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 hover:underline dark:text-emerald-300">
+                                          <FolderPlus size={11} /> Ödev Ata
+                                        </button>
+                                      </div>
                                     </div>
                                     {theme.booksGrouped.length === 0 ? (
                                       <p className="text-[11px] text-[var(--color-text-secondary)]">Bu tema ile eşleşen kaynak kitap testi bulunamadı.</p>
@@ -766,11 +881,19 @@ export default function TopicMatrixPage() {
 
       <EditMappingsModal
         isOpen={editModal.isOpen}
-        onClose={() => setEditModal({ isOpen: false, theme: null, tab: 'theme' })}
+        onClose={() => setEditModal({ isOpen: false, theme: null, tab: 'topics' })}
         initialTab={editModal.tab}
         theme={editModal.theme}
         availableBooks={matrix.availableBooksCatalog}
         allBookTopics={matrix.allBookTopics}
+        config={matrixConfig}
+        onSaveConfig={handleSaveConfig}
+      />
+
+      <StudySourceModal
+        isOpen={studySourceModal.isOpen}
+        onClose={() => setStudySourceModal({ isOpen: false, stage: null })}
+        stage={studySourceModal.stage}
         config={matrixConfig}
         onSaveConfig={handleSaveConfig}
       />
