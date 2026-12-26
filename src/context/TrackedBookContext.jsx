@@ -199,6 +199,10 @@ export function TrackedBookProvider({ children }) {
       const sanitizedBooks = (books || []).map(book => {
         if (!book) return book;
         const copy = { ...book };
+        if (copy.raw_data && Array.isArray(copy.subjects) && copy.subjects.length > 0 && copy.raw_data.subjects) {
+          const { subjects: _dupSubjects, ...restRaw } = copy.raw_data;
+          copy.raw_data = restRaw;
+        }
         if (Array.isArray(copy.subjects)) {
           copy.subjects = copy.subjects.map(subj => {
             if (!subj) return subj;
@@ -256,7 +260,7 @@ export function TrackedBookProvider({ children }) {
       const success = safeSetItem('eTestTrackedBookTests', JSON.stringify(sanitizedTests));
       if (!success) {
         const minimalTests = bookTests.map(t => ({
-          id: t.id, bookId: t.bookId, name: t.name, subjectId: t.subjectId, questionCount: t.questionCount, answerKey: t.answerKey, isOpenEnded: t.isOpenEnded, questionType: t.questionType, optionCount: t.optionCount
+          id: t.id, bookId: t.bookId, topicId: t.topicId, name: t.name, subjectId: t.subjectId, questionCount: t.questionCount, answerKey: t.answerKey, isOpenEnded: t.isOpenEnded, questionType: t.questionType, optionCount: t.optionCount
         }));
         safeSetItem('eTestTrackedBookTests', JSON.stringify(minimalTests));
       }

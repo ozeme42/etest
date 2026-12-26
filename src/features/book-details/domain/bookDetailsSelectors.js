@@ -332,22 +332,73 @@ export function computeSubjectProgress({
     );
   });
 
+  const thisBookTestIdsSet = new Set();
+  const globalTestIdToBookId = new Map();
+  (bookTests || []).forEach((bt) => {
+    if (!bt) return;
+    const btBId = String(bt.bookId || bt.book_id || '');
+    const btId = String(bt.id || '');
+    if (!btId) return;
+    const btClean = btId.replace(/^bt_|^tbt_|^q_/, '');
+    const btUuid = toUUID(btId);
+    globalTestIdToBookId.set(btId, btBId);
+    if (btClean) globalTestIdToBookId.set(btClean, btBId);
+    if (btUuid) globalTestIdToBookId.set(String(btUuid), btBId);
+    if (btBId === bId || (bUuid && btBId === bUuid) || (bLegacyUuid && btBId === bLegacyUuid) || (toUUID(btBId) && toUUID(btBId) === bUuid)) {
+      thisBookTestIdsSet.add(btId);
+      if (btClean) thisBookTestIdsSet.add(btClean);
+      if (btUuid) thisBookTestIdsSet.add(String(btUuid));
+    }
+  });
+
+  const bookSubjectNorms = new Set(
+    rawSubjects.map((rs) => normClean(rs?.name)).filter((n) => n && n.length >= 3)
+  );
+
   const bookSubs = allStudentSubs.filter((s) => {
     const meta =
-      s.answers && Array.isArray(s.answers)
+      (s.answers && Array.isArray(s.answers)
         ? s.answers.find((a) => a?.type === 'metadata')
-        : s.metadata || {};
-    const sBId = String(s.bookId || s.book_id || meta?.bookId || '');
+        : null) || s.metadata || {};
+    const sBId = String(s.bookId || s.book_id || meta?.bookId || s.metadata?.bookId || '');
     const sBUuid = toUUID(sBId);
     if (sBId && sBId !== bId && (!sBUuid || sBUuid !== bUuid)) return false;
 
-    const sBTitle = normClean(s.bookTitle || meta?.bookTitle || '');
+    // Extract title prefix book name (e.g. "Other Book — Subject › Unit (Test-2)")
+    const rawTitleStr = String(s.title || meta?.testTitle || s.metadata?.testTitle || '');
+    const dashPrefix = rawTitleStr.includes('—') ? rawTitleStr.split('—')[0].trim() : '';
+    const sBTitle = normClean(s.bookTitle || meta?.bookTitle || s.metadata?.bookTitle || dashPrefix || '');
     const normBookTitle = normClean(bTitle);
     if (sBTitle && normBookTitle && sBTitle.length >= 3 && normBookTitle.length >= 3) {
       if (!normBookTitle.includes(sBTitle) && !sBTitle.includes(normBookTitle)) return false;
     }
 
-    const sSubj = normClean(s.subject || s.subjectName || meta?.subjectName || meta?.subject || '');
+    // Never leak a submission whose testId explicitly belongs to a different tracked book
+    const sTestCandidates = [s.testId, s.test_id, s.bookTestId, s.realTestId, meta?.bookTestId, meta?.realTestId, s.metadata?.bookTestId, s.metadata?.realTestId].filter(Boolean);
+    const belongsToThisBookById = sTestCandidates.some((cid) => {
+      const cs = String(cid);
+      const cc = cs.replace(/^bt_|^tbt_|^q_/, '');
+      const cu = toUUID(cs);
+      return thisBookTestIdsSet.has(cs) || (cc && thisBookTestIdsSet.has(cc)) || (cu && thisBookTestIdsSet.has(String(cu)));
+    });
+    if (!belongsToThisBookById) {
+      const belongsToOtherBook = sTestCandidates.some((cid) => {
+        const cs = String(cid);
+        const cc = cs.replace(/^bt_|^tbt_|^q_/, '');
+        const cu = toUUID(cs);
+        const owner = globalTestIdToBookId.get(cs) || (cc ? globalTestIdToBookId.get(cc) : null) || (cu ? globalTestIdToBookId.get(String(cu)) : null);
+        return owner && owner !== bId && (!bUuid || toUUID(owner) !== bUuid);
+      });
+      if (belongsToOtherBook) return false;
+    }
+
+    // Reject submissions explicitly belonging to a different subject on single/known-subject books
+    const sSubj = normClean(s.subject || s.subjectName || meta?.subjectName || meta?.subject || s.metadata?.subjectName || '');
+    if (sSubj && sSubj.length >= 3 && bookSubjectNorms.size > 0 && !belongsToThisBookById) {
+      const matchesAnySubj = Array.from(bookSubjectNorms).some((bs) => bs.includes(sSubj) || sSubj.includes(bs) || (bs.slice(0, 4) && bs.slice(0, 4) === sSubj.slice(0, 4)));
+      if (!matchesAnySubj) return false;
+    }
+
     const isMatBook = normBookTitle.includes('matematik') || normBookTitle.includes('mat');
     if (isMatBook && sSubj && sSubj.length >= 3 && !sSubj.includes('mat')) return false;
     return true;
@@ -543,7 +594,7 @@ export function computeSubjectProgress({
       });
     } else if (dbList.length > 0) {
       dbList.forEach((dt) => out.push({ ...dt, ...extraFields }));
-    } else {
+    } else if (testsInBook.length === 0) {
       for (let i = 1; i <= 5; i++) {
         out.push({
           id: `tbt_${bId}_${fallbackPrefix}_${i}`,
@@ -704,15 +755,25 @@ export function computeSubjectProgress({
       });
 
       if (unmatchedSubs.size > 0) {
+        const testNameCounts = new Map();
+        contextualTests.forEach((t) => {
+          const cleanName = normClean(t.name || t.title);
+          if (cleanName) testNameCounts.set(cleanName, (testNameCounts.get(cleanName) || 0) + 1);
+        });
         const testByNameMap = new Map();
         contextualTests.forEach((t) => {
           if (!matchedSubByTestId.has(t.id)) {
             const cleanName = normClean(t.name || t.title);
-            if (cleanName) testByNameMap.set(cleanName, t);
+            if (cleanName && testNameCounts.get(cleanName) === 1) {
+              testByNameMap.set(cleanName, t);
+            }
           }
         });
         for (const sub of Array.from(unmatchedSubs)) {
-          const subTitle = normClean(sub.testName || sub.title || sub.testTitle || '');
+          const meta = (sub.answers && Array.isArray(sub.answers) ? sub.answers.find((a) => a?.type === 'metadata') : null) || sub.metadata || {};
+          const subBookTitle = normClean(sub.bookTitle || meta?.bookTitle || '');
+          if (subBookTitle && normClean(bTitle) && !normClean(bTitle).includes(subBookTitle) && !subBookTitle.includes(normClean(bTitle))) continue;
+          const subTitle = normClean(sub.testName || meta?.testName || sub.title || sub.testTitle || '');
           const matchedTest = subTitle ? testByNameMap.get(subTitle) : null;
           if (matchedTest && !matchedSubByTestId.has(matchedTest.id)) {
             matchedSubByTestId.set(matchedTest.id, sub);
