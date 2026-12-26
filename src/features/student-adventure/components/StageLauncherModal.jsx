@@ -1,0 +1,429 @@
+import React, { useState } from 'react';
+import {
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Circle,
+  Clock,
+  ExternalLink,
+  Play,
+  Repeat,
+  SlidersHorizontal,
+  Sparkles,
+  Star,
+  Trophy
+} from 'lucide-react';
+import Modal from '../../../components/ui/Modal';
+
+const LEVEL_STYLES = {
+  weak: 'border-rose-500/30 bg-rose-500/12 text-rose-600 dark:text-rose-300',
+  developing: 'border-amber-500/30 bg-amber-500/12 text-amber-700 dark:text-amber-300',
+  mastered: 'border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
+  starting: 'border-sky-500/30 bg-sky-500/12 text-sky-700 dark:text-sky-300'
+};
+
+export default function StageLauncherModal({
+  stage,
+  island,
+  studentId,
+  isTeacherPreview = false,
+  onClose,
+  onNavigate
+}) {
+  const [showSubTopics, setShowSubTopics] = useState(false);
+
+  if (!stage || !island) return null;
+
+  const theme = island.theme;
+  const levelKey = stage.level?.key || 'starting';
+  const levelClass = LEVEL_STYLES[levelKey] || LEVEL_STYLES.starting;
+  const qs = studentId ? `?studentId=${encodeURIComponent(studentId)}` : '';
+  const teacherQs = isTeacherPreview ? (studentId ? `?studentId=${encodeURIComponent(studentId)}&fromTeacher=true` : '?fromTeacher=true') : '';
+
+  const openBook = (bookId) => {
+    onClose?.();
+    onNavigate?.(`/student/books/${bookId}${teacherQs}`);
+  };
+
+  const openQuiz = (testId) => {
+    onClose?.();
+    onNavigate?.(`/book-quiz/${testId}${qs}`);
+  };
+
+  const openStudy = () => {
+    onClose?.();
+    onNavigate?.(isTeacherPreview && studentId ? `/konu-takibi?studentId=${encodeURIComponent(studentId)}` : '/student/konu-takibi');
+  };
+
+  const openWrongAnswers = () => {
+    onClose?.();
+    onNavigate?.('/student/wrong-answers');
+  };
+
+  const openMatrix = () => {
+    onClose?.();
+    onNavigate?.(`/topic-matrix${qs}`);
+  };
+
+  const footer = (
+    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center gap-2">
+        {isTeacherPreview && (
+          <button
+            type="button"
+            onClick={openMatrix}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-xs font-extrabold text-[var(--color-text)] transition hover:border-indigo-400"
+          >
+            <SlidersHorizontal size={13} />
+            Eşleşmeyi Düzenle
+          </button>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-extrabold text-[var(--color-text-muted)] transition hover:text-[var(--color-text)]"
+        >
+          Kapat
+        </button>
+        {stage.nextUnsolvedTest && (
+          <button
+            type="button"
+            onClick={() => openQuiz(stage.nextUnsolvedTest.id)}
+            className={`inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r ${theme.gradient} px-4 py-2 text-xs font-black text-white shadow-sm transition hover:opacity-95`}
+          >
+            <Play size={13} fill="currentColor" />
+            Sıradaki Testi Çöz
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <Modal
+      isOpen={Boolean(stage)}
+      onClose={onClose}
+      title={`Adım ${stage.stepNumber} · ${stage.shortTitle}`}
+      subtitle={`${island.emoji} ${island.name} · ${stage.name}`}
+      icon={Trophy}
+      iconGradient={theme.gradient}
+      maxWidth="max-w-2xl"
+      footer={footer}
+    >
+      <div className="space-y-4">
+        {/* Top Reward Strip */}
+        <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 ${theme.softBg} ${theme.border}`}>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
+              {[1, 2, 3].map((n) => (
+                <Star
+                  key={n}
+                  size={20}
+                  className={
+                    n <= stage.stars
+                      ? 'fill-amber-400 text-amber-500 drop-shadow-xs'
+                      : 'text-slate-300 dark:text-slate-600'
+                  }
+                />
+              ))}
+            </div>
+            <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-black text-amber-700 dark:text-amber-300">
+              <Sparkles size={12} />
+              +{stage.xp} XP
+            </span>
+          </div>
+          <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-black ${levelClass}`}>
+            {stage.level?.shortLabel || stage.level?.label || 'Başlangıç'}
+          </span>
+        </div>
+
+        {stage.level?.hint && (
+          <p className="m-0 text-xs font-semibold text-[var(--color-text-muted)]">
+            💡 <strong className="text-[var(--color-text)]">Öneri:</strong> {stage.level.hint}
+          </p>
+        )}
+
+        {/* Phase 1: Learn (Konu Çalış) */}
+        <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span
+                className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                  stage.learnDone
+                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                    : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
+                }`}
+              >
+                {stage.learnDone ? <CheckCircle2 size={18} /> : <BookOpen size={18} />}
+              </span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
+                    Faz 1 · Keşfet
+                  </span>
+                  {stage.learnDone && (
+                    <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-black text-emerald-700 dark:text-emerald-300">
+                      Tamamlandı
+                    </span>
+                  )}
+                </div>
+                <h4 className="m-0 mt-0.5 text-sm font-black text-[var(--color-text)]">
+                  Konu Çalışması ({stage.studiedCount}/{stage.totalSubTopics})
+                </h4>
+                <p className="m-0 mt-0.5 text-xs font-medium text-[var(--color-text-muted)]">
+                  {stage.nextTopicToStudy
+                    ? `Sıradaki konu: ${stage.nextTopicToStudy.title}`
+                    : 'Bu adımın tüm alt konuları çalışıldı!'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={openStudy}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-500/14 px-3 py-2 text-xs font-black text-indigo-700 transition hover:bg-indigo-600 hover:text-white dark:text-indigo-300"
+            >
+              Konu Çalış
+              <ArrowRight size={13} />
+            </button>
+          </div>
+
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--color-border)]">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-300"
+              style={{ width: `${stage.studyPct || 0}%` }}
+            />
+          </div>
+
+          {Array.isArray(stage.subTopics) && stage.subTopics.length > 0 && (
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={() => setShowSubTopics((v) => !v)}
+                className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+              >
+                {showSubTopics ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                Alt konuları {showSubTopics ? 'gizle' : `göster (${stage.subTopics.length})`}
+              </button>
+
+              {showSubTopics && (
+                <ul className="mt-2 max-h-44 space-y-1.5 overflow-y-auto pr-1">
+                  {stage.subTopics.map((st, idx) => {
+                    const isStudied = st.status === 'studied';
+                    const isStudying = st.status === 'studying';
+                    return (
+                      <li
+                        key={`${st.unitId}-${idx}`}
+                        className="flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-xs"
+                      >
+                        {isStudied ? (
+                          <CheckCircle2 size={14} className="shrink-0 text-emerald-500" />
+                        ) : isStudying ? (
+                          <Clock size={14} className="shrink-0 text-amber-500" />
+                        ) : (
+                          <Circle size={14} className="shrink-0 text-[var(--color-text-muted)] opacity-50" />
+                        )}
+                        <span
+                          className={`truncate font-semibold ${
+                            isStudied
+                              ? 'text-[var(--color-text-muted)] line-through'
+                              : 'text-[var(--color-text)]'
+                          }`}
+                        >
+                          {st.title}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* Phase 2: Reinforce (Mini Rounds grouped by book) */}
+        <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-300">
+                Faz 2 · Pekiştir
+              </span>
+              <h4 className="m-0 mt-0.5 text-sm font-black text-[var(--color-text)]">
+                Mini Soru Turları ({stage.solvedTests}/{stage.totalTests} test)
+              </h4>
+            </div>
+            {stage.miniRounds.length > 0 && (
+              <span className="rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--color-text-muted)] border border-[var(--color-border)]">
+                {stage.miniRounds.length} kaynak kitap
+              </span>
+            )}
+          </div>
+
+          {stage.miniRounds.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-center">
+              <p className="m-0 text-xs font-semibold text-[var(--color-text-muted)]">
+                Bu adıma henüz kaynak testi eşleştirilmemiş.
+              </p>
+              {isTeacherPreview && (
+                <button
+                  type="button"
+                  onClick={openMatrix}
+                  className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/14 px-3 py-1.5 text-xs font-black text-indigo-700 hover:bg-indigo-600 hover:text-white dark:text-indigo-300"
+                >
+                  <SlidersHorizontal size={13} />
+                  Matristen Kaynak Bağla
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {stage.miniRounds.map((round) => (
+                <div
+                  key={round.bookId}
+                  className={`rounded-xl border p-3 transition ${
+                    round.isDone
+                      ? 'border-emerald-500/30 bg-emerald-500/[0.06]'
+                      : 'border-[var(--color-border)] bg-[var(--color-surface)]'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-md bg-[var(--color-bg)] px-1.5 py-0.5 text-[10px] font-black text-[var(--color-text-muted)]">
+                          {round.roundIndex}. Tur
+                        </span>
+                        <span className="truncate text-xs font-black text-[var(--color-text)]">
+                          {round.bookTitle}
+                        </span>
+                        {round.isDone && (
+                          <CheckCircle2 size={14} className="shrink-0 text-emerald-500" />
+                        )}
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[var(--color-text-muted)]">
+                        <span>
+                          {round.solvedCount}/{round.totalCount} test
+                        </span>
+                        {round.accuracyPct !== null && (
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${
+                              round.accuracyPct >= 85
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : round.accuracyPct >= 60
+                                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                  : 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+                            }`}
+                          >
+                            %{round.accuracyPct} başarı
+                          </span>
+                        )}
+                        {round.nextTest && (
+                          <span className="truncate">· Sıradaki: {round.nextTest.name}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openBook(round.bookId)}
+                        title="Kitap detayına git"
+                        className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-muted)] transition hover:border-indigo-400 hover:text-[var(--color-text)]"
+                      >
+                        <ExternalLink size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          round.nextTest ? openQuiz(round.nextTest.id) : openBook(round.bookId)
+                        }
+                        className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-black transition ${
+                          round.isDone
+                            ? 'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-600 hover:text-white dark:text-emerald-300'
+                            : `bg-gradient-to-r ${theme.gradient} text-white shadow-xs hover:opacity-95`
+                        }`}
+                      >
+                        <Play size={11} fill="currentColor" />
+                        {round.isDone
+                          ? 'İncele'
+                          : round.solvedCount > 0
+                            ? 'Devam Et'
+                            : 'Başla'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--color-border)]">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        round.isDone
+                          ? 'bg-emerald-500'
+                          : `bg-gradient-to-r ${theme.gradient}`
+                      }`}
+                      style={{ width: `${round.progressPct}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Phase 3: Mastery & Remedial */}
+        <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span
+                className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                  levelKey === 'weak'
+                    ? 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+                    : levelKey === 'mastered'
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                }`}
+              >
+                {levelKey === 'mastered' ? <Trophy size={18} /> : <Repeat size={18} />}
+              </span>
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                  Faz 3 · Ustalık & Telafi
+                </span>
+                <h4 className="m-0 mt-0.5 text-sm font-black text-[var(--color-text)]">
+                  {stage.totalQuestions > 0
+                    ? `${stage.totalQuestions} Soru · ${stage.correct}D ${stage.wrong}Y ${stage.blank}B`
+                    : 'Henüz soru çözülmedi'}
+                  {stage.accuracyPct !== null ? ` (%${stage.accuracyPct})` : ''}
+                </h4>
+                <p className="m-0 mt-0.5 text-xs font-medium text-[var(--color-text-muted)]">
+                  {stage.remainingForEval > 0
+                    ? `Değerlendirme eşiği için ${stage.remainingForEval} soru daha çözmelisin (min. 20).`
+                    : levelKey === 'mastered'
+                      ? 'Harika! Bu adımda ustalık seviyesine (≥%85) ulaştın!'
+                      : levelKey === 'weak'
+                        ? 'Önce yanlışlarına göz at, sonra ek testle eksiklerini kapat.'
+                        : '1 pekiştirme testi + yanlış tekrarıyla ustalığa geçebilirsin.'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={openWrongAnswers}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-black transition ${
+                levelKey === 'weak'
+                  ? 'bg-rose-500 text-white hover:bg-rose-600'
+                  : 'bg-amber-500/15 text-amber-700 hover:bg-amber-500 hover:text-white dark:text-amber-300'
+              }`}
+            >
+              Yanlışları Kapat
+              <ArrowRight size={13} />
+            </button>
+          </div>
+        </section>
+      </div>
+    </Modal>
+  );
+}

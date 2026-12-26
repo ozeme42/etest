@@ -4,6 +4,7 @@ import {
   BookOpen,
   CheckCircle2,
   ClipboardCheck,
+  Map as MapIcon,
   Repeat,
   Sparkles
 } from 'lucide-react';
@@ -205,15 +206,25 @@ export default function DailyThreeStepCard({
             </p>
           </div>
         </div>
-        <span
-          className={`rounded-full px-2.5 py-0.5 text-[11px] font-black ${
-            doneCount === 3
-              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-              : 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300'
-          }`}
-        >
-          {doneCount}/3 Tamam
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onNavigate?.('/student/macera')}
+            className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-black text-amber-700 transition hover:bg-amber-500 hover:text-white dark:text-amber-300"
+          >
+            <MapIcon size={12} aria-hidden="true" />
+            Harita
+          </button>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[11px] font-black ${
+              doneCount === 3
+                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                : 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300'
+            }`}
+          >
+            {doneCount}/3 Tamam
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">

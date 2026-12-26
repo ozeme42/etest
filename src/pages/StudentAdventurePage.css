@@ -1,0 +1,53 @@
+/* Scoped styles for /student/macera (Soft-Lock S-Curve Adventure Map) */
+
+@keyframes advPulseRing {
+  0% {
+    transform: scale(0.96);
+    opacity: 0.72;
+  }
+  70% {
+    transform: scale(1.26);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.26);
+    opacity: 0;
+  }
+}
+
+@keyframes advFloatBob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.adv-pulse-ring {
+  animation: advPulseRing 2s ease-out infinite;
+}
+
+.adv-float-bob {
+  animation: advFloatBob 2.8s ease-in-out infinite;
+}
+
+.adv-node-btn {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease;
+}
+
+.adv-node-btn:hover {
+  transform: translateY(-3px) scale(1.04);
+  filter: brightness(1.05);
+}
+
+.adv-node-btn:active {
+  transform: translateY(3px) scale(0.97);
+}
+
+.adv-map-canvas {
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(99, 102, 241, 0.08) 0%, transparent 45%),
+    radial-gradient(circle at 80% 40%, rgba(16, 185, 129, 0.07) 0%, transparent 45%),
+    radial-gradient(circle at 50% 85%, rgba(245, 158, 11, 0.08) 0%, transparent 45%);
+}

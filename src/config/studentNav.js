@@ -73,6 +73,13 @@ export const STUDENT_MAIN_NAV = [
 export function getStudentSecondaryNav({ assignedRoadmapCount = 0, isCoachedStudent = false } = {}) {
   const items = [
     {
+      id: 'macera',
+      label: 'Macera Haritası',
+      path: '/student/macera',
+      icon: Map,
+      tone: 'amber'
+    },
+    {
       id: 'study-room',
       label: 'Çalışma odası',
       path: '/study-room',

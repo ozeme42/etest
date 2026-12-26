@@ -142,6 +142,7 @@ export default function CommandPalette() {
     if (isStudent) {
       items.push(
         { id: 'p-home-v2', title: 'Ana Sayfa (Öğrenci Merkezi)', category: 'Sayfalar', url: '/student-v2', icon: Sparkles },
+        { id: 'p-macera', title: 'Macera Haritası (Konu Adımları)', subtitle: 'Oyunlaştırılmış konu çalışma ve soru yolu', category: 'Sayfalar', url: '/student/macera', icon: Compass },
         { id: 'p-setup', title: 'Kurulum ve Ayarlarım (Sınıf, Ders, Kitap, Plan)', category: 'Sayfalar', url: '/student/setup', icon: Wand2 },
         { id: 'p-dersler', title: 'Dersler & Konular (MEB, Özetler, Konu Takibi)', category: 'Sayfalar', url: '/student/dersler', icon: GraduationCap },
         { id: 'p-gelisim', title: 'Gelişimim & Sonuçlar (Testler, Denemeler, Hatalar)', category: 'Sayfalar', url: '/student/gelisim', icon: BarChart2 },
@@ -178,6 +179,7 @@ export default function CommandPalette() {
         { id: 'p-thw', title: 'Ödev Yönetimi & Dağıtım', category: 'Sayfalar', url: '/homeworks', icon: BookMarked },
         { id: 'p-trem', title: 'Telafi & Ustalık Merkezi', category: 'Sayfalar', url: '/remedials', icon: Scissors },
         { id: 'p-tmatrix', title: 'Tema Takip Matrisi', subtitle: 'Ders → Tema çalışma, soru ve başarı tablosu', category: 'Sayfalar', url: '/topic-matrix', icon: Target },
+        { id: 'p-tmacera', title: 'Öğrenci Macera Haritası (Önizle)', subtitle: 'Oyunlaştırılmış yumuşak kilitli konu yolu', category: 'Sayfalar', url: '/student/macera', icon: Compass },
         { id: 'p-teval', title: 'Değerlendirmeler & Raporlar', category: 'Sayfalar', url: '/evaluations', icon: ClipboardCheck },
         { id: 'p-tmeb', title: 'Okul Takvimi (MEB)', category: 'Sayfalar', url: '/meb-curriculum', icon: Calendar },
         { id: 'p-tkonu', title: 'Konu Takibi', category: 'Sayfalar', url: '/konu-takibi', icon: GraduationCap },

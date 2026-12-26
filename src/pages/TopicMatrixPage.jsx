@@ -18,7 +18,8 @@ import {
   Award,
   SlidersHorizontal,
   Pencil,
-  FolderPlus
+  FolderPlus,
+  Map as MapIcon
 } from 'lucide-react';
 import { PageHeader, PageShell, StatCard, EmptyState } from '../components/v2';
 import { showToast } from '../components/ui/Toast';
@@ -426,6 +427,13 @@ export default function TopicMatrixPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text-primary)] shadow-sm transition hover:border-indigo-400"
             >
               <SlidersHorizontal size={14} /> Kaynak Sırası
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate(selectedStudentId ? `/student/macera?studentId=${encodeURIComponent(selectedStudentId)}` : '/student/macera')}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/12 px-3 py-1.5 text-xs font-bold text-amber-700 shadow-sm transition hover:bg-amber-500 hover:text-white dark:text-amber-300"
+            >
+              <MapIcon size={14} /> Harita Önizle
             </button>
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
               <Clock size={14} /> Bugün: {todayLabel}
