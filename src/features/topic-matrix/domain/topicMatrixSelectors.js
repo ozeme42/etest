@@ -13,6 +13,15 @@ import { isDeletedItem } from '../../../services/unifiedResultAdapter';
 import { getTurkeyToday } from '../../../utils/dateHelpers';
 
 export const MATRIX_MIN_QUESTIONS = 20;
+export const TOPIC_MATRIX_CONFIG_KEY = 'etest_topic_matrix_config_v1';
+export const UNLINKED_TOPIC_VALUE = '__none__';
+
+export const DEFAULT_TOPIC_MATRIX_CONFIG = {
+  topicOverrides: {},
+  pinnedTestsByTheme: {},
+  bookPriority: [],
+  excludedBooks: []
+};
 
 export const MATRIX_LEVELS = {
   starting: {
@@ -49,17 +58,51 @@ export const MATRIX_LEVELS = {
   }
 };
 
+export function normalizeMatrixConfig(raw) {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_TOPIC_MATRIX_CONFIG };
+  return {
+    topicOverrides: raw.topicOverrides && typeof raw.topicOverrides === 'object' ? { ...raw.topicOverrides } : {},
+    pinnedTestsByTheme: raw.pinnedTestsByTheme && typeof raw.pinnedTestsByTheme === 'object' ? { ...raw.pinnedTestsByTheme } : {},
+    bookPriority: Array.isArray(raw.bookPriority) ? raw.bookPriority.map(String) : [],
+    excludedBooks: Array.isArray(raw.excludedBooks) ? raw.excludedBooks.map(String) : []
+  };
+}
+
+export function loadTopicMatrixConfigLocal() {
+  try {
+    const raw = localStorage.getItem(TOPIC_MATRIX_CONFIG_KEY);
+    if (!raw) return { ...DEFAULT_TOPIC_MATRIX_CONFIG };
+    return normalizeMatrixConfig(JSON.parse(raw));
+  } catch {
+    return { ...DEFAULT_TOPIC_MATRIX_CONFIG };
+  }
+}
+
+export function saveTopicMatrixConfigLocal(config) {
+  try {
+    const norm = normalizeMatrixConfig(config);
+    localStorage.setItem(TOPIC_MATRIX_CONFIG_KEY, JSON.stringify(norm));
+    return norm;
+  } catch {
+    return normalizeMatrixConfig(config);
+  }
+}
+
 const JS_DAY_TO_KEY = ['Paz', 'Pzt', 'Sal', 'Çrş', 'Prş', 'Cum', 'Cts'];
 
 export function getTodayDayKey() {
   try {
-    const todayYMD = getTurkeyToday(); // YYYY-MM-DD
+    const todayYMD = getTurkeyToday();
     const [y, m, d] = String(todayYMD).split('-').map(Number);
     if (y && m && d) {
       return JS_DAY_TO_KEY[new Date(y, m - 1, d, 12).getDay()] || 'Pzt';
     }
   } catch {}
   return JS_DAY_TO_KEY[new Date().getDay()] || 'Pzt';
+}
+
+export function makeTopicOverrideKey(bookId, topicId) {
+  return `${String(bookId || '')}::${String(topicId || '')}`;
 }
 
 function extractLeadingNumber(str = '') {
@@ -90,7 +133,6 @@ function getBookTestsForBook(book, bookTests = []) {
     if (!directMap.has(key)) directMap.set(key, t);
   });
 
-  // Also include embedded topic tests if missing from flat list
   getCleanSubjects(book).forEach((sub) => {
     (sub.topics || []).forEach((tp) => {
       (tp.tests || []).forEach((et) => {
@@ -146,22 +188,62 @@ export function computeMasteryLevel(totalQuestions, accuracyPct) {
   return MATRIX_LEVELS.mastered;
 }
 
-/**
- * Builds the complete Subject -> Official Theme Matrix for a student.
- * Joins:
- *  - DERSLIG_5_SUBJECTS (6 subjects, 39 themes, 296 sub-topics)
- *  - Student's topic study ticks (coachingProfile.dersligTopicStatusMap + localStorage)
- *  - Active tracked_books & tracked_book_tests matched by (canonicalSubjectKey, themeNumber)
- *  - Real student submissions matched strictly by testId / bookTestId / realTestId
- */
+export function getEligibleMatrixBooks(books = []) {
+  return (books || []).filter(
+    (b) =>
+      b &&
+      isStandardOrMixedBook(b) &&
+      !/akıllı/i.test(b.title || '') &&
+      b.title !== 'sdasd'
+  );
+}
+
+export function buildAllThemesLookup() {
+  const byId = new Map();
+  const bySubjAndNum = new Map();
+  const flatList = [];
+  DERSLIG_5_SUBJECTS.forEach((subj) => {
+    const canon = canonicalSubjectKey(subj.id || subj.name);
+    (subj.themes || []).forEach((theme, idx) => {
+      const num = extractLeadingNumber(theme.name) || idx + 1;
+      const entry = {
+        id: theme.id,
+        name: theme.name,
+        number: num,
+        subjectId: subj.id,
+        subjectName: subj.name,
+        subjectCanon: canon,
+        subjectEmoji: subj.emoji
+      };
+      byId.set(theme.id, entry);
+      bySubjAndNum.set(`${canon}::${num}`, entry);
+      flatList.push(entry);
+    });
+  });
+  return { byId, bySubjAndNum, flatList };
+}
+
 export function buildTopicMatrix({
   student,
   coachingProfile = null,
   books = [],
   bookTests = [],
   submissions = [],
-  users = []
+  users = [],
+  matrixConfig = null
 }) {
+  const config = normalizeMatrixConfig(matrixConfig || loadTopicMatrixConfigLocal());
+  const excludedSet = new Set(config.excludedBooks.map(String));
+  const priorityIndexMap = new Map();
+  config.bookPriority.forEach((id, idx) => priorityIndexMap.set(String(id), idx));
+  const getBookRank = (bookId) => {
+    const s = String(bookId);
+    return priorityIndexMap.has(s) ? priorityIndexMap.get(s) : 9999;
+  };
+
+  const { byId: themesById, bySubjAndNum: themesBySubjAndNum } = buildAllThemesLookup();
+
+  // 1. Collect student IDs
   const studentIds = new Set();
   const addId = (val) => {
     if (!val) return;
@@ -190,7 +272,7 @@ export function buildTopicMatrix({
     });
   }
 
-  // 1. Index student's completed submissions strictly by test identifier
+  // 2. Index student's completed submissions strictly by test identifier
   const bestSubByTestId = new Map();
   (submissions || []).forEach((sub) => {
     if (!sub || isDeletedItem(sub)) return;
@@ -239,80 +321,193 @@ export function buildTopicMatrix({
     });
   });
 
-  // 2. Index active books' tests by (canonicalSubjectKey, themeNumber)
-  const testsByThemeBucket = new Map(); // `${canonSubj}::${num}` -> array of enriched tests
-  const standardBooks = (books || []).filter(
-    (b) => b && isStandardOrMixedBook(b) && !/akıllı/i.test(b.title || '') && b.title !== 'sdasd'
-  );
+  // Helper to enrich a test object with student submission stats
+  const enrichTest = (t, book, tpIdStr = '', tpName = '') => {
+    const tId = String(t.id || '');
+    const tClean = tId.replace(/^bt_|^tbt_|^q_/, '');
+    const tUuid = toUUID(tId);
+    const matchedSub =
+      bestSubByTestId.get(tId) ||
+      (tClean ? bestSubByTestId.get(tClean) : null) ||
+      (tUuid ? bestSubByTestId.get(String(tUuid)) : null) ||
+      null;
+    const counts = matchedSub ? getSubmissionCounts(matchedSub) : null;
+    const graded = counts ? counts.correct + counts.wrong : 0;
+    const pct = graded > 0 ? Math.round((counts.correct / graded) * 100) : null;
+
+    return {
+      id: tId,
+      bookId: String(book.id),
+      bookTitle: book.title || 'Kitap',
+      bookPublisher: book.publisher || '',
+      topicId: tpIdStr,
+      topicName: tpName,
+      name: t.name || t.title || 'Test',
+      questionCount: Number(t.questionCount ?? t.question_count ?? 20) || 20,
+      isOpenEnded: Boolean(
+        t.isOpenEnded || t.is_open_ended || t.questionType === 'acik_uclu'
+      ),
+      isCompleted: Boolean(matchedSub),
+      correct: counts ? counts.correct : 0,
+      wrong: counts ? counts.wrong : 0,
+      blank: counts ? counts.blank : 0,
+      totalAnswered: counts ? counts.total : 0,
+      accuracyPct: pct
+    };
+  };
+
+  // 3. Build catalog of eligible books + map every book topic to its target themeId
+  const standardBooks = getEligibleMatrixBooks(books).sort((a, b) => {
+    const ra = getBookRank(a.id);
+    const rb = getBookRank(b.id);
+    if (ra !== rb) return ra - rb;
+    return String(a.title || '').localeCompare(String(b.title || ''), 'tr');
+  });
+
+  const testsByThemeId = new Map(); // themeId -> enriched tests[]
+  const topicLinksByThemeId = new Map(); // themeId -> topic link info[]
+  const testLookupById = new Map(); // testId -> enriched test
+  const availableBooksCatalog = []; // for modals
+  const allBookTopics = []; // for EditMappingsModal ("Başka Kitap Konusu Ekle")
 
   standardBooks.forEach((book) => {
+    const bId = String(book.id);
+    const isExcluded = excludedSet.has(bId);
     const cleanSubs = getCleanSubjects(book);
     const orderedTests = getBookTestsForBook(book, bookTests);
 
+    const catalogTopics = [];
+    const subjectNames = [];
+    const subjectCanons = new Set();
+
     cleanSubs.forEach((sub) => {
-      const canon = canonicalSubjectKey(sub.name || sub.id || '');
-      if (!canon) return;
+      const sName = sub.name || '';
+      const canon = canonicalSubjectKey(sName || sub.id || '');
+      if (sName) subjectNames.push(sName);
+      if (canon) subjectCanons.add(canon);
+
       const topics = Array.isArray(sub.topics) ? sub.topics : [];
       topics.forEach((tp, tpIdx) => {
         if (!tp) return;
-        const themeNum =
-          extractLeadingNumber(tp.name) ||
-          (typeof tp.order === 'number' && tp.order > 0 ? tp.order : tpIdx + 1);
-        if (!themeNum) return;
-
-        const bucketKey = `${canon}::${themeNum}`;
-        if (!testsByThemeBucket.has(bucketKey)) testsByThemeBucket.set(bucketKey, []);
-        const bucket = testsByThemeBucket.get(bucketKey);
-
         const tpIdStr = String(tp.id || '');
         const tpUuid = toUUID(tpIdStr);
+        const autoNum =
+          extractLeadingNumber(tp.name) ||
+          (typeof tp.order === 'number' && tp.order > 0 ? tp.order : tpIdx + 1);
+        const autoTheme = canon && autoNum ? themesBySubjAndNum.get(`${canon}::${autoNum}`) : null;
+
+        const overrideKey = makeTopicOverrideKey(bId, tpIdStr);
+        const hasOverride = Object.prototype.hasOwnProperty.call(config.topicOverrides, overrideKey);
+        const rawOverrideVal = hasOverride ? config.topicOverrides[overrideKey] : null;
+        const targetThemeId = hasOverride
+          ? (rawOverrideVal === UNLINKED_TOPIC_VALUE ? null : rawOverrideVal)
+          : (autoTheme?.id || null);
+
         const matchingTests = orderedTests.filter((t) => {
           const ttId = String(t.topicId || t.topic_id || '');
           return ttId === tpIdStr || (tpUuid && toUUID(ttId) === tpUuid);
         });
+        const enrichedList = matchingTests.map((t) => enrichTest(t, book, tpIdStr, tp.name || ''));
+        enrichedList.forEach((et) => testLookupById.set(et.id, et));
 
-        matchingTests.forEach((t) => {
-          const tId = String(t.id || '');
-          const tClean = tId.replace(/^bt_|^tbt_|^q_/, '');
-          const tUuid = toUUID(tId);
-          const matchedSub =
-            bestSubByTestId.get(tId) ||
-            (tClean ? bestSubByTestId.get(tClean) : null) ||
-            (tUuid ? bestSubByTestId.get(String(tUuid)) : null) ||
-            null;
+        catalogTopics.push({
+          id: tpIdStr,
+          name: tp.name || 'Bölüm',
+          subjectCanon: canon,
+          subjectName: sName,
+          overrideKey,
+          autoThemeId: autoTheme?.id || null,
+          targetThemeId,
+          hasOverride,
+          tests: enrichedList
+        });
 
-          const counts = matchedSub ? getSubmissionCounts(matchedSub) : null;
-          const graded = counts ? counts.correct + counts.wrong : 0;
-          const pct = graded > 0 ? Math.round((counts.correct / graded) * 100) : null;
+        allBookTopics.push({
+          overrideKey,
+          bookId: bId,
+          bookTitle: book.title || 'Kitap',
+          bookPublisher: book.publisher || '',
+          isExcluded,
+          topicId: tpIdStr,
+          topicName: tp.name || 'Bölüm',
+          subjectCanon: canon,
+          subjectName: sName,
+          autoThemeId: autoTheme?.id || null,
+          targetThemeId,
+          hasOverride,
+          testCount: enrichedList.length
+        });
 
-          bucket.push({
-            id: tId,
-            bookId: String(book.id),
+        // Attach to target theme if book is not excluded AND topic is not unlinked
+        if (!isExcluded && targetThemeId && themesById.has(targetThemeId)) {
+          if (!topicLinksByThemeId.has(targetThemeId)) topicLinksByThemeId.set(targetThemeId, []);
+          topicLinksByThemeId.get(targetThemeId).push({
+            overrideKey,
+            bookId: bId,
             bookTitle: book.title || 'Kitap',
             bookPublisher: book.publisher || '',
             topicId: tpIdStr,
-            topicName: tp.name || '',
-            name: t.name || t.title || 'Test',
-            questionCount: Number(t.questionCount ?? t.question_count ?? 20) || 20,
-            isOpenEnded: Boolean(
-              t.isOpenEnded || t.is_open_ended || t.questionType === 'acik_uclu'
-            ),
-            isCompleted: Boolean(matchedSub),
-            correct: counts ? counts.correct : 0,
-            wrong: counts ? counts.wrong : 0,
-            blank: counts ? counts.blank : 0,
-            totalAnswered: counts ? counts.total : 0,
-            accuracyPct: pct
+            topicName: tp.name || 'Bölüm',
+            autoThemeId: autoTheme?.id || null,
+            targetThemeId,
+            hasOverride,
+            testCount: enrichedList.length
           });
-        });
+
+          if (!testsByThemeId.has(targetThemeId)) testsByThemeId.set(targetThemeId, []);
+          testsByThemeId.get(targetThemeId).push(...enrichedList);
+        }
       });
+    });
+
+    // Also expose direct (topicless) tests in catalog (e.g. Çalışma Arkadaşım)
+    const allEnrichedBookTests = orderedTests.map((t) => {
+      const existing = testLookupById.get(String(t.id));
+      if (existing) return existing;
+      const en = enrichTest(t, book, String(t.topicId || t.topic_id || ''), '');
+      testLookupById.set(en.id, en);
+      return en;
+    });
+
+    availableBooksCatalog.push({
+      id: bId,
+      title: book.title || 'Kitap',
+      publisher: book.publisher || '',
+      subjectNames,
+      subjectCanons: Array.from(subjectCanons),
+      isExcluded,
+      hasTopics: catalogTopics.length > 0,
+      topics: catalogTopics,
+      allTests: allEnrichedBookTests,
+      totalTests: allEnrichedBookTests.length
     });
   });
 
-  // 3. Load student's Derslig / Roadmap study ticks
+  // 4. Merge pinned individual tests per theme (allows attaching Çalışma Arkadaşım or specific tests)
+  const pinnedTestsResolvedByTheme = new Map();
+  Object.entries(config.pinnedTestsByTheme || {}).forEach(([themeId, testIds]) => {
+    if (!themesById.has(themeId) || !Array.isArray(testIds)) return;
+    if (!testsByThemeId.has(themeId)) testsByThemeId.set(themeId, []);
+    const bucket = testsByThemeId.get(themeId);
+    const seenIds = new Set(bucket.map((x) => x.id));
+    const resolvedPinned = [];
+
+    testIds.forEach((tid) => {
+      const found = testLookupById.get(String(tid));
+      if (!found) return;
+      resolvedPinned.push(found);
+      if (!seenIds.has(found.id)) {
+        seenIds.add(found.id);
+        bucket.push({ ...found, isPinned: true });
+      }
+    });
+    pinnedTestsResolvedByTheme.set(themeId, resolvedPinned);
+  });
+
+  // 5. Load student's study ticks
   const topicStatusMap = loadTopicStatusMap(student?.id, coachingProfile);
 
-  // 4. Build final subjects -> themes matrix
+  // 6. Assemble subjects -> themes matrix
   let grandTotalThemes = 0;
   let grandStudiedThemes = 0;
   let grandTotalSubTopics = 0;
@@ -370,8 +565,10 @@ export function buildTopicMatrix({
             ? 'in_progress'
             : 'pending';
 
-      const bucketKey = `${canon}::${themeNum}`;
-      const matchedTests = testsByThemeBucket.get(bucketKey) || [];
+      const matchedTests = testsByThemeId.get(theme.id) || [];
+      const topicLinks = topicLinksByThemeId.get(theme.id) || [];
+      const pinnedTests = pinnedTestsResolvedByTheme.get(theme.id) || [];
+
       const solvedTestsList = matchedTests.filter((t) => t.isCompleted);
       const unsolvedTestsList = matchedTests.filter((t) => !t.isCompleted);
 
@@ -383,7 +580,7 @@ export function buildTopicMatrix({
       const accuracyPct = graded > 0 ? Math.round((correct / graded) * 100) : null;
       const level = computeMasteryLevel(totalQuestions, accuracyPct);
 
-      // Group tests by book for clean expandable view
+      // Group tests by book preserving configured bookPriority order
       const booksMap = new Map();
       matchedTests.forEach((t) => {
         if (!booksMap.has(t.bookId)) {
@@ -396,22 +593,21 @@ export function buildTopicMatrix({
         }
         booksMap.get(t.bookId).tests.push(t);
       });
+      const booksGrouped = Array.from(booksMap.values()).sort(
+        (a, b) => getBookRank(a.bookId) - getBookRank(b.bookId)
+      );
 
       const nextTopicToStudy = subTopics.find((st) => st.status !== 'studied') || null;
       const nextUnsolvedTest = unsolvedTestsList[0] || null;
 
-      // Determine recommended single-click action
       let recommendedAction = 'solve';
       if (level.key === 'weak') recommendedAction = 'remedial';
       else if (studyStatus !== 'completed' && totalQuestions < MATRIX_MIN_QUESTIONS) {
         recommendedAction = 'study';
-      } else if (level.key === 'mastered') {
-        recommendedAction = 'review';
-      } else if (!nextUnsolvedTest) {
+      } else if (level.key === 'mastered' || !nextUnsolvedTest) {
         recommendedAction = 'review';
       }
 
-      // Update aggregates
       grandTotalThemes += 1;
       if (studyStatus === 'completed') grandStudiedThemes += 1;
       grandTotalSubTopics += totalSubTopics;
@@ -419,16 +615,10 @@ export function buildTopicMatrix({
       subjSubTotal += totalSubTopics;
       subjSubStudied += studiedCount;
 
-      if (level.key === 'weak') {
-        grandWeakThemes += 1;
-        subjWeak += 1;
-      } else if (level.key === 'developing') {
-        grandDevelopingThemes += 1;
-      } else if (level.key === 'mastered') {
-        grandMasteredThemes += 1;
-      } else {
-        grandStartingThemes += 1;
-      }
+      if (level.key === 'weak') { grandWeakThemes += 1; subjWeak += 1; }
+      else if (level.key === 'developing') grandDevelopingThemes += 1;
+      else if (level.key === 'mastered') grandMasteredThemes += 1;
+      else grandStartingThemes += 1;
 
       grandTotalQuestions += totalQuestions;
       grandCorrect += correct;
@@ -445,6 +635,7 @@ export function buildTopicMatrix({
         number: themeNum,
         name: theme.name,
         subjectId: subj.id,
+        subjectCanon: canon,
         subjectName: subj.name,
         subjectEmoji: subj.emoji,
         subTopics,
@@ -454,7 +645,9 @@ export function buildTopicMatrix({
         studyPct,
         studyStatus,
         tests: matchedTests,
-        booksGrouped: Array.from(booksMap.values()),
+        booksGrouped,
+        topicLinks,
+        pinnedTests,
         totalTests: matchedTests.length,
         solvedTests: solvedTestsList.length,
         correct,
@@ -473,6 +666,7 @@ export function buildTopicMatrix({
     const subjGraded = subjCorrect + subjWrong;
     return {
       id: subj.id,
+      canon,
       name: subj.name,
       emoji: subj.emoji,
       tone: subj.tone,
@@ -489,6 +683,9 @@ export function buildTopicMatrix({
   const grandGraded = grandCorrect + grandWrong;
   return {
     subjects,
+    availableBooksCatalog,
+    allBookTopics,
+    config,
     stats: {
       totalThemes: grandTotalThemes,
       studiedThemes: grandStudiedThemes,

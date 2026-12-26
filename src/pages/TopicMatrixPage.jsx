@@ -15,7 +15,10 @@ import {
   AlertTriangle,
   TrendingUp,
   UserCheck,
-  Award
+  Award,
+  SlidersHorizontal,
+  Pencil,
+  FolderPlus
 } from 'lucide-react';
 import { PageHeader, PageShell, StatCard, EmptyState } from '../components/v2';
 import { showToast } from '../components/ui/Toast';
@@ -24,12 +27,16 @@ import { useCoaching } from '../context/CoachingContext';
 import { useTrackedBooks } from '../context/TrackedBookContext';
 import { useEvaluation } from '../context/EvaluationContext';
 import { normalizeWeeklyProgram, DAYS } from '../utils/programHelpers';
-import { toUUID } from '../services/supabaseService';
+import { toUUID, dbGetTopicMatrixConfig, dbSaveTopicMatrixConfig } from '../services/supabaseService';
 import {
   buildTopicMatrix,
   getTodayDayKey,
-  MATRIX_MIN_QUESTIONS
+  MATRIX_MIN_QUESTIONS,
+  loadTopicMatrixConfigLocal,
+  saveTopicMatrixConfigLocal
 } from '../features/topic-matrix/domain/topicMatrixSelectors';
+import AssignSourceModal from '../features/topic-matrix/components/AssignSourceModal';
+import EditMappingsModal from '../features/topic-matrix/components/EditMappingsModal';
 
 const LEVEL_BADGE_STYLE = {
   weak: 'bg-rose-500/12 text-rose-600 dark:text-rose-300 border-rose-500/25',
@@ -74,6 +81,9 @@ export default function TopicMatrixPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedThemes, setExpandedThemes] = useState({});
   const [assigningKey, setAssigningKey] = useState(null);
+  const [matrixConfig, setMatrixConfig] = useState(() => loadTopicMatrixConfigLocal());
+  const [assignModal, setAssignModal] = useState({ isOpen: false, theme: null });
+  const [editModal, setEditModal] = useState({ isOpen: false, theme: null, tab: 'theme' });
 
   useEffect(() => {
     if (!selectedStudentId && students.length > 0) setSelectedStudentId(String(students[0].id));
@@ -92,6 +102,9 @@ export default function TopicMatrixPage() {
     if (didRefreshBooksRef.current) return;
     didRefreshBooksRef.current = true;
     if (typeof refreshTrackedBooks === 'function') refreshTrackedBooks(false);
+    dbGetTopicMatrixConfig().then((remote) => {
+      if (remote) setMatrixConfig(saveTopicMatrixConfigLocal(remote));
+    });
   }, [refreshTrackedBooks]);
 
   const selectedStudent = useMemo(
@@ -125,9 +138,10 @@ export default function TopicMatrixPage() {
         books,
         bookTests,
         submissions,
-        users
+        users,
+        matrixConfig
       }),
-    [selectedStudent, activeProfile, books, bookTests, submissions, users]
+    [selectedStudent, activeProfile, books, bookTests, submissions, users, matrixConfig]
   );
 
   const todayKey = useMemo(() => getTodayDayKey(), []);
@@ -136,6 +150,71 @@ export default function TopicMatrixPage() {
   const toggleTheme = useCallback((themeId) => {
     setExpandedThemes((prev) => ({ ...prev, [themeId]: !prev[themeId] }));
   }, []);
+
+  const handleSaveConfig = useCallback(async (nextConfig) => {
+    const savedLocal = saveTopicMatrixConfigLocal(nextConfig);
+    setMatrixConfig(savedLocal);
+    const ok = await dbSaveTopicMatrixConfig(savedLocal);
+    showToast(ok ? 'Eşleştirmeler kaydedildi ve tüm öğrencilerde güncellendi!' : 'Yerel olarak kaydedildi (sunucu eşitlemesi başarısız).', ok ? 'success' : 'warning');
+  }, []);
+
+  const handleAssignMultipleTests = useCallback(
+    async ({ book, tests, targetDayKey, theme, alsoPinToTheme }) => {
+      if (!selectedStudent || typeof saveCoachingProfile !== 'function') {
+        showToast('Önce bir öğrenci seçin.', 'warning');
+        return;
+      }
+      const dayKey = targetDayKey || todayKey;
+      const dayName = DAYS.find((d) => d.key === dayKey)?.long || dayKey;
+      const now = Date.now();
+      const newItems = tests.map((tt, idx) => ({
+        id: `tm_${now}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+        title: `${tt.name} (${book.title})`,
+        subject: theme?.subjectName || book.subjectNames?.[0] || 'Genel',
+        topic: tt.topicName || theme?.name || '',
+        ...(theme?.id ? { themeId: theme.id } : {}),
+        duration: Math.max(10, Math.round((tt.questionCount || 15) * 1.5)),
+        type: 'test',
+        source: 'topic-matrix',
+        done: false,
+        bookId: book.id,
+        bookTitle: book.title,
+        testId: tt.id,
+        bookTestId: tt.id,
+        createdAt: new Date().toISOString()
+      }));
+
+      const rawWeekly = normalizeWeeklyProgram(activeProfile?.weeklyProgram);
+      const updatedWeeklyProgram = rawWeekly.map((dayRow) =>
+        dayRow.day === dayKey ? { ...dayRow, items: [...(dayRow.items || []), ...newItems] } : dayRow
+      );
+      await saveCoachingProfile({
+        ...(activeProfile || {}),
+        studentId: selectedStudent.id,
+        weeklyProgram: updatedWeeklyProgram
+      });
+      if (typeof refreshCoaching === 'function') await refreshCoaching(true);
+
+      if (alsoPinToTheme && theme?.id) {
+        const prevPinned = Array.isArray(matrixConfig.pinnedTestsByTheme?.[theme.id])
+          ? matrixConfig.pinnedTestsByTheme[theme.id]
+          : [];
+        const mergedPinned = Array.from(new Set([...prevPinned, ...tests.map((t) => String(t.id))]));
+        const nextCfg = {
+          ...matrixConfig,
+          pinnedTestsByTheme: {
+            ...(matrixConfig.pinnedTestsByTheme || {}),
+            [theme.id]: mergedPinned
+          }
+        };
+        setMatrixConfig(saveTopicMatrixConfigLocal(nextCfg));
+        await dbSaveTopicMatrixConfig(nextCfg);
+      }
+
+      showToast(`${tests.length} test ${dayName} gününe eklendi!`, 'success');
+    },
+    [selectedStudent, activeProfile, saveCoachingProfile, refreshCoaching, todayKey, matrixConfig]
+  );
 
   const handleAssignToToday = useCallback(
     async ({ theme, mode, specificTest = null }) => {
@@ -284,6 +363,20 @@ export default function TopicMatrixPage() {
                 )}
               </select>
             </div>
+            <button
+              type="button"
+              onClick={() => setAssignModal({ isOpen: true, theme: null })}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700"
+            >
+              <FolderPlus size={14} /> Kitap &amp; Test Seç
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditModal({ isOpen: true, theme: null, tab: 'books' })}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text-primary)] shadow-sm transition hover:border-indigo-400"
+            >
+              <SlidersHorizontal size={14} /> Kaynak Sırası
+            </button>
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
               <Clock size={14} /> Bugün: {todayLabel}
             </span>
@@ -496,6 +589,23 @@ export default function TopicMatrixPage() {
                                     <Plus size={12} /> {theme.nextUnsolvedTest ? 'Test Ata' : 'Tekrar Ata'}
                                   </button>
                                 )}
+                                <button
+                                  type="button"
+                                  onClick={() => setAssignModal({ isOpen: true, theme })}
+                                  title="Kitap ve test seçerek ata"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-border)] bg-transparent px-2 py-1 text-[11px] font-bold text-[var(--color-text-secondary)] transition hover:border-indigo-400 hover:text-indigo-600"
+                                >
+                                  <FolderPlus size={12} /> Seç
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditModal({ isOpen: true, theme, tab: 'theme' })}
+                                  title="Bu temanın eşleşen kaynaklarını düzenle"
+                                  aria-label="Eşleştirmeyi düzenle"
+                                  className="inline-flex items-center justify-center rounded-lg border border-[var(--color-border)] bg-transparent p-1.5 text-[var(--color-text-secondary)] transition hover:border-amber-400 hover:text-amber-600"
+                                >
+                                  <Pencil size={12} />
+                                </button>
                               </div>
                             </td>
                           </tr>
@@ -528,7 +638,12 @@ export default function TopicMatrixPage() {
                                   </div>
 
                                   <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
-                                    <h3 className="mb-2 text-xs font-black text-[var(--color-text-primary)]">Eşleşen Kaynak Testleri ({theme.solvedTests}/{theme.totalTests})</h3>
+                                    <div className="mb-2 flex items-center justify-between gap-2">
+                                      <h3 className="text-xs font-black text-[var(--color-text-primary)]">Eşleşen Kaynak Testleri ({theme.solvedTests}/{theme.totalTests})</h3>
+                                      <button type="button" onClick={() => setEditModal({ isOpen: true, theme, tab: 'theme' })} className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 hover:underline dark:text-amber-300">
+                                        <Pencil size={11} /> Eşleşmeyi Düzenle
+                                      </button>
+                                    </div>
                                     {theme.booksGrouped.length === 0 ? (
                                       <p className="text-[11px] text-[var(--color-text-secondary)]">Bu tema ile eşleşen kaynak kitap testi bulunamadı.</p>
                                     ) : (
@@ -582,6 +697,25 @@ export default function TopicMatrixPage() {
           ))}
         </div>
       )}
+      <AssignSourceModal
+        isOpen={assignModal.isOpen}
+        onClose={() => setAssignModal({ isOpen: false, theme: null })}
+        theme={assignModal.theme}
+        availableBooks={matrix.availableBooksCatalog}
+        todayKey={todayKey}
+        onAssignTests={handleAssignMultipleTests}
+      />
+
+      <EditMappingsModal
+        isOpen={editModal.isOpen}
+        onClose={() => setEditModal({ isOpen: false, theme: null, tab: 'theme' })}
+        initialTab={editModal.tab}
+        theme={editModal.theme}
+        availableBooks={matrix.availableBooksCatalog}
+        allBookTopics={matrix.allBookTopics}
+        config={matrixConfig}
+        onSaveConfig={handleSaveConfig}
+      />
     </PageShell>
   );
 }

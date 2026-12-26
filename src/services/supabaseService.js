@@ -543,6 +543,53 @@ export async function dbSaveGlobalCurriculumResources(gradeLevel, list = []) {
   }
 }
 
+export async function dbGetTopicMatrixConfig() {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    const { data, error } = await supabase
+      .from('coaching_profiles')
+      .select('extra_data')
+      .eq('id', 'global_topic_matrix_config_store')
+      .maybeSingle();
+
+    if (error || !data?.extra_data) return null;
+    const parsed = typeof data.extra_data === 'string' ? JSON.parse(data.extra_data) : data.extra_data;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return {
+      topicOverrides: parsed.topicOverrides && typeof parsed.topicOverrides === 'object' ? parsed.topicOverrides : {},
+      pinnedTestsByTheme: parsed.pinnedTestsByTheme && typeof parsed.pinnedTestsByTheme === 'object' ? parsed.pinnedTestsByTheme : {},
+      bookPriority: Array.isArray(parsed.bookPriority) ? parsed.bookPriority.map(String) : [],
+      excludedBooks: Array.isArray(parsed.excludedBooks) ? parsed.excludedBooks.map(String) : []
+    };
+  } catch (err) {
+    console.warn('[Supabase] dbGetTopicMatrixConfig error:', err.message);
+    return null;
+  }
+}
+
+export async function dbSaveTopicMatrixConfig(config = {}) {
+  if (!isSupabaseConfigured()) return false;
+  try {
+    const payload = {
+      id: 'global_topic_matrix_config_store',
+      student_id: 'system_topic_matrix_config',
+      teacher_id: 'teacher_1',
+      extra_data: JSON.stringify({
+        topicOverrides: config.topicOverrides || {},
+        pinnedTestsByTheme: config.pinnedTestsByTheme || {},
+        bookPriority: Array.isArray(config.bookPriority) ? config.bookPriority : [],
+        excludedBooks: Array.isArray(config.excludedBooks) ? config.excludedBooks : []
+      })
+    };
+    const { error } = await supabase.from('coaching_profiles').upsert([payload], { onConflict: 'id' });
+    if (error) throw error;
+    return true;
+  } catch (err) {
+    console.warn('[Supabase] dbSaveTopicMatrixConfig error:', err.message);
+    return false;
+  }
+}
+
 // ==========================================
 // 1. HEDEFLER (GOALS)
 // ==========================================

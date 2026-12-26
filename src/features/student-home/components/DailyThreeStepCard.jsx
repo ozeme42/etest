@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -11,8 +11,8 @@ import { useCoaching } from '../../../context/CoachingContext';
 import { useTrackedBooks } from '../../../context/TrackedBookContext';
 import { useEvaluation } from '../../../context/EvaluationContext';
 import { useUser } from '../../../context/UserContext';
-import { toUUID } from '../../../services/supabaseService';
-import { buildTopicMatrix } from '../../topic-matrix/domain/topicMatrixSelectors';
+import { toUUID, dbGetTopicMatrixConfig } from '../../../services/supabaseService';
+import { buildTopicMatrix, loadTopicMatrixConfigLocal, saveTopicMatrixConfigLocal } from '../../topic-matrix/domain/topicMatrixSelectors';
 
 /**
  * Öğrencinin Bugün ekranında sadece 3 net adım gösteren kompakt kart:
@@ -28,6 +28,17 @@ export default function DailyThreeStepCard({
   const { books = [], bookTests = [] } = useTrackedBooks() || {};
   const { submissions = [] } = useEvaluation() || {};
   const { users = [] } = useUser() || {};
+  const [matrixConfig, setMatrixConfig] = useState(() => loadTopicMatrixConfigLocal());
+
+  useEffect(() => {
+    let alive = true;
+    dbGetTopicMatrixConfig().then((remote) => {
+      if (alive && remote) {
+        setMatrixConfig(saveTopicMatrixConfigLocal(remote));
+      }
+    });
+    return () => { alive = false; };
+  }, []);
 
   const activeProfile = useMemo(() => {
     if (!student) return null;
@@ -50,9 +61,10 @@ export default function DailyThreeStepCard({
       books,
       bookTests,
       submissions,
-      users
+      users,
+      matrixConfig
     });
-  }, [student, activeProfile, books, bookTests, submissions, users]);
+  }, [student, activeProfile, books, bookTests, submissions, users, matrixConfig]);
 
   const steps = useMemo(() => {
     const items = Array.isArray(todayItems) ? todayItems : [];
