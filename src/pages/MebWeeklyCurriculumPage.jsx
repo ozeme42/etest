@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  ArrowRight,
   Calendar,
   CalendarDays,
   Check,
@@ -12,6 +13,8 @@ import {
   Search,
   Table2,
   LayoutGrid,
+  TrendingDown,
+  TrendingUp,
   Users,
   Printer,
   MapPin
@@ -444,6 +447,193 @@ export default function MebWeeklyCurriculumPage() {
     return m;
   }, [gradeSubjects, isTopicStudied]);
 
+  // ───────── MEB Takvimiyle Karşılaştırma (geride / ileride) ─────────
+  const paceComparison = useMemo(() => {
+    const [sy, sm, sd] = String(MEB_2026_2027_CALENDAR_META.term1Start).split('-').map(Number);
+    const [ey, em, ed] = String(MEB_2026_2027_CALENDAR_META.academicEnd).split('-').map(Number);
+    const startDate = new Date(sy, (sm || 1) - 1, sd || 1);
+    const endDate = new Date(ey, (em || 1) - 1, ed || 1, 23, 59, 59);
+    const today = new Date();
+    const beforeStart = today < startDate;
+    const afterEnd = today > endDate;
+
+    // Bugün itibarıyla MEB planında gelinmiş olması gereken hafta
+    let throughWeekNo = 0;
+    if (beforeStart) {
+      throughWeekNo = 0;
+    } else if (afterEnd) {
+      throughWeekNo = schedule.totalInstructionalWeeks;
+    } else if (activeWeekRow) {
+      if (activeWeekRow.isBreak) {
+        const activeIdx = schedule.rows.findIndex((r) => r.id === activeWeekRow.id);
+        for (let i = activeIdx - 1; i >= 0; i -= 1) {
+          const r = schedule.rows[i];
+          if (!r.isBreak && r.weekNo) {
+            throughWeekNo = r.weekNo;
+            break;
+          }
+        }
+      } else {
+        throughWeekNo = activeWeekRow.weekNo || 0;
+      }
+    }
+
+    // Ders bazında planlanan benzersiz konu anahtarları ve ilk planlandığı hafta
+    const subjectKeys = {};
+    gradeSubjects.forEach((subj) => {
+      subjectKeys[subj.id] = new Set();
+    });
+    const keyFirstWeek = new Map();
+    schedule.rows.forEach((row) => {
+      if (row.isBreak || row.weekNo == null) return;
+      gradeSubjects.forEach((subj) => {
+        const entries = row.subjects?.[subj.id]?.topicEntriesThisWeek || [];
+        entries.forEach((entry) => {
+          const k = entry?.key;
+          if (!k || !subjectKeys[subj.id]) return;
+          subjectKeys[subj.id].add(k);
+          if (!keyFirstWeek.has(k)) keyFirstWeek.set(k, row.weekNo);
+        });
+      });
+    });
+
+    const readStudied = (key) => {
+      const val = mebStudiedMap[key];
+      return val === true || val === 'studied';
+    };
+
+    let expectedCount = 0;
+    let expectedDoneCount = 0;
+    let aheadCount = 0;
+    let behindCount = 0;
+    let totalScheduledCount = 0;
+    let studiedScheduledCount = 0;
+
+    const subjects = gradeSubjects.map((subj) => {
+      let expectedTotal = 0;
+      let expectedDone = 0;
+      let ahead = 0;
+      let total = 0;
+      subjectKeys[subj.id].forEach((k) => {
+        total += 1;
+        const firstWeek = keyFirstWeek.get(k) || 1;
+        const done = readStudied(k);
+        if (firstWeek <= throughWeekNo) {
+          expectedTotal += 1;
+          if (done) expectedDone += 1;
+        } else if (done) {
+          ahead += 1;
+        }
+      });
+      const behind = expectedTotal - expectedDone;
+      const studiedTotal = expectedDone + ahead;
+
+      expectedCount += expectedTotal;
+      expectedDoneCount += expectedDone;
+      aheadCount += ahead;
+      behindCount += behind;
+      totalScheduledCount += total;
+      studiedScheduledCount += studiedTotal;
+
+      return {
+        id: subj.id,
+        name: subj.name,
+        emoji: subj.emoji,
+        expectedCount: expectedTotal,
+        expectedDone,
+        aheadCount: ahead,
+        behindCount: behind,
+        studiedTotal,
+        totalCount: total,
+        net: ahead - behind,
+        expectedPct: expectedTotal > 0 ? Math.round((expectedDone / expectedTotal) * 100) : 0,
+        overallPct: total > 0 ? Math.round((studiedTotal / total) * 100) : 0
+      };
+    });
+
+    // Bu haftaya kadar planlanan konularda ilk eksik hafta
+    let firstBehindWeek = null;
+    if (behindCount > 0) {
+      for (const row of schedule.rows) {
+        if (row.isBreak || row.weekNo == null || row.weekNo > throughWeekNo) continue;
+        const hasMissing = gradeSubjects.some((subj) =>
+          (row.subjects?.[subj.id]?.topicEntriesThisWeek || []).some(
+            (e) => e.key && !readStudied(e.key)
+          )
+        );
+        if (hasMissing) {
+          firstBehindWeek = row;
+          break;
+        }
+      }
+    }
+
+    return {
+      beforeStart,
+      afterEnd,
+      throughWeekNo,
+      expectedCount,
+      expectedDoneCount,
+      aheadCount,
+      behindCount,
+      net: aheadCount - behindCount,
+      expectedPct: expectedCount > 0 ? Math.round((expectedDoneCount / expectedCount) * 100) : 0,
+      totalScheduledCount,
+      studiedScheduledCount,
+      overallPct:
+        totalScheduledCount > 0
+          ? Math.round((studiedScheduledCount / totalScheduledCount) * 100)
+          : 0,
+      subjects,
+      firstBehindWeek
+    };
+  }, [schedule, gradeSubjects, activeWeekRow, mebStudiedMap]);
+
+  let paceHeadline = 'Tam takvimdesin 🎯';
+  let paceStatusLabel = 'Tam takvimde';
+  if (paceComparison.beforeStart) {
+    paceHeadline = 'MEB takvimi henüz başlamadı';
+    paceStatusLabel = 'Sezon öncesi';
+  } else if (paceComparison.behindCount === 0 && paceComparison.aheadCount === 0) {
+    paceHeadline = paceComparison.afterEnd ? 'MEB planını tamamladın! 🎉' : 'Tam takvimdesin 🎯';
+    paceStatusLabel = paceComparison.afterEnd ? 'Plan tamamlandı' : 'Tam takvimde';
+  } else if (paceComparison.behindCount === 0) {
+    paceHeadline = `${paceComparison.aheadCount} konu ileridesin 🚀`;
+    paceStatusLabel = `${paceComparison.aheadCount} konu önde`;
+  } else if (paceComparison.aheadCount === 0) {
+    paceHeadline = `${paceComparison.behindCount} konu geridesin`;
+    paceStatusLabel = `${paceComparison.behindCount} konu geride`;
+  } else if (paceComparison.net > 0) {
+    paceHeadline = `${paceComparison.net} konu öndesin`;
+    paceStatusLabel = `${paceComparison.net} konu önde · ${paceComparison.behindCount} eksik`;
+  } else if (paceComparison.net < 0) {
+    paceHeadline = `${Math.abs(paceComparison.net)} konu geridesin`;
+    paceStatusLabel = `${Math.abs(paceComparison.net)} konu geride · ${paceComparison.aheadCount} ileri`;
+  } else {
+    paceHeadline = `${paceComparison.behindCount} eksik, ${paceComparison.aheadCount} ileri konun var`;
+    paceStatusLabel = 'Karma ilerleme';
+  }
+  const paceDetail = paceComparison.beforeStart
+    ? `2026-2027 MEB planı ${String(MEB_2026_2027_CALENDAR_META.term1Start)
+        .split('-')
+        .reverse()
+        .join('.')} tarihinde başlıyor. Şimdiden ${paceComparison.aheadCount} konu çalıştın.`
+    : paceComparison.afterEnd
+      ? `MEB 2026-2027 takvimi tamamlandı. ${paceComparison.expectedCount} konudan ${paceComparison.expectedDoneCount} tanesi çalışılmış${
+          paceComparison.behindCount > 0 ? `, ${paceComparison.behindCount} konu eksik` : ''
+        }.`
+      : `MEB planına göre ${
+          activeWeekRow?.isBreak
+            ? `${activeWeekRow.breakTitle} dönemindesin; tatil öncesine kadar`
+            : `bu hafta ${paceComparison.throughWeekNo}. hafta; bu haftaya kadar`
+        } ${paceComparison.expectedCount} konu planlanmış. Bunlardan ${
+          paceComparison.expectedDoneCount
+        } tanesi çalışılmış${
+          paceComparison.aheadCount > 0
+            ? `, ${paceComparison.aheadCount} konu sonraki haftalardan şimdiden tamamlanmış`
+            : ''
+        }${paceComparison.behindCount > 0 ? `, ${paceComparison.behindCount} konu eksik` : ''}.`;
+
   const weeklySubjects = useMemo(() => {
     let list = subjectFilter === 'all' ? gradeSubjects : gradeSubjects.filter((s) => s.id === subjectFilter);
     if (onlyPending && selectedWeek && !selectedWeek.isBreak) {
@@ -552,6 +742,230 @@ export default function MebWeeklyCurriculumPage() {
             )}
           </div>
         )}
+
+        {/* ───────── MEB TAKVİMİ KARŞILAŞTIRMASI ───────── */}
+        <section className="overflow-hidden rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-sm">
+          <div className="relative overflow-hidden bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 px-4 py-4 text-white sm:px-5">
+            <div className="pointer-events-none absolute -right-10 -top-14 h-36 w-36 rounded-full bg-white/15 blur-2xl" />
+            <div className="pointer-events-none absolute -bottom-16 left-1/3 h-32 w-32 rounded-full bg-fuchsia-300/20 blur-2xl" />
+            <div className="relative flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/12 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider">
+                  <TrendingUp size={12} /> MEB Takvimi Karşılaştırması
+                </span>
+                <h2 className="m-0 mt-2 text-lg font-bold tracking-tight text-white sm:text-xl">
+                  {paceHeadline}
+                </h2>
+                <p className="m-0 mt-1 max-w-3xl text-xs font-medium leading-snug text-white/85">
+                  {paceDetail}
+                </p>
+              </div>
+
+              <div className="flex shrink-0 flex-col items-start gap-1.5 sm:items-end">
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3 py-1.5 text-xs font-bold backdrop-blur-sm">
+                  {paceComparison.net > 0 ? (
+                    <TrendingUp size={14} />
+                  ) : paceComparison.net < 0 ? (
+                    <TrendingDown size={14} />
+                  ) : (
+                    <CheckCheck size={14} />
+                  )}
+                  {paceStatusLabel}
+                </span>
+                {activeWeekRow && !paceComparison.beforeStart && (
+                  <span className="text-[11px] font-semibold text-white/80">
+                    {activeWeekRow.isBreak
+                      ? `🌴 ${activeWeekRow.breakTitle}`
+                      : `📍 ${activeWeekRow.weekNo}. hafta · ${activeWeekRow.dateRangeLabel}`}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3 p-4 sm:p-5">
+            {paceComparison.expectedCount > 0 && (
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[var(--color-text-muted)]">
+                  <span>
+                    Bu haftaya kadar planlanan konuların{' '}
+                    <strong className="text-[var(--color-text)]">
+                      %{paceComparison.expectedPct}
+                    </strong>{' '}
+                    kadarı çalışıldı
+                  </span>
+                  <span className="tabular-nums">
+                    Plan içi {paceComparison.expectedDoneCount}/{paceComparison.expectedCount} · Genel{' '}
+                    {paceComparison.studiedScheduledCount}/{paceComparison.totalScheduledCount} (%
+                    {paceComparison.overallPct})
+                  </span>
+                </div>
+                <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-[var(--color-border)]">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      paceComparison.behindCount > 0
+                        ? 'bg-gradient-to-r from-amber-400 to-orange-500'
+                        : 'bg-gradient-to-r from-emerald-500 to-teal-500'
+                    }`}
+                    style={{ width: `${paceComparison.expectedPct}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-3">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
+                  <Layers size={12} /> Planlanan
+                </div>
+                <div className="mt-1 text-lg font-bold leading-none tabular-nums text-[var(--color-text)]">
+                  {paceComparison.expectedCount}
+                </div>
+                <div className="mt-1 text-[10px] font-semibold text-[var(--color-text-muted)]">
+                  {paceComparison.throughWeekNo}. haftaya kadar konu
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-3">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-300">
+                  <Check size={12} /> Plan İçi Çalışılan
+                </div>
+                <div className="mt-1 flex items-baseline gap-1 text-lg font-bold leading-none tabular-nums text-[var(--color-text)]">
+                  {paceComparison.expectedDoneCount}
+                  <span className="text-xs font-semibold text-[var(--color-text-muted)]">
+                    / {paceComparison.expectedCount}
+                  </span>
+                </div>
+                <div className="mt-1 text-[10px] font-semibold text-[var(--color-text-muted)]">
+                  %{paceComparison.expectedPct} tamamlandı
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-3">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-300">
+                  <TrendingUp size={12} /> İleride
+                </div>
+                <div className="mt-1 text-lg font-bold leading-none tabular-nums text-[var(--color-text)]">
+                  +{paceComparison.aheadCount}
+                </div>
+                <div className="mt-1 text-[10px] font-semibold text-[var(--color-text-muted)]">
+                  sonraki haftalardan
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-3">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                  <TrendingDown size={12} /> Geride
+                </div>
+                <div className="mt-1 text-lg font-bold leading-none tabular-nums text-[var(--color-text)]">
+                  {paceComparison.behindCount}
+                </div>
+                <div className="mt-1 text-[10px] font-semibold text-[var(--color-text-muted)]">
+                  bu haftaya kadar eksik
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {paceComparison.subjects.map((sc) => {
+                const isExact = sc.expectedCount > 0 && sc.expectedDone === sc.expectedCount;
+                const statusLabel =
+                  sc.net > 0
+                    ? `+${sc.net} ileri`
+                    : sc.net < 0
+                      ? `${-sc.net} geride`
+                      : sc.expectedCount === 0
+                        ? 'Sezon öncesi'
+                        : isExact
+                          ? 'Tamam'
+                          : 'Takvimde';
+                const statusTone =
+                  sc.net > 0
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    : sc.net < 0
+                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : sc.expectedCount === 0
+                        ? 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                        : isExact
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-sky-500/12 text-sky-700 dark:text-sky-300';
+                const barFill =
+                  sc.behindCount > 0
+                    ? 'bg-amber-500'
+                    : sc.aheadCount > 0 || isExact
+                      ? 'bg-emerald-500'
+                      : 'bg-indigo-500';
+
+                return (
+                  <div
+                    key={sc.id}
+                    className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-[var(--color-text)]">
+                        <span>{sc.emoji}</span>
+                        <span className="truncate">{shortName(sc.name)}</span>
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${statusTone}`}
+                      >
+                        {statusLabel}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-center gap-2">
+                      <Bar pct={sc.expectedPct} className="flex-1" fill={barFill} />
+                      <span className="shrink-0 text-[11px] font-semibold tabular-nums text-[var(--color-text-muted)]">
+                        {sc.expectedDone}/{sc.expectedCount}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-[10px] font-medium leading-snug text-[var(--color-text-muted)]">
+                      Plan içi %{sc.expectedPct} · Genel {sc.studiedTotal}/{sc.totalCount} (%
+                      {sc.overallPct})
+                      {sc.aheadCount > 0 ? ` · +${sc.aheadCount} ileri` : ''}
+                      {sc.behindCount > 0 ? ` · ${sc.behindCount} eksik` : ''}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {paceComparison.behindCount > 0 && paceComparison.firstBehindWeek && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/[0.08] px-3.5 py-2.5">
+                <p className="m-0 text-[11px] font-semibold text-amber-800 dark:text-amber-200">
+                  İlk eksik {paceComparison.firstBehindWeek.weekNo}. haftada (
+                  {paceComparison.firstBehindWeek.dateRangeLabel}). O haftayı açıp eksikleri
+                  kapatabilirsin.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode('weekly');
+                    setSelectedWeekId(paceComparison.firstBehindWeek.id);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-110"
+                >
+                  {paceComparison.firstBehindWeek.weekNo}. haftaya git <ArrowRight size={13} />
+                </button>
+              </div>
+            )}
+
+            {paceComparison.behindCount === 0 &&
+              paceComparison.aheadCount === 0 &&
+              paceComparison.expectedCount > 0 && (
+                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.08] px-3.5 py-2.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">
+                  🎯 MEB planıyla tam aynı hızda ilerliyorsun — bu haftaya kadar planlanan tüm konular
+                  tamam.
+                </div>
+              )}
+
+            {paceComparison.aheadCount > 0 && paceComparison.behindCount === 0 && (
+              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.08] px-3.5 py-2.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">
+                🚀 MEB planının önündesin — bu haftaya kadarki tüm konuları bitirip{' '}
+                {paceComparison.aheadCount} konu daha çalışmışsın.
+              </div>
+            )}
+          </div>
+        </section>
 
         {/* Görünüm seçimi + hafta şeridi / filtreler */}
         <div className="flex flex-col gap-3 rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 shadow-sm sm:p-4">
