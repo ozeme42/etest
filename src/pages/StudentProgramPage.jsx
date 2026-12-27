@@ -32,6 +32,7 @@ import BookDistributorWizardModal from '../components/program/BookDistributorWiz
 import CurriculumRoadmapView from '../components/roadmap/CurriculumRoadmapView';
 import PrintableWeeklyDocument from '../components/program/PrintableWeeklyDocument';
 import { MonthlyListPanel } from '../components/ProgramCenter';
+import { parseWeeklyHabitList } from '../features/goals/domain/goalsSelectors';
 import { normalizeWeeklyProgram } from '../utils/programHelpers';
 import './StudentProgramPage.css';
 
@@ -159,10 +160,18 @@ export default function StudentProgramPage() {
 
   const handlePrintWeekly = useCallback((mode = 'standard') => {
     setPrintMode(mode);
-    setTimeout(() => window.print(), 120);
+    if (typeof document !== 'undefined') {
+      document.body.classList.add('weekly-print-ready');
+    }
+    setTimeout(() => window.print(), 150);
   }, []);
 
   const weekRange = useMemo(() => getWeekDateRange(), []);
+
+  const weeklyHabits = useMemo(
+    () => parseWeeklyHabitList(coachingProfile?.weeklyGoals || coachingProfile?.goals?.weeklyGoals, []),
+    [coachingProfile?.weeklyGoals, coachingProfile?.goals?.weeklyGoals]
+  );
 
   const { totalWeekTasks, doneWeekTasks, weekPct } = useMemo(() => {
     let total = 0;
@@ -560,10 +569,11 @@ export default function StudentProgramPage() {
 
       <PrintableWeeklyDocument
         studentName={studentDisplayName}
-        weekRange={weekRange}
+        weekRange={weekLabel}
         fullProcessedWeekMap={fullProcessedWeekMap}
         weekInfo={weekInfo}
         catchUpTasks={catchUpTasks}
+        weeklyHabits={weeklyHabits}
         books={books}
         bookTests={bookTests}
         totalItems={totalWeekTasks}

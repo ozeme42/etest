@@ -151,7 +151,7 @@ export default function GamificationModal({
 
                 <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-xs font-bold text-[var(--color-text-muted)]">
                   <span className="tabular-nums text-indigo-600 dark:text-indigo-300">
-                    {xp.toLocaleString('tr-TR')} XP
+                    {xp.toLocaleString('tr-TR')} puan
                   </span>
                   <span>·</span>
                   <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-300">
@@ -218,25 +218,25 @@ export default function GamificationModal({
                 <div className="rounded-2xl border border-indigo-500/25 bg-indigo-500/[0.08] p-3.5">
                   <div className="text-xs font-medium text-[var(--color-text-muted)]">Toplam puan</div>
                   <div className="mt-1 text-lg font-extrabold tabular-nums text-indigo-600 dark:text-indigo-300">
-                    {xp.toLocaleString('tr-TR')} XP
+                    {xp.toLocaleString('tr-TR')} puan
                   </div>
                 </div>
                 <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.08] p-3.5">
                   <div className="text-xs font-medium text-[var(--color-text-muted)]">Bugün kazanılan</div>
                   <div className="mt-1 text-lg font-extrabold tabular-nums text-emerald-600 dark:text-emerald-300">
-                    +{todayXp.toLocaleString('tr-TR')} XP
+                    +{todayXp.toLocaleString('tr-TR')} puan
                   </div>
                 </div>
                 <div className="rounded-2xl border border-sky-500/25 bg-sky-500/[0.08] p-3.5">
                   <div className="text-xs font-medium text-[var(--color-text-muted)]">Bu hafta</div>
                   <div className="mt-1 text-lg font-extrabold tabular-nums text-sky-600 dark:text-sky-300">
-                    +{weekXp.toLocaleString('tr-TR')} XP
+                    +{weekXp.toLocaleString('tr-TR')} puan
                   </div>
                 </div>
                 <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.08] p-3.5">
                   <div className="text-xs font-medium text-[var(--color-text-muted)]">Seri çarpanı</div>
                   <div className="mt-1 text-lg font-extrabold tabular-nums text-amber-600 dark:text-amber-300">
-                    {streakTierInfo?.multiplier || 1}x XP
+                    {streakTierInfo?.multiplier || 1}x puan
                   </div>
                 </div>
               </div>
@@ -248,7 +248,7 @@ export default function GamificationModal({
                     Puanın Nereden Geldi?
                   </span>
                   <span className="text-xs font-semibold tabular-nums text-[var(--color-text-muted)]">
-                    Toplam {xp.toLocaleString('tr-TR')} XP
+                    Toplam {xp.toLocaleString('tr-TR')} puan
                   </span>
                 </div>
 
@@ -274,7 +274,7 @@ export default function GamificationModal({
                         </div>
                         <div className="shrink-0 text-right">
                           <div className="text-sm font-extrabold tabular-nums" style={{ color: barColor }}>
-                            +{item.xp.toLocaleString('tr-TR')} XP
+                            +{item.xp.toLocaleString('tr-TR')} puan
                           </div>
                           <div className="text-[11px] tabular-nums text-[var(--color-text-muted)]">
                             %{sharePct} pay
@@ -364,7 +364,7 @@ export default function GamificationModal({
                           <div className="flex items-center justify-between">
                             <span className="text-2xl leading-none">{b.icon}</span>
                             <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-black text-amber-700 dark:text-amber-300">
-                              +{b.xpReward} XP
+                              +{b.xpReward} puan
                             </span>
                           </div>
                           <h4 className="mt-2 text-xs font-black text-[var(--color-text)] sm:text-sm">{b.title}</h4>
@@ -401,7 +401,7 @@ export default function GamificationModal({
                           <div className="flex items-center justify-between">
                             <span className="text-2xl leading-none grayscale">{b.icon}</span>
                             <span className="rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-muted)]">
-                              +{b.xpReward} XP
+                              +{b.xpReward} puan
                             </span>
                           </div>
                           <h4 className="mt-2 text-xs font-black text-[var(--color-text)] sm:text-sm">{b.title}</h4>
@@ -439,7 +439,7 @@ export default function GamificationModal({
                   <div>
                     <div className="text-lg font-black text-[var(--color-text)]">{stats.dailyStreak} Günlük Seri</div>
                     <div className="text-xs font-semibold text-[var(--color-text-muted)]">
-                      Çarpan: <strong className="text-amber-600 dark:text-amber-300">{streakTierInfo?.multiplier}x XP</strong> · Toplam Seri Bonusu: <strong>+{stats.cumulativeStreakBonus || 0} XP</strong>
+                      Çarpan: <strong className="text-amber-600 dark:text-amber-300">{streakTierInfo?.multiplier}x puan</strong> · Toplam Seri Bonusu: <strong>+{stats.cumulativeStreakBonus || 0} puan</strong>
                     </div>
                   </div>
                 </div>
@@ -479,7 +479,7 @@ export default function GamificationModal({
                               {t.multiplier}x
                             </span>
                             <span className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400">
-                              +{t.dailyBonusXp} XP/gün
+                              +{t.dailyBonusXp} puan/gün
                             </span>
                           </div>
                           <div className="text-xs font-semibold text-[var(--color-text-muted)]">{t.minDays} Gün Seri</div>
@@ -518,7 +518,7 @@ export default function GamificationModal({
                     <span className="text-2xl">🥈</span>
                     <div className="mt-1 w-full truncate text-xs font-black text-[var(--color-text)]">{leaderboard[1].name}</div>
                     <div className="text-[11px] font-extrabold tabular-nums text-[var(--color-text-muted)]">
-                      {leaderboard[1].xp.toLocaleString('tr-TR')} XP
+                      {leaderboard[1].xp.toLocaleString('tr-TR')} puan
                     </div>
                   </div>
 
@@ -529,7 +529,7 @@ export default function GamificationModal({
                       {leaderboard[0].name}
                     </div>
                     <div className="text-xs font-black tabular-nums text-amber-700 dark:text-amber-200">
-                      {leaderboard[0].xp.toLocaleString('tr-TR')} XP
+                      {leaderboard[0].xp.toLocaleString('tr-TR')} puan
                     </div>
                   </div>
 
@@ -538,7 +538,7 @@ export default function GamificationModal({
                     <span className="text-2xl">🥉</span>
                     <div className="mt-1 w-full truncate text-xs font-black text-[var(--color-text)]">{leaderboard[2].name}</div>
                     <div className="text-[11px] font-extrabold tabular-nums text-orange-600 dark:text-orange-300">
-                      {leaderboard[2].xp.toLocaleString('tr-TR')} XP
+                      {leaderboard[2].xp.toLocaleString('tr-TR')} puan
                     </div>
                   </div>
                 </div>
@@ -581,7 +581,7 @@ export default function GamificationModal({
 
                       <div className="shrink-0 text-right">
                         <div className="text-xs font-black tabular-nums text-indigo-600 dark:text-indigo-300 sm:text-sm">
-                          {user.xp.toLocaleString('tr-TR')} XP
+                          {user.xp.toLocaleString('tr-TR')} puan
                         </div>
                         {user.streak > 0 && (
                           <div className="text-[10px] font-extrabold text-amber-600 dark:text-amber-300">
@@ -626,7 +626,7 @@ export default function GamificationModal({
                           </span>
                         </div>
                         <div className="text-xs font-medium text-[var(--color-text-muted)]">
-                          Gereken: <strong className="tabular-nums">{tier.minXp.toLocaleString('tr-TR')} XP</strong>
+                          Gereken: <strong className="tabular-nums">{tier.minXp.toLocaleString('tr-TR')} puan</strong>
                         </div>
                       </div>
                     </div>

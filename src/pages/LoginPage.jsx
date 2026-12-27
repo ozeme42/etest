@@ -26,7 +26,8 @@ export default function LoginPage() {
   useEffect(() => {
     const gradesList = curData?.grades || [];
     if (gradesList.length > 0 && (!gradeId || !gradesList.some((g) => String(g.id) === String(gradeId)))) {
-      setGradeId(gradesList[0].id);
+      const fifthGrade = gradesList.find((g) => /(?:^|\D)5(?:\D|$)|5\s*\.?\s*s[ıi]n[ıi]f/i.test(String(g.name || '')));
+      setGradeId((fifthGrade || gradesList[0]).id);
     }
   }, [curData?.grades, gradeId]);
 
@@ -50,7 +51,7 @@ export default function LoginPage() {
           setIsRegister(false);
           setPassword('');
         } else if (res.success) {
-          if (selectedRole === 'student') navigate('/student/setup');
+          if (selectedRole === 'student') navigate('/student-v2', { state: { welcome: true } });
           else if (selectedRole === 'teacher') navigate('/teacher');
           else navigate('/admin');
         } else {
@@ -168,7 +169,7 @@ export default function LoginPage() {
             margin: 0,
             letterSpacing: '-0.02em'
           }}>
-            E-Test Platform Portal
+            E-Test
           </h1>
           <p style={{
             fontSize: '0.82rem',
@@ -176,7 +177,7 @@ export default function LoginPage() {
             color: 'rgba(203, 213, 225, 0.8)',
             margin: '0.35rem 0 0 0'
           }}>
-            {isRegister ? 'Yeni Hesap Oluşturun' : 'Giriş Yap ve Eğitime Başla'}
+            {isRegister ? 'Yeni hesap oluştur' : 'Giriş yap ve hemen başla'}
           </p>
         </div>
 

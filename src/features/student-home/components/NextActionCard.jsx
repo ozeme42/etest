@@ -130,7 +130,7 @@ export default function NextActionCard({ nextAction, onStart, onOpenBooksTab, on
           className="sh-focus-btn is-ghost"
         >
           <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Odak odası</span>
+          <span>Çalışma Odası</span>
         </button>
       </div>
     </section>

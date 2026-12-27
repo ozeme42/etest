@@ -427,6 +427,18 @@ export function buildMeb2026Calendar() {
 }
 
 function buildOfficialGrade5SubjectSchedule(subjects) {
+  const LEGACY_UNIT_ALIASES = {
+    ing_u_oryantasyon: 'ing_u_people_places',
+    ing_u_school_life: 'ing_u_people_places',
+    ing_u_classroom_life: 'ing_u_classroom_objects',
+    ing_u_personal_life: 'ing_u_body_parts',
+    ing_u_family_life: 'ing_u_family_routines',
+    ing_u_neighbourhood: 'ing_u_places_city',
+    ing_u_world: 'ing_u_basic_food',
+    ing_u_nature: 'ing_u_animals_nature',
+    ing_u_universe: 'ing_u_planet_earth'
+  };
+
   const unitLookup = new Map();
   subjects.forEach((subj) => {
     (subj.themes || []).forEach((theme) => {
@@ -453,7 +465,7 @@ function buildOfficialGrade5SubjectSchedule(subjects) {
     const row = MEB_5_OFFICIAL_WEEKLY_PLAN[weekNo];
     const cell = row?.[subjId];
     if (!cell) return null;
-    const meta = unitLookup.get(cell.u);
+    const meta = unitLookup.get(cell.u) || unitLookup.get(LEGACY_UNIT_ALIASES[cell.u]);
     const unitWeeks = unitWeekListMap.get(`${subjId}::${cell.u}`) || [weekNo];
     const weekInUnit = Math.max(1, unitWeeks.indexOf(weekNo) + 1);
     const unitSpanWeeks = unitWeeks.length;

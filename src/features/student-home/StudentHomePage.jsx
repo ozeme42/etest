@@ -4,8 +4,12 @@ import {
   BookOpen,
   Eye,
   ListChecks,
-  Trophy
+  Trophy,
+  AlertTriangle,
+  ChevronRight
 } from 'lucide-react';
+import { useNavBadges } from '../../hooks/useNavBadges';
+import StarterPackCard from './components/StarterPackCard';
 import SmartPullToRefresh from '../../components/common/SmartPullToRefresh';
 import AddTaskModal from '../../components/program/AddTaskModal';
 import ManualTestModal from '../../components/ManualTestModal';
@@ -58,7 +62,16 @@ export default function StudentHomePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const data = useStudentHomeData();
+  const { studentOverdueBadgeCount = 0 } = useNavBadges();
   const [isAddTaskOpen, setIsAddTaskOpen] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(() => Boolean(location.state?.welcome));
+
+  useEffect(() => {
+    if (location.state?.welcome) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.state, location.pathname, navigate]);
+
   const [editingTask, setEditingTask] = useState(null);
   const [addTaskModalType, setAddTaskModalType] = useState(null);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
@@ -203,6 +216,30 @@ export default function StudentHomePage() {
         </nav>
 
         <div className="sh-shell sh-content">
+          {studentOverdueBadgeCount > 0 && (
+            <section className="sh-overdue" role="alert" aria-label="Gecikmiş ödev uyarısı">
+              <span className="sh-overdue-icon" aria-hidden="true">
+                <AlertTriangle className="h-4 w-4" />
+              </span>
+              <div className="sh-overdue-body">
+                <p className="sh-overdue-title">
+                  {studentOverdueBadgeCount} gecikmiş ödevin var
+                </p>
+                <p className="sh-overdue-sub">
+                  Tamamlamak için ödevlerine göz at.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/student/homeworks')}
+                className="sh-overdue-btn"
+              >
+                <span>Ödevlerim</span>
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </section>
+          )}
+
           {activeTab === 'tasks' && (
             <>
               {isNextActionHidden ? (
@@ -226,6 +263,23 @@ export default function StudentHomePage() {
                   onHide={() => handleToggleNextActionHidden(true)}
                 />
               )}
+
+              {showWelcome && (
+                <div className="sh-welcome" role="status">
+                  <span className="sh-welcome-text">
+                    🎉 Hoş geldin! Hesabın hazır. Aşağıdaki “Hemen Başla” testlerinden biriyle ilk sorunu hemen çözebilirsin.
+                  </span>
+                  <button
+                    type="button"
+                    className="sh-welcome-ok"
+                    onClick={() => setShowWelcome(false)}
+                  >
+                    Tamam
+                  </button>
+                </div>
+              )}
+
+              <StarterPackCard gradeLevel={data.gradeLevel} />
 
               <TodayFocusSummary
                 summary={todayFocusSummary}

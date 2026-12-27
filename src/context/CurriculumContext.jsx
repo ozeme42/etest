@@ -13,6 +13,7 @@ import {
 } from '../services/supabaseService';
 import { idbSetPayload, idbGetPayload } from '../services/indexedDbService';
 import { isCacheValid, touchCache, invalidateCache } from '../utils/cacheManager';
+import { withStarterTests } from '../data/starterQuizPack';
 
 const CurriculumContext = createContext();
 
@@ -348,8 +349,14 @@ export function CurriculumProvider({ children }) {
     for (const t of newTopics) await dbAddTopic(t);
   };
 
+  // Hemen Başla paketi: veritabanına yazılmaz, yalnızca çalışma anında listeye eklenir
+  const enrichedData = useMemo(() => ({
+    ...data,
+    tests: withStarterTests(data.tests || [])
+  }), [data]);
+
   const value = useMemo(() => ({
-    data,
+    data: enrichedData,
     addGrade,
     updateGrade,
     addSubject,
@@ -364,7 +371,7 @@ export function CurriculumProvider({ children }) {
     deleteItem,
     bulkAddChildren,
     bulkAddCurriculum
-  }), [data]);
+  }), [enrichedData]);
 
   return (
     <CurriculumContext.Provider value={value}>

@@ -119,6 +119,24 @@ html {
   }
 }
 
+/* Büyük yazı boyutu (öğrenci erişilebilirliği): tüm rem tabanlı metinler ölçeklenir */
+html[data-font-scale="large"] {
+  font-size: 17.5px;
+}
+
+[data-font-scale="large"] .sh-hero-meta,
+[data-font-scale="large"] .sh-stat-label,
+[data-font-scale="large"] .sh-tab-label-short,
+[data-font-scale="large"] .sh-tab-count,
+[data-font-scale="large"] .sh-card-sub,
+[data-font-scale="large"] .sh-muted {
+  font-size: 0.82rem;
+}
+
+[data-font-scale="large"] .mobile-bottom-nav .mbn-label {
+  font-size: 12px;
+}
+
 body {
   font-family: 'Plus Jakarta Sans', 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--color-bg);
@@ -616,11 +634,14 @@ body {
     print-color-adjust: exact !important;
   }
 
-  body > *:not(#derslig-excel-print-portal) {
+  /* Only isolate the Excel/MEB print portals while one of them is open.
+     Other print views (weekly program, reports, booklets) live inside #root
+     and must stay printable. */
+  body.derslig-print-open > *:not(#derslig-excel-print-portal) {
     display: none !important;
   }
 
-  #derslig-excel-print-portal {
+  body.derslig-print-open #derslig-excel-print-portal {
     display: block !important;
     position: static !important;
     width: 100% !important;

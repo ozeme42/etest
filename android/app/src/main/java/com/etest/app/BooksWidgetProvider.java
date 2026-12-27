@@ -164,7 +164,7 @@ public class BooksWidgetProvider extends AppWidgetProvider {
             // 7. Action Button & Card Intent -> Go to Book Details & Test Map
             Intent bookDetailIntent = new Intent(context, MainActivity.class);
             bookDetailIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            bookDetailIntent.putExtra(EXTRA_TARGET_URL, "/student-book-details/" + bookId);
+            bookDetailIntent.putExtra(EXTRA_TARGET_URL, "/student/books/" + bookId);
             bookDetailIntent.setData(Uri.parse("etest://book/detail/" + bookId + "/" + System.currentTimeMillis()));
             PendingIntent bookDetailPendingIntent = PendingIntent.getActivity(
                 context, 803, bookDetailIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE

@@ -6,7 +6,7 @@ import { canonicalSubjectKey, normalizeTr } from '../utils/dersligPoolHelpers';
 export const STUDY_ROADMAPS_LOCAL_KEY = 'etest_study_roadmaps_v1';
 export const DERSLIG_5_ROADMAP_ID = 'rm_derslig_5';
 export const DERSLIG_6_ROADMAP_ID = 'rm_derslig_6';
-export const DERSLIG_5_SCHEMA_VERSION = 3;
+export const DERSLIG_5_SCHEMA_VERSION = 4;
 
 const SUBJECT_VISUALS = {
   turkce: { emoji: '📘', gradient: 'from-rose-500 to-pink-600', tone: 'rose' },
@@ -219,7 +219,7 @@ export function ensureInitialRoadmapsList(rawList) {
   const d5Idx = normalized.findIndex((r) => r.id === DERSLIG_5_ROADMAP_ID);
   if (d5Idx >= 0) {
     const existing = normalized[d5Idx];
-    if (!existing.isCustomized && (existing.schemaVersion || 1) < DERSLIG_5_SCHEMA_VERSION) {
+    if ((existing.schemaVersion || 1) < DERSLIG_5_SCHEMA_VERSION && (!existing.isCustomized || (existing.schemaVersion || 1) < 4)) {
       normalized[d5Idx] = createDerslig5Preset(existing.assignedStudentIds || []);
     }
   }

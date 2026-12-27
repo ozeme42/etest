@@ -18,7 +18,7 @@ import { useNavBadges } from './hooks/useNavBadges';
 import { useRoadmaps } from './context/RoadmapContext';
 import { isDeviceOnline } from './services/offlineSyncService';
 import { detectStudentGradeLevel } from './utils/dersligPoolHelpers';
-import { STUDENT_MAIN_NAV, getStudentSecondaryNav } from './config/studentNav';
+import { STUDENT_MAIN_NAV, STUDENT_MAIN_NAV_EXTRAS, getStudentSecondaryNav, getStudentSettingsNav } from './config/studentNav';
 
 import Landing from './pages/Landing';
 
@@ -75,19 +75,9 @@ const TeacherOperationsHub = lazy(() => import('./features/teacher-workspace/Tea
 const ContentStudioHub = lazy(() => import('./features/teacher-workspace/ContentStudioHub'));
 const AnalyticsHub = lazy(() => import('./features/analytics-hub/AnalyticsHub'));
 
-// One-time automatic cache bust for clean database sync
-const APP_CACHE_VERSION = 'v2026_08_30_clean_hw_v3';
-try {
-  if (localStorage.getItem('eTestAppCacheVersion') !== APP_CACHE_VERSION) {
-    localStorage.removeItem('eTestTrackedBooks');
-    localStorage.removeItem('eTestTrackedBookTests');
-    localStorage.removeItem('eTestHomeworks');
-    localStorage.removeItem('eTestDeletedHomeworks');
-    localStorage.removeItem('eTestSubmissions');
-    localStorage.removeItem('eTestDeletedSubmissions');
-    localStorage.setItem('eTestAppCacheVersion', APP_CACHE_VERSION);
-  }
-} catch {}
+// Sürüm değişiminde öğrenci verisi silinmeden güvenli geçiş ve yedekleme
+import { runSafeAppCacheMigration } from './utils/appCacheMigration';
+runSafeAppCacheMigration();
 
 function PageLoader() {
   return (
@@ -122,31 +112,31 @@ import './App.css';
 
 const MOBILE_ROUTE_LABELS = [
   ['/student-v2', 'Ana Sayfa'],
-  ['/student/setup', 'Kurulum ve Ayarlarım'],
-  ['/student/dersler', 'Dersler & Konular'],
-  ['/student/gelisim', 'Gelişimim & Sonuçlar'],
+  ['/student/setup', 'Ayarlar'],
+  ['/student/dersler', 'Derslerim'],
+  ['/student/gelisim', 'Gelişimim'],
   ['/student/homeworks', 'Ödevlerim'],
   ['/student/books/', 'Kitap Detayı'],
   ['/student/books', 'Kitaplarım'],
-  ['/student/program', 'Çalışma Planım'],
-  ['/my-program', 'Çalışma Planım'],
+  ['/student/program', 'Planım'],
+  ['/my-program', 'Planım'],
   ['/student/summaries', 'Ders Özetleri'],
   ['/student/macera', 'Macera Haritası'],
   ['/student/konu-takibi', 'Konu Takibim'],
   ['/konu-takibi', 'Konu Takibi'],
-  ['/student/meb-curriculum', 'Okul Takvimi (MEB)'],
+  ['/student/meb-curriculum', 'Okul Konularım'],
   ['/student/reading', 'Kitap Okuma'],
   ['/student/exams', 'Denemelerim'],
   ['/student-results', 'Sonuçlarım'],
   ['/student/results', 'Sonuçlarım'],
   ['/results', 'Sonuçlarım'],
-  ['/wrong-answers', 'Yanlışlarım & Tekrar'],
-  ['/student/wrong-answers', 'Yanlışlarım & Tekrar'],
+  ['/wrong-answers', 'Yanlışlarım'],
+  ['/student/wrong-answers', 'Yanlışlarım'],
   ['/student/roadmap', 'Konu Planım'],
   ['/student/study-plan', 'Konu Planım'],
   ['/my-coaching', 'Koçluk Dosyam'],
-  ['/goals', 'Hedefler & Takvim'],
-  ['/student/goals', 'Hedefler & Takvim'],
+  ['/goals', 'Hedeflerim'],
+  ['/student/goals', 'Hedeflerim'],
   ['/study-room', 'Çalışma Odası'],
   ['/student/study-room', 'Çalışma Odası'],
   ['/student', 'Öğrenci Paneli'],
@@ -167,7 +157,7 @@ const MOBILE_ROUTE_LABELS = [
   ['/summaries', 'Ders Özetleri'],
   ['/reading', 'Kitap Okuma'],
   ['/study-plans', 'Adım Zinciri Planları'],
-  ['/meb-curriculum', 'Okul Takvimi (MEB)'],
+  ['/meb-curriculum', 'Okul Konularım'],
   ['/scales', 'Ölçek & Takip'],
   ['/statistics', 'İstatistik & Analiz'],
   ['/coaching/', 'Öğrenci Koçluğu'],
@@ -228,7 +218,7 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() => isDeviceOnline());
   const { currentUser, logout } = useAuth();
-  const { isDark, toggleTheme } = useTheme();
+  const { isDark, toggleTheme, cycleFontScale, isLargeText } = useTheme();
   const { studentOverdueBadgeCount, pendingApprovalsCount, isCoachedStudent } = useNavBadges();
   const studentGradeLevel = detectStudentGradeLevel(currentUser);
   const { getRoadmapsForStudent } = useRoadmaps();
@@ -315,6 +305,23 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
             aria-label="Hızlı arama"
           >
             <Search size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={cycleFontScale}
+            className="tready-header-toggle-btn"
+            style={{
+              width: 44,
+              height: 44,
+              color: isLargeText ? '#10b981' : undefined,
+              fontWeight: 800,
+              fontSize: isLargeText ? '0.9rem' : '0.78rem'
+            }}
+            title={isLargeText ? 'Yazı boyutunu normale çevir' : 'Yazıyı büyüt'}
+            aria-label={isLargeText ? 'Yazı boyutunu normale çevir' : 'Yazıyı büyüt'}
+            aria-pressed={isLargeText}
+          >
+            Aa
           </button>
           <button
             type="button"
@@ -422,6 +429,7 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
               assignedRoadmapCount: studentRoadmapCount,
               isCoachedStudent
             });
+            const settingsNav = getStudentSettingsNav();
             const renderStudentLink = (item, badgeOverride = null) => {
               const Icon = item.icon;
               const badge =
@@ -459,19 +467,28 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
               <>
                 <div className="tready-section-title">Ana alanlar</div>
                 {STUDENT_MAIN_NAV.map((item) => renderStudentLink(item))}
+                {STUDENT_MAIN_NAV_EXTRAS.map((item) => renderStudentLink(item))}
 
                 {isMobile || !isCollapsed ? (
-                  <details className="tready-more">
-                    <summary className="tready-section-title tready-more-summary">
-                      <span>Diğer araçlar</span>
-                      <ChevronDown size={14} aria-hidden="true" />
-                    </summary>
-                    <div className="tready-more-list">
-                      {secondaryNav.map((item) => renderStudentLink(item))}
-                    </div>
-                  </details>
+                  <>
+                    <details className="tready-more">
+                      <summary className="tready-section-title tready-more-summary">
+                        <span>Diğer araçlar</span>
+                        <ChevronDown size={14} aria-hidden="true" />
+                      </summary>
+                      <div className="tready-more-list">
+                        {secondaryNav.map((item) => renderStudentLink(item))}
+                      </div>
+                    </details>
+                    <div className="tready-section-title" style={{ marginTop: '0.75rem' }}>Ayarlar</div>
+                    {settingsNav.map((item) => renderStudentLink(item))}
+                  </>
                 ) : (
-                  secondaryNav.map((item) => renderStudentLink(item))
+                  <>
+                    {secondaryNav.map((item) => renderStudentLink(item))}
+                    <div className="tready-section-title">Ayarlar</div>
+                    {settingsNav.map((item) => renderStudentLink(item))}
+                  </>
                 )}
               </>
             );
@@ -571,12 +588,11 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                 to="/student-v2"
                 className={({ isActive }) => `tready-nav-link ${isActive ? 'active' : ''}`}
                 onClick={closeSidebar}
-                data-tooltip="Öğrenci kokpiti (Önizle)"
+                data-tooltip="Öğrenci ekranını önizle"
                 data-tone="fuchsia"
               >
                 <div className="tready-nav-icon"><Sparkles size={16} aria-hidden="true" /></div>
-                <span className="tready-nav-label">Öğrenci kokpiti</span>
-                <span className="tready-nav-badge">v2</span>
+                <span className="tready-nav-label">Öğrenci ekranı</span>
               </NavLink>
             </>
           )}
@@ -584,6 +600,18 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
 
         {!isMobile && isCollapsed ? (
           <div className="tready-sidebar-footer">
+            <button
+              type="button"
+              onClick={cycleFontScale}
+              className="tready-rail-btn"
+              data-tooltip={isLargeText ? 'Normal yazı boyutu' : 'Büyük yazı boyutu'}
+              title={isLargeText ? 'Normal yazı boyutu' : 'Büyük yazı boyutu'}
+              aria-label={isLargeText ? 'Yazı boyutunu normale çevir' : 'Yazıyı büyüt'}
+              aria-pressed={isLargeText}
+              style={{ fontWeight: 800, fontSize: isLargeText ? '0.95rem' : '0.8rem', color: isLargeText ? '#34d399' : undefined }}
+            >
+              Aa
+            </button>
             <button
               type="button"
               onClick={toggleTheme}
@@ -627,6 +655,17 @@ const Sidebar = React.memo(function Sidebar({ isCollapsed, setIsCollapsed }) {
                   </div>
                 </div>
                 <div className="tready-footer-actions">
+                  <button
+                    type="button"
+                    onClick={cycleFontScale}
+                    className="tready-footer-btn"
+                    title={isLargeText ? 'Yazı boyutunu normale çevir' : 'Yazıyı büyüt'}
+                    aria-label={isLargeText ? 'Yazı boyutunu normale çevir' : 'Yazıyı büyüt'}
+                    aria-pressed={isLargeText}
+                    style={{ fontWeight: 800, fontSize: isLargeText ? '0.85rem' : '0.72rem', color: isLargeText ? '#10b981' : undefined }}
+                  >
+                    Aa
+                  </button>
                   <button
                     type="button"
                     onClick={toggleTheme}

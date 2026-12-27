@@ -53,8 +53,8 @@ export default function StudentAreasGrid({
           }
         ]),
     {
-      title: 'MEB Konu Takibi',
-      subtitle: `${gradeLevel}. sınıf haftalık müfredat`,
+      title: 'Okul Konularım',
+      subtitle: `${gradeLevel}. sınıf haftalık konular`,
       icon: CalendarDays,
       to: '/student/meb-curriculum',
       tone: 'is-indigo',
@@ -89,7 +89,7 @@ export default function StudentAreasGrid({
       gradient: 'linear-gradient(135deg, #8b5cf6, #6d28d9)'
     },
     {
-      title: 'Odak odası',
+      title: 'Çalışma Odası',
       subtitle: 'Çalışma sayacı',
       icon: Headphones,
       to: '/study-room',

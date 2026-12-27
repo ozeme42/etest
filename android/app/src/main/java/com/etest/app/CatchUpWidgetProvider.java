@@ -65,7 +65,7 @@ public class CatchUpWidgetProvider extends AppWidgetProvider {
             // Header & Action Intent
             Intent mainIntent = new Intent(context, MainActivity.class);
             mainIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            mainIntent.putExtra(EXTRA_TARGET_URL, "/student");
+            mainIntent.putExtra(EXTRA_TARGET_URL, "/student-v2");
             PendingIntent mainPendingIntent = PendingIntent.getActivity(
                 context, 30, mainIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );

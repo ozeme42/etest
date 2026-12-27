@@ -8,7 +8,13 @@ export const THEMES = {
   DARK: 'dark'
 };
 
+export const FONT_SCALES = {
+  NORMAL: 'normal',
+  LARGE: 'large'
+};
+
 const STORAGE_KEY = 'etest_theme';
+const FONT_SCALE_KEY = 'etest_font_scale';
 
 export function ThemeProvider({ children }) {
   const [theme, setThemeState] = useState(() => {
@@ -25,6 +31,18 @@ export function ThemeProvider({ children }) {
       console.warn('Could not read theme from localStorage:', e);
     }
     return THEMES.LIGHT;
+  });
+
+  const [fontScale, setFontScaleState] = useState(() => {
+    try {
+      const saved = localStorage.getItem(FONT_SCALE_KEY);
+      if (saved === FONT_SCALES.LARGE || saved === FONT_SCALES.NORMAL) {
+        return saved;
+      }
+    } catch (e) {
+      console.warn('Could not read font scale from localStorage:', e);
+    }
+    return FONT_SCALES.NORMAL;
   });
 
   useEffect(() => {
@@ -55,6 +73,19 @@ export function ThemeProvider({ children }) {
     syncNativeStatusBar(theme === THEMES.DARK);
   }, [theme]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(FONT_SCALE_KEY, fontScale);
+    } catch (e) {
+      console.warn('Could not save font scale to localStorage:', e);
+    }
+
+    const root = document.documentElement;
+    const body = document.body;
+    root.setAttribute('data-font-scale', fontScale);
+    body.setAttribute('data-font-scale', fontScale);
+  }, [fontScale]);
+
   const toggleTheme = () => {
     setThemeState(prev => (prev === THEMES.DARK ? THEMES.LIGHT : THEMES.DARK));
   };
@@ -66,9 +97,29 @@ export function ThemeProvider({ children }) {
   };
 
   const isDark = theme === THEMES.DARK;
+  const isLargeText = fontScale === FONT_SCALES.LARGE;
+
+  const setFontScale = (newScale) => {
+    if (newScale === FONT_SCALES.LARGE || newScale === FONT_SCALES.NORMAL) {
+      setFontScaleState(newScale);
+    }
+  };
+
+  const cycleFontScale = () => {
+    setFontScaleState(prev => (prev === FONT_SCALES.LARGE ? FONT_SCALES.NORMAL : FONT_SCALES.LARGE));
+  };
 
   return (
-    <ThemeContext.Provider value={{ theme, isDark, toggleTheme, setTheme }}>
+    <ThemeContext.Provider value={{
+      theme,
+      isDark,
+      toggleTheme,
+      setTheme,
+      fontScale,
+      setFontScale,
+      cycleFontScale,
+      isLargeText
+    }}>
       {children}
     </ThemeContext.Provider>
   );

@@ -366,6 +366,12 @@ export default function StudentMebSourcePrintModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    document.body.classList.add('derslig-print-open');
+    return () => document.body.classList.remove('derslig-print-open');
+  }, [isOpen]);
+
   const targetStudent = useMemo(() => {
     if (currentUser?.role === 'student') return currentUser;
     return studentMembers.find((s) => String(s.id) === String(targetStudentId)) || latestActiveStudent || studentMembers[0] || null;

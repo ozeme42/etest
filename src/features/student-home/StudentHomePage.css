@@ -2773,6 +2773,265 @@
   }
 }
 
+/* ---------- Kayıt sonrası hoş geldin bildirimi ---------- */
+.sh-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 16px;
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(217, 70, 239, 0.1));
+}
+
+.sh-welcome-text {
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--sh-text);
+}
+
+.sh-welcome-ok {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0.35rem 0.75rem;
+  border: none;
+  border-radius: 10px;
+  background: #4f46e5;
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sh-welcome-ok:active {
+  transform: scale(0.97);
+}
+
+/* ---------- Hemen Başla (başlangıç testleri) ---------- */
+.sh-starter {
+  padding: 1rem 1.05rem;
+}
+
+.sh-starter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.sh-starter-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.sh-starter-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(135deg, #6366f1, #d946ef);
+  box-shadow: 0 6px 14px -6px rgba(99, 102, 241, 0.65);
+}
+
+.sh-starter-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--sh-text);
+  line-height: 1.2;
+}
+
+.sh-starter-sub {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--sh-muted);
+  line-height: 1.35;
+}
+
+.sh-starter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+@media (min-width: 720px) {
+  .sh-starter-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.sh-starter-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 52px;
+  padding: 0.55rem 0.6rem;
+  border-radius: 16px;
+  border: 1px solid var(--sh-card-border);
+  background: var(--sh-soft);
+  color: var(--sh-text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.sh-starter-item:hover {
+  border-color: rgba(99, 102, 241, 0.45);
+}
+
+.sh-starter-item:active {
+  transform: scale(0.98);
+}
+
+.sh-starter-item.is-done {
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.sh-starter-emoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  font-size: 1.05rem;
+  background: rgba(99, 102, 241, 0.14);
+}
+
+.sh-starter-item.is-rose .sh-starter-emoji { background: rgba(244, 63, 94, 0.14); }
+.sh-starter-item.is-emerald .sh-starter-emoji { background: rgba(16, 185, 129, 0.14); }
+.sh-starter-item.is-sky .sh-starter-emoji { background: rgba(14, 165, 233, 0.14); }
+.sh-starter-item.is-amber .sh-starter-emoji { background: rgba(245, 158, 11, 0.16); }
+.sh-starter-item.is-done .sh-starter-emoji { background: rgba(16, 185, 129, 0.16); color: #10b981; }
+
+.sh-starter-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.sh-starter-name {
+  font-size: 0.84rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sh-starter-meta {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--sh-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sh-starter-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  color: #fff;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+}
+
+.sh-starter-item.is-done .sh-starter-cta {
+  background: rgba(16, 185, 129, 0.18);
+  color: #10b981;
+}
+
+.sh-starter-hint {
+  margin: 0.65rem 0 0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--sh-muted);
+}
+
+.sh-starter-hint strong {
+  color: var(--sh-text);
+  font-weight: 800;
+}
+
+/* ---------- Gecikmiş ödev uyarısı ---------- */
+.sh-overdue {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 18px;
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.12), rgba(245, 158, 11, 0.1));
+}
+
+.sh-overdue-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(135deg, #f43f5e, #f97316);
+}
+
+.sh-overdue-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.sh-overdue-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--sh-text);
+  line-height: 1.25;
+}
+
+.sh-overdue-sub {
+  margin: 0.1rem 0 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--sh-muted);
+}
+
+.sh-overdue-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 40px;
+  padding: 0.45rem 0.8rem;
+  border: none;
+  border-radius: 12px;
+  background: #f43f5e;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sh-overdue-btn:active {
+  transform: scale(0.97);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .student-home *,
   .student-home *::before,

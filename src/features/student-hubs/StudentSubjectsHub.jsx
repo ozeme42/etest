@@ -49,7 +49,7 @@ export default function StudentSubjectsHub() {
 
   const tabs = useMemo(() => {
     return [
-      { id: 'meb', label: 'MEB Konu Takibi', icon: Calendar },
+      { id: 'meb', label: 'Okul Konularım', icon: Calendar },
       ...(hasAssignedRoadmaps ? [{ id: 'roadmap', label: `Konu Takibim (${assignedRoadmaps.length})`, icon: Map }] : []),
       { id: 'ozetler', label: 'Ders Özetleri', icon: FileText },
       { id: 'planlar', label: 'Konu Planım', icon: Compass }
@@ -69,7 +69,7 @@ export default function StudentSubjectsHub() {
     <PageShell>
       <PageHeader
         title="Derslerim ve Konularım"
-        subtitle="MEB haftalık konular, atanan konu takibi, ders özetleri ve kendi konu planların"
+        subtitle="Okulunda işlediğin haftalık konular, konu takibin, ders özetleri ve kendi konu planların"
         icon={<BookOpen size={20} />}
         iconGradient="from-indigo-500 via-sky-500 to-teal-500"
         backTo="/student-v2"
@@ -110,7 +110,7 @@ export default function StudentSubjectsHub() {
 
       <EmbeddedHubProvider>
         {activeTab === 'meb' && (
-          <Suspense fallback={<HubFallback label="MEB konu takibi yükleniyor..." />}>
+          <Suspense fallback={<HubFallback label="Konular yükleniyor..." />}>
             <MebWeeklyCurriculumPage />
           </Suspense>
         )}

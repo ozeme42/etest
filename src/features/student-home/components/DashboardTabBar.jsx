@@ -12,22 +12,22 @@ export default function DashboardTabBar({
   const tabs = [
     {
       id: 'tasks',
-      label: 'Bugün ve plan',
+      label: 'Bugün',
       mobileLabel: 'Bugün',
       icon: ClipboardList,
       count: counts.pendingCount || 0
     },
     {
       id: 'books',
-      label: 'Kütüphanem',
+      label: 'Kitaplarım',
       mobileLabel: 'Kitaplar',
       icon: BookOpen,
       count: counts.booksCount || 0
     },
     {
       id: 'analytics',
-      label: 'Analiz',
-      mobileLabel: 'Analiz',
+      label: 'Gelişimim',
+      mobileLabel: 'Gelişim',
       icon: Trophy,
       count: 0
     }

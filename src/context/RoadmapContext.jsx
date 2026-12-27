@@ -69,8 +69,15 @@ export function RoadmapProvider({ children }) {
       const remote = await dbGetStudyRoadmaps();
       if (Array.isArray(remote) && remote.length > 0) {
         const cleaned = ensureInitialRoadmapsList(remote);
+        const remoteD5 = remote.find((r) => r?.id === DERSLIG_5_ROADMAP_ID);
+        const cleanedD5 = cleaned.find((r) => r?.id === DERSLIG_5_ROADMAP_ID);
+        const wasSchemaUpgraded =
+          cleanedD5 && (!remoteD5 || (Number(remoteD5.schemaVersion) || 1) < (Number(cleanedD5.schemaVersion) || 1));
         setRoadmaps(cleaned);
         safeSetItem(STUDY_ROADMAPS_LOCAL_KEY, JSON.stringify(cleaned));
+        if (wasSchemaUpgraded) {
+          await dbSaveStudyRoadmaps(cleaned);
+        }
       } else {
         const localSeed = loadLocalRoadmaps();
         await dbSaveStudyRoadmaps(localSeed);

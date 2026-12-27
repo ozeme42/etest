@@ -27,6 +27,7 @@ import { useUser } from '../context/UserContext';
 import { useCurriculum } from '../context/CurriculumContext';
 import { useCoaching } from '../context/CoachingContext';
 import { useReading } from '../context/ReadingContext';
+import { useTheme } from '../context/ThemeContext';
 import { useStudentBooks } from '../features/student-books/hooks/useStudentBooks';
 import AddBookModal from '../features/student-books/components/AddBookModal';
 import SetupStep1Subjects from '../features/student-setup/SetupStep1Subjects';
@@ -55,7 +56,7 @@ const START_CARD_META = {
     icon: GraduationCap,
     tone: 'is-indigo',
     title: 'Sınıfını ve derslerini seçebilirsin',
-    text: 'Sınıfını seçersen MEB dersleri ve konuları hazır önerilir; istersen kendi dersini de yazabilirsin.',
+    text: 'Sınıfını seçersen okul dersleri ve konuları hazır önerilir; istersen kendi dersini de yazabilirsin.',
     cta: 'Derslere göz at'
   },
   kitaplar: {
@@ -157,9 +158,9 @@ const GUIDE_CHAPTERS = [
     tone: 'is-teal',
     icon: PencilRuler,
     title: 'Derslerini ve konularını takip et',
-    lead: 'MEB haftalık konu takibini yapabilir, ders özetleri ve konu planlarından faydalanabilirsin.',
+    lead: 'Okulunda işlediğin haftalık konuları takip edebilir, ders özetleri ve konu planlarından faydalanabilirsin.',
     tips: [
-      'Derslerim sayfasında MEB haftalık konu takibini görebilirsin.',
+      'Derslerim sayfasında okulunda işlediğin haftalık konuları görebilirsin.',
       'Konu Takibim ile konuları adım adım ilerletebilirsin.',
       'Ders Özetleri sayfasından konu özetlerine göz atabilirsin.'
     ],
@@ -199,6 +200,7 @@ export default function StudentSetupWizardPage() {
   const { data: curData } = useCurriculum();
   const { getCoachingProfileForStudent, saveCoachingProfile } = useCoaching();
   const { books: readingBooks = [], addBooksBulk } = useReading();
+  const { fontScale, setFontScale } = useTheme();
   const { displayedBooks = [], saveNewBook } = useStudentBooks();
 
   const activeStudent = useMemo(() => {
@@ -286,7 +288,7 @@ export default function StudentSetupWizardPage() {
     if (activeStudent?.id && updateUser) {
       await updateUser(activeStudent.id, { gradeId: gradeObj.id, grade: gradeObj.name, className: gradeObj.name });
     }
-    setPoolFeedback(`${gradeObj.name} seçildi. İstersen aşağıdan MEB derslerini ekleyebilir veya kendi derslerini oluşturabilirsin.`);
+    setPoolFeedback(`${gradeObj.name} seçildi. İstersen aşağıdan okul derslerini ekleyebilir veya kendi derslerini oluşturabilirsin.`);
     setGradeSavedNotice(`${gradeObj.name} kaydedildi`);
   };
 
@@ -495,7 +497,7 @@ export default function StudentSetupWizardPage() {
       icon: PencilRuler,
       label: 'Dersler & konular',
       value: `${topicPoolDraft.length} ders · ${topicCount} konu`,
-      hint: hasSubjects ? 'Konuları dilediğin gibi düzenleyebilirsin' : 'MEB derslerini tek tıkla ekleyebilirsin',
+      hint: hasSubjects ? 'Konuları dilediğin gibi düzenleyebilirsin' : 'Okul derslerini tek tıkla ekleyebilirsin',
       ready: hasSubjects
     },
     {
@@ -544,7 +546,7 @@ export default function StudentSetupWizardPage() {
           </button>
           <span className="ssu-topmeta">
             <Compass size={13} aria-hidden="true" />
-            <span>Kurulum &amp; Kullanım Rehberi</span>
+            <span>Ayarlar ve Kullanım Rehberi</span>
           </span>
         </header>
 
@@ -578,6 +580,28 @@ export default function StudentSetupWizardPage() {
               </span>
               <strong>{readyCount}/5</strong>
               <span>İsteğe bağlı hazır</span>
+            </div>
+
+            <div className="ssu-font-setting" role="group" aria-label="Yazı boyutu">
+              <span className="ssu-font-setting-label">Yazı boyutu</span>
+              <div className="ssu-font-setting-btns">
+                <button
+                  type="button"
+                  className={`ssu-font-btn${fontScale === 'normal' ? ' is-active' : ''}`}
+                  onClick={() => setFontScale('normal')}
+                  aria-pressed={fontScale === 'normal'}
+                >
+                  Normal
+                </button>
+                <button
+                  type="button"
+                  className={`ssu-font-btn${fontScale === 'large' ? ' is-active' : ''}`}
+                  onClick={() => setFontScale('large')}
+                  aria-pressed={fontScale === 'large'}
+                >
+                  Büyük
+                </button>
+              </div>
             </div>
 
             <div className="ssu-hero-actions">

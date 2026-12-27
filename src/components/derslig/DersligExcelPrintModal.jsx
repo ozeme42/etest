@@ -540,6 +540,12 @@ export default function DersligExcelPrintModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    document.body.classList.add('derslig-print-open');
+    return () => document.body.classList.remove('derslig-print-open');
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const scopeLabel = scope === 'all' ? '6 Ders Tüm Müfredat' : `Sadece ${currentSubject?.name || ''}`;

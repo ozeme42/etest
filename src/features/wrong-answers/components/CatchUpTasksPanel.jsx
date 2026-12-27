@@ -214,7 +214,7 @@ export default function CatchUpTasksPanel({
             className="sht-btn is-violet-soft"
           >
             <Headphones aria-hidden="true" />
-            <span>Odak odası</span>
+            <span>Çalışma Odası</span>
           </button>
           <button
             type="button"

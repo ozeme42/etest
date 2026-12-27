@@ -132,7 +132,7 @@ export default function StatusHeader({
           />
         </span>
         <span className="sh-xp-text">
-          {inTierXp}/{tierSpan} XP
+          {inTierXp}/{tierSpan} puan
         </span>
       </button>
 

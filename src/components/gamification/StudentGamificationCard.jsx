@@ -123,7 +123,7 @@ const StudentGamificationCard = React.memo(function StudentGamificationCard({
                 </span>
               </div>
               <div style={{ fontSize: isMobile ? '0.72rem' : '0.78rem', fontWeight: 700, color: 'var(--color-text-muted)', marginTop: 1 }}>
-                <strong style={{ color: levelInfo.color }}>{xp.toLocaleString('tr-TR')} XP</strong>
+                <strong style={{ color: levelInfo.color }}>{xp.toLocaleString('tr-TR')} puan</strong>
               </div>
             </div>
           </div>
@@ -185,7 +185,7 @@ const StudentGamificationCard = React.memo(function StudentGamificationCard({
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: isMobile ? '0.68rem' : '0.74rem', fontWeight: 800, color: 'var(--color-text-muted)', marginBottom: 4 }}>
             <span>Sonraki: <strong style={{ color: 'var(--color-text)' }}>{levelInfo.nextTierTitle}</strong> (%{levelInfo.progressPercent})</span>
-            <span>{levelInfo.inTierXp} / {levelInfo.tierSpan} XP</span>
+            <span>{levelInfo.inTierXp} / {levelInfo.tierSpan} puan</span>
           </div>
 
           <div
@@ -229,7 +229,7 @@ const StudentGamificationCard = React.memo(function StudentGamificationCard({
               <>
                 <CheckCircle2 size={13} className="text-emerald-500 flex-shrink-0" />
                 <span style={{ fontWeight: 800, color: isDark ? '#86efac' : '#15803d', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {isMobile ? `Bugün korundu (+${streakTierInfo?.dailyBonusXp} XP)` : streakTierInfo?.statusText}
+                  {isMobile ? `Bugün korundu (+${streakTierInfo?.dailyBonusXp} puan)` : streakTierInfo?.statusText}
                 </span>
               </>
             ) : (

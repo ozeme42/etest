@@ -317,6 +317,48 @@
   color: rgba(255, 255, 255, 0.82);
 }
 
+.ssu-font-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+}
+
+.ssu-font-setting-label {
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.ssu-font-setting-btns {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.ssu-font-btn {
+  min-height: 28px;
+  padding: 0 0.55rem;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ssu-font-btn.is-active {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #3730a3;
+}
+
 .ssu-hero-actions {
   display: flex;
   flex: 1 1 auto;

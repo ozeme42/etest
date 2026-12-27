@@ -67,18 +67,25 @@ export const STUDENT_MAIN_NAV = [
 ];
 
 /**
+ * Ana alanların hemen altında, sol menüde doğrudan erişilebilen ek alan.
+ * Alt menüdeki 5 ana sekme değişmeden kalır.
+ */
+export const STUDENT_MAIN_NAV_EXTRAS = [
+  {
+    id: 'macera',
+    label: 'Macera Haritası',
+    path: '/student/macera',
+    icon: Map,
+    tone: 'amber'
+  }
+];
+
+/**
  * Ana alanların dışında kalan araçlar. Koşullu öğeler (ödev, konu haritası, koçluk)
  * öğrencinin durumuna göre eklenir.
  */
 export function getStudentSecondaryNav({ assignedRoadmapCount = 0, isCoachedStudent = false } = {}) {
   const items = [
-    {
-      id: 'macera',
-      label: 'Macera Haritası',
-      path: '/student/macera',
-      icon: Map,
-      tone: 'amber'
-    },
     {
       id: 'study-room',
       label: 'Çalışma odası',
@@ -88,7 +95,7 @@ export function getStudentSecondaryNav({ assignedRoadmapCount = 0, isCoachedStud
     },
     {
       id: 'subjects',
-      label: 'Dersler ve konular',
+      label: 'Derslerim',
       path: '/student/dersler',
       icon: GraduationCap,
       tone: 'indigo'
@@ -107,7 +114,7 @@ export function getStudentSecondaryNav({ assignedRoadmapCount = 0, isCoachedStud
       : []),
     {
       id: 'meb',
-      label: 'MEB konu takibi',
+      label: 'Okul konularım',
       path: '/student/meb-curriculum',
       icon: CalendarDays,
       tone: 'violet'
@@ -126,7 +133,7 @@ export function getStudentSecondaryNav({ assignedRoadmapCount = 0, isCoachedStud
       : []),
     {
       id: 'wrong-answers',
-      label: 'Yanlışlarım & tekrar',
+      label: 'Yanlışlarım',
       path: '/wrong-answers',
       icon: AlertTriangle,
       tone: 'amber'
@@ -141,15 +148,24 @@ export function getStudentSecondaryNav({ assignedRoadmapCount = 0, isCoachedStud
             tone: 'emerald'
           }
         ]
-      : []),
+      : [])
+  ];
+
+  return items;
+}
+
+/**
+ * Öğrenci ayarları: isteğe bağlı kurulum sihirbazı ve kişisel tercihler.
+ * Ana gezinmeyi kalabalıklaştırmamak için ayrı bölümde gösterilir.
+ */
+export function getStudentSettingsNav() {
+  return [
     {
       id: 'setup',
-      label: 'Kurulum ve ayarlarım',
+      label: 'Ayarlar ve kurulum',
       path: '/student/setup',
       icon: Wand2,
       tone: 'violet'
     }
   ];
-
-  return items;
 }

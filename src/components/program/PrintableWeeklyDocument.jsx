@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { resolveBookTestInfo } from '../ProgramCenter';
 
 const cleanText = (val, fallback = '') => {
@@ -27,6 +28,7 @@ export default function PrintableWeeklyDocument({
   fullProcessedWeekMap = {},
   weekInfo = {},
   catchUpTasks = [],
+  weeklyHabits = [],
   books = [],
   bookTests = [],
   totalItems = 0,
@@ -34,8 +36,19 @@ export default function PrintableWeeklyDocument({
   pct = 0,
   printMode = 'standard' // 'standard' | 'overdue'
 }) {
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    document.body.classList.add('weekly-print-ready');
+    return () => document.body.classList.remove('weekly-print-ready');
+  }, []);
+
   const p1Keys = ['Pzt', 'Sal', 'Çrş', 'Prş'];
   const p2Keys = ['Cum', 'Cts', 'Paz'];
+  const MONTH_WEEKS = ['Hafta 1', 'Hafta 2', 'Hafta 3', 'Hafta 4'];
+  const safeWeeklyHabits = Array.isArray(weeklyHabits) ? weeklyHabits.filter((h) => h && h.text) : [];
+  const completedWeeklyHabits = safeWeeklyHabits.filter((h) =>
+    MONTH_WEEKS.every((w) => Boolean(h.weeks?.[w]))
+  ).length;
 
   const renderPrintDayCard = (dayKey) => {
     const dayData = fullProcessedWeekMap[dayKey] || { items: [] };
@@ -62,11 +75,13 @@ export default function PrintableWeeklyDocument({
           {dayTasks.map((item, idx) => {
             const bookInfo = resolveBookTestInfo(item, books, bookTests);
             const isDone = Boolean(item.done);
+            const isRoutine = Boolean(item.isDailyHabit || item.isRoutine || item.taskType === 'rutin');
+            const routineTitle = cleanText(item.title || item.topic || item.text, 'Alışkanlık');
 
             return (
               <div
                 key={item.id || idx}
-                className={`print-wk-task-row ${isDone ? 'is-done' : ''}`}
+                className={`print-wk-task-row ${isDone ? 'is-done' : ''} ${isRoutine ? 'is-habit' : ''}`}
               >
                 <div className="print-wk-col-check">
                   <span className={`print-wk-check-box ${isDone ? 'checked' : ''}`}>
@@ -76,7 +91,9 @@ export default function PrintableWeeklyDocument({
 
                 <div className="print-wk-col-info">
                   <div className="print-wk-subject">
-                    {bookInfo?.isBookTest ? (
+                    {isRoutine ? (
+                      <span>🔥 {routineTitle}</span>
+                    ) : bookInfo?.isBookTest ? (
                       <>
                         <span>📚 {cleanText(bookInfo.subject, 'Ders')}</span>
                         {bookInfo.publisher && (
@@ -95,30 +112,41 @@ export default function PrintableWeeklyDocument({
                     )}
                   </div>
 
-                  {bookInfo?.isBookTest ? (
+                  {isRoutine ? (
+                    (item.category && item.category !== 'Genel') && (
+                      <div className="print-wk-topic">📌 {cleanText(item.category)}</div>
+                    )
+                  ) : bookInfo?.isBookTest ? (
                     <div className="print-wk-topic" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 1 }}>
                       {bookInfo.unit && <span>📂 {cleanText(bookInfo.unit)}</span>}
                       {bookInfo.testName && <span>🎯 {cleanText(bookInfo.testName)}</span>}
                     </div>
                   ) : (
-                    item.topic && <div className="print-wk-topic">{cleanText(item.topic)}</div>
+                    item.topic && cleanText(item.topic) !== routineTitle && <div className="print-wk-topic">{cleanText(item.topic)}</div>
                   )}
                 </div>
 
                 <div className="print-wk-col-details">
-                  {item.taskType && (
-                    <span className="print-wk-pill">
-                      {cleanText(item.taskType === 'soru' ? 'Soru Çözümü' : item.taskType === 'okuma' ? 'Kitap Okuma' : item.taskType === 'deneme' ? 'Deneme' : item.taskType)}
-                    </span>
+                  {isRoutine ? (
+                    <span className="print-wk-pill print-wk-pill-habit">🔥 Günlük Alışkanlık</span>
+                  ) : (
+                    item.taskType && (
+                      <span className="print-wk-pill">
+                        {cleanText(item.taskType === 'soru' ? 'Soru Çözümü' : item.taskType === 'okuma' ? 'Kitap Okuma' : item.taskType === 'deneme' ? 'Deneme' : item.taskType)}
+                      </span>
+                    )
                   )}
-                  {(bookInfo?.questionCount || item.questionCount || item.targetQuestionCount) && (
+                  {!isRoutine && (bookInfo?.questionCount || item.questionCount || item.targetQuestionCount) && (
                     <span className="print-wk-pill print-wk-pill-q">
                       ✏️ {String(bookInfo?.questionCount || item.questionCount || item.targetQuestionCount).includes('soru')
                         ? cleanText(bookInfo?.questionCount || item.questionCount || item.targetQuestionCount)
                         : `${cleanText(bookInfo?.questionCount || item.questionCount || item.targetQuestionCount)} soru`}
                     </span>
                   )}
-                  {(item.startTime || item.time) && (
+                  {isRoutine && item.reminderTime && (
+                    <span className="print-wk-pill">🕐 {cleanText(item.reminderTime)}</span>
+                  )}
+                  {!isRoutine && (item.startTime || item.time) && (
                     <span className="print-wk-pill">
                       🕐 {cleanText(item.startTime ? `${item.startTime}${item.endTime ? ` → ${item.endTime}` : ''}` : item.time)}
                     </span>
@@ -147,7 +175,7 @@ export default function PrintableWeeklyDocument({
     );
   };
 
-  return (
+  const content = (
     <>
       <style>{`
         .print-weekly-program-doc {
@@ -158,6 +186,9 @@ export default function PrintableWeeklyDocument({
           @page {
             size: ${printMode === 'overdue' ? 'A4 portrait' : 'A4 portrait'};
             margin: 7mm 8mm 7mm 8mm;
+          }
+          body.weekly-print-ready > *:not(.print-weekly-program-doc):not(style):not(script) {
+            display: none !important;
           }
           *, *::before, *::after {
             -webkit-print-color-adjust: exact !important;
@@ -376,6 +407,92 @@ export default function PrintableWeeklyDocument({
             color: #b91c1c !important;
             font-weight: 800 !important;
           }
+          .print-wk-pill-habit {
+            background: #ffedd5 !important;
+            color: #c2410c !important;
+            font-weight: 800 !important;
+          }
+          .print-wk-task-row.is-habit {
+            background: #fff7ed !important;
+            border-color: #fed7aa !important;
+          }
+          .print-wk-task-row.is-habit.is-done {
+            background: #f0fdf4 !important;
+            border-color: #bbf7d0 !important;
+          }
+          .print-wk-habits-card {
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            border: 1.2px solid #ddd6fe !important;
+            border-left: 4.5px solid #7c3aed !important;
+            border-radius: 4px !important;
+            background: #faf5ff !important;
+            padding: 4px 7px !important;
+            margin-top: 6px !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+          }
+          .print-wk-habits-title-bar {
+            display: flex !important;
+            justify-content: space-between !important;
+            align-items: center !important;
+            border-bottom: 1px solid #ddd6fe !important;
+            padding-bottom: 2px !important;
+            margin-bottom: 3px !important;
+          }
+          .print-wk-habits-title {
+            font-size: 8.2pt !important;
+            font-weight: 900 !important;
+            color: #5b21b6 !important;
+          }
+          .print-wk-habits-meta {
+            font-size: 7pt !important;
+            font-weight: 800 !important;
+            color: #7c3aed !important;
+          }
+          .print-wk-habit-row {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 6px !important;
+            padding: 2.5px 2px !important;
+            border-bottom: 1px dotted #ddd6fe !important;
+            font-size: 7.4pt !important;
+            font-weight: 800 !important;
+            color: #0f172a !important;
+            line-height: 1.2 !important;
+          }
+          .print-wk-habit-row:last-child {
+            border-bottom: none !important;
+          }
+          .print-wk-habit-name {
+            flex: 1 !important;
+            min-width: 0 !important;
+          }
+          .print-wk-habit-weeks {
+            display: flex !important;
+            align-items: center !important;
+            gap: 3px !important;
+            flex-shrink: 0 !important;
+          }
+          .print-wk-habit-week {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 2px !important;
+            padding: 1px 4px !important;
+            border: 1px solid #c4b5fd !important;
+            border-radius: 3px !important;
+            background: #ffffff !important;
+            font-size: 6.5pt !important;
+            font-weight: 800 !important;
+            color: #6d28d9 !important;
+            white-space: nowrap !important;
+          }
+          .print-wk-habit-week.is-done {
+            background: #ede9fe !important;
+            border-color: #7c3aed !important;
+            color: #5b21b6 !important;
+          }
           .print-wk-overdue-card {
             page-break-inside: avoid !important;
             break-inside: avoid !important;
@@ -585,6 +702,33 @@ export default function PrintableWeeklyDocument({
             </div>
           )}
 
+          {safeWeeklyHabits.length > 0 && (
+            <div className="print-wk-habits-card">
+              <div className="print-wk-habits-title-bar">
+                <div className="print-wk-habits-title">🎯 Haftalık Hedefler &amp; Alışkanlıklar</div>
+                <div className="print-wk-habits-meta">
+                  {completedWeeklyHabits}/{safeWeeklyHabits.length} Tamamlandı
+                </div>
+              </div>
+              {safeWeeklyHabits.map((habit, idx) => (
+                <div key={habit.id || `weekly_habit_${idx}`} className="print-wk-habit-row">
+                  <div className="print-wk-habit-name">🏅 {cleanText(habit.text, 'Haftalık Hedef')}</div>
+                  <div className="print-wk-habit-weeks">
+                    {MONTH_WEEKS.map((w) => {
+                      const done = Boolean(habit.weeks?.[w]);
+                      return (
+                        <span key={w} className={`print-wk-habit-week ${done ? 'is-done' : ''}`}>
+                          <span className={`print-wk-check-box ${done ? 'checked' : ''}`}>{done ? '✓' : ''}</span>
+                          {w}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="print-wk-bottom-section">
             <div className="print-wk-notes-area">
               <div className="print-wk-notes-title">📝 Haftalık Notlar & Koç / Veli Değerlendirmesi:</div>
@@ -602,4 +746,7 @@ export default function PrintableWeeklyDocument({
       </div>
     </>
   );
+
+  if (typeof document === 'undefined') return null;
+  return createPortal(content, document.body);
 }
