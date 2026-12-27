@@ -2,14 +2,12 @@ import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   BookOpen,
-  Eye,
   ListChecks,
   Trophy,
   AlertTriangle,
   ChevronRight
 } from 'lucide-react';
 import { useNavBadges } from '../../hooks/useNavBadges';
-import StarterPackCard from './components/StarterPackCard';
 import SmartPullToRefresh from '../../components/common/SmartPullToRefresh';
 import AddTaskModal from '../../components/program/AddTaskModal';
 import ManualTestModal from '../../components/ManualTestModal';
@@ -17,7 +15,6 @@ import { useStudentHomeData } from './hooks/useStudentHomeData';
 import StudentPreviewBar from './components/StudentPreviewBar';
 import StatusHeader from './components/StatusHeader';
 import DashboardTabBar from './components/DashboardTabBar';
-import NextActionCard from './components/NextActionCard';
 import TodayTaskList from './components/TodayTaskList';
 import TodayFocusSummary from './components/TodayFocusSummary';
 import DailyThreeStepCard from './components/DailyThreeStepCard';
@@ -137,34 +134,6 @@ export default function StudentHomePage() {
   };
   const [isManualTestOpen, setIsManualTestOpen] = useState(false);
 
-  const hideStorageKey = `etest_hide_next_action_${data.selectedStudent?.id || 'default'}`;
-  const [isNextActionHidden, setIsNextActionHidden] = useState(() => {
-    try {
-      return localStorage.getItem(hideStorageKey) === '1';
-    } catch {
-      return false;
-    }
-  });
-
-  useEffect(() => {
-    try {
-      setIsNextActionHidden(localStorage.getItem(hideStorageKey) === '1');
-    } catch {
-      setIsNextActionHidden(false);
-    }
-  }, [hideStorageKey]);
-
-  const handleToggleNextActionHidden = (nextHidden) => {
-    setIsNextActionHidden(nextHidden);
-    try {
-      if (nextHidden) {
-        localStorage.setItem(hideStorageKey, '1');
-      } else {
-        localStorage.removeItem(hideStorageKey);
-      }
-    } catch {}
-  };
-
   const { weeklySchedule, activeTab, setActiveTab } = data;
 
   const todayFocusSummary = buildTodayFocusSummary({
@@ -242,32 +211,10 @@ export default function StudentHomePage() {
 
           {activeTab === 'tasks' && (
             <>
-              {isNextActionHidden ? (
-                <div className="sh-card sh-hidden-note">
-                  <span>Sıradaki adım önerisi gizlendi</span>
-                  <button
-                    type="button"
-                    aria-expanded={false}
-                    onClick={() => handleToggleNextActionHidden(false)}
-                    className="sh-linkbtn is-indigo"
-                  >
-                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Öneriyi göster</span>
-                  </button>
-                </div>
-              ) : (
-                <NextActionCard
-                  nextAction={data.nextAction}
-                  onStart={data.handlePrimaryAction}
-                  onOpenBooksTab={() => setActiveTab('books')}
-                  onHide={() => handleToggleNextActionHidden(true)}
-                />
-              )}
-
               {showWelcome && (
                 <div className="sh-welcome" role="status">
                   <span className="sh-welcome-text">
-                    🎉 Hoş geldin! Hesabın hazır. Aşağıdaki “Hemen Başla” testlerinden biriyle ilk sorunu hemen çözebilirsin.
+                    🎉 Hoş geldin! Hesabın hazır. Sol menüden derslerine ve testlerine ulaşabilirsin.
                   </span>
                   <button
                     type="button"
@@ -278,8 +225,6 @@ export default function StudentHomePage() {
                   </button>
                 </div>
               )}
-
-              <StarterPackCard gradeLevel={data.gradeLevel} />
 
               <TodayFocusSummary
                 summary={todayFocusSummary}
