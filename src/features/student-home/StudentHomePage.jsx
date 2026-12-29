@@ -273,9 +273,7 @@ export default function StudentHomePage() {
                   <WeeklyMiniProgress
                     weeklyBars={data.weeklyBars}
                     weeklySolvedQuestions={data.status.weeklySolvedQuestions}
-                    studentSubmissions={data.gamificationModalProps?.submissions || []}
-                    mockExams={data.gamificationModalProps?.mockExams || []}
-                    coachingProfile={data.gamificationModalProps?.coachingProfile || null}
+                    onOpenAnalytics={() => setActiveTab('analytics')}
                   />
                 </aside>
               </div>
@@ -336,7 +334,13 @@ export default function StudentHomePage() {
           {activeTab === 'analytics' && (
             <div className="sh-tabpanel">
               <Suspense fallback={<TabLoadingState icon={Trophy} label="Analiz yükleniyor..." />}>
-                <AnalyticsTabPanel {...data.analyticsTabProps} />
+                <AnalyticsTabPanel
+                  {...data.analyticsTabProps}
+                  student={data.selectedStudent}
+                  studentSubmissions={data.gamificationModalProps?.submissions || []}
+                  mockExams={data.gamificationModalProps?.mockExams || []}
+                  coachingProfile={data.gamificationModalProps?.coachingProfile || null}
+                />
               </Suspense>
             </div>
           )}
