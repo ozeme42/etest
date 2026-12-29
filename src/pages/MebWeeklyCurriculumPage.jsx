@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Calendar,
   CalendarDays,
+  CalendarPlus,
   Check,
   CheckCheck,
   ChevronLeft,
@@ -20,6 +21,9 @@ import {
   MapPin
 } from 'lucide-react';
 import StudentMebSourcePrintModal from '../components/reports/StudentMebSourcePrintModal';
+import MebAddToProgramModal from '../components/meb/MebAddToProgramModal';
+import { showToast } from '../components/ui/Toast';
+import { normalizeWeeklyProgram } from '../utils/programHelpers';
 import { useAuth } from '../context/AuthContext';
 import { useUser } from '../context/UserContext';
 import { useCurriculum } from '../context/CurriculumContext';
@@ -119,6 +123,7 @@ export default function MebWeeklyCurriculumPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedUnitsMap, setExpandedUnitsMap] = useState({});
   const [showChartModal, setShowChartModal] = useState(false);
+  const [programModal, setProgramModal] = useState({ isOpen: false, subjectId: null });
   const isEmbedded = useIsEmbeddedHub();
   const workspace = useWorkspace();
 
@@ -242,6 +247,73 @@ export default function MebWeeklyCurriculumPage() {
           })
         ).catch(() => {});
       }
+    },
+    [targetStudentId, targetCoachingProfile, saveCoachingProfile]
+  );
+
+  const handleAddMebPlanToProgram = useCallback(
+    async (planRows = []) => {
+      if (!targetStudentId || !saveCoachingProfile || planRows.length === 0) {
+        showToast('Programa eklenecek öğrenci veya konu bulunamadı.', 'warning');
+        return;
+      }
+      const now = Date.now();
+      const itemsByDayKey = new Map();
+      const distinctDates = new Set();
+
+      planRows.forEach((row, idx) => {
+        const it = row.item;
+        const sDate = row.scheduledDate;
+        const dk = row.dayKey || 'Pzt';
+        distinctDates.add(sDate);
+
+        const taskItem = {
+          id: `meb_${now}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+          title: `${it.title}`,
+          subject: it.subjectName || 'Genel',
+          topic: it.unitName || it.themeName || '',
+          duration: Number(row.duration) || 25,
+          type: 'study',
+          source: 'meb-curriculum',
+          done: false,
+          repeatType: 'none',
+          isRecurring: false,
+          scheduledDate: sDate,
+          specificDate: sDate,
+          singleDate: sDate,
+          targetDate: sDate,
+          date: sDate,
+          dueDate: sDate,
+          mebWeekNo: it.weekNo,
+          mebTopicKey: it.topicKey || undefined,
+          createdAt: new Date().toISOString()
+        };
+
+        if (!itemsByDayKey.has(dk)) itemsByDayKey.set(dk, []);
+        itemsByDayKey.get(dk).push(taskItem);
+      });
+
+      const baseProfile = targetCoachingProfile || { studentId: targetStudentId, weeklyProgram: [], topicPool: [] };
+      const rawWeekly = normalizeWeeklyProgram(baseProfile.weeklyProgram);
+      const updatedWeekly = rawWeekly.map((dayRow) => {
+        const toAdd = itemsByDayKey.get(dayRow.day);
+        return toAdd && toAdd.length > 0
+          ? { ...dayRow, items: [...(dayRow.items || []), ...toAdd] }
+          : dayRow;
+      });
+
+      await saveCoachingProfile({
+        ...baseProfile,
+        studentId: targetStudentId,
+        weeklyProgram: updatedWeekly
+      });
+
+      showToast(
+        distinctDates.size === 1
+          ? `${planRows.length} konu ${Array.from(distinctDates)[0]} tarihine programa eklendi!`
+          : `${planRows.length} konu ${distinctDates.size} güne dağıtılarak programa eklendi!`,
+        'success'
+      );
     },
     [targetStudentId, targetCoachingProfile, saveCoachingProfile]
   );
@@ -1160,18 +1232,28 @@ export default function MebWeeklyCurriculumPage() {
                   </p>
                 </div>
                 <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
-                  <button
-                    type="button"
-                    disabled={weekKeysAll.length === 0}
-                    onClick={() => toggleWeekUnitStudied(weekKeysAll, !allWeekDone)}
-                    className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition disabled:opacity-40 ${
-                      allWeekDone
-                        ? 'border border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-rose-400'
-                        : 'bg-emerald-600 text-white shadow-sm hover:brightness-110'
-                    }`}
-                  >
-                    <CheckCheck size={14} /> {allWeekDone ? 'Haftanın işaretlerini kaldır' : 'Haftanın hepsini işaretle'}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={weekKeysAll.length === 0}
+                      onClick={() => setProgramModal({ isOpen: true, subjectId: null })}
+                      className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-40"
+                    >
+                      <CalendarPlus size={14} /> Programa Ekle
+                    </button>
+                    <button
+                      type="button"
+                      disabled={weekKeysAll.length === 0}
+                      onClick={() => toggleWeekUnitStudied(weekKeysAll, !allWeekDone)}
+                      className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition disabled:opacity-40 ${
+                        allWeekDone
+                          ? 'border border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-rose-400'
+                          : 'bg-emerald-600 text-white shadow-sm hover:brightness-110'
+                      }`}
+                    >
+                      <CheckCheck size={14} /> {allWeekDone ? 'Haftanın işaretlerini kaldır' : 'Haftanın hepsini işaretle'}
+                    </button>
+                  </div>
                   <div className="flex items-center gap-2 text-[11px] text-[var(--color-text-muted)]">
                     <Layers size={12} /> Yıllık ilerleme
                     <span className="font-semibold tabular-nums text-[var(--color-text)]">
@@ -1225,13 +1307,24 @@ export default function MebWeeklyCurriculumPage() {
                             {assign && <Bar pct={pct} className="mt-1.5" />}
                           </div>
                           {assign && (
-                            <span
-                              className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-semibold tabular-nums ${
-                                allDone ? 'bg-emerald-500 text-white' : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
-                              }`}
-                            >
-                              {done}/{topicEntries.length}
-                            </span>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setProgramModal({ isOpen: true, subjectId: subj.id })}
+                                title={`${subj.name} konularını çalışma programına ekle`}
+                                className="inline-flex h-7 items-center gap-1 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2 text-[11px] font-bold text-indigo-700 transition hover:bg-indigo-600 hover:text-white dark:text-indigo-300"
+                              >
+                                <CalendarPlus size={12} />
+                                <span className="hidden sm:inline">Programa</span>
+                              </button>
+                              <span
+                                className={`rounded-lg px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                                  allDone ? 'bg-emerald-500 text-white' : 'bg-[var(--color-surface-hover)] text-[var(--color-text-muted)]'
+                                }`}
+                              >
+                                {done}/{topicEntries.length}
+                              </span>
+                            </div>
                           )}
                         </div>
 
@@ -1520,6 +1613,16 @@ export default function MebWeeklyCurriculumPage() {
         isOpen={showChartModal}
         onClose={() => setShowChartModal(false)}
         initialStudentId={activeStudent?.id || null}
+      />
+
+      <MebAddToProgramModal
+        isOpen={programModal.isOpen}
+        onClose={() => setProgramModal({ isOpen: false, subjectId: null })}
+        weekRow={selectedWeek}
+        subjects={gradeSubjects}
+        initialSubjectId={programModal.subjectId}
+        isTopicStudied={isTopicStudied}
+        onConfirmAdd={handleAddMebPlanToProgram}
       />
     </PageShell>
   );
