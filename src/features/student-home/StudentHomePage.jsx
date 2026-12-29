@@ -5,7 +5,10 @@ import {
   ListChecks,
   Trophy,
   AlertTriangle,
-  ChevronRight
+  CalendarDays,
+  ChevronRight,
+  Headphones,
+  Map as MapIcon
 } from 'lucide-react';
 import { useNavBadges } from '../../hooks/useNavBadges';
 import SmartPullToRefresh from '../../components/common/SmartPullToRefresh';
@@ -16,13 +19,10 @@ import StudentPreviewBar from './components/StudentPreviewBar';
 import StatusHeader from './components/StatusHeader';
 import DashboardTabBar from './components/DashboardTabBar';
 import TodayTaskList from './components/TodayTaskList';
-import TodayFocusSummary from './components/TodayFocusSummary';
+import MebSyncFocusCard from './components/MebSyncFocusCard';
 import DailyThreeStepCard from './components/DailyThreeStepCard';
+import WeeklyGapsCard from './components/WeeklyGapsCard';
 import WeeklyMiniProgress from './components/WeeklyMiniProgress';
-import ContinueBooksCard from './components/ContinueBooksCard';
-import QuickStudyPulseCard from './components/QuickStudyPulseCard';
-import HomeGoalsCard from './components/HomeGoalsCard';
-import StudentAreasGrid from './components/StudentAreasGrid';
 import QuickAddSheet from './components/QuickAddSheet';
 import StudyReminderSheet from './components/StudyReminderSheet';
 import useStudyReminder from './hooks/useStudyReminder';
@@ -226,8 +226,11 @@ export default function StudentHomePage() {
                 </div>
               )}
 
-              <TodayFocusSummary
+              <MebSyncFocusCard
+                student={data.selectedStudent}
+                gradeLevel={data.gradeLevel}
                 summary={todayFocusSummary}
+                onNavigate={navigate}
                 onOpenQuickAdd={openQuickAdd}
                 onOpenManualTest={
                   data.isCoachedStudent ? () => setIsManualTestOpen(true) : undefined
@@ -261,34 +264,61 @@ export default function StudentHomePage() {
                   />
                 </div>
 
-                <aside aria-label="Haftalık ilerleme, hedefler, kitaplar ve okuma" className="sh-side-col">
+                <aside aria-label="Eksik radarı ve haftalık ritim" className="sh-side-col">
+                  <WeeklyGapsCard
+                    student={data.selectedStudent}
+                    gradeLevel={data.gradeLevel}
+                    onNavigate={navigate}
+                  />
                   <WeeklyMiniProgress
                     weeklyBars={data.weeklyBars}
                     weeklySolvedQuestions={data.status.weeklySolvedQuestions}
                   />
-                  <HomeGoalsCard
-                    goalTrackingData={data.goalTrackingData}
-                    planAdherence={data.planAdherence}
-                  />
-                  <ContinueBooksCard booksSummary={data.booksSummary} studentId={data.selectedStudent?.id} />
-                  <QuickStudyPulseCard
-                    activeReadingBook={data.activeReadingBook}
-                    readingStats={data.readingStats}
-                    onQuickLogReading={data.onQuickLogReading}
-                  />
                 </aside>
               </div>
 
-              <StudentAreasGrid
-                pendingHomeworksCount={data.pendingHomeworks.length}
-                goalsCount={data.studentGoalsCount}
-                readingBooksCount={data.readingBooksCount}
-                gradeLevel={data.gradeLevel}
-                assignedRoadmapsCount={data.assignedRoadmapsCount}
-                assignedRoadmapTitle={data.assignedRoadmapTitle}
-                isCoachedStudent={data.isCoachedStudent}
-                onOpenBadges={() => openGamificationTab('badges')}
-              />
+              <nav aria-label="Hızlı geçiş" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <button
+                  type="button"
+                  onClick={() => navigate('/student/macera')}
+                  className="sh-card flex items-center gap-2.5 px-3 py-2.5 text-left transition hover:border-indigo-400"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-500/12 text-indigo-600 dark:text-indigo-300">
+                    <MapIcon size={15} />
+                  </span>
+                  <span className="min-w-0 truncate text-xs font-black text-[var(--color-text)]">Öğrenme Haritam</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/student/meb-curriculum')}
+                  className="sh-card flex items-center gap-2.5 px-3 py-2.5 text-left transition hover:border-emerald-400"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-300">
+                    <CalendarDays size={15} />
+                  </span>
+                  <span className="min-w-0 truncate text-xs font-black text-[var(--color-text)]">MEB Takvimi</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/student/wrong-answers')}
+                  className="sh-card flex items-center gap-2.5 px-3 py-2.5 text-left transition hover:border-rose-400"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-300">
+                    <AlertTriangle size={15} />
+                  </span>
+                  <span className="min-w-0 truncate text-xs font-black text-[var(--color-text)]">Yanlışlarım</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/study-room')}
+                  className="sh-card flex items-center gap-2.5 px-3 py-2.5 text-left transition hover:border-fuchsia-400"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-fuchsia-500/12 text-fuchsia-600 dark:text-fuchsia-300">
+                    <Headphones size={15} />
+                  </span>
+                  <span className="min-w-0 truncate text-xs font-black text-[var(--color-text)]">Çalışma Odası</span>
+                </button>
+              </nav>
             </>
           )}
 
