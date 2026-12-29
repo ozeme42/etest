@@ -273,6 +273,9 @@ export default function StudentHomePage() {
                   <WeeklyMiniProgress
                     weeklyBars={data.weeklyBars}
                     weeklySolvedQuestions={data.status.weeklySolvedQuestions}
+                    studentSubmissions={data.gamificationModalProps?.submissions || []}
+                    mockExams={data.gamificationModalProps?.mockExams || []}
+                    coachingProfile={data.gamificationModalProps?.coachingProfile || null}
                   />
                 </aside>
               </div>
