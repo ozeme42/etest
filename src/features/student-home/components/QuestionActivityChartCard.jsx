@@ -5,7 +5,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
+  LabelList,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -34,7 +34,8 @@ function ChartTooltip({ active, payload }) {
       </div>
       {(pt.correct > 0 || pt.wrong > 0 || pt.blank > 0) && (
         <div className="mt-0.5 text-[11px] font-semibold text-[var(--color-text-muted)]">
-          {pt.correct}D · {pt.wrong}Y · {pt.blank}B
+          <span className="text-emerald-600 dark:text-emerald-300">{pt.correct}D</span> ·{' '}
+          <span className="text-rose-600 dark:text-rose-300">{pt.wrong}Y</span> · {pt.blank}B
           {pt.accuracyPct !== null ? ` · %${pt.accuracyPct} başarı` : ''}
         </div>
       )}
@@ -42,9 +43,28 @@ function ChartTooltip({ active, payload }) {
   );
 }
 
+function renderTopLabel(props, compact = false) {
+  const { x, y, width, value, index } = props;
+  if (!value || value <= 0) return null;
+  const cx = Number(x) + Number(width) / 2;
+  return (
+    <text
+      key={`lbl-${index}`}
+      x={cx}
+      y={Number(y) - 5}
+      textAnchor="middle"
+      fill="var(--color-text)"
+      fontSize={compact ? 8 : 10}
+      fontWeight={800}
+    >
+      {value}
+    </text>
+  );
+}
+
 /**
- * Gelişim sekmesi için geniş ve etkileşimli Çözülen Soru Grafiği kartı.
- * Haftalık / Aylık / Tümü + Sütun / Trend + Ortalama çizgisi + Rekor gün.
+ * Gelişim sekmesi için etkileşimli Çözülen Soru Grafiği kartı.
+ * Tıklamadan/üzerine gelmeden Doğru (yeşil), Yanlış (kırmızı), Boş/Diğer (gri) ve % başarıyı gösterir.
  */
 export default function QuestionActivityChartCard({
   studentSubmissions = [],
@@ -66,7 +86,30 @@ export default function QuestionActivityChartCard({
     [studentSubmissions, mockExams, coachingProfile, range]
   );
 
-  const { stats, points } = series;
+  const { stats, points, dailyRows } = series;
+  const chartData = useMemo(
+    () =>
+      points.map((pt) => {
+        const accounted = (pt.correct || 0) + (pt.wrong || 0);
+        const remainder = Math.max(0, (pt.questions || 0) - accounted);
+        return {
+          ...pt,
+          otherCount: remainder,
+          topLabel:
+            pt.questions > 0
+              ? range === 'month'
+                ? String(pt.questions)
+                : pt.accuracyPct !== null
+                  ? `${pt.questions} (%${pt.accuracyPct})`
+                  : String(pt.questions)
+              : ''
+        };
+      }),
+    [points, range]
+  );
+
+  const showGridBreakdown = range !== 'month' && chartData.length > 0;
+  const recentMonthActive = range === 'month' ? dailyRows.slice(0, 8) : [];
 
   return (
     <>
@@ -82,10 +125,10 @@ export default function QuestionActivityChartCard({
               </h3>
               <p className="m-0 text-[11px] font-medium text-[var(--color-text-muted)]">
                 {range === 'week'
-                  ? 'Bu haftanın günlük soru dağılımı'
+                  ? 'Bu haftanın günlük Doğru / Yanlış / Başarı dağılımı'
                   : range === 'month'
-                    ? 'Son 30 günün günlük soru dağılımı'
-                    : 'Tüm zamanların soru trendi'}
+                    ? 'Son 30 günün Doğru / Yanlış / Başarı dağılımı'
+                    : 'Tüm zamanların Doğru / Yanlış / Başarı trendi'}
               </p>
             </div>
           </div>
@@ -195,31 +238,46 @@ export default function QuestionActivityChartCard({
               {stats.accuracyPct !== null ? `%${stats.accuracyPct}` : '—'}
             </div>
             <div className="text-[10px] font-semibold text-[var(--color-text-muted)]">
-              {stats.totalCorrect}D · {stats.totalWrong}Y · {stats.totalBlank}B
+              <span className="text-emerald-600 dark:text-emerald-300">{stats.totalCorrect}D</span> ·{' '}
+              <span className="text-rose-600 dark:text-rose-300">{stats.totalWrong}Y</span> · {stats.totalBlank}B
             </div>
           </div>
         </div>
 
-        {/* Chart Area */}
+        {/* Chart Area + Visible Legend */}
         <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/40 p-3 sm:p-4">
-          {stats.avgPerBucket > 0 && (
-            <div className="mb-2 flex justify-end text-[11px] font-bold text-amber-600 dark:text-amber-300">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
+            <div className="flex flex-wrap items-center gap-3 text-[var(--color-text-muted)]">
               <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-amber-500" />
-                Ortalama: {stats.avgPerBucket} soru
+                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-emerald-500" />
+                Doğru ({stats.totalCorrect})
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-rose-500" />
+                Yanlış ({stats.totalWrong})
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-2.5 rounded-sm bg-slate-400/70" />
+                Boş / Diğer
               </span>
             </div>
-          )}
+            {stats.avgPerBucket > 0 && (
+              <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-300">
+                <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-amber-500" />
+                Ort: {stats.avgPerBucket} soru
+              </span>
+            )}
+          </div>
 
-          {points.length === 0 ? (
+          {chartData.length === 0 ? (
             <div className="flex h-56 items-center justify-center text-xs font-semibold text-[var(--color-text-muted)]">
               Bu aralıkta henüz çözülen soru kaydı bulunmuyor.
             </div>
           ) : (
-            <div className="h-60 w-full">
+            <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 {chartType === 'bar' ? (
-                  <BarChart data={points} margin={{ top: 8, right: 6, left: -18, bottom: 0 }}>
+                  <BarChart data={chartData} margin={{ top: 20, right: 8, left: -18, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.22)" />
                     <XAxis
                       dataKey={range === 'month' ? 'shortLabel' : 'label'}
@@ -234,7 +292,7 @@ export default function QuestionActivityChartCard({
                       tickLine={false}
                       allowDecimals={false}
                     />
-                    <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(99,102,241,0.08)' }} />
+                    <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(99,102,241,0.07)' }} />
                     {stats.avgPerBucket > 0 && (
                       <ReferenceLine
                         y={stats.avgPerBucket}
@@ -243,29 +301,33 @@ export default function QuestionActivityChartCard({
                         strokeWidth={1.5}
                       />
                     )}
-                    <Bar dataKey="questions" radius={[6, 6, 2, 2]} maxBarSize={range === 'month' ? 14 : 42}>
-                      {points.map((pt) => (
-                        <Cell
-                          key={pt.key}
-                          fill={
-                            pt.isToday
-                              ? '#10b981'
-                              : pt.questions >= stats.avgPerBucket && pt.questions > 0
-                                ? '#6366f1'
-                                : pt.questions > 0
-                                  ? '#818cf8'
-                                  : 'rgba(148,163,184,0.22)'
-                          }
-                        />
-                      ))}
+                    <Bar dataKey="correct" stackId="q" fill="#10b981" maxBarSize={range === 'month' ? 14 : 46} />
+                    <Bar dataKey="wrong" stackId="q" fill="#f43f5e" maxBarSize={range === 'month' ? 14 : 46} />
+                    <Bar
+                      dataKey="otherCount"
+                      stackId="q"
+                      fill="#94a3b8"
+                      fillOpacity={0.65}
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={range === 'month' ? 14 : 46}
+                    >
+                      <LabelList
+                        dataKey="topLabel"
+                        position="top"
+                        content={(p) => renderTopLabel(p, range === 'month')}
+                      />
                     </Bar>
                   </BarChart>
                 ) : (
-                  <AreaChart data={points} margin={{ top: 8, right: 6, left: -18, bottom: 0 }}>
+                  <AreaChart data={chartData} margin={{ top: 20, right: 8, left: -18, bottom: 0 }}>
                     <defs>
-                      <linearGradient id="devTabQGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#6366f1" stopOpacity={0.4} />
-                        <stop offset="100%" stopColor="#6366f1" stopOpacity={0.03} />
+                      <linearGradient id="devTabCorrectGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#10b981" stopOpacity={0.38} />
+                        <stop offset="100%" stopColor="#10b981" stopOpacity={0.03} />
+                      </linearGradient>
+                      <linearGradient id="devTabWrongGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#f43f5e" stopOpacity={0.32} />
+                        <stop offset="100%" stopColor="#f43f5e" stopOpacity={0.03} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.22)" />
@@ -293,15 +355,105 @@ export default function QuestionActivityChartCard({
                     )}
                     <Area
                       type="monotone"
-                      dataKey="questions"
-                      stroke="#6366f1"
-                      strokeWidth={2.5}
-                      fill="url(#devTabQGrad)"
-                      activeDot={{ r: 5, fill: '#10b981', stroke: '#fff', strokeWidth: 2 }}
+                      dataKey="correct"
+                      stackId="t"
+                      stroke="#10b981"
+                      strokeWidth={2}
+                      fill="url(#devTabCorrectGrad)"
                     />
+                    <Area
+                      type="monotone"
+                      dataKey="wrong"
+                      stackId="t"
+                      stroke="#f43f5e"
+                      strokeWidth={2}
+                      fill="url(#devTabWrongGrad)"
+                    >
+                      <LabelList
+                        dataKey="topLabel"
+                        position="top"
+                        content={(p) => renderTopLabel(p, range === 'month')}
+                      />
+                    </Area>
                   </AreaChart>
                 )}
               </ResponsiveContainer>
+            </div>
+          )}
+
+          {/* Always-visible D / Y / % strip right below the chart (zero click needed!) */}
+          {showGridBreakdown && (
+            <div
+              className="mt-3 grid gap-1.5 border-t border-[var(--color-border)] pt-3"
+              style={{ gridTemplateColumns: `repeat(${Math.min(chartData.length, 7)}, minmax(0, 1fr))` }}
+            >
+              {chartData.map((pt) => {
+                const hasData = pt.questions > 0;
+                const accCls =
+                  pt.accuracyPct === null
+                    ? 'text-[var(--color-text-muted)]'
+                    : pt.accuracyPct >= 85
+                      ? 'text-emerald-600 dark:text-emerald-300'
+                      : pt.accuracyPct >= 60
+                        ? 'text-amber-600 dark:text-amber-300'
+                        : 'text-rose-600 dark:text-rose-300';
+                return (
+                  <div
+                    key={pt.key}
+                    className={`flex flex-col items-center rounded-xl border px-1.5 py-1.5 text-center ${
+                      pt.isToday
+                        ? 'border-emerald-500/40 bg-emerald-500/[0.08]'
+                        : 'border-[var(--color-border)]/70 bg-[var(--color-surface)]/75'
+                    }`}
+                  >
+                    <span className="text-[10px] font-black text-[var(--color-text)]">{pt.label}</span>
+                    {hasData ? (
+                      <>
+                        <span className="mt-0.5 text-[10px] font-bold leading-tight">
+                          <span className="text-emerald-600 dark:text-emerald-300">{pt.correct}D</span>{' '}
+                          <span className="text-rose-600 dark:text-rose-300">{pt.wrong}Y</span>
+                        </span>
+                        <span className={`mt-0.5 text-[10px] font-black ${accCls}`}>
+                          {pt.accuracyPct !== null ? `%${pt.accuracyPct}` : `${pt.questions}s`}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="mt-1 text-[10px] font-semibold text-[var(--color-text-muted)]">—</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {range === 'month' && recentMonthActive.length > 0 && (
+            <div className="mt-3 border-t border-[var(--color-border)] pt-3">
+              <div className="mb-1.5 text-[10px] font-black uppercase tracking-wide text-[var(--color-text-muted)]">
+                Aktif Günler — Doğru / Yanlış / Başarı
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {recentMonthActive.map((pt) => {
+                  const accCls =
+                    pt.accuracyPct === null
+                      ? 'text-[var(--color-text-muted)]'
+                      : pt.accuracyPct >= 85
+                        ? 'text-emerald-600 dark:text-emerald-300'
+                        : pt.accuracyPct >= 60
+                          ? 'text-amber-600 dark:text-amber-300'
+                          : 'text-rose-600 dark:text-rose-300';
+                  return (
+                    <div
+                      key={pt.key}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[10px] font-bold"
+                    >
+                      <span className="font-black text-[var(--color-text)]">{pt.label}</span>
+                      <span className="text-emerald-600 dark:text-emerald-300">{pt.correct}D</span>
+                      <span className="text-rose-600 dark:text-rose-300">{pt.wrong}Y</span>
+                      {pt.accuracyPct !== null && <span className={`font-black ${accCls}`}>%{pt.accuracyPct}</span>}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>

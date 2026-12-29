@@ -5,7 +5,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
+  LabelList,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -69,6 +69,25 @@ export default function QuestionProgressModal({
   );
 
   const { stats, points, dailyRows } = series;
+  const chartData = useMemo(
+    () =>
+      points.map((pt) => {
+        const accounted = (pt.correct || 0) + (pt.wrong || 0);
+        return {
+          ...pt,
+          otherCount: Math.max(0, (pt.questions || 0) - accounted),
+          topLabel:
+            pt.questions > 0
+              ? range === 'month'
+                ? String(pt.questions)
+                : pt.accuracyPct !== null
+                  ? `${pt.questions} (%${pt.accuracyPct})`
+                  : String(pt.questions)
+              : ''
+        };
+      }),
+    [points, range]
+  );
 
   return (
     <Modal
@@ -189,8 +208,12 @@ export default function QuestionProgressModal({
 
         {/* Main Chart */}
         <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)]/45 p-3 sm:p-4">
-          <div className="mb-2 flex items-center justify-between text-[11px] font-bold text-[var(--color-text-muted)]">
-            <span>{range === 'week' ? 'Bu Hafta Günlük Soru' : range === 'month' ? 'Son 30 Gün' : 'Tüm Zamanlar'}</span>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[var(--color-text-muted)]">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />Doğru ({stats.totalCorrect})</span>
+              <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-rose-500" />Yanlış ({stats.totalWrong})</span>
+              <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-slate-400/70" />Boş / Diğer</span>
+            </div>
             {stats.avgPerBucket > 0 && (
               <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-300">
                 <span className="inline-block h-0.5 w-3 border-t-2 border-dashed border-amber-500" />
@@ -207,7 +230,7 @@ export default function QuestionProgressModal({
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 {chartType === 'bar' ? (
-                  <BarChart data={points} margin={{ top: 10, right: 8, left: -16, bottom: 2 }}>
+                  <BarChart data={chartData} margin={{ top: 20, right: 8, left: -16, bottom: 2 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.22)" />
                     <XAxis
                       dataKey={range === 'month' ? 'shortLabel' : 'label'}
@@ -231,25 +254,14 @@ export default function QuestionProgressModal({
                         strokeWidth={1.5}
                       />
                     )}
-                    <Bar dataKey="questions" radius={[6, 6, 2, 2]} maxBarSize={range === 'month' ? 14 : 42}>
-                      {points.map((pt) => (
-                        <Cell
-                          key={pt.key}
-                          fill={
-                            pt.isToday
-                              ? '#10b981'
-                              : pt.questions >= stats.avgPerBucket && pt.questions > 0
-                                ? '#6366f1'
-                                : pt.questions > 0
-                                  ? '#818cf8'
-                                  : 'rgba(148,163,184,0.22)'
-                          }
-                        />
-                      ))}
+                    <Bar dataKey="correct" stackId="q" fill="#10b981" maxBarSize={range === 'month' ? 14 : 42} />
+                    <Bar dataKey="wrong" stackId="q" fill="#f43f5e" maxBarSize={range === 'month' ? 14 : 42} />
+                    <Bar dataKey="otherCount" stackId="q" fill="#94a3b8" fillOpacity={0.65} radius={[6, 6, 0, 0]} maxBarSize={range === 'month' ? 14 : 42}>
+                      <LabelList dataKey="topLabel" position="top" style={{ fill: 'var(--color-text)', fontSize: range === 'month' ? 8 : 10, fontWeight: 800 }} />
                     </Bar>
                   </BarChart>
                 ) : (
-                  <AreaChart data={points} margin={{ top: 10, right: 8, left: -16, bottom: 2 }}>
+                  <AreaChart data={chartData} margin={{ top: 20, right: 8, left: -16, bottom: 2 }}>
                     <defs>
                       <linearGradient id="qProgGrad" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stopColor="#6366f1" stopOpacity={0.42} />
@@ -279,14 +291,10 @@ export default function QuestionProgressModal({
                         strokeWidth={1.5}
                       />
                     )}
-                    <Area
-                      type="monotone"
-                      dataKey="questions"
-                      stroke="#6366f1"
-                      strokeWidth={2.5}
-                      fill="url(#qProgGrad)"
-                      activeDot={{ r: 5, fill: '#10b981', stroke: '#fff', strokeWidth: 2 }}
-                    />
+                    <Area type="monotone" dataKey="correct" stackId="t" stroke="#10b981" strokeWidth={2} fill="#10b981" fillOpacity={0.28} />
+                    <Area type="monotone" dataKey="wrong" stackId="t" stroke="#f43f5e" strokeWidth={2} fill="#f43f5e" fillOpacity={0.26}>
+                      <LabelList dataKey="topLabel" position="top" style={{ fill: 'var(--color-text)', fontSize: range === 'month' ? 8 : 10, fontWeight: 800 }} />
+                    </Area>
                   </AreaChart>
                 )}
               </ResponsiveContainer>
