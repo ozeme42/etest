@@ -5,6 +5,7 @@ import {
   BookOpen,
   Calendar,
   CalendarDays,
+  Compass,
   GraduationCap,
   Headphones,
   Home,
@@ -86,6 +87,13 @@ export const STUDENT_MAIN_NAV_EXTRAS = [
  */
 export function getStudentSecondaryNav({ assignedRoadmapCount = 0, isCoachedStudent = false } = {}) {
   const items = [
+    {
+      id: 'coach',
+      label: 'Koç yönetimi',
+      path: '/student/koc',
+      icon: Compass,
+      tone: 'violet'
+    },
     {
       id: 'study-room',
       label: 'Çalışma odası',

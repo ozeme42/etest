@@ -23,6 +23,7 @@ import {
   Zap,
   BookOpen,
   Columns2,
+  Wrench,
 } from 'lucide-react';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import {
@@ -38,6 +39,10 @@ import StudyAmbientNotes from '../features/study-room/components/StudyAmbientNot
 import StudyHomeworkPickerModal from '../features/study-room/components/StudyHomeworkPickerModal';
 import StudyResultModal from '../features/study-room/components/StudyResultModal';
 import StudySettingsDrawer from '../features/study-room/components/StudySettingsDrawer';
+import DailyGoalCard from '../features/study-room/components/DailyGoalCard';
+import StudyRestCard from '../features/study-room/components/StudyRestCard';
+import StudyConfirmModal from '../features/study-room/components/StudyConfirmModal';
+import StudySessionSummaryModal from '../features/study-room/components/StudySessionSummaryModal';
 import './StudyRoomPage.css';
 
 const PdfViewerPanel = lazy(() => import('../components/PdfViewerPanel'));
@@ -58,6 +63,11 @@ export default function StudyRoomPage() {
   } = sr;
   const [opticalWorkspaceView, setOpticalWorkspaceView] = useState('split'); // 'split' | 'pdf' | 'optical'
   const [settingsTab, setSettingsTab] = useState('duration'); // 'duration' | 'ambient' | 'appearance'
+  const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
+  const [goalEditing, setGoalEditing] = useState(false);
+  const [confirmStart, setConfirmStart] = useState(false);
+  const [confirmExit, setConfirmExit] = useState(false);
+  const toolsMenuRef = useRef(null);
   const settingsTriggerRef = useRef(null);
   const settingsReturnFocusRef = useRef(null);
   const drawerTriggersRef = useRef({ dashboard: null, optical: null, notes: null });
@@ -72,6 +82,52 @@ export default function StudyRoomPage() {
     setShowSettingsDrawer(true);
   };
   const closeSettings = useCallback(() => setShowSettingsDrawer(false), [setShowSettingsDrawer]);
+
+  useEffect(() => {
+    if (!toolsMenuOpen) return undefined;
+    const onPointerDown = (e) => {
+      if (toolsMenuRef.current && !toolsMenuRef.current.contains(e.target)) {
+        setToolsMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setToolsMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [toolsMenuOpen]);
+
+  const requestExit = () => {
+    setToolsMenuOpen(false);
+    const hasActiveWork =
+      sr.sessionElapsedSeconds > 0 || sr.isRunning || sr.answeredOpticalCount > 0;
+    if (!sr.isDailyGoalComplete && hasActiveWork) {
+      setConfirmExit(true);
+      return;
+    }
+    navigate('/student-v2');
+  };
+
+  const handlePlayClick = () => {
+    if (!sr.isRunning && sr.sessionElapsedSeconds === 0) {
+      setConfirmStart(true);
+      return;
+    }
+    sr.handleToggleTimer();
+  };
+
+  const openToolView = (view) => {
+    setToolsMenuOpen(false);
+    if (sr.focusSegment === 'break') sr.handleSelectFocusSegment('focus');
+    sr.setActiveDrawerView((v) => (v === view ? null : view));
+  };
+
+  const activeSoundName =
+    AMBIENT_SOUNDS.find((s) => s.id === sr.activeSoundId)?.name || 'Ortam sesi';
 
   useEffect(() => {
     if (activePdfUrl) {
@@ -127,7 +183,10 @@ export default function StudyRoomPage() {
   // Handle Android hardware back button cleanly inside Study Room
   useEffect(() => {
     const onNativeBack = (e) => {
-      if (showHomeworkPickerModal) {
+      if (toolsMenuOpen) {
+        e.preventDefault();
+        setToolsMenuOpen(false);
+      } else if (showHomeworkPickerModal) {
         e.preventDefault();
         setShowHomeworkPickerModal(false);
       } else if (showSettingsDrawer) {
@@ -141,6 +200,7 @@ export default function StudyRoomPage() {
     window.addEventListener('native_back_press', onNativeBack);
     return () => window.removeEventListener('native_back_press', onNativeBack);
   }, [
+    toolsMenuOpen,
     showHomeworkPickerModal,
     showSettingsDrawer,
     activeDrawerView,
@@ -151,7 +211,9 @@ export default function StudyRoomPage() {
 
   const statusText =
     sr.focusSegment === 'break'
-      ? 'MOLA'
+      ? sr.timeLeft <= 0
+        ? 'MOLA BİTTİ'
+        : 'DİNLENİYOR'
       : sr.isRunning
       ? 'ODAKLANILIYOR'
       : sr.sessionElapsedSeconds > 0
@@ -182,12 +244,12 @@ export default function StudyRoomPage() {
         />
       )}
 
-      {/* Üst Yüzen Kontrol Çubuğu */}
+      {/* Sade Üst Çubuk: başlık + ses + araçlar + ayarlar + çıkış */}
       <header className="focus-top-pill-bar">
         <button
           type="button"
           className="focus-brand"
-          onClick={() => navigate('/student-v2')}
+          onClick={requestExit}
           title="Ana Sayfaya Dön"
         >
           <span className="focus-brand-logo">
@@ -196,81 +258,7 @@ export default function StudyRoomPage() {
           <span className="focus-brand-title">Çalışma Odası</span>
         </button>
 
-        <div className="focus-tabs-segment" role="tablist" aria-label="Çalışma odası görünümleri">
-          <button
-            type="button"
-            ref={(el) => {
-              drawerTriggersRef.current.dashboard = el;
-            }}
-            role="tab"
-            aria-selected={sr.activeDrawerView === 'dashboard'}
-            aria-label="Karne"
-            className={`focus-tab-btn ${sr.activeDrawerView === 'dashboard' ? 'active' : ''}`}
-            onClick={() => sr.setActiveDrawerView((v) => (v === 'dashboard' ? null : 'dashboard'))}
-            title="Çalışma Karnesi & Fidanlık"
-          >
-            <LayoutGrid size={15} />
-            <span className="focus-tab-label">Karne</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!sr.activeDrawerView}
-            aria-label="Odak Sayacı"
-            className={`focus-tab-btn ${!sr.activeDrawerView ? 'active' : ''}`}
-            onClick={() => sr.setActiveDrawerView(null)}
-            title="Bireysel Odak Sayacı"
-          >
-            <Zap size={15} />
-            <span className="focus-tab-label">Odak Sayacı</span>
-          </button>
-
-          <button
-            type="button"
-            ref={(el) => {
-              drawerTriggersRef.current.optical = el;
-            }}
-            role="tab"
-            aria-selected={sr.activeDrawerView === 'optical'}
-            aria-label="Optik Form"
-            className={`focus-tab-btn ${sr.activeDrawerView === 'optical' ? 'active' : ''}`}
-            onClick={() => sr.setActiveDrawerView((v) => (v === 'optical' ? null : 'optical'))}
-            title="Optik Cevap Formu & Görevler"
-          >
-            <BookOpen size={15} />
-            <span className="focus-tab-label">Optik Form</span>
-            {sr.answeredOpticalCount > 0 && (
-              <span className="focus-tab-badge">{sr.answeredOpticalCount}</span>
-            )}
-          </button>
-        </div>
-
         <div className="focus-top-right">
-          <div
-            className="focus-level-badge"
-            title={`${sr.currentXP} XP • Seviye ${sr.currentLevel}`}
-          >
-            <span>SVY {sr.currentLevel}</span>
-            <div className="focus-level-bar">
-              <div className="focus-level-fill" style={{ width: `${sr.levelProgressPct}%` }} />
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="focus-avatar-btn"
-            onClick={() => navigate('/student-v2')}
-            title={sr.currentUser?.name || 'Profil'}
-            aria-label={sr.currentUser?.name || 'Profil'}
-          >
-            <span style={{ fontSize: '0.76rem', fontWeight: 800 }}>
-              {(sr.currentUser?.name || 'Ö')[0]?.toUpperCase()}
-            </span>
-          </button>
-
-          <span className="focus-top-divider" aria-hidden="true" />
-
           <button
             type="button"
             className="focus-corner-btn"
@@ -281,13 +269,95 @@ export default function StudyRoomPage() {
             {sr.isSoundMuted ? <VolumeX size={17} color="#ef4444" /> : <Volume2 size={17} />}
           </button>
 
+          <div className="focus-tools-wrap" ref={toolsMenuRef}>
+            <button
+              type="button"
+              className={`focus-corner-btn ${
+                toolsMenuOpen ||
+                ['dashboard', 'optical', 'notes'].includes(sr.activeDrawerView)
+                  ? 'is-active'
+                  : ''
+              }`}
+              onClick={() => setToolsMenuOpen((v) => !v)}
+              title="Araçlar"
+              aria-label="Araçlar"
+              aria-haspopup="menu"
+              aria-expanded={toolsMenuOpen}
+            >
+              <Wrench size={17} />
+            </button>
+
+            {toolsMenuOpen && (
+              <div className="focus-tools-menu" role="menu" aria-label="Araçlar">
+                <button
+                  type="button"
+                  role="menuitem"
+                  ref={(el) => {
+                    drawerTriggersRef.current.dashboard = el;
+                  }}
+                  className={`focus-tools-item ${
+                    sr.activeDrawerView === 'dashboard' ? 'is-active' : ''
+                  }`}
+                  onClick={() => openToolView('dashboard')}
+                >
+                  <LayoutGrid size={15} />
+                  <span>Karne</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  ref={(el) => {
+                    drawerTriggersRef.current.optical = el;
+                  }}
+                  className={`focus-tools-item ${
+                    sr.activeDrawerView === 'optical' ? 'is-active' : ''
+                  }`}
+                  onClick={() => openToolView('optical')}
+                >
+                  <BookOpen size={15} />
+                  <span>Optik Form</span>
+                  {sr.answeredOpticalCount > 0 && (
+                    <span className="focus-tab-badge">{sr.answeredOpticalCount}</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  ref={(el) => {
+                    drawerTriggersRef.current.notes = el;
+                  }}
+                  className={`focus-tools-item ${
+                    sr.activeDrawerView === 'notes' ? 'is-active' : ''
+                  }`}
+                  onClick={() => openToolView('notes')}
+                >
+                  <FileText size={15} />
+                  <span>Notlar</span>
+                </button>
+                <span className="focus-tools-sep" aria-hidden="true" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="focus-tools-item"
+                  onClick={() => {
+                    setToolsMenuOpen(false);
+                    sr.toggleFullscreen();
+                  }}
+                >
+                  {sr.isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                  <span>{sr.isFullscreen ? 'Tam Ekrandan Çık' : 'Tam Ekran'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             ref={settingsTriggerRef}
             className={`focus-corner-btn ${sr.showSettingsDrawer ? 'is-active' : ''}`}
             onClick={(e) => openSettings('duration', e.currentTarget)}
-            title="Süre, Ses & Ortam Ayarları"
-            aria-label="Süre, Ses ve Ortam Ayarları"
+            title="Ayarlar"
+            aria-label="Ayarlar"
             aria-pressed={sr.showSettingsDrawer}
           >
             <SlidersHorizontal size={17} />
@@ -295,32 +365,8 @@ export default function StudyRoomPage() {
 
           <button
             type="button"
-            className="focus-corner-btn"
-            onClick={sr.toggleFullscreen}
-            title={sr.isFullscreen ? 'Tam Ekrandan Çık' : 'Tam Ekran Yap'}
-            aria-label={sr.isFullscreen ? 'Tam Ekrandan Çık' : 'Tam Ekran Yap'}
-          >
-            {sr.isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
-          </button>
-
-          <button
-            type="button"
-            ref={(el) => {
-              drawerTriggersRef.current.notes = el;
-            }}
-            className={`focus-corner-btn ${sr.activeDrawerView === 'notes' ? 'is-active' : ''}`}
-            onClick={() => sr.setActiveDrawerView((v) => (v === 'notes' ? null : 'notes'))}
-            title="Not Defteri"
-            aria-label="Not Defteri"
-            aria-pressed={sr.activeDrawerView === 'notes'}
-          >
-            <FileText size={17} />
-          </button>
-
-          <button
-            type="button"
             className="focus-exit-btn"
-            onClick={() => navigate('/student-v2')}
+            onClick={requestExit}
             title="Ana Sayfaya Dön"
             aria-label="Ana Sayfaya Dön"
           >
@@ -332,207 +378,284 @@ export default function StudyRoomPage() {
       {/* Merkez Zen Sayaç Sahnesi */}
       <main className="focus-center-stage">
         <div className="focus-center-inner">
-        <div
-          className={`focus-mode-switcher ${sr.focusSegment === 'break' ? 'is-break' : ''}`}
-          role="group"
-          aria-label="Seans dilimi"
-        >
-          <button
-            type="button"
-            aria-pressed={sr.focusSegment === 'focus'}
-            className={`focus-mode-btn ${sr.focusSegment === 'focus' ? 'active' : ''}`}
-            onClick={() => sr.handleSelectFocusSegment('focus')}
-          >
-            <Zap size={14} />
-            <span>Odaklanma</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={sr.focusSegment === 'break'}
-            className={`focus-mode-btn ${sr.focusSegment === 'break' ? 'active' : ''}`}
-            onClick={() => sr.handleSelectFocusSegment('break')}
-          >
-            <Coffee size={14} />
-            <span>Mola</span>
-          </button>
-        </div>
-
-        <div className="focus-circle-wrapper">
-          <svg className="focus-svg-ring" viewBox="0 0 300 300">
-            <circle
-              cx="150"
-              cy="150"
-              r="135"
-              fill="none"
-              stroke="rgba(255, 255, 255, 0.18)"
-              strokeWidth="4"
+          {sr.focusSegment === 'focus' && (
+            <DailyGoalCard
+              goal={sr.dailyGoal}
+              progress={sr.dailyGoalProgress}
+              streak={sr.goalStreak}
+              isComplete={sr.isDailyGoalComplete}
+              editing={goalEditing}
+              suggestedGoal={sr.suggestedDailyGoal}
+              onEditingChange={setGoalEditing}
+              onSaveGoal={(nextGoal) => {
+                sr.handleSaveDailyGoal(nextGoal);
+                setGoalEditing(false);
+              }}
             />
-            <circle
-              cx="150"
-              cy="150"
-              r="135"
-              fill="none"
-              stroke="url(#focusTimerGrad)"
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeDasharray={2 * Math.PI * 135}
-              strokeDashoffset={
-                ((100 - Math.min(100, Math.max(0, sr.progressPercentage))) / 100) *
-                (2 * Math.PI * 135)
-              }
-              style={{ transition: 'stroke-dashoffset 0.8s ease' }}
-            />
-            <defs>
-              <linearGradient id="focusTimerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                {sr.focusSegment === 'break' ? (
-                  <>
-                    <stop offset="0%" stopColor="#6ee7b7" />
-                    <stop offset="50%" stopColor="#34d399" />
-                    <stop offset="100%" stopColor="#0d9488" />
-                  </>
-                ) : (
-                  <>
-                    <stop offset="0%" stopColor="#c084fc" />
-                    <stop offset="50%" stopColor="#a855f7" />
-                    <stop offset="100%" stopColor="#6366f1" />
-                  </>
-                )}
-              </linearGradient>
-            </defs>
-          </svg>
+          )}
 
-          <div className="focus-timer-content">
-            <div className="focus-timer-digits">{sr.displayTimerText}</div>
-            <div className="focus-timer-sub">{statusText}</div>
-          </div>
-        </div>
-
-        {/* Süre Özeti & Hızlı Ayar Girişi */}
-        <button
-          type="button"
-          className="focus-duration-pill"
-          onClick={(e) => openSettings('duration', e.currentTarget)}
-          title="Süre ayarlarını aç"
-          aria-label={`Süre ayarlarını aç. ${
-            sr.activeStudyMode === 'stopwatch'
-              ? 'Kronometre'
-              : `Odak ${sr.focusBudgetMinutes} dakika`
-          }, mola ${sr.breakMinutes} dakika`}
-        >
-          <Clock size={14} aria-hidden="true" />
-          <span className="focus-duration-pill-main">
-            {sr.activeStudyMode === 'stopwatch' ? 'Kronometre' : `Odak ${sr.focusBudgetMinutes} dk`}
-          </span>
-          <span className="focus-duration-pill-dot" aria-hidden="true">•</span>
-          <span>Mola {sr.breakMinutes} dk</span>
-          <SlidersHorizontal size={13} className="focus-duration-pill-edit" aria-hidden="true" />
-        </button>
-
-        {/* Görev Seçim Rozeti */}
-        <div className="focus-task-row">
-          <button
-            type="button"
-            className="focus-task-pill"
-            onClick={() => sr.setShowHomeworkPickerModal(true)}
-            title="Görevi Değiştir"
+          <div
+            className={`focus-mode-switcher ${sr.focusSegment === 'break' ? 'is-break' : ''}`}
+            role="group"
+            aria-label="Seans dilimi"
           >
-            <span className="focus-task-emoji">{sr.selectedTaskIsReading ? '📖' : '🎯'}</span>
-            <span className="focus-task-title">
-              {sr.selectedTask
-                ? sr.selectedTask.title || sr.selectedTask.name
-                : `${sr.selectedSubject} Odak Seansı`}
-            </span>
-            {!sr.selectedTaskIsReading && (
-              <span className="focus-task-count">
-                • {sr.currentProgressCount} / {sr.targetGoalCount} Soru
-              </span>
-            )}
-            <ChevronRight size={14} style={{ opacity: 0.6, flexShrink: 0 }} />
-          </button>
-
-          {!sr.selectedTaskIsReading && (
             <button
               type="button"
-              className="focus-fast-add-btn"
-              onClick={() => {
-                sr.handleIncrementProgress();
-                try {
-                  confetti({ particleCount: 30, spread: 55, origin: { y: 0.6 } });
-                } catch {
-                  // Ignore
-                }
-              }}
-              title="Bir soru tamamla (+1)"
+              aria-pressed={sr.focusSegment === 'focus'}
+              className={`focus-mode-btn ${sr.focusSegment === 'focus' ? 'active' : ''}`}
+              onClick={() => sr.handleSelectFocusSegment('focus')}
             >
-              <Plus size={14} />
-              <span>Soru Ekle</span>
+              <Zap size={14} />
+              <span>Odaklanma</span>
             </button>
+            <button
+              type="button"
+              aria-pressed={sr.focusSegment === 'break'}
+              className={`focus-mode-btn ${sr.focusSegment === 'break' ? 'active' : ''}`}
+              onClick={() => sr.handleSelectFocusSegment('break')}
+            >
+              <Coffee size={14} />
+              <span>Mola</span>
+            </button>
+          </div>
+
+          <div className="focus-circle-wrapper">
+            <svg className="focus-svg-ring" viewBox="0 0 300 300">
+              <circle
+                cx="150"
+                cy="150"
+                r="135"
+                fill="none"
+                stroke="rgba(255, 255, 255, 0.18)"
+                strokeWidth="4"
+              />
+              <circle
+                cx="150"
+                cy="150"
+                r="135"
+                fill="none"
+                stroke="url(#focusTimerGrad)"
+                strokeWidth="5"
+                strokeLinecap="round"
+                strokeDasharray={2 * Math.PI * 135}
+                strokeDashoffset={
+                  ((100 - Math.min(100, Math.max(0, sr.progressPercentage))) / 100) *
+                  (2 * Math.PI * 135)
+                }
+                style={{ transition: 'stroke-dashoffset 0.8s ease' }}
+              />
+              <defs>
+                <linearGradient id="focusTimerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  {sr.focusSegment === 'break' ? (
+                    <>
+                      <stop offset="0%" stopColor="#6ee7b7" />
+                      <stop offset="50%" stopColor="#34d399" />
+                      <stop offset="100%" stopColor="#0d9488" />
+                    </>
+                  ) : (
+                    <>
+                      <stop offset="0%" stopColor="#c084fc" />
+                      <stop offset="50%" stopColor="#a855f7" />
+                      <stop offset="100%" stopColor="#6366f1" />
+                    </>
+                  )}
+                </linearGradient>
+              </defs>
+            </svg>
+
+            <div className="focus-timer-content">
+              <div className="focus-timer-digits">{sr.displayTimerText}</div>
+              <div className="focus-timer-sub">{statusText}</div>
+            </div>
+          </div>
+
+          {sr.focusSegment === 'break' ? (
+            <>
+              <StudyRestCard
+                breakDone={!sr.isRunning && sr.timeLeft <= 0}
+                isSoundPlaying={sr.isSoundPlaying}
+                isSoundMuted={sr.isSoundMuted}
+                activeSoundName={activeSoundName}
+                onToggleSound={sr.toggleSoundPower}
+                onReturnToFocus={() => sr.handleSelectFocusSegment('focus')}
+              />
+
+              <div className="focus-controls-row">
+                <button
+                  type="button"
+                  className="focus-reset-btn"
+                  onClick={sr.handleResetTimer}
+                  title="Molayı Sıfırla"
+                  aria-label="Molayı Sıfırla"
+                >
+                  <RotateCcw size={18} />
+                </button>
+
+                <button
+                  type="button"
+                  className="focus-play-btn is-rest"
+                  onClick={sr.handleToggleTimer}
+                  title={sr.isRunning ? 'Duraklat' : 'Başlat'}
+                  aria-label={sr.isRunning ? 'Duraklat' : 'Başlat'}
+                >
+                  {sr.isRunning ? (
+                    <Pause size={28} />
+                  ) : (
+                    <Play size={28} style={{ marginLeft: 3 }} />
+                  )}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Süre Özeti & Hızlı Ayar Girişi */}
+              <button
+                type="button"
+                className="focus-duration-pill"
+                onClick={(e) => openSettings('duration', e.currentTarget)}
+                title="Süre ayarlarını aç"
+                aria-label={`Süre ayarlarını aç. ${
+                  sr.activeStudyMode === 'stopwatch'
+                    ? 'Kronometre'
+                    : `Odak ${sr.focusBudgetMinutes} dakika`
+                }, mola ${sr.breakMinutes} dakika`}
+              >
+                <Clock size={14} aria-hidden="true" />
+                <span className="focus-duration-pill-main">
+                  {sr.activeStudyMode === 'stopwatch'
+                    ? 'Kronometre'
+                    : `Odak ${sr.focusBudgetMinutes} dk`}
+                </span>
+                <span className="focus-duration-pill-dot" aria-hidden="true">•</span>
+                <span>Mola {sr.breakMinutes} dk</span>
+                <SlidersHorizontal
+                  size={13}
+                  className="focus-duration-pill-edit"
+                  aria-hidden="true"
+                />
+              </button>
+
+              {/* Görev Seçim Rozeti */}
+              <div className="focus-task-row">
+                <button
+                  type="button"
+                  className="focus-task-pill"
+                  onClick={() => sr.setShowHomeworkPickerModal(true)}
+                  title="Görevi Değiştir"
+                >
+                  <span className="focus-task-emoji">
+                    {sr.selectedTaskIsReading ? '📖' : '🎯'}
+                  </span>
+                  <span className="focus-task-title">
+                    {sr.selectedTask
+                      ? sr.selectedTask.title || sr.selectedTask.name
+                      : `${sr.selectedSubject} Odak Seansı`}
+                  </span>
+                  {!sr.selectedTaskIsReading && (
+                    <span className="focus-task-count">
+                      • {sr.currentProgressCount} / {sr.targetGoalCount} Soru
+                    </span>
+                  )}
+                  <ChevronRight size={14} style={{ opacity: 0.6, flexShrink: 0 }} />
+                </button>
+
+                {!sr.selectedTaskIsReading && (
+                  <button
+                    type="button"
+                    className="focus-fast-add-btn"
+                    onClick={() => {
+                      sr.handleIncrementProgress();
+                      try {
+                        confetti({ particleCount: 30, spread: 55, origin: { y: 0.6 } });
+                      } catch {
+                        // Ignore
+                      }
+                    }}
+                    title="Bir soru tamamla (+1)"
+                  >
+                    <Plus size={14} />
+                    <span>Soru Ekle</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Kontroller */}
+              <div className="focus-controls-row">
+                <button
+                  type="button"
+                  className="focus-reset-btn"
+                  onClick={sr.handleResetTimer}
+                  title="Sıfırla"
+                  aria-label="Sayacı Sıfırla"
+                >
+                  <RotateCcw size={18} />
+                </button>
+
+                <button
+                  type="button"
+                  className="focus-play-btn"
+                  onClick={handlePlayClick}
+                  title={sr.isRunning ? 'Duraklat' : 'Başlat'}
+                  aria-label={sr.isRunning ? 'Duraklat' : 'Başlat'}
+                >
+                  {sr.isRunning ? (
+                    <Pause size={28} />
+                  ) : (
+                    <Play size={28} style={{ marginLeft: 3 }} />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  className="focus-reset-btn focus-finish-btn"
+                  onClick={sr.handleCompleteSession}
+                  title="Seansı Bitir"
+                  aria-label="Seansı Bitir"
+                >
+                  <CheckCircle2 size={19} />
+                </button>
+              </div>
+
+              {sr.pauseLimitMax !== null && (
+                <p className={`focus-pause-meta${sr.pauseBlocked ? ' is-blocked' : ''}`}>
+                  {sr.pauseBlocked
+                    ? 'Duraklatma hakkın bitti — devam et 💪'
+                    : `Duraklatma hakkı: ${sr.pauseRemaining}/${sr.pauseLimitMax}`}
+                </p>
+              )}
+
+              {sr.selectedTask && !sr.selectedTaskIsReading && (
+                <button
+                  type="button"
+                  className={`focus-center-optical-pill ${
+                    sr.activeDrawerView === 'optical' ? 'active-pill' : ''
+                  }`}
+                  onClick={() => sr.setActiveDrawerView((v) => (v === 'optical' ? null : 'optical'))}
+                  title={
+                    sr.activeDrawerView === 'optical'
+                      ? 'Optik Formu Gizle'
+                      : 'Optik Formu Aç & Cevapları İşaretle'
+                  }
+                >
+                  <BookOpen size={15} />
+                  <span>
+                    {sr.activeDrawerView === 'optical'
+                      ? `Optik Form Açık (${sr.answeredOpticalCount}/${sr.targetGoalCount || 12})`
+                      : `Optik Formu Aç (${sr.answeredOpticalCount}/${sr.targetGoalCount || 12})`}
+                  </span>
+                  <ChevronRight
+                    size={14}
+                    style={{
+                      transform: sr.activeDrawerView === 'optical' ? 'rotate(180deg)' : 'none',
+                      transition: 'transform 0.25s ease',
+                      opacity: 0.8,
+                      flexShrink: 0,
+                    }}
+                  />
+                </button>
+              )}
+            </>
           )}
-        </div>
-
-        {/* Kontroller */}
-        <div className="focus-controls-row">
-          <button
-            type="button"
-            className="focus-reset-btn"
-            onClick={sr.handleResetTimer}
-            title="Sıfırla"
-            aria-label="Sayacı Sıfırla"
-          >
-            <RotateCcw size={18} />
-          </button>
-
-          <button
-            type="button"
-            className="focus-play-btn"
-            onClick={sr.handleToggleTimer}
-            title={sr.isRunning ? 'Duraklat' : 'Başlat'}
-            aria-label={sr.isRunning ? 'Duraklat' : 'Başlat'}
-          >
-            {sr.isRunning ? <Pause size={28} /> : <Play size={28} style={{ marginLeft: 3 }} />}
-          </button>
-
-          <button
-            type="button"
-            className="focus-reset-btn focus-finish-btn"
-            onClick={sr.handleCompleteSession}
-            title="Seansı Bitir"
-            aria-label="Seansı Bitir"
-          >
-            <CheckCircle2 size={19} />
-          </button>
-        </div>
-
-        {sr.selectedTask && !sr.selectedTaskIsReading && (
-          <button
-            type="button"
-            className={`focus-center-optical-pill ${
-              sr.activeDrawerView === 'optical' ? 'active-pill' : ''
-            }`}
-            onClick={() => sr.setActiveDrawerView((v) => (v === 'optical' ? null : 'optical'))}
-            title={
-              sr.activeDrawerView === 'optical'
-                ? 'Optik Formu Gizle'
-                : 'Optik Formu Aç & Cevapları İşaretle'
-            }
-          >
-            <BookOpen size={15} />
-            <span>
-              {sr.activeDrawerView === 'optical'
-                ? `Optik Form Açık (${sr.answeredOpticalCount}/${sr.targetGoalCount || 12})`
-                : `Optik Formu Aç (${sr.answeredOpticalCount}/${sr.targetGoalCount || 12})`}
-            </span>
-            <ChevronRight
-              size={14}
-              style={{
-                transform: sr.activeDrawerView === 'optical' ? 'rotate(180deg)' : 'none',
-                transition: 'transform 0.25s ease',
-                opacity: 0.8,
-                flexShrink: 0,
-              }}
-            />
-          </button>
-        )}
         </div>
       </main>
 
@@ -1021,6 +1144,59 @@ export default function StudyRoomPage() {
           isMobile={isMobile}
         />
       )}
+
+      {sr.sessionSummary && !sr.completedQuizResult && !sr.showTimeUpPrompt && (
+        <StudySessionSummaryModal
+          summary={sr.sessionSummary}
+          onNewGoal={() => {
+            sr.handleStartNewSession();
+            setGoalEditing(true);
+          }}
+          onExit={() => navigate('/student-v2')}
+        />
+      )}
+
+      <StudyConfirmModal
+        open={confirmStart}
+        title="Başlamaya hazır mısın?"
+        message={
+          sr.focusSegment === 'break'
+            ? `${sr.breakMinutes} dakikalık mola başlasın mı? Bu sürede ekrandan uzaklaş.`
+            : `Bugünün hedefi ${sr.dailyGoal.minutes} dk • ${sr.dailyGoal.questions} soru. Sayaç başlayınca odaklanmaya başla.`
+        }
+        confirmLabel="Başla"
+        cancelLabel="Vazgeç"
+        onConfirm={() => {
+          setConfirmStart(false);
+          sr.handleToggleTimer();
+        }}
+        onCancel={() => setConfirmStart(false)}
+      />
+
+      <StudyConfirmModal
+        open={confirmExit}
+        title="Hedefin bitmedi, emin misin?"
+        message="Bugünkü hedefini tamamlamadın. Yine de çıkmak istiyor musun?"
+        confirmLabel="Çık yine de"
+        cancelLabel="Devam et"
+        tone="danger"
+        onConfirm={() => {
+          setConfirmExit(false);
+          navigate('/student-v2');
+        }}
+        onCancel={() => setConfirmExit(false)}
+      />
+
+      <StudyConfirmModal
+        open={sr.showTimeUpPrompt}
+        title="Süre doldu"
+        message="Test süren bitti. 5 dakika daha ekleyebilir ya da testi bitirebilirsin."
+        confirmLabel="5 dk ek süre"
+        cancelLabel="Testi bitir"
+        dismissible={false}
+        onConfirm={sr.handleAddExtraTime}
+        onCancel={sr.handleFinishTestEarly}
+      />
 
       {sr.showSettingsDrawer && (
         <StudySettingsDrawer

@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useCurriculum } from '../../../context/CurriculumContext';
 import { useSummaries } from '../../../context/SummaryContext';
 import { useAuth } from '../../../context/AuthContext';
@@ -16,8 +17,12 @@ import {
 export function useStudentSummaries() {
   const { isDark } = useTheme();
   const { data: curriculumData } = useCurriculum();
-  const { getSummary, hasSummary, isSummaryRead, toggleSummaryRead } = useSummaries();
+  const { summaries, getSummary, hasSummary, isSummaryRead, toggleSummaryRead } = useSummaries();
   const { currentUser } = useAuth();
+  const [searchParams] = useSearchParams();
+  const summaryIdParam = searchParams.get('summaryId') || '';
+  const openedSummaryParamRef = useRef('');
+  const deepLinkGradeRef = useRef('');
 
   const [selectedGradeId, setSelectedGradeId] = useState(null);
   const [selectedSubjectId, setSelectedSubjectId] = useState(null);
@@ -99,6 +104,14 @@ export function useStudentSummaries() {
 
   useEffect(() => {
     if (grades.length === 0) return;
+    // Dış sayfadan ?summaryId=... ile açılan özetin sınıfına kilitlen
+    const lockedGradeId = deepLinkGradeRef.current;
+    if (lockedGradeId && grades.some((g) => String(g.id) === String(lockedGradeId))) {
+      if (String(selectedGradeId) !== String(lockedGradeId)) {
+        setSelectedGradeId(lockedGradeId);
+      }
+      return;
+    }
     if (isStudentRole) {
       const byId = currentUser?.gradeId && grades.find((g) => String(g.id) === String(currentUser.gradeId));
       if (byId) {
@@ -160,6 +173,73 @@ export function useStudentSummaries() {
     });
     return list;
   }, [filteredUnits, topics]);
+
+  // Koç Yönetimi gibi dış sayfalardan ?summaryId=... ile doğrudan özet açma
+  useEffect(() => {
+    if (!summaryIdParam) return;
+    if (openedSummaryParamRef.current === summaryIdParam) return;
+    if (!Array.isArray(summaries) || summaries.length === 0) return;
+    const summary = getSummary(null, summaryIdParam);
+    if (!summary) return;
+
+    const targetType = summary.targetType === 'unit' ? 'unit' : 'topic';
+    const targetId = summary.targetId || summary.topicId || summary.unitId || summary.id;
+    const topic =
+      targetType === 'topic' ? topics.find((t) => String(t.id) === String(targetId)) : null;
+    const targetUnitId =
+      topic?.unitId || summary.unitId || (targetType === 'unit' ? targetId : '');
+    const unit = units.find((u) => String(u.id) === String(targetUnitId));
+    const unitName = unit ? getUnitDetails(unit, 0).fullDisplayName : '';
+
+    const targetGrade = summary.gradeId
+      ? grades.find((g) => String(g.id) === String(summary.gradeId))
+      : null;
+    const subjectIdForSummary = unit?.subjectId || summary.subjectId || '';
+    const subj = subjectIdForSummary
+      ? subjects.find((s) => String(s.id) === String(subjectIdForSummary))
+      : null;
+
+    const gradeReady = !targetGrade || String(selectedGradeId) === String(targetGrade.id);
+    const subjectReady = !subj || String(selectedSubjectId) === String(subj.id);
+
+    if (targetGrade) {
+      deepLinkGradeRef.current = String(targetGrade.id);
+    }
+    if (!gradeReady && targetGrade) {
+      setSelectedGradeId(targetGrade.id);
+    }
+    if (!subjectReady && subj) {
+      setSelectedSubjectId(subj.id);
+    }
+
+    setActiveReadingTarget((prev) => {
+      if (prev && String(prev.id) === String(targetId) && prev.type === targetType) {
+        return prev;
+      }
+      return {
+        type: targetType,
+        id: targetId,
+        name: topic?.name || summary.title || unit?.name || 'Ders Özeti',
+        unitId: targetUnitId || unit?.id || '',
+        unitName
+      };
+    });
+
+    if (gradeReady && subjectReady) {
+      openedSummaryParamRef.current = summaryIdParam;
+    }
+  }, [
+    summaryIdParam,
+    summaries,
+    getSummary,
+    grades,
+    subjects,
+    units,
+    topics,
+    selectedGradeId,
+    selectedSubjectId,
+    filteredSubjects
+  ]);
 
   const currentSummary = useMemo(() => {
     if (!activeReadingTarget) return null;

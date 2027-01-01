@@ -2231,3 +2231,890 @@
 
   .focus-dur-preset { min-width: 0; padding: 0 2px; font-size: 0.66rem; }
 }
+
+/* =========================================================
+   GÜNLÜK HEDEF KARTI
+   ========================================================= */
+.focus-goal-card {
+  width: 100%;
+  max-width: 460px;
+  padding: 11px 14px 10px;
+  border-radius: 18px;
+  background: rgba(18, 16, 30, 0.72);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  flex-shrink: 0;
+}
+
+.focus-goal-card.is-complete {
+  border-color: rgba(52, 211, 153, 0.45);
+  box-shadow: 0 12px 34px rgba(16, 185, 129, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.focus-goal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.focus-goal-title-group {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.focus-goal-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #a855f7, #6366f1);
+  color: #ffffff;
+  box-shadow: 0 5px 14px rgba(168, 85, 247, 0.4);
+}
+
+.focus-goal-card.is-complete .focus-goal-icon {
+  background: linear-gradient(135deg, #34d399, #059669);
+  box-shadow: 0 5px 14px rgba(16, 185, 129, 0.4);
+}
+
+.focus-goal-head-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.focus-goal-kicker {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.focus-goal-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.focus-goal-head-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.focus-goal-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(251, 146, 60, 0.18);
+  border: 1px solid rgba(251, 146, 60, 0.4);
+  color: #fdba74;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.focus-goal-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.focus-goal-edit-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.focus-goal-bars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.focus-goal-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.focus-goal-bar-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.focus-goal-bar-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.focus-goal-bar-value {
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #f1f5f9;
+  white-space: nowrap;
+}
+
+.focus-goal-bar-value small {
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.focus-goal-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.focus-goal-progress-track.is-untracked {
+  opacity: 0.45;
+}
+
+.focus-goal-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #a855f7, #6366f1);
+  transition: width 0.35s ease;
+}
+
+.focus-goal-card.is-complete .focus-goal-progress-fill {
+  background: linear-gradient(90deg, #34d399, #10b981);
+}
+
+.focus-goal-status {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #cbd5e1;
+  text-align: center;
+}
+
+.focus-goal-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.focus-goal-edit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.focus-goal-edit-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.focus-goal-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.focus-goal-step-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.focus-goal-step-btn:hover:not(:disabled) {
+  background: rgba(168, 85, 247, 0.3);
+}
+
+.focus-goal-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.focus-goal-step-value {
+  min-width: 68px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.focus-goal-step-value small {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.focus-goal-suggest {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(99, 102, 241, 0.16);
+  border: 1px dashed rgba(129, 140, 248, 0.45);
+  color: #c7d2fe;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.focus-goal-suggest:hover {
+  background: rgba(99, 102, 241, 0.28);
+  color: #ffffff;
+}
+
+.focus-goal-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.focus-goal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.focus-goal-btn.is-ghost {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+}
+
+.focus-goal-btn.is-primary {
+  background: linear-gradient(135deg, #a855f7, #7c3aed);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(168, 85, 247, 0.4);
+}
+
+/* =========================================================
+   MOLA / DİNLENME KARTI
+   ========================================================= */
+.focus-rest-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: rgba(10, 32, 28, 0.7);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(52, 211, 153, 0.32);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.focus-rest-card.is-done {
+  align-items: center;
+  text-align: center;
+  border-color: rgba(52, 211, 153, 0.5);
+}
+
+.focus-rest-done-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #a7f3d0;
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.focus-rest-return-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(135deg, #34d399, #059669);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(16, 185, 129, 0.4);
+}
+
+.focus-rest-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.focus-rest-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #34d399, #0d9488);
+  color: #ffffff;
+}
+
+.focus-rest-title {
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: #ecfdf5;
+}
+
+.focus-rest-sub {
+  margin-top: 2px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #a7f3d0;
+}
+
+.focus-rest-tips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.focus-rest-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.26);
+  color: #d1fae5;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.focus-rest-sound-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.focus-rest-sound-btn.is-on {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+}
+
+.focus-play-btn.is-rest {
+  background: linear-gradient(135deg, #6ee7b7 0%, #10b981 55%, #0d9488 100%);
+  box-shadow: 0 10px 30px rgba(16, 185, 129, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+}
+
+/* =========================================================
+   DURAKLATMA HAKKI
+   ========================================================= */
+.focus-pause-meta {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #cbd5e1;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.focus-pause-meta.is-blocked {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+/* =========================================================
+   ONAY MODALI
+   ========================================================= */
+.focus-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(4, 3, 10, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: focusFadeIn 0.18s ease;
+}
+
+.focus-confirm-card {
+  width: 100%;
+  max-width: 380px;
+  padding: 20px;
+  border-radius: 22px;
+  background: rgba(18, 18, 34, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+}
+
+.focus-confirm-title {
+  margin: 0;
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.focus-confirm-message {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+.focus-confirm-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.focus-confirm-btn {
+  flex: 1;
+  height: 42px;
+  border-radius: 13px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 900;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.focus-confirm-btn.is-ghost {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #cbd5e1;
+}
+
+.focus-confirm-btn.is-primary {
+  background: linear-gradient(135deg, #a855f7, #6d28d9);
+  color: #ffffff;
+  box-shadow: 0 8px 22px rgba(168, 85, 247, 0.4);
+}
+
+.focus-confirm-btn.is-danger {
+  background: linear-gradient(135deg, #f87171, #dc2626);
+  color: #ffffff;
+  box-shadow: 0 8px 22px rgba(239, 68, 68, 0.35);
+}
+
+/* =========================================================
+   SEANS ÖZETİ
+   ========================================================= */
+.focus-summary-overlay {
+  z-index: 950;
+}
+
+.focus-summary-card {
+  width: 100%;
+  max-width: 420px;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 22px 20px;
+  border-radius: 24px;
+  background: rgba(18, 18, 34, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.focus-summary-card.is-success {
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+.focus-summary-icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 19px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #6366f1, #4338ca);
+  color: #ffffff;
+  box-shadow: 0 10px 26px rgba(99, 102, 241, 0.4);
+}
+
+.focus-summary-icon.is-success {
+  background: linear-gradient(135deg, #34d399, #059669);
+  box-shadow: 0 10px 26px rgba(16, 185, 129, 0.4);
+}
+
+.focus-summary-title {
+  margin: 0;
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.focus-summary-sub {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.focus-summary-goal-result {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.focus-summary-goal-mark {
+  flex-shrink: 0;
+  display: inline-flex;
+  color: #fbbf24;
+}
+
+.focus-summary-goal-mark.is-success {
+  color: #34d399;
+}
+
+.focus-summary-goal-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.focus-summary-goal-text strong {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #f1f5f9;
+}
+
+.focus-summary-goal-text span {
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #94a3b8;
+}
+
+.focus-summary-stats {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.focus-summary-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  min-width: 0;
+}
+
+.focus-summary-stat-icon {
+  color: #c084fc;
+  display: inline-flex;
+}
+
+.focus-summary-stat-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.focus-summary-stat-value {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.focus-summary-test-result {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(99, 102, 241, 0.14);
+  border: 1px solid rgba(129, 140, 248, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.74rem;
+  color: #c7d2fe;
+}
+
+.focus-summary-test-result span {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a5b4fc;
+}
+
+.focus-summary-test-result strong {
+  font-size: 0.82rem;
+  color: #ffffff;
+}
+
+.focus-summary-test-result small {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #c7d2fe;
+}
+
+.focus-summary-actions {
+  width: 100%;
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.focus-summary-btn {
+  flex: 1;
+  height: 42px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 900;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.focus-summary-btn.is-primary {
+  background: linear-gradient(135deg, #a855f7, #6d28d9);
+  color: #ffffff;
+  box-shadow: 0 8px 22px rgba(168, 85, 247, 0.4);
+}
+
+.focus-summary-btn.is-ghost {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #cbd5e1;
+}
+
+/* =========================================================
+   SADE ÜST ÇUBUK: ARAÇLAR MENÜSÜ
+   ========================================================= */
+.focus-tools-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.focus-tools-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 208px;
+  padding: 6px;
+  border-radius: 16px;
+  background: rgba(18, 18, 34, 0.96);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 60;
+  animation: focusFadeIn 0.15s ease;
+}
+
+.focus-tools-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.focus-tools-item:hover,
+.focus-tools-item.is-active {
+  background: rgba(168, 85, 247, 0.22);
+  color: #ffffff;
+}
+
+.focus-tools-item .focus-tab-badge {
+  margin-left: auto;
+  background: rgba(168, 85, 247, 0.45);
+}
+
+.focus-tools-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Responsive: sade üst çubukta başlık mobilde de görünür kalsın */
+@media (max-width: 880px) {
+  .focus-brand-title {
+    display: inline !important;
+    font-size: 0.96rem;
+  }
+}
+
+@media (max-width: 620px) {
+  .focus-goal-card {
+    padding: 10px 12px 9px;
+    border-radius: 16px;
+  }
+
+  .focus-goal-bars {
+    gap: 7px;
+  }
+
+  .focus-goal-title {
+    font-size: 0.8rem;
+  }
+
+  .focus-goal-edit-btn span {
+    display: none;
+  }
+
+  .focus-goal-edit-btn {
+    padding: 0 8px;
+  }
+
+  .focus-rest-card {
+    padding: 12px 13px;
+  }
+
+  .focus-summary-card {
+    padding: 18px 15px;
+  }
+}
+
+@media (max-width: 360px) {
+  .focus-brand {
+    display: flex !important;
+  }
+
+  .focus-brand-title {
+    font-size: 0.86rem;
+  }
+
+  .focus-goal-bars {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .focus-tools-menu {
+    width: 196px;
+  }
+}
+
+@media (max-height: 740px) {
+  .focus-goal-card {
+    gap: 6px;
+    padding: 8px 12px;
+  }
+
+  .focus-goal-icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .focus-goal-status {
+    font-size: 0.66rem;
+  }
+}

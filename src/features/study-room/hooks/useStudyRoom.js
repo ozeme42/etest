@@ -7,6 +7,7 @@ import { useStudyPlan } from '../../../context/StudyPlanContext';
 import { useHomework } from '../../../context/HomeworkContext';
 import { useEvaluation } from '../../../context/EvaluationContext';
 import { useCoaching } from '../../../context/CoachingContext';
+import { useGoal } from '../../../context/GoalContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { useStudySession } from '../../../context/StudySessionContext';
 import { toUUID } from '../../../services/supabaseService';
@@ -32,13 +33,24 @@ import {
   buildTrackedSubjectsList,
   isReadingStudyTask,
 } from '../domain/studyRoomSelectors';
+import {
+  buildSuggestedDailyGoal,
+  calculateDailyGoalProgress,
+  computeGoalStreak,
+  getDateKey,
+  normalizeDailyGoal,
+} from '../domain/dailyGoal';
 
 export const ambientAudio = new AmbientEngine();
+const EMPTY_GOALS = [];
 
 export function useStudyRoom() {
   const location = useLocation();
   const { currentUser } = useAuth();
   const { isDark } = useTheme();
+  const goalCtx = useGoal();
+  const goals = goalCtx?.goals || EMPTY_GOALS;
+  const todayKey = useMemo(() => getDateKey(), []);
   const { books = [], bookTests = [] } = useTrackedBooks() || {};
   const { studyAssignments = [] } = useStudyPlan() || {};
   const { homeworks = [], submitHomework } = useHomework() || {};
@@ -182,7 +194,6 @@ export function useStudyRoom() {
     return saved ? Number(saved) : 12;
   });
   const [currentProgressCount, setCurrentProgressCount] = useState(() => {
-    const todayKey = new Date().toISOString().split('T')[0];
     const saved = localStorage.getItem(`study_progress_${todayKey}`);
     return saved ? Number(saved) : 0;
   });
@@ -376,9 +387,10 @@ export function useStudyRoom() {
   const [pauseLimitMode, setPauseLimitMode] = useState(
     () => localStorage.getItem('study_pause_limit_mode') || 'none'
   );
+  const [pauseCount, setPauseCount] = useState(0);
+  const [pauseBlocked, setPauseBlocked] = useState(false);
 
   const [plantedForest, setPlantedForest] = useState(() => {
-    const todayKey = new Date().toISOString().split('T')[0];
     try {
       const saved = localStorage.getItem(`study_forest_${todayKey}`);
       return saved ? JSON.parse(saved) : [];
@@ -388,14 +400,152 @@ export function useStudyRoom() {
   });
 
   const [dailyStats, setDailyStats] = useState(() => {
-    const todayKey = new Date().toISOString().split('T')[0];
     try {
       const saved = localStorage.getItem(`study_daily_${todayKey}`);
-      return saved ? JSON.parse(saved) : { totalMinutes: 0, questionsDone: 0, sessionsCount: 0 };
+      const parsed = saved ? JSON.parse(saved) : null;
+      return {
+        totalMinutes: 0,
+        questionsDone: 0,
+        testsDone: 0,
+        sessionsCount: 0,
+        ...(parsed && typeof parsed === 'object' ? parsed : {}),
+      };
     } catch {
-      return { totalMinutes: 0, questionsDone: 0, sessionsCount: 0 };
+      return { totalMinutes: 0, questionsDone: 0, testsDone: 0, sessionsCount: 0 };
     }
   });
+  const dailyStatsRef = useRef(dailyStats);
+  dailyStatsRef.current = dailyStats;
+
+  const applyDailyStats = useCallback(
+    (patchOrUpdater) => {
+      const prev = dailyStatsRef.current || {
+        totalMinutes: 0,
+        questionsDone: 0,
+        testsDone: 0,
+        sessionsCount: 0,
+      };
+      const next =
+        typeof patchOrUpdater === 'function'
+          ? patchOrUpdater(prev)
+          : { ...prev, ...patchOrUpdater };
+      dailyStatsRef.current = next;
+      setDailyStats(next);
+      try {
+        localStorage.setItem(`study_daily_${todayKey}`, JSON.stringify(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    },
+    [todayKey]
+  );
+
+  const [savedDailyGoal, setSavedDailyGoal] = useState(() => {
+    try {
+      const saved = localStorage.getItem(`study_daily_goal_${todayKey}`);
+      if (saved) return normalizeDailyGoal(JSON.parse(saved));
+      const last = localStorage.getItem('study_last_daily_goal');
+      if (last) return normalizeDailyGoal(JSON.parse(last));
+    } catch {
+      // Ignore
+    }
+    return null;
+  });
+
+  const suggestedDailyGoal = useMemo(
+    () => buildSuggestedDailyGoal(goals, currentUser?.id),
+    [goals, currentUser?.id]
+  );
+  const dailyGoal = useMemo(
+    () => savedDailyGoal || suggestedDailyGoal,
+    [savedDailyGoal, suggestedDailyGoal]
+  );
+
+  const handleSaveDailyGoal = useCallback(
+    (nextGoal) => {
+      const normalized = normalizeDailyGoal(nextGoal);
+      setSavedDailyGoal(normalized);
+      try {
+        localStorage.setItem(`study_daily_goal_${todayKey}`, JSON.stringify(normalized));
+        localStorage.setItem('study_last_daily_goal', JSON.stringify(normalized));
+      } catch {
+        // Ignore
+      }
+    },
+    [todayKey]
+  );
+
+  const [goalHistory, setGoalHistory] = useState(() => {
+    try {
+      const raw = localStorage.getItem('study_goal_history');
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const [sessionSummary, setSessionSummary] = useState(null);
+  const [showTimeUpPrompt, setShowTimeUpPrompt] = useState(false);
+
+  const dailyGoalProgress = useMemo(
+    () => calculateDailyGoalProgress(dailyGoal, dailyStats),
+    [dailyGoal, dailyStats]
+  );
+  const isDailyGoalComplete = dailyGoalProgress.isComplete;
+  const goalStreak = useMemo(
+    () => computeGoalStreak(goalHistory, todayKey),
+    [goalHistory, todayKey]
+  );
+
+  useEffect(() => {
+    if (!isDailyGoalComplete) return;
+    const alreadyRecorded = Boolean(goalHistory?.[todayKey]?.completed);
+    if (alreadyRecorded) return;
+
+    setGoalHistory((prev) => {
+      const next = {
+        ...prev,
+        [todayKey]: { completed: true, completedAt: new Date().toISOString() },
+      };
+      try {
+        localStorage.setItem('study_goal_history', JSON.stringify(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+
+    const goalTreeId = `goal-${todayKey}`;
+    setPlantedForest((prev) => {
+      if (Array.isArray(prev) && prev.some((tree) => tree.id === goalTreeId)) return prev;
+      const updated = [
+        ...(Array.isArray(prev) ? prev : []),
+        {
+          id: goalTreeId,
+          icon: '🌳',
+          name: 'Hedef Ağacı',
+          task: 'Günlük hedef tamamlandı',
+          time: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+          duration: dailyGoal.minutes,
+        },
+      ];
+      try {
+        localStorage.setItem(`study_forest_${todayKey}`, JSON.stringify(updated));
+      } catch {
+        // Ignore
+      }
+      return updated;
+    });
+
+    ambientAudio.playChime?.();
+    try {
+      confetti({ particleCount: 110, spread: 85, origin: { y: 0.55 } });
+    } catch {
+      // Ignore
+    }
+  }, [isDailyGoalComplete, goalHistory, todayKey, dailyGoal.minutes]);
 
   const [todoList, setTodoList] = useState(() => {
     try {
@@ -499,6 +649,13 @@ export function useStudyRoom() {
   );
 
   const handleCompleteSession = useCallback(() => {
+    const isBreakSegment = focusSegment === 'break';
+    if (isBreakSegment) {
+      ambientAudio.playChime();
+      setIsRunning(false);
+      return;
+    }
+
     ambientAudio.playChime();
     try {
       confetti({ particleCount: 60, spread: 70, origin: { y: 0.6 } });
@@ -508,17 +665,15 @@ export function useStudyRoom() {
     const rawElapsedSec =
       sessionElapsedSeconds > 0 ? sessionElapsedSeconds : Math.max(0, activeBudgetMinutes * 60 - timeLeft);
     const elapsedSec = Math.max(0, rawElapsedSec - runBaseElapsedRef.current);
-    const isBreakSegment = focusSegment === 'break';
-    if (!isBreakSegment) {
-      if (activeStudyMode === 'question' && currentProgressCount > 0) {
-        recordSubjectStudy(selectedSubject, currentProgressCount, elapsedSec);
-      }
-      logCompletedStudySegment({
-        source: activeStudyMode === 'question' ? 'question' : activeStudyMode || 'pomodoro',
-        elapsedSeconds: elapsedSec,
-        questionsSolved: activeStudyMode === 'question' ? currentProgressCount : 0
-      });
+
+    if (activeStudyMode === 'question' && currentProgressCount > 0) {
+      recordSubjectStudy(selectedSubject, currentProgressCount, elapsedSec);
     }
+    logCompletedStudySegment({
+      source: activeStudyMode === 'question' ? 'question' : activeStudyMode || 'pomodoro',
+      elapsedSeconds: elapsedSec,
+      questionsSolved: activeStudyMode === 'question' ? currentProgressCount : 0,
+    });
 
     const newTree = {
       id: String(Date.now()),
@@ -530,12 +685,39 @@ export function useStudyRoom() {
     };
     setPlantedForest((prev) => {
       const updatedForest = [...prev, newTree];
-      const todayKey = new Date().toISOString().split('T')[0];
-      localStorage.setItem(`study_forest_${todayKey}`, JSON.stringify(updatedForest));
+      try {
+        localStorage.setItem(`study_forest_${todayKey}`, JSON.stringify(updatedForest));
+      } catch {
+        // Ignore
+      }
       return updatedForest;
     });
     setCompletedCycles((c) => c + 1);
     setIsRunning(false);
+    setPauseCount(0);
+    setPauseBlocked(false);
+    setShowTimeUpPrompt(false);
+    applyDailyStats((d) => ({
+      ...d,
+      sessionsCount: (d.sessionsCount || 0) + 1,
+    }));
+
+    const progress = calculateDailyGoalProgress(dailyGoal, dailyStatsRef.current);
+    setSessionSummary({
+      kind: 'focus',
+      elapsedSeconds: elapsedSec,
+      questionsSolved: activeStudyMode === 'question' ? currentProgressCount : 0,
+      tree: newTree,
+      testResult: null,
+      goal: dailyGoal,
+      progress,
+      goalMet: progress.isComplete,
+      taskTitle:
+        selectedTask?.title ||
+        selectedTask?.name ||
+        selectedTask?.testName ||
+        `${selectedSubject || 'Ders'} Çalışması`,
+    });
   }, [
     sessionElapsedSeconds,
     activeBudgetMinutes,
@@ -548,26 +730,37 @@ export function useStudyRoom() {
     selectedTask,
     focusSegment,
     logCompletedStudySegment,
+    todayKey,
+    applyDailyStats,
+    dailyGoal,
   ]);
 
   const handleIncrementProgress = useCallback(() => {
     setCurrentProgressCount((prev) => {
       const next = prev + 1;
-      const todayKey = new Date().toISOString().split('T')[0];
-      localStorage.setItem(`study_progress_${todayKey}`, String(next));
-      return next;
-    });
-    setDailyStats((d) => {
-      const updated = { ...d, questionsDone: (d.questionsDone || 0) + 1 };
-      const todayKey = new Date().toISOString().split('T')[0];
       try {
-        localStorage.setItem(`study_daily_${todayKey}`, JSON.stringify(updated));
+        localStorage.setItem(`study_progress_${todayKey}`, String(next));
       } catch {
         // Ignore
       }
-      return updated;
+      return next;
     });
-  }, []);
+    applyDailyStats((d) => ({ ...d, questionsDone: (d.questionsDone || 0) + 1 }));
+  }, [todayKey, applyDailyStats]);
+
+  const handleStartNewSession = useCallback(() => {
+    setSessionSummary(null);
+    setShowTimeUpPrompt(false);
+    runIdRef.current += 1;
+    runBaseElapsedRef.current = 0;
+    setIsRunning(false);
+    setFocusSegment('focus');
+    setSessionElapsedSeconds(0);
+    setStopwatchSeconds(0);
+    setPauseCount(0);
+    setPauseBlocked(false);
+    setTimeLeft(Math.max(1, focusBudgetMinutes) * 60);
+  }, [focusBudgetMinutes]);
 
   const handleSelectTask = useCallback(
     (task) => {
@@ -660,23 +853,14 @@ export function useStudyRoom() {
   }, [isRunning]);
 
   useEffect(() => {
-    if (activeStudyMode === 'stopwatch') {
+    if (activeStudyMode === 'stopwatch' && focusSegment !== 'break') {
       if (isRunning) {
         stopwatchRef.current = setInterval(() => {
           setStopwatchSeconds((prev) => prev + 1);
           setSessionElapsedSeconds((e) => {
             const nextElapsed = e + 1;
             if (nextElapsed % 60 === 0) {
-              setDailyStats((d) => {
-                const updated = { ...d, totalMinutes: (d.totalMinutes || 0) + 1 };
-                const todayKey = new Date().toISOString().split('T')[0];
-                try {
-                  localStorage.setItem(`study_daily_${todayKey}`, JSON.stringify(updated));
-                } catch {
-                  // Ignore
-                }
-                return updated;
-              });
+              applyDailyStats((d) => ({ ...d, totalMinutes: (d.totalMinutes || 0) + 1 }));
             }
             return nextElapsed;
           });
@@ -691,23 +875,19 @@ export function useStudyRoom() {
       timerRef.current = setInterval(() => {
         setSessionElapsedSeconds((e) => {
           const nextElapsed = e + 1;
-          if (activeStudyMode === 'question' && questionChimeEnabled && minutesPerQuestion > 0) {
+          if (
+            focusSegment !== 'break' &&
+            activeStudyMode === 'question' &&
+            questionChimeEnabled &&
+            minutesPerQuestion > 0
+          ) {
             const intervalSec = Math.round(minutesPerQuestion * 60);
             if (intervalSec > 0 && nextElapsed % intervalSec === 0) {
               ambientAudio.playSoftDing();
             }
           }
-          if (nextElapsed % 60 === 0) {
-            setDailyStats((d) => {
-              const updated = { ...d, totalMinutes: (d.totalMinutes || 0) + 1 };
-              const todayKey = new Date().toISOString().split('T')[0];
-              try {
-                localStorage.setItem(`study_daily_${todayKey}`, JSON.stringify(updated));
-              } catch {
-                // Ignore
-              }
-              return updated;
-            });
+          if (nextElapsed % 60 === 0 && focusSegment !== 'break') {
+            applyDailyStats((d) => ({ ...d, totalMinutes: (d.totalMinutes || 0) + 1 }));
           }
           return nextElapsed;
         });
@@ -716,7 +896,16 @@ export function useStudyRoom() {
           if (prev <= 1) {
             clearInterval(timerRef.current);
             setIsRunning(false);
-            handleCompleteSession();
+            const isTestMode =
+              focusSegment !== 'break' &&
+              activeStudyMode === 'question' &&
+              Boolean(selectedTask) &&
+              !isReadingStudyTask(selectedTask);
+            if (isTestMode) {
+              setShowTimeUpPrompt(true);
+            } else {
+              handleCompleteSession();
+            }
             return 0;
           }
           return prev - 1;
@@ -726,7 +915,16 @@ export function useStudyRoom() {
       clearInterval(timerRef.current);
     }
     return () => clearInterval(timerRef.current);
-  }, [isRunning, activeStudyMode, questionChimeEnabled, minutesPerQuestion, handleCompleteSession]);
+  }, [
+    isRunning,
+    activeStudyMode,
+    questionChimeEnabled,
+    minutesPerQuestion,
+    handleCompleteSession,
+    applyDailyStats,
+    focusSegment,
+    selectedTask,
+  ]);
 
   useEffect(() => {
     if (!isSoundPlaying || isSoundMuted || soundVolume <= 0) {
@@ -1013,6 +1211,7 @@ export function useStudyRoom() {
         );
       }
 
+      const answeredCount = Object.keys(opticalAnswers).length;
       const opticalElapsedSec = Math.max(
         0,
         sessionElapsedSeconds - runBaseElapsedRef.current
@@ -1020,9 +1219,9 @@ export function useStudyRoom() {
       logCompletedStudySegment({
         source: 'optical_quiz',
         elapsedSeconds: opticalElapsedSec,
-        questionsSolved: Object.keys(opticalAnswers).length
+        questionsSolved: answeredCount,
       });
-      recordSubjectStudy(selectedSubject, Object.keys(opticalAnswers).length, opticalElapsedSec);
+      recordSubjectStudy(selectedSubject, answeredCount, opticalElapsedSec);
       handleClearOpticalAnswers();
       setIsRunning(false);
       try {
@@ -1030,6 +1229,54 @@ export function useStudyRoom() {
       } catch {
         // Ignore
       }
+
+      const testTree = {
+        id: String(Date.now()),
+        icon: currentTree?.icon || '🌲',
+        name: currentTree?.name || 'Ağaç',
+        task: targetTitle || `${selectedSubject || 'Ders'} Testi`,
+        time: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+        duration: Math.max(1, Math.round(opticalElapsedSec / 60)),
+      };
+      setPlantedForest((prev) => {
+        const updated = [...(Array.isArray(prev) ? prev : []), testTree];
+        try {
+          localStorage.setItem(`study_forest_${todayKey}`, JSON.stringify(updated));
+        } catch {
+          // Ignore
+        }
+        return updated;
+      });
+      setCompletedCycles((c) => c + 1);
+
+      const nextStats = applyDailyStats((d) => ({
+        ...d,
+        testsDone: (d.testsDone || 0) + 1,
+        questionsDone: (d.questionsDone || 0) + answeredCount,
+        sessionsCount: (d.sessionsCount || 0) + 1,
+      }));
+      const summaryProgress = calculateDailyGoalProgress(dailyGoal, nextStats);
+      setPauseCount(0);
+      setPauseBlocked(false);
+      setShowTimeUpPrompt(false);
+      setSessionSummary({
+        kind: 'test',
+        elapsedSeconds: opticalElapsedSec,
+        questionsSolved: answeredCount,
+        tree: testTree,
+        testResult: {
+          correctCount,
+          wrongCount,
+          netScore,
+          scorePct,
+          totalQuestions: totalQ,
+          blankCount,
+        },
+        goal: dailyGoal,
+        progress: summaryProgress,
+        goalMet: summaryProgress.isComplete,
+        taskTitle: targetTitle,
+      });
 
       setCompletedQuizResult({ ...subPayload, hasAnswerKey: Boolean(resolvedAnswerKey) });
     } finally {
@@ -1055,7 +1302,27 @@ export function useStudyRoom() {
     recordSubjectStudy,
     logCompletedStudySegment,
     handleClearOpticalAnswers,
+    currentTree,
+    todayKey,
+    applyDailyStats,
+    dailyGoal,
   ]);
+
+  const handleAddExtraTime = useCallback(() => {
+    setShowTimeUpPrompt(false);
+    setTimeLeft(5 * 60);
+    setIsRunning(true);
+  }, []);
+
+  const handleFinishTestEarly = useCallback(() => {
+    setShowTimeUpPrompt(false);
+    const hasAnswers = Object.keys(opticalAnswers || {}).length > 0;
+    if (hasAnswers) {
+      handleFinishOpticalQuiz();
+    } else {
+      handleCompleteSession();
+    }
+  }, [opticalAnswers, handleFinishOpticalQuiz, handleCompleteSession]);
 
   const trackedSubjectsList = useMemo(
     () => buildTrackedSubjectsList(subjectStats),
@@ -1083,18 +1350,19 @@ export function useStudyRoom() {
   }, [trackedSubjectsList]);
 
   const displayTimerText = useMemo(() => {
-    const secs = activeStudyMode === 'stopwatch' ? stopwatchSeconds : timeLeft;
+    const isStopwatchView = activeStudyMode === 'stopwatch' && focusSegment !== 'break';
+    const secs = isStopwatchView ? stopwatchSeconds : Math.max(0, timeLeft);
     const m = Math.floor(secs / 60);
     const s = secs % 60;
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  }, [activeStudyMode, stopwatchSeconds, timeLeft]);
+  }, [activeStudyMode, focusSegment, stopwatchSeconds, timeLeft]);
 
   const progressPercentage = useMemo(() => {
-    if (activeStudyMode === 'stopwatch') return 100;
+    if (activeStudyMode === 'stopwatch' && focusSegment !== 'break') return 100;
     const total = Math.max(1, activeBudgetMinutes) * 60;
     if (!total || total <= 0) return 0;
     return Math.min(100, Math.max(0, Math.round(((total - timeLeft) / total) * 100)));
-  }, [activeStudyMode, activeBudgetMinutes, timeLeft]);
+  }, [activeStudyMode, focusSegment, activeBudgetMinutes, timeLeft]);
 
   const selectedTaskIsReading = useMemo(
     () => isReadingStudyTask(selectedTask),
@@ -1135,14 +1403,23 @@ export function useStudyRoom() {
     [isSoundPlaying]
   );
 
+  const pauseLimitMax =
+    pauseLimitMode === 'none' ? null : Math.max(1, Number(pauseLimitMode) || 1);
+  const pauseRemaining =
+    pauseLimitMax === null ? null : Math.max(0, pauseLimitMax - pauseCount);
+
   const handleSelectFocusSegment = useCallback(
     (seg) => {
       runIdRef.current += 1;
       runBaseElapsedRef.current = 0;
       setFocusSegment(seg);
+      if (seg === 'break') setActiveDrawerView(null);
       setIsRunning(false);
       setSessionElapsedSeconds(0);
       setStopwatchSeconds(0);
+      setPauseCount(0);
+      setPauseBlocked(false);
+      setShowTimeUpPrompt(false);
       setTimeLeft(Math.max(1, seg === 'break' ? breakMinutes : focusBudgetMinutes) * 60);
     },
     [breakMinutes, focusBudgetMinutes]
@@ -1158,6 +1435,9 @@ export function useStudyRoom() {
       setIsRunning(false);
       setSessionElapsedSeconds(0);
       setStopwatchSeconds(0);
+      setPauseCount(0);
+      setPauseBlocked(false);
+      setShowTimeUpPrompt(false);
       const nextFocusBudget =
         mode === 'pomodoro' || mode === 'stopwatch'
           ? focusMinutes
@@ -1174,11 +1454,20 @@ export function useStudyRoom() {
         runIdRef.current += 1;
         runBaseElapsedRef.current = sessionElapsedRef.current;
       }
+      setPauseBlocked(false);
       setIsRunning(true);
       return;
     }
+    if (focusSegment === 'focus' && pauseLimitMax !== null && pauseCount >= pauseLimitMax) {
+      setPauseBlocked(true);
+      return;
+    }
+    if (focusSegment === 'focus') {
+      setPauseCount((p) => p + 1);
+    }
+    setPauseBlocked(false);
     setIsRunning(false);
-  }, [isRunning]);
+  }, [isRunning, focusSegment, pauseLimitMax, pauseCount]);
 
   const handleResetTimer = useCallback(() => {
     runIdRef.current += 1;
@@ -1186,6 +1475,9 @@ export function useStudyRoom() {
     setIsRunning(false);
     setSessionElapsedSeconds(0);
     setStopwatchSeconds(0);
+    setPauseCount(0);
+    setPauseBlocked(false);
+    setShowTimeUpPrompt(false);
     setTimeLeft(Math.max(1, activeBudgetMinutes) * 60);
   }, [activeBudgetMinutes]);
 
@@ -1270,6 +1562,7 @@ export function useStudyRoom() {
     sessionElapsedSeconds,
     displayTimerText,
     progressPercentage,
+    timeLeft,
     setTimeLeft,
     setStopwatchSeconds,
     setSessionElapsedSeconds,
@@ -1284,8 +1577,24 @@ export function useStudyRoom() {
     setQuestionChimeEnabled,
     pauseLimitMode,
     setPauseLimitMode,
+    pauseLimitMax,
+    pauseRemaining,
+    pauseBlocked,
     plantedForest,
     dailyStats,
+    dailyGoal,
+    dailyGoalProgress,
+    suggestedDailyGoal,
+    goalStreak,
+    isDailyGoalComplete,
+    handleSaveDailyGoal,
+    sessionSummary,
+    setSessionSummary,
+    handleStartNewSession,
+    showTimeUpPrompt,
+    setShowTimeUpPrompt,
+    handleAddExtraTime,
+    handleFinishTestEarly,
     todoList,
     setTodoList,
     newTodoText,

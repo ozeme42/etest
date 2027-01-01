@@ -391,10 +391,19 @@ export function buildAssignedBooksWithStats({
     const successRate = totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0;
     const progressPct = totalBookTests > 0 ? Math.min(100, Math.round((totalSolvedTests / totalBookTests) * 100)) : 0;
     const primarySubject = subjects[0]?.name || b.subject || b.title || 'Genel';
+    const testList = contextualTests.map((t) => ({
+      id: t.id,
+      name: t.name || t.title || 'Test',
+      subject: t.subject || t.subjectName || '',
+      unit: t.unit || t.unitName || '',
+      questionCount: Number(t.questionCount || t.question_count || 0) || 0,
+      solved: matchedSubByTestId.has(t.id)
+    }));
 
     return {
       ...b,
       primarySubject,
+      testList,
       nextIncompleteTest,
       remainingDays,
       totalAssignedTests: totalBookTests,

@@ -1588,6 +1588,67 @@
   white-space: nowrap;
 }
 
+.sh-task-source {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.02rem 0.38rem;
+  border-radius: 999px;
+  border: 1px solid rgba(99, 102, 241, 0.24);
+  background: rgba(99, 102, 241, 0.08);
+  color: #4f46e5;
+  font-size: 0.58rem;
+  font-weight: 800;
+  line-height: 1.55;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sh-task-source.is-sky {
+  border-color: rgba(14, 165, 233, 0.28);
+  background: rgba(14, 165, 233, 0.1);
+  color: #0369a1;
+}
+
+.sh-task-source.is-amber {
+  border-color: rgba(245, 158, 11, 0.3);
+  background: rgba(245, 158, 11, 0.12);
+  color: #b45309;
+}
+
+.sh-task-source.is-emerald {
+  border-color: rgba(16, 185, 129, 0.28);
+  background: rgba(16, 185, 129, 0.1);
+  color: #047857;
+}
+
+.sh-task-source.is-violet {
+  border-color: rgba(139, 92, 246, 0.28);
+  background: rgba(139, 92, 246, 0.1);
+  color: #6d28d9;
+}
+
+.dark .sh-task-source {
+  color: #c7d2fe;
+}
+
+.dark .sh-task-source.is-sky {
+  color: #7dd3fc;
+}
+
+.dark .sh-task-source.is-amber {
+  color: #fcd34d;
+}
+
+.dark .sh-task-source.is-emerald {
+  color: #6ee7b7;
+}
+
+.dark .sh-task-source.is-violet {
+  color: #c4b5fd;
+}
+
 .sh-task-time {
   display: inline-flex;
   align-items: center;

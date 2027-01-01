@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getSubjectTheme } from '../../../config/subjectThemes';
+import { resolveTaskSource } from '../domain/taskSource';
 
 /**
  * Günlük görev listesi: kompakt gün seçici, ilerleme çubuğu ve ders renkli görev satırları.
@@ -184,6 +185,7 @@ export default function TodayTaskList({
             const theme = getSubjectTheme(subject, idx);
             const SubjectIcon = theme.icon || BookOpen;
             const title = item.title || item.topic || item.name || subject;
+            const taskSource = resolveTaskSource(item);
             const isDone = Boolean(item.done);
             const category = item.category && item.category !== 'Genel' ? item.category : '';
             const canManage = Boolean(
@@ -239,6 +241,14 @@ export default function TodayTaskList({
                           <SubjectIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
                           <span>{subject}</span>
                         </span>
+                        {taskSource && (
+                          <span
+                            className={`sh-task-source is-${taskSource.tone}`}
+                            title={`Kaynak: ${taskSource.label}`}
+                          >
+                            {taskSource.label}
+                          </span>
+                        )}
                         {item.duration > 0 && (
                           <span className="sh-task-time">
                             <Clock className="h-3 w-3" aria-hidden="true" />
