@@ -174,7 +174,7 @@ export function useStudentSummaries() {
     return list;
   }, [filteredUnits, topics]);
 
-  // Koç Yönetimi gibi dış sayfalardan ?summaryId=... ile doğrudan özet açma
+  // Dış sayfalardan ?summaryId=... ile doğrudan özet açma
   useEffect(() => {
     if (!summaryIdParam) return;
     if (openedSummaryParamRef.current === summaryIdParam) return;

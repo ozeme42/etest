@@ -69,7 +69,6 @@ const StudentDersligPage = lazy(() => import('./pages/StudentDersligPage'));
 const MebWeeklyCurriculumPage = lazy(() => import('./pages/MebWeeklyCurriculumPage'));
 const StudentHomeworksPage = lazy(() => import('./pages/StudentHomeworksPage'));
 const StudyRoomPage = lazy(() => import('./pages/StudyRoomPage'));
-const CoachManagementPage = lazy(() => import('./pages/CoachManagementPage'));
 const PdfQuestionSlicerPage = lazy(() => import('./pages/PdfQuestionSlicerPage'));
 const TeacherStudentWorkspace = lazy(() => import('./features/teacher-workspace/TeacherStudentWorkspace'));
 const TeacherOperationsHub = lazy(() => import('./features/teacher-workspace/TeacherOperationsHub'));
@@ -123,7 +122,6 @@ const MOBILE_ROUTE_LABELS = [
   ['/my-program', 'Planım'],
   ['/student/summaries', 'Ders Özetleri'],
   ['/student/macera', 'Macera Haritası'],
-  ['/student/koc', 'Koç Yönetimi'],
   ['/student/konu-takibi', 'Konu Takibim'],
   ['/konu-takibi', 'Konu Takibi'],
   ['/student/meb-curriculum', 'Okul Konularım'],
@@ -829,7 +827,6 @@ function AppContent() {
               <Route path="/student/study-room" element={<RequireAuth><StudyRoomPage /></RequireAuth>} />
               <Route path="/student/summaries" element={<RequireAuth><StudentSummaryPage /></RequireAuth>} />
               <Route path="/student/macera" element={<RequireAuth><StudentAdventurePage /></RequireAuth>} />
-              <Route path="/student/koc" element={<RequireAuth><CoachManagementPage /></RequireAuth>} />
               <Route path="/student/konu-takibi" element={<RequireAuth><StudentDersligPage /></RequireAuth>} />
               <Route path="/konu-takibi" element={<RequireAuth><StudentDersligPage /></RequireAuth>} />
               <Route path="/student/derslig" element={<Navigate to="/student/konu-takibi" replace />} />
